@@ -28,7 +28,8 @@ namespace StreamerLifeTrue
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, transitionFov;
         int skipUntilFrame;
-        bool focused, initialized, exitApproved, detached;
+        bool focused, initialized, exitApproved, detached, syncingInput;
+        bool? desktopSuspended;
         string notice;
         float noticeUntil;
 
@@ -52,6 +53,7 @@ namespace StreamerLifeTrue
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
             app.desktop.StandRequested += app.RequestStand;
+            app.desktop.PointerLockChanged += app.SyncInput;
             app.desktop.SetSeated(false);
             app.Player.Stepped += app.Footstep;
             app.overlay = new ApartmentOverlay(host.transform, app.prefs);
@@ -111,6 +113,7 @@ namespace StreamerLifeTrue
         {
             if (!initialized) return;
             world.MoveParcel();
+            SyncAudio();
             if (!focused || IsPaused || Mode != ApartmentMode.Computer || desktop.StreamPaused ||
                 Time.frameCount <= skipUntilFrame || Career.ActiveSession == null) return;
             // Measured frame duration only. Never catch up from wall-clock while paused or unfocused.
@@ -182,7 +185,7 @@ namespace StreamerLifeTrue
         {
             bool seating = Mode == ApartmentMode.Seating;
             bool done = trajectory.Advance(Player.Eyes.transform, Time.unscaledDeltaTime);
-            float targetFov = seating ? 47f : 64f;
+            float targetFov = seating ? ComputerFraming.VerticalFov(rig.ScreenCenter, rig.SeatEye.position, Player.Eyes.aspect) : 64f;
             Player.Eyes.fieldOfView = Mathf.MoveTowards(Player.Eyes.fieldOfView, targetFov,
                 Mathf.Abs(targetFov-transitionFov) * Time.unscaledDeltaTime * (prefs.ReducedMotion ? 16f : 3.2f));
             if (!done) return;
@@ -202,6 +205,7 @@ namespace StreamerLifeTrue
             if (Mode == ApartmentMode.Computer)
             {
                 if (!desktop.HandleEscape()) RequestStand();
+                else SyncInput();
                 return;
             }
             PausePlay();
@@ -259,12 +263,26 @@ namespace StreamerLifeTrue
         }
         void SyncInput()
         {
-            bool game = initialized && focused && !IsPaused;
-            bool lockPointer = game && Mode != ApartmentMode.Computer;
-            Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !lockPointer;
-            desktop.SetSuspended(!game || Mode != ApartmentMode.Computer);
-            AudioListener.pause = !focused || (IsPaused && menus.Page != ShellPage.Title);
+            if (syncingInput) return;
+            syncingInput = true;
+            try
+            {
+                bool game = initialized && focused && !IsPaused;
+                bool suspend = !game || Mode != ApartmentMode.Computer;
+                if (desktopSuspended != suspend) { desktopSuspended = suspend; desktop.SetSuspended(suspend); }
+                bool lockPointer = game && (Mode != ApartmentMode.Computer || desktop.WantsPointerLock);
+                Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !lockPointer;
+                SyncAudio();
+                if (IsPaused) overlay.RestoreMenuFocus();
+            }
+            finally { syncingInput = false; }
+        }
+        void SyncAudio()
+        {
+            bool paused = !focused || (IsPaused && menus.Page != ShellPage.Title) ||
+                (!IsPaused && Mode == ApartmentMode.Computer && desktop.StreamPaused);
+            if (AudioListener.pause != paused) AudioListener.pause = paused;
         }
         void SuppressThisFrame() { skipUntilFrame = Time.frameCount; }
         internal void ApplyVolumes() => roomAudio?.SetVolumes(prefs.Master, prefs.Room, prefs.Interface);
@@ -301,7 +319,8 @@ namespace StreamerLifeTrue
         {
             if (detached || !initialized) return;
             detached = true; Application.wantsToQuit -= OnWantsToQuit;
-            if (desktop != null) desktop.StandRequested -= RequestStand;
+            if (desktop != null) { desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput; }
+            overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }

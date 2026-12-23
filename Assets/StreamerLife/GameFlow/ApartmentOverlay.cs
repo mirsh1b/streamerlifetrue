@@ -27,7 +27,9 @@ namespace StreamerLifeTrue
             bold = Resources.Load<Font>("Volna/VolnaBold") ?? regular;
             var go = new GameObject("Окна и подсказки квартиры", typeof(RectTransform), typeof(Canvas),
                 typeof(CanvasScaler), typeof(GraphicRaycaster));
-            go.transform.SetParent(owner, false);
+            // ScreenSpaceOverlay must stay a scene-root canvas even when the gameflow is nested.
+            if (owner.gameObject.scene.IsValid() && go.scene != owner.gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(go, owner.gameObject.scene);
             root = (RectTransform)go.transform;
             canvas = go.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 100;
             var scaler = go.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -46,6 +48,8 @@ namespace StreamerLifeTrue
             layout.padding = new RectOffset(26,26,22,22); layout.spacing = 7; layout.childControlWidth = true;
             layout.childForceExpandWidth = true; layout.childControlHeight = true; layout.childForceExpandHeight = false;
             var fit = card.gameObject.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // A save error must stay readable above a modal even when controls underneath are disabled.
+            toast.transform.parent.SetParent(root, false);
             shade.gameObject.SetActive(false); SetHud(false, null, null, null);
         }
 
@@ -97,6 +101,11 @@ namespace StreamerLifeTrue
             TextLine(title, 28, Ink, true);
             if (!string.IsNullOrEmpty(copy)) TextLine(copy, 16, Subtle, false);
         }
+        public void Dispose() { if (canvas != null) UnityEngine.Object.Destroy(canvas.gameObject); }
+        public void RestoreMenuFocus()
+        {
+            if (shade.gameObject.activeSelf && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) FinishLayout();
+        }
         public void Close()
         {
             shade.gameObject.SetActive(false); first = null;
@@ -141,7 +150,7 @@ namespace StreamerLifeTrue
             var rail = Node("Шкала",row);
             rail.anchorMin=new Vector2(0,0); rail.anchorMax=new Vector2(1,.48f); rail.offsetMin=new Vector2(7,0);rail.offsetMax=new Vector2(-7,0);
             Paint(rail, new Color(.13f,.19f,.20f), true);
-            var fillArea = Node("Полоса",rail); Fill(fillArea); var painted = Paint(fillArea, Accent, true);
+            var fillArea = Node("Полоса",rail); Fill(fillArea); Paint(fillArea, Accent, true);
             var handleArea = Node("Ход",rail);Fill(handleArea);
             var handle=Node("Бегунок",handleArea); handle.sizeDelta=new Vector2(13,0); var grip=Paint(handle,Ink,true);
             var slide = rail.gameObject.AddComponent<Slider>(); slide.direction=UnityEngine.UI.Slider.Direction.LeftToRight;
