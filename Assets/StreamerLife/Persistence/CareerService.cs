@@ -212,24 +212,30 @@ namespace StreamerLifeTrue
             return Save(candidate);
         }
 
-        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex, int floorFinishIndex, int ceilingPaintIndex)
+        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex, int floorFinishIndex,
+            int ceilingPaintIndex, int curtainFinishIndex)
         {
             if (!CanChangeEquipment()) return false;
             if (!InteriorRules.IsValidFinish(wallPaintIndex) || !InteriorRules.IsValidFinish(deskFinishIndex) ||
-                !InteriorRules.IsValidFinish(floorFinishIndex) || !InteriorRules.IsValidFinish(ceilingPaintIndex))
+                !InteriorRules.IsValidFinish(floorFinishIndex) || !InteriorRules.IsValidFinish(ceilingPaintIndex) ||
+                !InteriorRules.IsValidFinish(curtainFinishIndex))
                 return Fail("Выбранная отделка недоступна.");
             if (Profile.WallPaintIndex == wallPaintIndex && Profile.DeskFinishIndex == deskFinishIndex &&
-                Profile.FloorFinishIndex == floorFinishIndex && Profile.CeilingPaintIndex == ceilingPaintIndex)
+                Profile.FloorFinishIndex == floorFinishIndex && Profile.CeilingPaintIndex == ceilingPaintIndex &&
+                Profile.CurtainFinishIndex == curtainFinishIndex)
                 return Success();
             var candidate = Profile.Copy();
             candidate.WallPaintIndex = wallPaintIndex;
             candidate.DeskFinishIndex = deskFinishIndex;
             candidate.FloorFinishIndex = floorFinishIndex;
             candidate.CeilingPaintIndex = ceilingPaintIndex;
+            candidate.CurtainFinishIndex = curtainFinishIndex;
             return Save(candidate);
         }
 
-        // Compatibility with wall/desk-only controls: do not silently reset newer surfaces.
+        // Compatibility with earlier controls: silently resetting a newer surface would be surprising.
+        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex, int floorFinishIndex, int ceilingPaintIndex) =>
+            SetInteriorPaint(wallPaintIndex, deskFinishIndex, floorFinishIndex, ceilingPaintIndex, Profile.CurtainFinishIndex);
         public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex) =>
             SetInteriorPaint(wallPaintIndex, deskFinishIndex, Profile.FloorFinishIndex, Profile.CeilingPaintIndex);
         public bool SetWallPaint(int index) => SetInteriorPaint(index, Profile.DeskFinishIndex);
@@ -238,6 +244,8 @@ namespace StreamerLifeTrue
             SetInteriorPaint(Profile.WallPaintIndex, Profile.DeskFinishIndex, index, Profile.CeilingPaintIndex);
         public bool SetCeilingPaint(int index) =>
             SetInteriorPaint(Profile.WallPaintIndex, Profile.DeskFinishIndex, Profile.FloorFinishIndex, index);
+        public bool SetCurtainFinish(int index) =>
+            SetInteriorPaint(Profile.WallPaintIndex, Profile.DeskFinishIndex, Profile.FloorFinishIndex, Profile.CeilingPaintIndex, index);
 
         private bool CanChangeEquipment()
         {

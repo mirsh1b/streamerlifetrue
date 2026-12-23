@@ -131,7 +131,7 @@ namespace StreamerLifeTrue
                 f.Add(OrderLabel(p.OrderStatus));
                 if (p.OrderStatus != OrderStatus.Available)
                 {
-                    f.Add("Списано за МК-02: " + Money(StreamRules.MicrophonePrice) + ". Повторная оплата не нужна.");
+                    f.Add("Списано за МК-02: " + Money(p.MicrophonePaidRubles) + ". Повторная оплата не нужна.");
                     if (p.OrderStatus == OrderStatus.AtDoor) f.Add("Встаньте из-за компьютера и заберите коробку у входа.");
                     if (p.OrderStatus == OrderStatus.Carried) f.Add("Подойдите к рабочему столу и установите микрофон.");
                     if (p.OrderStatus == OrderStatus.Installed) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
@@ -181,8 +181,9 @@ namespace StreamerLifeTrue
         {
             f.Add("Рекламной зарплаты за просмотры, выстрелы, ответы и победы нет. Доход дают редкие добровольные донаты.");
             // Display values come from the same formulas as the actual integer ledger.
-            f.Add("Комиссия со 100 ₽ доната: " + Money(StreamRules.PlatformFee(100)) + ".");
+            f.Add("Комиссия платформы: " + StreamRules.PlatformFeePercent + " %; со 100 ₽ доната — " + Money(StreamRules.PlatformFee(100)) + ".");
             f.Add("Минимум счёта платформы для перевода: " + Money(StreamRules.MinimumWithdrawalRubles) + ".");
+            f.Add("Комиссия перевода: " + Avg(StreamRules.WithdrawalFeePermille / 10.0) + " % + " + Money(StreamRules.WithdrawalFixedRubles) + ".");
             f.Add("Пример: при счёте " + Money(150) + " комиссия перевода " +
                 Money(StreamRules.WithdrawalFee(150)) + ", в кошелёк поступает " + Money(150 - StreamRules.WithdrawalFee(150)) + ".");
             if (p != null)
