@@ -1,0 +1,96 @@
+name: Recover package from real native Windows artifact
+on:
+  workflow_run:
+    workflows:
+      - Unity Windows x64 (licensed)
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      native_run_id:
+        description: Original trusted Unity Windows x64 run with successful Unity build and raw artifact
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: raw-windows-package-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout trusted packaging verifier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Authenticate native build and raw recovery artifact (no Unity credentials or rebuild)
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.native_run_id }}
+        shell: bash
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]{1,20}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > original-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" > original-jobs.json
+          python3 - <<'PY'
+          import json,os,re
+          r=json.load(open('original-run.json'));jobs=json.load(open('original-jobs.json'))['jobs']
+          assert r['status']=='completed' and r['path']=='.github/workflows/unity-windows.yml'
+          assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY']
+          assert r['event'] in ('push','workflow_dispatch')
+          success=any(any(s['name']=='Build Windows Mono x64 with official Unity 6000.7.1f1 image' and s['conclusion']=='success' for s in j['steps']) for j in jobs)
+          open('native-ok.txt','w').write('true' if success else 'false')
+          sha=r['head_sha'];assert re.fullmatch('[a-f0-9]{40}',sha)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('commit='+sha+'\n')
+          PY
+          if [[ "$(cat native-ok.txt)" != true ]]; then
+            echo 'Recovery skipped: original Unity build itself did not succeed.'
+            echo 'recover=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha="$(jq -er .head_sha original-run.json)"
+          state="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq .status)"
+          [[ "$state" == ahead || "$state" == identical ]]
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name raw-windows-player-recovery --dir RecoveredRawPlayer
+          echo 'recover=true' >> "$GITHUB_OUTPUT"
+      - name: Strictly package the original actual Player
+        if: steps.source.outputs.recover == 'true'
+        env:
+          SOURCE: ${{ steps.source.outputs.commit }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.native_run_id }}
+        shell: bash
+        run: |
+          python3 Tools/recover_windows_package.py --raw-dir RecoveredRawPlayer --output-dir RecoveredPlayerPair --source "$SOURCE" --native-run-id "$RUN_ID"
+          mkdir RecoveryProof
+          python3 - <<'PY'
+          import os,json,pathlib
+          m=json.load(open('RecoveredPlayerPair/streamerlifetrue-win-x64.json'))
+          r=dict(schemaVersion=1,nativeRunId=os.environ['RUN_ID'],sourceCommit=m['commit'],version=m['version'],buildKind=m['buildKind'],archiveSha256=m['sha256'])
+          pathlib.Path('RecoveryProof/RecoveredBuildReceipt.json').write_text(json.dumps(r))
+          PY
+      - name: Upload recovered candidate; no falsely claimed new Unity build
+        if: steps.source.outputs.recover == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovered-Windows-x64-candidate
+          path: RecoveredPlayerPair/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload authenticated original native-build provenance
+        if: steps.source.outputs.recover == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovered-native-provenance
+          path: RecoveryProof/
+          if-no-files-found: error
+          retention-days: 1
