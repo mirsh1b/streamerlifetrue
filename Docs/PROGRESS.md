@@ -8,6 +8,21 @@
 - Public signal `Launcher/release-signal.json` указывает только на уже подтверждённые опубликованные релизы. Сам сигнал не авторизует загрузку: клиент сверяет GitHub API/assets/manifest/hash, использует conditional polling/rate limits. Обновлять только после полной публикации. CDN задержка не гарантирована.
 Цель: один вертикальный срез «После шести» в отдельном репозитории mirsh1b/streamerlifetrue. Владелец разрешил коммиты в feature-ветки и интеграцию проверенных работ в main. Не работать в других репозиториях.
 
+
+## 0.1.1 исходники проверены и интегрированы (нативная сборка следующая)
+Точный main checkpoint **7bbaab9883517a59963da56d463180dee03b3fa6**, исходники компаньонов:
+- Environment — 173429115c4513c8cb8878912a8b6ada8fc2772d
+- Workstation + Audio — 6402db9c34d77a531c945f8626526126201cd06d
+- Player + GameFlow — a06e6a4e47b209cc6194f989405b7fe4fa9e8694
+- Computer — b1c798cbd09d2ce398d41fc0c3e52137acc6ef21
+- Computer/Browser — 07916f4972cc23ec4143aa0cabfd1db3f1dfa7d5
+- Simulation + Persistence — a912edffa1282eb4e26567e4fb50a893d34a58b8
+- Computer/Entertainment — cb668aea9dd6bba7d80fada947c336f6fb88ab82
+- Включает улучшенное освещение (из реального 0.1.0 WARP кадра выявлена недостаточная яркость, аналитические изменения ещё требуют нативного визуального сравнения), корректный шов штор и обновление отражений, истинные опоры большого коврика, звук укладки, оптимизацию ввода/обновления HUD и кэша, дневник/аналитику канала на фактической истории, виртуальное развлечение с отдельным игровым кошельком без реальных платежей, монитор и UI, и оригинальный icon Unity Player. Новый domain save v3 с проверкой миграций, без forced progression/sandbox caps. Не выдавать Update02 или новые квартиры за включённые.
+- Независимая точная копия GitHub: 450 map/asset files, 487 unique meta/GUID, структура PASS. Genuine Unity 6000.7.1/HDRP 17.7 managed compile 129 runtime, 8 Editor, 1 EditMode, 4 PlayMode плюс отдельные Development/Release, все 0 ошибок/0 предупреждений (-warnaserror). Реальный .NET Standard2.1 C#9 0/0; 95736 simulation/diary/virtual sandbox assertions PASS, 1912 player + 4030 perf checks PASS, 56 light-transition checks PASS, 17 cache guards PASS. Это не Unity PlayMode, GPU/FPS, WARP новая комната или готовый игровой выпуск. 
+- Следом один licensed trusted-main shipping build **0.1.1** с narrow import/shader cache; никакой concurrent Unity seat. Release требует actual importer/native build + exact pair and Windows WARP boot PASS. Recorder development: три отдельных opt-in реальные scene/UI/player probes, не заявлять пройденными до выполнения DEV Player. Любая найденная нативная ошибка исправляется до публикации; 0.1.0 и Launcher1.1.3 неизменны. 
+- Update02 форматы: domain 0cd65298 и PC b5c77fe отдельные verified checkpoints, арт и звук/bridge совместно проверить следующей волной. Warm Dorm starter, door transition, Update03 hardware и launcher1.2 продолжаются в своих ветках, не тормозят 0.1.1.
+
 ## Зафиксированная первая интеграция исходников
 
 | Зона / владелец | Точная ветка и checkpoint | Реализовано; проверка и ограничения |

@@ -1,11 +1,5 @@
 name: Game Windows x64 (publish verified candidate)
 on:
-  # One deliberate trusted-main retry of the already verified 0.1.0 smoke.
-  # GitHub refused the chained workflow_run release token (HTTP 403); no new build.
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/game-release.yml'
   workflow_run:
     workflows:
       - Windows runtime WARP smoke
@@ -38,7 +32,7 @@ concurrency:
 jobs:
   verify:
     if: >
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
@@ -58,14 +52,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN: ${{ inputs.build_run_id }}
           VALIDATION_INPUT: ${{ inputs.validation }}
-          SMOKE_RUN: ${{ github.event_name == 'push' && '51414230028' || github.event.workflow_run.id }}
+          SMOKE_RUN: ${{ github.event.workflow_run.id }}
         shell: bash
         run: |
           VALIDATION="$VALIDATION_INPUT"
           EXPECTED_SOURCE=""
           EXPECTED_DIGEST=""
           EXPECTED_VERSION=""
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run || "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
             [[ "$SMOKE_RUN" =~ ^[0-9]{1,20}$ ]]
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN" > smoke-run.json
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN/jobs" > smoke-jobs.json
@@ -181,38 +175,62 @@ jobs:
             *) exit 1 ;;
           esac
           TAG="game-$VERSION"
-          # The owner may have created the exact tag/published ordinary shell release.
-          # Never move a tag, overwrite an asset, or pretend a historical workflow token can create one.
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json 2>/dev/null; then
-            type="$(jq -er .object.type tag.json)"
-            commit="$(jq -er .object.sha tag.json)"
-            if [[ "$type" == tag ]]; then
-              gh api "repos/$GITHUB_REPOSITORY/git/tags/$commit" > annotated-tag.json
-              type="$(jq -er .object.type annotated-tag.json)"
-              commit="$(jq -er .object.sha annotated-tag.json)"
-            fi
-            [[ "$type" == commit && "$commit" == "$SOURCE" ]] || { echo "::error::Existing release tag does not point to exact actual build source."; exit 1; }
-            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json 2>/dev/null; then
-              # This also resumes an interrupted first upload, but never replaces a different asset.
-              python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
-              mapfile -t missing < <(jq -r '.[]' missing.json)
-              if (( ${#missing[@]} )); then
-                paths=()
-                for name in "${missing[@]}"; do paths+=("GameReleasePair/$name"); done
-                gh release upload "$TAG" "${paths[@]}" --repo "$GITHUB_REPOSITORY"
-              fi
-            else
-              gh release create "$TAG" GameReleasePair/StreamerLifeTrue-Windows-x64.zip GameReleasePair/streamerlifetrue-win-x64.json \
-                --repo "$GITHUB_REPOSITORY" --verify-tag \
-                --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
-            fi
-          else
-            # This is allowed only if GitHub's documented workflow-scope rules permit tag creation.
-            gh release create "$TAG" GameReleasePair/StreamerLifeTrue-Windows-x64.zip GameReleasePair/streamerlifetrue-win-x64.json \
-              --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
+          # Reserve exact source with explicit Git ref API before creating release/archive.
+          # This matches the already proven native launcher recovery, never a newer commit.
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>/dev/null; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SOURCE" >/dev/null
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json
+          type="$(jq -er .object.type tag.json)"
+          commit="$(jq -er .object.sha tag.json)"
+          if [[ "$type" == tag ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$commit" > annotated-tag.json
+            type="$(jq -er .object.type annotated-tag.json)"
+            commit="$(jq -er .object.sha annotated-tag.json)"
+          fi
+          [[ "$type" == commit && "$commit" == "$SOURCE" ]] || { echo "::error::Existing release tag does not point to exact actual build source."; exit 1; }
+          if ! gh api --silent "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>/dev/null; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
+          python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
+          mapfile -t missing < <(jq -r '.[]' missing.json)
+          if (( ${#missing[@]} )); then
+            paths=()
+            for name in "${missing[@]}"; do paths+=("GameReleasePair/$name"); done
+            gh release upload "$TAG" "${paths[@]}" --repo "$GITHUB_REPOSITORY"
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
           python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
           [[ "$(jq length missing.json)" == 0 ]]
           echo "Exact verified release pair is now available to the launcher."
+          # An unauthenticated raw signal is merely a poll hint; never change the other verified tag.
+          # The SHA-guarded GitHub Contents API update fails on a concurrent signal write and retries.
+          for attempt in 1 2 3; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/Launcher/release-signal.json?ref=main" > current-signal.json
+            python3 - <<'PY'
+          import base64,json,os,re
+          from pathlib import Path
+          old=json.loads(Path("current-signal.json").read_text())
+          current=json.loads(base64.b64decode(old["content"]))
+          assert current["schemaVersion"]==1 and current["repo"]==os.environ["GITHUB_REPOSITORY"]
+          assert re.fullmatch(r"launcher-\d+\.\d+\.\d+", current["launcherTag"])
+          version=os.environ["VERSION"]
+          standard=re.fullmatch(r"\d+\.\d+\.\d+",version)
+          proposed=tuple(map(int,version.split("."))) if standard else (-1,-1,-1)
+          previous=tuple(map(int,current["gameTag"].removeprefix("game-").split(".")))
+          if not standard or proposed<=previous:
+              Path("signal-unchanged").touch()
+          else:
+              current["gameTag"]="game-"+version
+              body=base64.b64encode((json.dumps(current,indent=2)+"\n").encode()).decode()
+              Path("new-signal.json").write_text(json.dumps({"message":"Signal verified game "+version,"content":body,"sha":old["sha"],"branch":"main"}))
+          PY
+            if [[ -f signal-unchanged ]]; then break; fi
+            if gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/Launcher/release-signal.json" --input new-signal.json >/dev/null; then
+              echo "Updated poll signal for $TAG"; break
+            fi
+            if [[ "$attempt" == 3 ]]; then echo "::warning::Release is already live; signal update needs a retry."; fi
+            sleep "$attempt"
+          done
