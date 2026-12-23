@@ -7,6 +7,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      long_domain:
+        description: Run extended deterministic domain pacing checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,11 +23,30 @@ concurrency:
 jobs:
   source:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Validate committed Unity assets and configuration
         run: python3 Tools/verify_project.py
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run pure simulation and persistence checks
+        if: ${{ hashFiles('Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj') != '' }}
+        env:
+          LONG_DOMAIN: ${{ inputs.long_domain }}
+        shell: bash
+        run: |
+          project='Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj'
+          if [[ "$LONG_DOMAIN" == true ]]; then
+            dotnet run --project "$project" --configuration Release -- --long
+          else
+            dotnet run --project "$project" --configuration Release
+          fi
+      - name: Run launcher updater safety checks
+        if: ${{ hashFiles('Launcher/Tests/LauncherChecks.csproj') != '' }}
+        run: dotnet run --project Launcher/Tests/LauncherChecks.csproj --configuration Release

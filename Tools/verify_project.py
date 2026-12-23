@@ -31,7 +31,13 @@ def tracked_files() -> set[Path]:
 def verify(require_startup: bool = False) -> list[str]:
     errors: list[str] = []
     paths = tracked_files()
-    assets = {p for p in paths if p.parts and p.parts[0] == "Assets"}
+    # Unity explicitly ignores paths ending "~" (and other hidden assets), allowing license-free
+    # .NET harnesses under Tests~ without Unity importing their executable test entry point.
+    assets = {p for p in paths if p.parts and p.parts[0] == "Assets"
+              and not any(part.endswith("~") or part == "cvs" or
+                          (part.startswith(".") and "StreamingAssets" not in p.parts)
+                          for part in p.parts[1:])
+              and p.suffix != ".tmp"}
     metas = {p for p in assets if p.suffix == ".meta"}
     objects = assets - metas
     folders = {parent for p in objects for parent in p.parents

@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+
+namespace StreamerLifeTrue
+{
+    internal sealed class ChatFeed
+    {
+        private static readonly string[] Hello = { "привет", "о, тут стрим", "вечер добрый", "как дела?",
+            "зашёл на минутку", "всем тихого вечера", "привет из чата", "что сегодня сортируем?" };
+        private static readonly string[] Returning = { "снова заглянул", "о, знакомая лента!", "прошлый раз было неплохо",
+            "и сегодня лента?", "в прошлый раз не досмотрел", "узнал заставку" };
+        private static readonly string[] Skill = { "вот это серия!", "неплохо пошло", "все по своим коробкам",
+            "аккуратно получилось", "у тебя уже ритм появился", "на этой скорости непросто" };
+        private static readonly string[] Miss = { "эх, чуть не успел", "это куда поехало?", "не страшно, следующая",
+            "лента сегодня беспощадная", "главное не спешить", "почти поймал" };
+        private static readonly string[] FixedAudio = { "теперь слышно нормально", "звук стал лучше", "вот сейчас хорошо",
+            "о, перестало хрипеть" };
+        private static readonly string[] Talk = { "кто ещё смотрит с работы?", "приятная игра на вечер",
+            "вот бы мне реакцию побыстрее", "пока разглядел три формы", "смотрю и чай мешаю",
+            "уже засмотрелся", "лента гипнотизирует", "последняя коробка была бы мне не по зубам" };
+        private static readonly string[,] Questions = {
+            { "Куда треугольник кидать?", "В жёлоб со значком треугольника." },
+            { "По цвету или по форме сортируешь?", "По форме, цвет помогает ориентироваться." },
+            { "А ошибка эфир заканчивает?", "Нет, лента едет дальше." },
+            { "Зачем эта коробка подсвечена?", "Её можно отсортировать в рабочей зоне." },
+            { "Ты давно играешь в эту штуку?", "Пока привыкаю к скорости." },
+            { "Можно без мыши?", "Да, тут клавиши 1, 2 и 3." },
+            { "Что дальше, ещё серию?", "Попробую не сбиться." },
+            { "В чате тихо сегодня?", "Канал пока небольшой, осваиваюсь." }
+        };
+        private static readonly string[] FpsHello = { "привет", "о, арена сегодня", "вечер добрый", "как дела?",
+            "зашёл на минутку", "всем тихого вечера", "привет из чата", "какое лобби?" };
+        private static readonly string[] FpsReturning = { "снова заглянул", "о, знакомая арена!", "прошлый раз было неплохо",
+            "и сегодня Контур?", "в прошлый раз не досмотрел", "узнал заставку" };
+        private static readonly string[] FpsSkill = { "хорошее попадание!", "вот это серия", "неплохая реакция",
+            "чисто поймал", "сейчас уже увереннее", "вот это темп" };
+        private static readonly string[] FpsMiss = { "эх, чуть не попал", "поторопился", "следующий заберёшь",
+            "не спеши с прицелом", "бот увернулся", "почти поймал" };
+        private static readonly string[] RoundWon = { "раунд твой!", "победа, красиво", "сильный финиш", "отлично отыграл" };
+        private static readonly string[] RoundLost = { "эх, не хватило", "ещё один раунд", "ничего, отыграешься", "плотная концовка" };
+        private static readonly string[] FpsTalk = { "смотрю и чай мешаю", "боты шустрые", "уже засмотрелся",
+            "интересно на следующем лобби", "сейчас напряжённо", "тут реакция нужна" };
+        private static readonly string[,] FpsQuestions = {
+            { "Кредиты арены за что начисляют?", "За выигранные раунды внутри игры." },
+            { "А это настоящие игроки?", "Нет, здесь локальные боты." },
+            { "Как следующее лобби открыть?", "Нужны победы на текущей арене." },
+            { "Ты давно играешь в эту штуку?", "Пока привыкаю к движению." },
+            { "Что дальше, ещё раунд?", "Попробую удержать темп." },
+            { "Что за модификаторы?", "Это улучшения внутри этой игры, не техника стримера." },
+            { "Кредиты можно вывести?", "Нет, они только для этой игры." },
+            { "В чате тихо сегодня?", "Канал пока небольшой, осваиваюсь." }
+        };
+        private readonly StreamRandom _rng;
+        private readonly bool _fps;
+        private readonly List<ChatMessage> _messages = new List<ChatMessage>();
+        private readonly ReadOnlyCollection<ChatMessage> _view;
+        private readonly HashSet<string> _used = new HashSet<string>();
+        private int _nextId = 1;
+        private int _lastLineTick = -100;
+        private int _nextQuestionTick = 220;
+        private bool _hasOpenComplaint;
+        public IReadOnlyList<ChatMessage> Messages => _view;
+        public StreamQuestion Question { get; private set; }
+        public int Answers { get; private set; }
+        public int MissedQuestions { get; private set; }
+        public int AudioComplaints { get; private set; }
+        public int AudioRecoveries { get; private set; }
+
+        public ChatFeed(int seed, bool fps)
+        {
+            _fps = fps;
+            _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
+            _view = _messages.AsReadOnly();
+        }
+
+        public void Tick(int tick, AudienceModel audience, MicQuality quality)
+        {
+            if (Question != null)
+            {
+                Question.SecondsLeft = Math.Max(0, (Question.Deadline - tick) / (double)StreamRules.TickRate);
+                if (tick >= Question.Deadline || !audience.IsActive(Question.Viewer))
+                {
+                    Question = null;
+                    MissedQuestions++;
+                    audience.AddEngagement(-0.13);
+                    _nextQuestionTick = tick + 180 + _rng.Next(120);
+                }
+            }
+            if (audience.Count == 0 || Question != null) return;
+            if (tick >= _nextQuestionTick && tick < StreamRules.DurationSeconds * StreamRules.TickRate - 220)
+            {
+                int viewer = audience.SelectActive(_rng);
+                string text = null;
+                string reply = null;
+                bool audio = false;
+                if (quality == MicQuality.Quiet)
+                {
+                    text = ChooseUnused(new[] { "можно голос чуть громче?", "звук еле слышно", "микрофон тиховат" });
+                    reply = "Сейчас поправлю уровень.";
+                    audio = text != null;
+                }
+                else if (quality == MicQuality.Clipping)
+                {
+                    text = ChooseUnused(new[] { "звук перегружен, убавь немного", "голос хрипит", "микрофон клипует" });
+                    reply = "Сейчас проверю уровень.";
+                    audio = text != null;
+                }
+                if (text == null)
+                {
+                    string[,] pool = _fps ? FpsQuestions : Questions;
+                    int offset = _rng.Next(pool.GetLength(0));
+                    for (int i = 0; i < pool.GetLength(0); i++)
+                    {
+                        int index = (i + offset) % pool.GetLength(0);
+                        if (_used.Contains(pool[index, 0])) continue;
+                        text = pool[index, 0];
+                        reply = pool[index, 1];
+                        break;
+                    }
+                }
+                if (text != null)
+                {
+                    if (audio) { AudioComplaints++; _hasOpenComplaint = true; }
+                    Question = new StreamQuestion(_nextId, viewer, AudienceModel.Nick(viewer),
+                        text, reply, audio, tick + 140 + _rng.Next(41));
+                    Question.SecondsLeft = (Question.Deadline - tick) / (double)StreamRules.TickRate;
+                    Add(tick, Question.Nick, text);
+                    _nextQuestionTick = Question.Deadline + 140;
+                }
+                else _nextQuestionTick = tick + 200;
+            }
+            else if (tick % 150 == 0 && tick - _lastLineTick >= 130 && _rng.Unit() < 0.52)
+                Comment(tick, audience, _fps ? FpsTalk : Talk);
+        }
+
+        public bool Answer(int tick, AudienceModel audience)
+        {
+            if (Question == null || tick >= Question.Deadline || !audience.IsActive(Question.Viewer)) return false;
+            Add(tick, "Вы", Question.Reply, false);
+            Question = null;
+            Answers++;
+            audience.AddEngagement(0.22);
+            _nextQuestionTick = tick + 170 + _rng.Next(120);
+            return true;
+        }
+
+        public void Joined(int tick, AudienceModel audience, int viewer)
+        {
+            if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
+            string line = ChooseUnused(audience.IsReturning(viewer) ?
+                (_fps ? FpsReturning : Returning) : (_fps ? FpsHello : Hello));
+            if (line != null) Add(tick, AudienceModel.Nick(viewer), line);
+        }
+
+        public void Sorted(int tick, AudienceModel audience, bool success, int streak)
+        {
+            if (audience.Count == 0 || tick - _lastLineTick < 110) return;
+            if (success && streak > 0 && streak % 5 == 0) Comment(tick, audience, Skill);
+            else if (!success && _rng.Unit() < 0.22) Comment(tick, audience, Miss);
+        }
+
+        public void FpsShot(int tick, AudienceModel audience, bool hit, bool killed, bool headshot, int streak)
+        {
+            if (audience.Count == 0 || tick - _lastLineTick < 120) return;
+            if (killed && (headshot || streak % 3 == 0)) Comment(tick, audience, FpsSkill);
+            else if (!hit && _rng.Unit() < 0.045) Comment(tick, audience, FpsMiss);
+        }
+
+        public void FpsRound(int tick, AudienceModel audience, bool won)
+        {
+            if (audience.Count > 0) Comment(tick, audience, won ? RoundWon : RoundLost, true);
+        }
+
+        public void FpsUpgrade(int tick, AudienceModel audience, ArenaUpgrade upgrade)
+        {
+            if (audience.Count > 0 && tick - _lastLineTick >= 60)
+            {
+                string message = "Посмотрим, как работает «" + ArenaRules.UpgradeName(upgrade) + "».";
+                if (!_used.Contains(message)) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), message);
+            }
+        }
+
+        public void OnAudioChanged(int tick, AudienceModel audience, MicQuality old, MicQuality current)
+        {
+            if (old == current || current != MicQuality.Normal || !_hasOpenComplaint) return;
+            _hasOpenComplaint = false;
+            AudioRecoveries++;
+            audience.AddEngagement(0.17);
+            if (audience.Count > 0) Comment(tick, audience, FixedAudio, true);
+        }
+
+        public void Donation(int tick, int viewer, int amount)
+        {
+            // Donation occurs only from an active simulated watcher and the amount comes from economy.
+            Add(tick, AudienceModel.Nick(viewer), "Поддержал эфир на " + StreamRules.Rubles(amount), false);
+        }
+
+        public void Followed(int tick, int viewer)
+        {
+            // Follow messages are also real, but throttle ordinary lines to avoid burying a question.
+            if (tick - _lastLineTick >= 60)
+                Add(tick, AudienceModel.Nick(viewer), "Подписался", false);
+        }
+
+        private void Comment(int tick, AudienceModel audience, string[] pool, bool urgent = false)
+        {
+            if (audience.Count == 0 || (!urgent && tick - _lastLineTick < 90)) return;
+            string line = ChooseUnused(pool);
+            if (line != null) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), line);
+        }
+
+        private string ChooseUnused(string[] pool)
+        {
+            int start = _rng.Next(pool.Length);
+            for (int i = 0; i < pool.Length; i++)
+            {
+                string text = pool[(start + i) % pool.Length];
+                if (!_used.Contains(text)) return text;
+            }
+            return null;
+        }
+
+        private void Add(int tick, string nick, string text, bool markUsed = true)
+        {
+            if (markUsed) _used.Add(text);
+            _messages.Add(new ChatMessage(_nextId++, nick, text, tick / (double)StreamRules.TickRate));
+            if (_messages.Count > 22) _messages.RemoveAt(0);
+            _lastLineTick = tick;
+        }
+    }
+}
