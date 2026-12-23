@@ -13,7 +13,7 @@ namespace StreamerLifeTrue
 {
     // Opt in ONLY with -probeStreamerDesktop on a development player. Uses its own temporary slot;
     // does not change the player's profile, settings, existing UI or scene camera.
-    public sealed class StreamerDesktopProbe : MonoBehaviour
+    public sealed partial class StreamerDesktopProbe : MonoBehaviour
     {
         private ComputerDesktop desktop;
         private CareerService service;
@@ -126,6 +126,8 @@ namespace StreamerLifeTrue
                 Click("Повторить сохранение");Page("RetrySave");Check("retry blocked until disk available",service.Profile.CompletedStreams==settled);
             }
             Click("Повторить сохранение");Page("Result");Check("retry commits once after releasing lock",!service.HasPendingSettlement&&service.Profile.CompletedStreams==settled+1);
+            VerifyMatCheckout();
+            VerifyEarnedMicrophone(anchor,view);
             desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
         }
         private void ReadSurface()
@@ -196,6 +198,7 @@ namespace StreamerLifeTrue
         internal ContourRound ProbeRound=>round;
         internal RenderTexture ProbeSurface=>arenaStage?.Surface as RenderTexture;
         internal string ProbePage=>page.ToString();
+        internal string ProbeMat=>viewedMat;
     }
 }
 #endif

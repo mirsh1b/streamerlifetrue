@@ -11,6 +11,7 @@ namespace StreamerLifeTrue
             var p=career.Profile;int price=StreamRules.MicrophonePrice;
             Section(body,"У СТОЛА  /  ЛАВКА ОБОРУДОВАНИЯ",10,0,1088);
             Title(body,review?"Проверь заказ":"Микрофон для эфира",10,25,1090);
+            if(!review)ui.Button(body,"К коврикам",847,28,265,40,"Коврики для стола",()=>{Cue("click");Show(Page.Mats);});
             var shot=DeskWidgets.Box(body,"Карточка товара",0,91,493,406).gameObject.AddComponent<DeskEquipmentPrint>();
             shot.raycastTarget=false;
             ui.Label(shot.transform,"Тип",16,11,454,33,"НАСТОЛЬНЫЙ  /  МК–02",15,true,DeskPalette.Soft);
@@ -18,17 +19,18 @@ namespace StreamerLifeTrue
             var right=DeskWidgets.Box(body,"Заказ",509,91,603,406);
             ui.Fill(right,"Фон",0,0,603,406,DeskPalette.Panel);
             Section(right,review?"ПОДТВЕРЖДЕНИЕ":"ОБОРУДОВАНИЕ СТУДИИ",20,11,561);
-            ui.Label(right,"Цена",19,48,564,67,StreamRules.Rubles(price),37,true);
+            ui.Label(right,"Цена",19,48,564,67,StreamRules.Rubles(p.OrderStatus==OrderStatus.Available?price:p.MicrophonePaidRubles),37,true);
             ui.Label(right,"Описание",20,124,564,78,
                 "Меньше шума. Более широкий рабочий диапазон усиления.",19,false,DeskPalette.Soft);
-            bool purchasable=p.OrderStatus==OrderStatus.Available && p.Balance>=price;
+            bool purchasable=p.OrderStatus==OrderStatus.Available && p.PendingDeliveryKind==DeliveryKind.None && p.Balance>=price;
             string state,action;
             switch(p.OrderStatus){
                 case OrderStatus.AtDoor:state="Доставлен. Встань и забери коробку у входной двери.";action="Коробка у двери";break;
                 case OrderStatus.Carried:state="Коробка у тебя. Подойди к рабочему столу и установи микрофон.";action="Ожидает установки";break;
                 case OrderStatus.Installed:state="Установлен на столе и уже используется в эфире.";action="Микрофон установлен";break;
                 default:
-                    if(!purchasable){
+                    if(p.PendingDeliveryKind!=DeliveryKind.None){state="Сначала заверши предыдущую доставку: одновременно можно получить одну коробку.";action="Идёт другая доставка";}
+                    else if(!purchasable){
                         int target=StreamRules.MinimumPendingForPrice(p.Balance,price);
                         state=p.PendingDonations>=target?"На счёте хватает. Переведи средства в кошелёк через журнал."
                             :"Для покупки нужно "+StreamRules.Rubles(target)+" на счёте с учётом комиссии. Сейчас: "+StreamRules.Rubles(p.PendingDonations)+".";

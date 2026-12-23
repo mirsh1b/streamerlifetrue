@@ -24,6 +24,7 @@ namespace StreamerLifeTrue
         internal DeskWidgets UI;
         internal CareerService Career;
         internal Action OpenShop,OpenStudio,OpenJournal;
+        internal Action<string> OpenDeskMat;
         internal Action<string> Hint;
         internal float TextScale;
         internal bool HighContrast,ReducedMotion;
@@ -46,7 +47,7 @@ namespace StreamerLifeTrue
             browser.Mount(new DeskBrowserContext{
                 Host=body,UI=ui,Career=career,HighContrast=largeContrast,ReducedMotion=reduced,TextScale=typeScale,
                 OpenShop=()=>OpenDesktopLink(Page.Shop),OpenJournal=()=>OpenDesktopLink(Page.Journal),
-                OpenStudio=()=>OpenDesktopLink(Page.Studio),Hint=message=>Hint(message)
+                OpenStudio=()=>OpenDesktopLink(Page.Studio),OpenDeskMat=id=>{if(page==Page.Browser)ViewMat(id,true);},Hint=message=>Hint(message)
             });
             updatePage=browser.Refresh;
             footerDefault="Внутриигровые сайты работают локально. Esc: вернуться по истории или закрыть браузер.";

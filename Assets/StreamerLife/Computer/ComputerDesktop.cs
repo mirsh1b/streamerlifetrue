@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -36,7 +36,7 @@ namespace StreamerLifeTrue
         {
             if(service==null) throw new ArgumentNullException(nameof(service));
             if(screenCenter==null) throw new ArgumentNullException(nameof(screenCenter));
-            TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;
+            TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;viewedMat="mat_small_ink";
             career=service; ui=new DeskWidgets();
             ui.HighContrast=largeContrast;
             screenAnchor=screenCenter; roomCamera=worldCamera; viewMode=ComputerViewMode.Physical;
@@ -112,6 +112,8 @@ namespace StreamerLifeTrue
             if(page==Page.Live){Show(Page.Pause);return true;}
             if(page==Page.Pause){Show(Page.Live);return true;}
             if(page==Page.OrderReview){Show(Page.Shop);return true;}
+            if(page==Page.MatReview){Show(Page.Mats);return true;}
+            if(page==Page.Mats){Show(Page.Shop);return true;}
             if(page==Page.TransferReview){Show(Page.Journal);return true;}
             if(page==Page.Result){Show(returnPage);return true;}
             Show(Page.Studio);return true;

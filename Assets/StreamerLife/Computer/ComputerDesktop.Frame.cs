@@ -22,7 +22,7 @@ namespace StreamerLifeTrue
             bool live=next==Page.Live||next==Page.Pause||next==Page.RetrySave||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
             if(!live) {
                 studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career);
-                shopTab=Nav("Лавка",149,119,Page.Shop,next==Page.Shop||next==Page.OrderReview);
+                shopTab=Nav("Лавка",149,119,Page.Shop,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview);
                 journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview);
                 Nav("Интерьер",411,148,Page.Interior,next==Page.Interior);
                 if(DeskBrowserBridge.Create!=null)Nav("Браузер",564,139,Page.Browser,next==Page.Browser);
@@ -43,6 +43,8 @@ namespace StreamerLifeTrue
                 case Page.Pause:BuildPause();break;
                 case Page.Shop:BuildShop(false);break;
                 case Page.OrderReview:BuildShop(true);break;
+                case Page.Mats:BuildDeskMatShop(false);break;
+                case Page.MatReview:BuildDeskMatShop(true);break;
                 case Page.Journal:BuildJournal(false);break;
                 case Page.TransferReview:BuildJournal(true);break;
                 case Page.Result:BuildResult();break;
