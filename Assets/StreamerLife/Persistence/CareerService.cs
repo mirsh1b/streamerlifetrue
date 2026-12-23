@@ -23,6 +23,7 @@ namespace StreamerLifeTrue
         public CareerLoadStatus LoadStatus { get; private set; }
         public bool HasSave => LoadStatus == CareerLoadStatus.Loaded || LoadStatus == CareerLoadStatus.Recovered;
         public string LastError { get; private set; }
+        public bool HasPendingSettlement => ActiveSession != null && ActiveSession.IsComplete;
 
         public bool StartNewCareer(bool confirmed)
         {
@@ -66,7 +67,13 @@ namespace StreamerLifeTrue
         }
 
         public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);
-        public bool AnswerQuestion() => ActiveSession != null && ActiveSession.AnswerQuestion();
+        public bool AnswerQuestion()
+        {
+            if (HasPendingSettlement) return false; // keep the actual save error for the retry screen
+            if (ActiveSession == null || !ActiveSession.AnswerQuestion())
+                return Fail("Вопрос уже неактуален.");
+            return Success();
+        }
 
         public int ArenaCredits => ActiveSession?.ArenaCredits ?? Profile.ArenaCredits;
         public int ArenaWins => ActiveSession?.ArenaWins ?? Profile.ArenaWins;
@@ -109,7 +116,9 @@ namespace StreamerLifeTrue
         {
             if (!StreamRules.IsFinite(normalized) || normalized < 0 || normalized > 1)
                 return Fail("Недопустимый уровень микрофона.");
-            if (ActiveSession != null) return ActiveSession.SetMicGain(normalized);
+            if (HasPendingSettlement) return false;
+            if (ActiveSession != null)
+                return ActiveSession.SetMicGain(normalized) ? Success() : Fail("Не удалось изменить уровень.");
             if (!HasSave) return Fail("Карьера не загружена.");
             // Quantize only the idle setting to avoid repeatedly saving invisible sub-percent slider changes.
             normalized = Math.Round(normalized * 100) / 100;

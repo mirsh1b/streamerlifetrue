@@ -311,6 +311,34 @@ internal static class SimulationSmoke
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
     }
 
+    private static void FailedSettlementRetry()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "stream-retry-" + Guid.NewGuid().ToString("N"));
+        var store = new CareerStore(directory);
+        var career = new CareerService(store);
+        Check(career.StartNewCareer(false) && career.StartStream(7), "new isolated retry profile");
+        var active = career.ActiveSession;
+        using (var held = new FileStream(Path.Combine(directory, "career.lock"), FileMode.Open,
+            FileAccess.ReadWrite, FileShare.None))
+        {
+            career.Advance(150);
+            Check(career.HasPendingSettlement && career.ActiveSession == active && active.IsComplete,
+                "failed automatic result is frozen for explicit retry");
+            Check(career.Profile.CompletedStreams == 0 && career.Profile.PendingDonations == 0,
+                "failed result has no premature money or history");
+            string failure = career.LastError;
+            Check(!career.AnswerQuestion() && !career.SetMicGain(0.55) && career.LastError == failure,
+                "frozen session cannot mutate or override save failure");
+            career.Advance(99999);
+            Check(active.ElapsedSeconds == 150 && career.HasPendingSettlement,
+                "no hidden ticking or repeat automatic write after completion");
+        }
+        Check(career.FinishStream() && !career.HasPendingSettlement && career.ActiveSession == null,
+            "explicit retry commits the frozen result");
+        Check(!career.FinishStream() && new CareerService(store).Profile.CompletedStreams == 1,
+            "retry commits exactly once across reload");
+    }
+
     private static void WalletEdgeCases()
     {
         var wallet = new ArenaWallet();
@@ -373,6 +401,7 @@ internal static class SimulationSmoke
             CompareQuality();
             CompareMicrophones();
             CheckService();
+            FailedSettlementRetry();
             WalletEdgeCases();
             CompatibilityAndIntegrity();
             if (args.Contains("--long")) RunCareerPacing();
