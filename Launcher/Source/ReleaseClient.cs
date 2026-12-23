@@ -9,6 +9,55 @@ using System.Threading.Tasks;
 
 namespace StreamerLife.Launcher
 {
+    // Safe public reasons only: never echo a response body, request URL, proxy address, username
+    // or exception message from Windows. Useful on machines where a generic offline label hid
+    // the difference between a missing game build and a local HTTPS connection problem.
+    internal sealed class ReleaseRequestFailure : HttpRequestException
+    {
+        public readonly int Code;
+        public readonly bool RateLimited,Asset;
+        public ReleaseRequestFailure(int code,bool rateLimited,bool asset)
+            :base("Release HTTP "+code){Code=code;RateLimited=rateLimited;Asset=asset;}
+        public static string Describe(Exception error)
+        {
+            for(Exception e=error;e!=null;e=e.InnerException)
+            {
+                if(e is ReleaseRequestFailure f)
+                {
+                    if(f.RateLimited)return "Лимит GitHub (HTTP "+f.Code+"). Проверим позже.";
+                    if(f.Code==407)return "Прокси требует входа (HTTP 407).";
+                    if(f.Code==401||f.Code==403)return "GitHub отказал в доступе (HTTP "+f.Code+").";
+                    if(f.Code==404)return (f.Asset?"Файл выпуска":"Репозиторий")+" не найден (HTTP 404).";
+                    if(f.Code>=500)return "Сбой сервера GitHub (HTTP "+f.Code+").";
+                    return "GitHub вернул ошибку HTTP "+f.Code+".";
+                }
+                if(e is System.Security.Authentication.AuthenticationException)
+                    return "Windows отклонила защищённое соединение с GitHub.";
+                if(e is WebException w)
+                    switch(w.Status)
+                    {
+                        case WebExceptionStatus.NameResolutionFailure:return "DNS не нашёл адрес GitHub.";
+                        case WebExceptionStatus.ProxyNameResolutionFailure:return "DNS не нашёл системный прокси.";
+                        case WebExceptionStatus.Timeout:return "GitHub не ответил вовремя.";
+                        case WebExceptionStatus.TrustFailure:return "Windows не приняла сертификат GitHub.";
+                        case WebExceptionStatus.SecureChannelFailure:return "Не удалось установить TLS-соединение с GitHub.";
+                        case WebExceptionStatus.ConnectFailure:return "Соединение с GitHub не установлено.";
+                        case WebExceptionStatus.ConnectionClosed:return "Соединение с GitHub было прервано.";
+                    }
+                if(e is System.Net.Sockets.SocketException sock)
+                    switch(sock.SocketErrorCode)
+                    {
+                        case System.Net.Sockets.SocketError.HostNotFound:
+                        case System.Net.Sockets.SocketError.TryAgain:return "DNS не нашёл адрес GitHub.";
+                        case System.Net.Sockets.SocketError.TimedOut:return "GitHub не ответил вовремя.";
+                        case System.Net.Sockets.SocketError.NetworkUnreachable:
+                        case System.Net.Sockets.SocketError.HostUnreachable:return "Нет сетевого маршрута до GitHub.";
+                    }
+            }
+            return "GitHub недоступен. Повторим проверку автоматически.";
+        }
+    }
+
     internal sealed class ReleaseClient : IDisposable
     {
         static readonly Uri Releases = new Uri("https://api.github.com/repos/" + Wire.Repo + "/releases?per_page=20");
@@ -22,7 +71,7 @@ namespace StreamerLife.Launcher
                 UseCookies = false,
                 AutomaticDecompression = DecompressionMethods.None
             });
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamerLifeTrue-Launcher/"+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamerLife-Launcher/"+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             http.Timeout = Timeout.InfiniteTimeSpan; // Timeouts cover both response headers and each read below.
         }
         static bool CdnRoute(Uri uri)
@@ -41,7 +90,11 @@ namespace StreamerLife.Launcher
                 using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
                 {
                     timeout.CancelAfter(TimeSpan.FromSeconds(15));
-                    response = await http.GetAsync(current, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+                    using (var request=new HttpRequestMessage(HttpMethod.Get,current))
+                    {
+                        if(current.Host=="api.github.com")request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                        response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
+                    }
                 }
                 int code = (int)response.StatusCode;
                 if (code >= 300 && code < 400)
@@ -52,7 +105,9 @@ namespace StreamerLife.Launcher
                 }
                 if (!response.IsSuccessStatusCode)
                 {
-                    if (code == 403 || code == 429)
+                    bool exhausted=response.Headers.TryGetValues("X-RateLimit-Remaining",out var remaining)&&remaining.Contains("0");
+                    bool rate=code==429||(code==403&&(exhausted||response.Headers.RetryAfter!=null));
+                    if (rate)
                     {
                         var retry = response.Headers.RetryAfter;
                         var hint = retry?.Date?.UtcDateTime ?? DateTime.UtcNow.Add(retry?.Delta ?? TimeSpan.FromMinutes(3));
@@ -62,8 +117,7 @@ namespace StreamerLife.Launcher
                         RetryAfterUtc = hint;
                     }
                     response.Dispose();
-                    if (code == 403 || code == 429) throw Wire.Bad("GitHub временно ограничил проверки. Попробуйте позже.");
-                    throw new HttpRequestException("GitHub: HTTP " + code);
+                    throw new ReleaseRequestFailure(code,rate,file);
                 }
                 return response;
             }
