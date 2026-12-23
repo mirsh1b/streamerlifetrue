@@ -31,13 +31,14 @@ namespace StreamerLifeTrue
             click("Закрыть текущую вкладку");
             if(b.session.Count!=1||b.session.Now.Value!=uri)throw new InvalidOperationException("Closing a tab lost earlier history.");
             b.address.text="lavka.local/mats";click("Открыть введённый адрес");
-            const string sku="mat_small_ink";const string matRoute="lavka.local/mats/"+sku;
+            const string sku="mat_desk_wave";const string matRoute="lavka.local/mats/"+sku;
             b.ClickDocumentControl("Коврик: "+sku,click);
             if(b.session.Now.Value!=matRoute)throw new InvalidOperationException("Real catalogue card did not resolve.");
             b.ClickDocumentControl("Системная ссылка: Открыть карточку в магазине",click);page("Mats");
             bool correctFabric=false;
             foreach(var image in UnityEngine.Object.FindObjectsByType<RawImage>(FindObjectsInactive.Exclude))
-                if(image.name=="Ткань "+sku&&image.texture)correctFabric=true;
+                if(image.name=="Ткань "+sku&&image.texture&&image.transform.parent!=null&&
+                    image.transform.parent.name=="Карточка коврика")correctFabric=true;
             if(!correctFabric)throw new InvalidOperationException("Shop did not open the specific real material.");
             click("Действие с ковриком");page("MatReview");
             if(!escape())throw new InvalidOperationException("Cannot cancel uncommitted mat preview.");page("Mats");
