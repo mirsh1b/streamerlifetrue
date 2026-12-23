@@ -1,0 +1,20 @@
+# Apartment art: sources, modifications, and attribution
+
+One furnished 4.80 × 5.60 m studio. Interior coordinates are in metres, +Y up, +Z looking from the seat to the monitor. The workstation module owns the desk, chair, and hardware; this environment owns only the room around it. Artwork in this directory is not taken from Streamer Life Simulator 2.
+
+## Selected source assets
+- **Glam Velvet Sofa**, Eric Chadwick; © 2021 Wayfair, LLC. [Original and author credit](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptation: geometry and UVs for Unity coordinates; remove product presentation and optional light; convert velvet, feet and leg materials to HDRP. Attribution applies to the model and baked texture derivatives; no endorsement implied.
+- **Wood Floor**, Dimitrios Savva ([Poly Haven](https://polyhaven.com/a/wood_floor)); CC0 1.0.
+- **Beige Wall 001**, photographed by Dimitrios Savva, processed by Rico Cilliers ([Poly Haven](https://polyhaven.com/a/beige_wall_001)); CC0 1.0.
+- **Potted Plant 04**, James Ray Cock ([Poly Haven](https://polyhaven.com/a/potted_plant_04)); CC0 1.0. Scan of a small zebra haworthia in a ceramic pot. Keep its silhouette and silhouette gaps at sill distance; do not make a billboard of it.
+
+The Poly Haven material and model files are [CC0](https://polyhaven.com/license), not just free to download. Derivatives use channel-packed mask maps; input maps are from the artist, not generated substitutes. Assets marked CC BY retain their attribution when this content is redistributed. Keep this file and the credits shipped with the game together.
+
+
+ and storage scans/models
+All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptations include resting-pose extraction, coordinate and size fitting, packed HDRP material conversion and texture filtering for the in-room viewing distance. The source rig is not required for these static props.
+- [Electric Stove](https://polyhaven.com/a/electric_stove), Kuutti Siitonen. Working surface only; cold cooktop, not an interactive cooking system.
+- [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle), SV Garip.
+- [Pot Enamel 01](https://polyhaven.com/a/pot_enamel_01), Kuutti Siitonen.
+- [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01), James Ray Cock.
+- [Drawer Cabinet](https://polyhaven.com/a/drawer_cabinet), Ulan Cabanilla. Free-standing cabinet by the far wall; the small delivery console is a separate fitted item.

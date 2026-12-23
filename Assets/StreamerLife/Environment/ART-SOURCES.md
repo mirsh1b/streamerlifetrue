@@ -20,6 +20,14 @@ The Poly Haven material and model files are [CC0](https://polyhaven.com/license)
 |DeliverySpot|(-2.00,.76,-1.85)|Top of low entry console; parcel belongs to gameplay|
 |Door|(-1.10,0,-2.80)|Closed entry door; no city navigation|
 |Window|(2.40,1.60,1.50)|Right-side daylight; no real-world location|
-|Lamp|(.05,1.24,2.00)|Local warm desk-light position, not lamp geometry|
+|Lamp|(.25,1.08,1.66)|Local warm desk-light position, not lamp geometry|
 
 ApartmentFactory.Build(Transform parent) returns an ApartmentLayout. It supplies the anchors above and an ApartmentLighting controller accepting SetEvening(evening, immediate). Stand and seat positions do not include eye height.
+
+## Additional kitchenette and storage scans/models
+All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptations include resting-pose extraction, coordinate and size fitting, packed HDRP material conversion and texture filtering for the in-room viewing distance. The source rig is not required for these static props.
+- [Electric Stove](https://polyhaven.com/a/electric_stove), Kuutti Siitonen. Working surface only; cold cooktop, not an interactive cooking system.
+- [Vintage Electric Kettle](https://polyhaven.com/a/vintage_electric_kettle), SV Garip.
+- [Pot Enamel 01](https://polyhaven.com/a/pot_enamel_01), Kuutti Siitonen.
+- [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01), James Ray Cock.
+- [Drawer Cabinet](https://polyhaven.com/a/drawer_cabinet), Ulan Cabanilla. Free-standing cabinet by the far wall; the small delivery console is a separate fitted item.
