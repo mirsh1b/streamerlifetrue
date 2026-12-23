@@ -42,4 +42,4 @@ dotnet build Assets/StreamerLife/Simulation/Tests~/Compatibility/DomainCompatibi
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release -- --long
 ```
-The tilde folder is ignored by Unity import. Tests operate on temporary isolated profiles, not real saves. They exercise deterministic domain/ledger behavior, not a Unity render or actual Windows playthrough. Actual licensed Unity Editor and Windows visual/interaction tests remain required before release.
+The tilde folder is ignored by Unity import. The small test entry delegates to StreamChecks.cs (timing, quality, career/stress), PersistenceChecks.cs (actual saves, wallets, retries, room finishes), and ArenaChecks.cs (upgrade and cosmetic bounds). Tests operate on temporary isolated profiles, not real saves. They exercise deterministic domain/ledger behavior, not a Unity render or actual Windows playthrough. Actual licensed Unity Editor and Windows visual/interaction tests remain required before release.

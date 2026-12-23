@@ -8,6 +8,6 @@
   <ItemGroup>
     <Compile Include="../*.cs" />
     <Compile Include="../../Persistence/*.cs" />
-    <Compile Include="SimulationSmoke.cs" />
+    <Compile Include="*.cs" />
   </ItemGroup>
 </Project>
