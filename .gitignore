@@ -136,3 +136,11 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Hand-written .NET launcher and license-free domain tests (not generated Unity solutions).
+!Launcher/**/*.csproj
+!Assets/**/Tests~/*.csproj
+/Launcher/**/[Bb]in/
+/Launcher/**/[Oo]bj/
+/Assets/**/Tests~/[Bb]in/
+/Assets/**/Tests~/[Oo]bj/

@@ -14,7 +14,7 @@
 | `Assets/StreamerLife/Player/` | Режимы персонажа, коллизии, взаимодействие и ввод; GameFlow/ApartmentGameFlow.Build(...) |
 | `Assets/StreamerLife/Audio/` | Звуки квартиры, интерфейса и ощущение действий |
 | `Assets/StreamerLife/Tests/` | Реальные автоматизированные тесты и диагностические проверки |
+| `Launcher/` | Отдельный компактный Windows launcher; Source, Tests, Artwork, README; принимает только реальный проверенный release ZIP/manifest данного репозитория |
 
 Принципы зависимости: симуляция не зависит от Unity MonoBehaviour; UI и мир читают модель и отправляют действия; сборка связей находится в Integration. Не дублировать баланс, статус заказа, время или правила выплат в презентационных компонентах.
 
-| `Launcher/` | Отдельный компактный Windows launcher; feature/compact-launcher; не заменяет Unity Player и не скачивает несуществующие релизы |
