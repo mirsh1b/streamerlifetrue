@@ -1,0 +1,144 @@
+name: Launcher Windows x64 (verified release)
+on:
+  # First integration automatically builds the owner's authorized launcher release.
+  # Ordinary game commits never publish a launcher.
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/launcher-release.yml'
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Preserve the original 1.1.2 archive, or compile a future new version
+        type: choice
+        options:
+          - staged-1.1.2
+          - build-current-main
+        default: staged-1.1.2
+        required: true
+      publish:
+        description: Publish tested launcher pair to its own release tag
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.verify.outputs.version }}
+      commit: ${{ steps.verify.outputs.commit }}
+      sha256: ${{ steps.verify.outputs.sha256 }}
+    steps:
+      - name: Checkout trusted source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Setup official .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Checkout the immutable original 1.1.2 distribution pair
+        if: github.event_name == 'push' || inputs.source == 'staged-1.1.2'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: fbea164367cae503f8334b03a6fb2a1cc29a8286
+          path: StagedLauncher
+          persist-credentials: false
+      - name: Verify the original 1.1.2 pair and test its exact executable
+        if: github.event_name == 'push' || inputs.source == 'staged-1.1.2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          SOURCE=73b2621d93f00bd1ca0f872461d7d8dadf81c957
+          status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE...$GITHUB_SHA" --jq .status)"
+          [[ "$status" == ahead || "$status" == identical ]]
+          mkdir LauncherReleasePair
+          cp StagedLauncher/LauncherReleasePair/StreamerLifeTrue-Launcher-Windows-x64.zip LauncherReleasePair/
+          cp StagedLauncher/LauncherReleasePair/streamerlifetrue-launcher-win-x64.json LauncherReleasePair/
+          python3 Tools/verify_release_pair.py --kind launcher --directory LauncherReleasePair --expected-commit "$SOURCE"
+          echo '0351aab2bc1daf6ce8bd2363c4f571069a5857df870aebb87e8da6ed5e5ee528  LauncherReleasePair/StreamerLifeTrue-Launcher-Windows-x64.zip' | sha256sum --check
+          mkdir OriginalLauncher
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("LauncherReleasePair/StreamerLifeTrue-Launcher-Windows-x64.zip") as z:
+              Path("OriginalLauncher/StreamerLifeTrue.Launcher.exe").write_bytes(z.read("StreamerLifeTrue.Launcher.exe"))
+          PY
+          dotnet run --project StagedLauncher/Launcher/Tests/LauncherChecks.csproj -c Release -- "$PWD/OriginalLauncher/StreamerLifeTrue.Launcher.exe"
+          echo "EXPECTED_SOURCE=$SOURCE" >> "$GITHUB_ENV"
+      - name: Build and test a future new Windows x64 launcher version
+        if: github.event_name == 'workflow_dispatch' && inputs.source == 'build-current-main'
+        shell: bash
+        run: |
+          dotnet build Launcher/StreamerLifeTrue.Launcher.csproj -c Release
+          path="$PWD/Launcher/bin/Release/net48/StreamerLifeTrue.Launcher.exe"
+          dotnet run --project Launcher/Tests/LauncherChecks.csproj -c Release -- "$path"
+          dotnet run --project Launcher/Packaging/PackageLauncher.csproj -c Release -- "$path" "$GITHUB_SHA" "$PWD/LauncherReleasePair"
+          echo "EXPECTED_SOURCE=$GITHUB_SHA" >> "$GITHUB_ENV"
+      - name: Verify the tested release pair
+        id: verify
+        run: python3 Tools/verify_release_pair.py --kind launcher --directory LauncherReleasePair --expected-commit "$EXPECTED_SOURCE" --github-output "$GITHUB_OUTPUT"
+      - name: Upload the exact pair
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-launcher-release-pair
+          path: LauncherReleasePair/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish == true)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout trusted verification script
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Get the exact tested pair from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-launcher-release-pair
+          path: LauncherReleasePair
+      - name: Reverify downloaded digest and source
+        id: verified
+        env:
+          SOURCE: ${{ needs.build.outputs.commit }}
+        run: python3 Tools/verify_release_pair.py --kind launcher --directory LauncherReleasePair --expected-commit "$SOURCE" --github-output "$GITHUB_OUTPUT"
+      - name: Publish launcher-only release; never overwrite a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.verified.outputs.version }}
+          DIGEST: ${{ steps.verified.outputs.sha256 }}
+          BUILT_DIGEST: ${{ needs.build.outputs.sha256 }}
+          SOURCE: ${{ steps.verified.outputs.commit }}
+        shell: bash
+        run: |
+          [[ "$DIGEST" == "$BUILT_DIGEST" ]]
+          TAG="launcher-$VERSION"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Launcher version $VERSION already exists. Its files are never replaced."
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Existing tag without a matching release; refuse to reuse it."
+            exit 1
+          fi
+          gh release create "$TAG" LauncherReleasePair/StreamerLifeTrue-Launcher-Windows-x64.zip LauncherReleasePair/streamerlifetrue-launcher-win-x64.json \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --latest=false \
+            --title "Streamer Life Launcher $VERSION" \
+            --notes "Windows x64 launcher only. Original actual Roslyn build, exact executable/updater integration tests, ZIP and SHA-256 verified. Native Windows GUI not certified by this runner. This release intentionally does not contain the game."

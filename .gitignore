@@ -150,3 +150,8 @@ crashlytics-build.properties
 /Tools/UnityLicenseProbe/Temp/
 /Tools/UnityLicenseProbe/Logs/
 /Tools/UnityLicenseProbe/UserSettings/
+
+/LauncherReleasePair/
+/GameReleasePair/
+/StagedLauncher/
+/OriginalLauncher/

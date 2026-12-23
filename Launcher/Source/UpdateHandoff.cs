@@ -25,7 +25,7 @@ namespace StreamerLife.Launcher
                     if(ticket==null)
                     {
                         acquired=Acquire(mutex,0);
-                        if(!acquired){MessageBox.Show("Лаунчер уже открыт.","После шести",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
+                        if(!acquired){MessageBox.Show("Лаунчер уже открыт.","Streamer Life",MessageBoxButtons.OK,MessageBoxIcon.Information);return;}
                         Application.Run(new LauncherForm());return;
                     }
                     var installed=store.ReadTicket(ticket,Application.ExecutablePath);

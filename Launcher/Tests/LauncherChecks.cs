@@ -19,9 +19,9 @@ namespace StreamerLife.Launcher
         static void Bad(Action a,string label){try{a();}catch(InvalidDataException){Check(true,label);return;}throw new Exception(label);}
         sealed class Mock:HttpMessageHandler
         {
-            public Func<Uri,HttpResponseMessage> Respond;
+            public Func<Uri,HttpResponseMessage> Respond; public string Agent,Accept;
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken ct)
-            {ct.ThrowIfCancellationRequested();return Task.FromResult(Respond(req.RequestUri));}
+            {ct.ThrowIfCancellationRequested();Agent=req.Headers.UserAgent.ToString();Accept=req.Headers.Accept.ToString();return Task.FromResult(Respond(req.RequestUri));}
         }
         static HttpResponseMessage Reply(byte[] data)=>new HttpResponseMessage(HttpStatusCode.OK){Content=new ByteArrayContent(data)};
         static HttpResponseMessage Redirect(string link){var r=new HttpResponseMessage(HttpStatusCode.Redirect);r.Headers.Location=new Uri(link);return r;}
@@ -67,6 +67,23 @@ namespace StreamerLife.Launcher
                 {
                     mock.Respond=u=>Reply(Encoding.UTF8.GetBytes("[]"));
                     Check(await client.Latest(default)==null,"no game releases is distinct from network error");
+                    Check(mock.Agent.StartsWith("StreamerLife-Launcher/")&&mock.Accept.Contains("application/vnd.github+json"),"named launcher and GitHub JSON Accept; no token");
+                    foreach(int code in new[]{401,403,404,407,429,503})
+                    {
+                        mock.Respond=u=>new HttpResponseMessage((HttpStatusCode)code){Content=new StringContent("PRIVATE-DO-NOT-DISPLAY")};
+                        try{await client.Latest(default);throw new Exception("HTTP failure accepted");}
+                        catch(ReleaseRequestFailure e)
+                        {string note=ReleaseRequestFailure.Describe(e);Check(note.Contains(code.ToString())&&!note.Contains("PRIVATE")&&(e.RateLimited==(code==429)),"HTTP "+code+" distinctly displayed without private payload");}
+                    }
+                    mock.Respond=u=>{var r=new HttpResponseMessage(HttpStatusCode.Forbidden);r.Headers.Add("X-RateLimit-Remaining","0");return r;};
+                    try{await client.Latest(default);throw new Exception("rate limit accepted");}
+                    catch(ReleaseRequestFailure e){Check(e.RateLimited&&client.RetryAfterUtc>DateTime.UtcNow,"explicit HTTP 403 rate limit schedules retry");}
+                    var dns=new HttpRequestException("private proxy",new WebException("private host",WebExceptionStatus.NameResolutionFailure));
+                    var tls=new HttpRequestException("private proxy",new WebException("private cert",WebExceptionStatus.TrustFailure));
+                    Check(ReleaseRequestFailure.Describe(dns).Contains("DNS")&&!ReleaseRequestFailure.Describe(dns).Contains("private"),"DNS error reason without local host details");
+                    Check(ReleaseRequestFailure.Describe(tls).Contains("сертификат"),"certificate failure is not an empty release list");
+                    Check(ReleaseRequestFailure.Describe(new WebException("private",WebExceptionStatus.ProxyNameResolutionFailure)).Contains("прокси"),"proxy DNS distinguished");
+                    Check(ReleaseRequestFailure.Describe(new Exception("PRIVATE")).IndexOf("PRIVATE",StringComparison.Ordinal)<0,"unknown transport error never leaks local text");
                     mock.Respond=u=>Reply(Wire.Write(new[]{new GitRelease{Tag="launcher-1",Assets=new List<GitAsset>()}}));
                     Check(await client.Latest(default)==null,"launcher-only release is not a game");
                     mock.Respond=good;var available=await client.Latest(default);
@@ -113,6 +130,10 @@ namespace StreamerLife.Launcher
         }
         static async Task VerifySelf(string scratch,string realExe)
         {
+            var meta=LauncherMetadata.Inspect(realExe);
+            Check(meta.net48,"actual EXE declares .NETFramework,Version=v4.8 metadata");
+            Check(meta.systemDefault,"actual entry point calls Windows SystemDefault TLS");
+            Check(meta.noCertOverrides,"actual EXE contains no known certificate-validation override setters");
             var bytes=File.ReadAllBytes(realExe);string version=System.Reflection.AssemblyName.GetAssemblyName(realExe).Version.ToString(3);
             byte[] bundle;
             using(var memory=new MemoryStream())
@@ -121,6 +142,7 @@ namespace StreamerLife.Launcher
                 bundle=memory.ToArray();
             }
             var desc=Manifest(bundle,'c');desc.Version=version;desc.Archive=Wire.LauncherArchive;desc.EntryPoint=Wire.LauncherExe;desc.Validate(true);
+            Check(LauncherUpdates.Newer(desc,new Version(1,1,0,0)),"current release is available to installed 1.1.0");
             Check(LauncherUpdates.Newer(desc,new Version(1,0,0,0))&&!LauncherUpdates.Newer(desc,Version.Parse(version))&&!LauncherUpdates.Newer(desc,new Version(99,0,0)),"strict self-update version ordering (no loop or downgrade)");
             var tag="launcher-v"+version;
             var entryRelease=new GitRelease {Tag=tag,Published=desc.BuiltUtc,Draft=false,Prerelease=false,Assets=new List<GitAsset>{
