@@ -2,7 +2,7 @@
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
   <ItemGroup>
     <Compile Include="PackageLauncher.cs"/><Compile Include="LauncherMetadata.cs"/>
-    <Compile Include="../Source/ArchiveInstall.cs"/><Compile Include="../Source/LauncherUpdates.cs"/>
+    <Compile Include="../Source/TrustedStart.cs"/><Compile Include="../Source/ArchiveInstall.cs"/><Compile Include="../Source/LauncherUpdates.cs"/>
     <Compile Include="../Source/ReleaseClient.cs"/><Compile Include="../Source/ReleaseContract.cs"/>
   </ItemGroup>
 </Project>
