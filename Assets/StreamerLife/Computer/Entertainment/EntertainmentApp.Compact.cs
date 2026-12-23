@@ -77,6 +77,24 @@ namespace StreamerLifeTrue
         }
         private void CompactChoices()
         {
+            // The six broader roulette conditions get full-width buttons; numbers form a
+            // separate, compact matrix. This keeps the actual Cyrillic labels readable at 130%.
+            if(tab==0&&current.Choices.Length==43)
+            {
+                int broad=0,number=0;
+                foreach(var item in current.Choices)
+                {
+                    bool specific=item.Key.StartsWith("number_",StringComparison.Ordinal);
+                    int k=specific?number++:broad++;
+                    float x=specific?10+(k%7)*96:10+(k%3)*224;
+                    float y=specific?166+(k/7)*37:83+(k/3)*40;
+                    var b=Btn(root,"Вариант "+item.Key,x,y,specific?90:218,specific?32:35,item.Label,()=>SelectChoice(item.Key),item.Key==choice);
+                    if(item.Key==choice)b.interactable=false;
+                }
+                UI.Fill(root,"Граница отдельных чисел",10,161,668,1,Edge);
+                Btn(root,"Закрыть выбор",10,403,245,35,"Вернуться к игре",()=>{selecting=false;Build();});
+                return;
+            }
             int pages=Mathf.Max(1,Mathf.CeilToInt(current.Choices.Length/48f));selectionPage=Mathf.Clamp(selectionPage,0,pages-1);
             int first=selectionPage*48;
             for(int i=first;i<current.Choices.Length&&i<first+48;i++)
