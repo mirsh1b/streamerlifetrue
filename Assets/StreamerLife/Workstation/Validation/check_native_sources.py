@@ -47,6 +47,12 @@ def run():
  for state,hidden in [('budget','StudioMic'),('studio','OldMic')]:
   active=[i['name']for i in plan if i['name'] not in (hidden,'StudioLead' if hidden=='StudioMic' else 'BudgetLead')]
   print(f"{state}: {len(active)} real meshes, {sum(meshes[k]['triangles'] for k in active)} tris")
+ lower={f.stem:mesh(f)for f in (D.parent/'WorkstationLod').glob('*.stmesh')}; assert len(lower)==4
+ for key,item in lower.items():
+  high=meshes[key];assert item['triangles']<high['triangles']*.78
+  for a,h in zip(item['bounds'],high['bounds']):assert max(abs(i-j)for i,j in zip(a,h))<.010,(key,item['bounds'],high['bounds'])
+  assert sorted(item['materials'])==sorted(high['materials']),key
+ print(f"Four distance meshes: {sum(i['triangles']for i in lower.values())} vs {sum(meshes[k]['triangles']for k in lower)} near triangles, same PBR materials.")
  surface_count=len(list(S.glob('*.stmat')))
  assert {'AshDesktop','DeliveryLabel','SocketShell','CableRubber'} <= {p.stem for p in S.glob('*.stmat')}
  # Contract used by the real seated monitor canvas: match the independent source panel bounds.

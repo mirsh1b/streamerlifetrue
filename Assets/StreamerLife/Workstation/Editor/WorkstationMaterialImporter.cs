@@ -11,6 +11,8 @@ namespace StreamerLifeTrue.EditorAssets
     [ScriptedImporter(1, "stmat")]
     public sealed class WorkstationMaterialImporter : ScriptedImporter
     {
+        // The serialized surface is populated by Unity JsonUtility.
+#pragma warning disable CS0649
         [Serializable] private class Surface
         {
             public float[] baseColor;
@@ -18,6 +20,8 @@ namespace StreamerLifeTrue.EditorAssets
             public string albedo, normal, mask;
             public bool twoSided;
         }
+
+#pragma warning restore CS0649
 
         public override void OnImportAsset(AssetImportContext ctx)
         {

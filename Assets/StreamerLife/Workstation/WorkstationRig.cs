@@ -22,8 +22,12 @@ namespace StreamerLifeTrue
         public Transform NewMicrophone { get; private set; }
         public Transform LampSwitch { get; private set; }
 
+        // Filled by Unity JsonUtility, not by direct C# assignment.
+#pragma warning disable CS0649
         [Serializable] private sealed class Plan { public Item[] objects; }
         [Serializable] private sealed class Item { public string name; public float[] p,r,s; }
+
+#pragma warning restore CS0649
         private Transform budgetLead, studioLead;
         private const string Root = "Workstation/";
         private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);
@@ -78,7 +82,21 @@ namespace StreamerLifeTrue
             MicrophoneMount=Anchor("MicrophoneMount",new Vector3(.64f,.757f,.335f));
             DeskInteract=Anchor("DeskInteract",new Vector3(-.085f,.778f,-.180f));
             StandExit=Anchor("StandExit",new Vector3(-.65f,0,-1.15f));
+            // Full geometry on the desk; author LODs across the room. No texture swap or generated material.
+            DistanceLod(Chair,"Chair",.39f); DistanceLod(Keyboard,"Keyboard",.25f);
+            DistanceLod(Mouse,"Mouse",.27f); DistanceLod(items["Headphones"],"Headphones",.135f);
             SetMicrophoneInstalled(false);
+        }
+
+        private static void DistanceLod(Transform prop,string asset,float fullDetailHeight)
+        {
+            var lighter=Resources.Load<GameObject>("WorkstationLod/"+asset);
+            if(!lighter){Debug.LogWarning("Author LOD missing for "+asset+"; full detail retained.");return;}
+            var distant=UnityEngine.Object.Instantiate(lighter,prop,false);distant.name=asset+" (distance)";
+            var near=prop.GetComponent<Renderer>();var far=distant.GetComponent<Renderer>();
+            if(!near || !far) throw new InvalidOperationException("Invalid workstation LOD "+asset);
+            var lod=prop.gameObject.AddComponent<LODGroup>();lod.fadeMode=LODFadeMode.None;
+            lod.SetLODs(new[]{new LOD(fullDetailHeight,new[]{near}),new LOD(0f,new[]{far})});lod.RecalculateBounds();
         }
 
         private Transform Anchor(string label,Vector3 position)
