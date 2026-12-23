@@ -71,7 +71,7 @@ namespace StreamerLife.Launcher
                         text.WriteLine("Streamer Life");
                         text.WriteLine("Лаунчер "+version+" · Windows 10 22H2 / Windows 11 x64, .NET Framework 4.8+.");
                         text.WriteLine();
-                        text.WriteLine("Распакуйте ZIP и откройте "+Wire.LauncherExe+". Оставьте окно открытым: оно проверяет новые выпуски игры и самого лаунчера примерно раз в минуту. Пока игра запущена, обновления ждут. Установленная игра работает офлайн.");
+                        text.WriteLine("Распакуйте ZIP и откройте "+Wire.LauncherExe+". Оставьте окно открытым: оно проверяет новые выпуски игры и самого лаунчера примерно каждые 5 секунд (GitHub кэш или лимит могут увеличить интервал). Пока игра запущена, обновления ждут. Установленная игра работает офлайн. Новые игры по возможности загружаются только изменёнными файлами, всегда с проверкой SHA-256 и полной резервной загрузкой.");
                         text.WriteLine("Обложка: постановочный Blender-рендер квартиры и рабочего места Streamer Life, а не кадр Unity. Модели и материалы: tevy, KernelCAD, Poly Haven (CC0). Glam Velvet Sofa: Eric Chadwick, © 2021 Wayfair, LLC, CC BY 4.0, адаптированы геометрия и материалы. Подробности и ссылки: https://github.com/mirsh1b/streamerlifetrue/blob/main/Launcher/Artwork/CREDITS.md");
                         text.WriteLine("Лаунчер использует только официальный GitHub-репозиторий mirsh1b/streamerlifetrue. Если сборки игры ещё нет, он продолжит проверять сам. Закрытие окна останавливает все проверки; фоновых служб нет. Не отключайте защиты Windows.");
                     }

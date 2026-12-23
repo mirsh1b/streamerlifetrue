@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName=".NET Framework 4.8")]
 [assembly: AssemblyTitle("Streamer Life")]
 [assembly: AssemblyProduct("Streamer Life — лаунчер")]
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace StreamerLife.Launcher
 {
@@ -34,12 +34,13 @@ namespace StreamerLife.Launcher
         readonly InstallStore store = new InstallStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "StreamerLifeTrue","Launcher"));
         readonly CancellationTokenSource lifetime = new CancellationTokenSource();
-        readonly ReleaseClient client = new ReleaseClient();
-        readonly Label metadata, status;
+        readonly ReleaseClient client=new ReleaseClient(cachePath:Path.Combine(LauncherUpdates.DefaultRoot,"release-index-cache.json"));
+        readonly Label metadata, dateLabel, status;
         readonly Button play, retry;
         readonly Panel progress;
         readonly ToolTip detail = new ToolTip();
-        readonly Image art;
+        readonly Image art,brand;
+        readonly Icon formIcon;
         readonly LauncherUpdates launcher=new LauncherUpdates(LauncherUpdates.DefaultRoot);
         readonly PollPlan schedule=new PollPlan();
         readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer(), tween=new System.Windows.Forms.Timer();
@@ -53,35 +54,48 @@ namespace StreamerLife.Launcher
         public LauncherForm()
         {
             Text="Streamer Life";
-            BackColor=Bg; ForeColor=White; Font=new Font("Segoe UI",9f);
-            ClientSize=new Size(424,359); FormBorderStyle=FormBorderStyle.FixedSingle; MaximizeBox=false;
-            AutoScaleMode=AutoScaleMode.Dpi; AutoScaleDimensions=new SizeF(96,96);
+            BackColor=Bg;ForeColor=White;Font=new Font("Segoe UI",9f);
+            ClientSize=new Size(440,384);FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
+            AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
             StartPosition=FormStartPosition.CenterScreen;
-            using (var raw=Assembly.GetExecutingAssembly().GetManifestResourceStream("apartment.jpg"))
-            using (var original=Image.FromStream(raw)) art=new Bitmap(original);
-            var hero=new PictureBox { Image=art,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Bg,TabStop=false,
-                Location=Point.Empty,Size=new Size(424,193),AccessibleName="Постановочный рендер: рабочее место стримера в квартире. Не игровой кадр." };
+            using(var raw=Assembly.GetExecutingAssembly().GetManifestResourceStream("launcher.ico"))
+            using(var original=new Icon(raw))formIcon=(Icon)original.Clone();
+            Icon=formIcon;ShowIcon=true;
+            using(var raw=Assembly.GetExecutingAssembly().GetManifestResourceStream("brand.png"))
+            using(var original=Image.FromStream(raw))brand=new Bitmap(original);
+            using(var raw=Assembly.GetExecutingAssembly().GetManifestResourceStream("apartment.jpg"))
+            using(var original=Image.FromStream(raw))art=new Bitmap(original);
+            Controls.Add(new PictureBox{Image=brand,SizeMode=PictureBoxSizeMode.Zoom,Location=new Point(16,10),Size=new Size(30,30),TabStop=false,
+                AccessibleName="Оригинальный знак Streamer Life"});
+            LabelText("Streamer Life",52,5,220,39,19f,White,true);
+            var launcherVersion=LabelText("Лаунчер v"+typeof(Program).Assembly.GetName().Version.ToString(3),278,12,145,27,9f,Quiet);
+            launcherVersion.TextAlign=ContentAlignment.MiddleRight;
+            var hero=new PictureBox{Image=art,SizeMode=PictureBoxSizeMode.Zoom,BackColor=Bg,TabStop=false,
+                Location=new Point(16,50),Size=new Size(408,187),AccessibleName="Постановочный рендер текущей квартиры без настольной лампы. Не игровой кадр."};
             Controls.Add(hero);
-            LabelText("ДЛЯ WINDOWS   /   ×64",20,204,170,18,8f,Quiet,true);
-            var launcherVersion=LabelText("Лаунчер v"+typeof(Program).Assembly.GetName().Version.ToString(3),211,204,192,18,8f,Quiet);
-            launcherVersion.TextAlign=ContentAlignment.TopRight;
-            launcherVersion.AccessibleName=launcherVersion.Text;
-            LabelText("Streamer Life",18,218,360,40,23f,White,true);
-            metadata=LabelText("Игра: сборки пока нет",20,265,388,19,9f,Quiet);
-            status=LabelText("Проверяем выпуски…",20,288,380,19,9f,White);
-            var track=new Panel {Location=new Point(20,312),Size=new Size(384,2),BackColor=Color.FromArgb(66,66,70)};
-            progress=new Panel {Size=new Size(0,2),BackColor=Silver};track.Controls.Add(progress);Controls.Add(track);
-            play=MakeButton("Играть",20,321,384,29,true);
-            play.Click+=(_,__)=>Launch();
-            retry=MakeButton("↻",371,221,33,28,false); retry.AccessibleName="Повторить проверку";
+            LabelText("ИГРОВАЯ СБОРКА",18,248,200,18,8f,Quiet,true);
+            var dateTitle=LabelText("ОБНОВЛЕНО",242,248,180,18,8f,Quiet,true);
+            dateTitle.TextAlign=ContentAlignment.MiddleRight;
+            metadata=LabelText("Нет сборки",17,264,210,29,17f,White,true);
+            dateLabel=LabelText("—",234,266,188,25,11f,White);
+            dateLabel.TextAlign=ContentAlignment.MiddleRight;
+            Controls.Add(new Panel{BackColor=Color.FromArgb(52,52,55),Location=new Point(16,298),Size=new Size(408,1)});
+            status=LabelText("Проверяем выпуски…",17,302,361,31,9f,Quiet);
+            var track=new Panel{Location=new Point(16,335),Size=new Size(408,2),BackColor=Color.FromArgb(55,55,59)};
+            progress=new Panel{Size=new Size(0,2),BackColor=Silver};track.Controls.Add(progress);Controls.Add(track);
+            play=MakeButton("Играть",16,344,408,32,true);
+            play.TabIndex=0;play.AccessibleName="Играть";play.AccessibleDescription="Запустить установленную сборку Streamer Life";
+            AcceptButton=play;play.Click+=(_,__)=>Launch();
+            retry=MakeButton("↻",383,302,40,30,false);retry.TabIndex=1;
+            retry.AccessibleName="Повторить проверку";retry.AccessibleDescription="Повторить проверку доступности обновлений";
             retry.Click+=async (_,__)=>await RefreshBuild();
             detail.SetToolTip(retry,"Проверить обновления"); retry.Visible=false;
             play.Enabled=false;
-            poll.Interval=60000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
+            poll.Interval=5000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
             tween.Interval=30;tween.Tick+=(_,__)=>PaintProgress();
             Shown+=async (_,__)=>await RefreshBuild();
             FormClosing+=(_,__)=>{confirmedClosing=true;poll.Stop();tween.Stop();lifetime.Cancel();};
-            FormClosed+=(_,__)=>{poll.Dispose();tween.Dispose();gameProcess?.Dispose();client.Dispose();detail.Dispose();art.Dispose();};
+            FormClosed+=(_,__)=>{poll.Dispose();tween.Dispose();gameProcess?.Dispose();client.Dispose();detail.Dispose();art.Dispose();brand.Dispose();formIcon.Dispose();};
         }
 
         Label LabelText(string text,int x,int y,int w,int h,float size,Color color,bool bold=false)
@@ -98,16 +112,18 @@ namespace StreamerLife.Launcher
             button.FlatAppearance.BorderSize=0;button.FlatAppearance.MouseOverBackColor=primary?Color.White:Color.FromArgb(63,63,69);
             Controls.Add(button);return button;
         }
+        static void SetText(Label label,string value){if(label.Text!=value)label.Text=value;}
         void ShowInstalled(Installed installed)
         {
-            play.Enabled=installed!=null&&!installing&&!GameRunning();
-            play.Text=GameRunning()?"Игра запущена":"Играть";
-            if(installed==null){ metadata.Text="Игра: сборки пока нет";return;}
-            string date=DateTimeOffset.Parse(installed.Manifest.BuiltUtc,CultureInfo.InvariantCulture).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-            metadata.Text="Игра: v"+installed.Manifest.Version+"    ·    Обновлено: "+date;
-            detail.SetToolTip(metadata,metadata.Text);
+            bool running=GameRunning(),enabled=installed!=null&&!installing&&!running;
+            if(play.Enabled!=enabled)play.Enabled=enabled;
+            string title=running?"Игра запущена":"Играть";if(play.Text!=title)play.Text=title;
+            if(installed==null){SetText(metadata,"Нет сборки");SetText(dateLabel,"—");return;}
+            string date=DateTimeOffset.Parse(installed.Manifest.BuiltUtc,CultureInfo.InvariantCulture).ToLocalTime().ToString("dd.MM.yyyy  HH:mm");
+            SetText(metadata,"v"+installed.Manifest.Version);SetText(dateLabel,date);
+            detail.SetToolTip(metadata,"Игра v"+installed.Manifest.Version+" · "+date);
         }
-        void Status(string msg){ status.Text=msg;detail.SetToolTip(status,msg); }
+        void Status(string msg){if(status.Text!=msg){status.Text=msg;detail.SetToolTip(status,msg);}}
 
         bool GameRunning()
         {
@@ -139,7 +155,7 @@ namespace StreamerLife.Launcher
         async Task RefreshBuild()
         {
             if(checking || confirmedClosing || IsDisposed)return;
-            checking=true;poll.Stop();retry.Visible=false;bool success=false;
+            checking=true;poll.Stop();bool success=false;
             try
             {
                 DetectExternalGame(); var installed=store.Current();ShowInstalled(installed);
@@ -150,18 +166,16 @@ namespace StreamerLife.Launcher
                 }
                 if(!hadPoll&&installed==null&&!GameRunning())Status("Проверяем выпуски…");
                 hadPoll=true;
-                var releases=await client.ListReleases(lifetime.Token);
+                var latest=await client.PollLatest(lifetime.Token);
                 if(lifetime.IsCancellationRequested)return;
-                var self=await client.Find(releases,true,lifetime.Token);
-                if(lifetime.IsCancellationRequested)return;
-                var release=await client.Find(releases,false,lifetime.Token);
-                if(lifetime.IsCancellationRequested)return;
+                var self=latest.Launcher;var release=latest.Game;
                 bool needsSelf=self!=null&&LauncherUpdates.Newer(self.Manifest,Assembly.GetExecutingAssembly().GetName().Version);
-                bool needsGame=release!=null&&(installed==null||installed.Manifest.Sha256!=release.Manifest.Sha256);
+                bool needsGame=release!=null&&PollPlan.IsNewGame(installed?.Manifest,release.Manifest);
                 DetectExternalGame();
                 if(!PollPlan.MayInstall(GameRunning(),lifetime.IsCancellationRequested))
                 {Status(needsSelf||needsGame?"Обновление будет установлено после игры.":"Игра запущена.");success=true;return;}
-                var bar=new Progress<int>(p=>{if(!confirmedClosing&&!IsDisposed&&installing){targetPercent=Math.Min(100,p);tween.Start();}});
+                var bar=new Progress<int>(p=>{if(!confirmedClosing&&!IsDisposed&&installing)
+                {int next=Math.Max(0,Math.Min(100,p));if(next<targetPercent){paintedPercent=0;progress.Width=0;}targetPercent=next;tween.Start();}});
                 var step=new Progress<string>(v=>{if(!confirmedClosing&&!IsDisposed&&installing)Status(v+"…");});
                 if(needsSelf||needsGame){installing=true;play.Enabled=false;targetPercent=paintedPercent=0;}
                 if(needsSelf)
@@ -196,8 +210,9 @@ namespace StreamerLife.Launcher
                 checking=false;installing=false;
                 if(!confirmedClosing&&!switching&&!IsDisposed)
                 {
-                    tween.Stop();progress.Width=0;targetPercent=paintedPercent=0;ShowInstalled(store.Current());
-                    poll.Interval=Math.Max(1000,(int)schedule.Delay(success,DateTime.UtcNow,client.RetryAfterUtc).TotalMilliseconds);
+                    tween.Stop();if(progress.Width!=0)progress.Width=0;targetPercent=paintedPercent=0;ShowInstalled(store.Current());
+                    if(success)retry.Visible=false;
+                    poll.Interval=Math.Max(1000,(int)Math.Min(int.MaxValue,schedule.Delay(success,DateTime.UtcNow,client.RetryAfterUtc).TotalMilliseconds));
                     poll.Start();
                 }
             }
