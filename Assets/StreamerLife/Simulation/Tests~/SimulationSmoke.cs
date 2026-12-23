@@ -26,6 +26,7 @@ internal static partial class SimulationSmoke
             CompatibilityAndIntegrity();
             BroadcastDiaryChecks();
             EntertainmentChecks();
+            AlternativeFormatChecks();
             BrowserChecks();
             DeskMatDeliveryChecks();
             VerifiedPurchaseFixture();

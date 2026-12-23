@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -119,7 +119,7 @@ namespace StreamerLifeTrue
             if(page==Page.Mats){Show(Page.Shop);return true;}
             if(page==Page.TransferReview){Show(Page.Journal);return true;}
             if(page==Page.Result){Show(returnPage);return true;}
-            if(page==Page.ResultDetail){Show(Page.Result);return true;}
+            if(page==Page.ResultDetail||page==Page.FormatReview){Show(Page.Result);return true;}
             if(page==Page.DiaryWeek){Show(Page.Journal);return true;}
             if(page==Page.Draft){Show(Page.Studio);return true;}
             Show(Page.Studio);return true;

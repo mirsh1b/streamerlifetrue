@@ -7,7 +7,7 @@ namespace StreamerLifeTrue
     [DataContract]
     public sealed partial class CareerProfile
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
         [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
         [DataMember(IsRequired = true)] public long Revision { get; internal set; }
@@ -58,6 +58,7 @@ namespace StreamerLifeTrue
                 LifetimeFollows = _followers.Count;
             RestoreDiary();
             RestoreEntertainment();
+            if(Version==3)Version=CurrentVersion; // optional format evidence, legacy results stay unchanged
         }
 
         public int ArenaCredits => _arenaWallet.Credits;

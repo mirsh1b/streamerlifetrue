@@ -33,6 +33,7 @@ namespace StreamerLifeTrue
         }
         private void StartDraft()
         {
+            if(!CanUseFormat(draftFormat,out string reason)){Hint(reason,5);return;}
             if(!CommitDraft())return;
             StartQuickStream();
         }
@@ -40,7 +41,7 @@ namespace StreamerLifeTrue
         {
             // Optional planning only: the player can always launch with the previously saved
             ///default title and no goal. Preparing an editorial draft is never a requirement.
-            if(!HasFormat(career.Profile.BroadcastDraft.FormatId)){OpenDraft();Hint("Сохранённый формат недоступен. Выбери доступный.",5);return;}
+            if(!CanUseFormat(career.Profile.BroadcastDraft.FormatId,out string reason)){OpenDraft();Hint(reason,5);return;}
             FlushGain();
             if(!career.StartStream()){Fail();return;}
             Cue("start");wasLive=true;lastQuestion=-1;ResetArena();Show(Page.Live);
@@ -88,16 +89,20 @@ namespace StreamerLifeTrue
             foreach(var option in BroadcastRules.Formats){
                 if(!HasFormat(option.Id))continue;
                 var choice=option;float x=16+(i%2)*315,y=200+(i/2)*34;
-                var b=ui.Button(left,"Формат "+option.Id,x,y,306,31,option.Name,()=>{
+                bool available=CanUseFormat(option.Id,out string reason);
+                var b=ui.Button(left,"Формат "+option.Id,x,y,306,31,available?option.Name:option.Name+" · нет данных",()=>{
+                    if(!available){DeskWidgets.Set(draftFormatNote,reason);Hint(reason,5);return;}
                     if(draftFormat!=choice.Id){draftFormat=choice.Id;
                         if(!BroadcastRules.IsGoalAvailable(draftFormat,draftGoal))draftGoal="none";
                         draftDirty=true;Cue("click");Show(Page.Draft);}
                     
-                },draftFormat==option.Id);
+                },draftFormat==option.Id&&available);
+                if(!available){var note=b.gameObject.AddComponent<DeskHoverInfo>();note.Reveal=()=>DeskWidgets.Set(draftFormatNote,reason);}
                 b.interactable=true;i++;
             }
             draftFormatNote=ui.Label(left,"Описание формата",16,301,620,48,"",16,false,DeskPalette.Soft);
-            preferredFocus=ui.Button(left,"Запустить черновик",16,354,621,45,"Начать эфир",StartDraft,true);
+            var startButton=ui.Button(left,"Запустить черновик",16,354,621,45,"Начать эфир",StartDraft,true);
+            startButton.interactable=CanUseFormat(draftFormat,out _);preferredFocus=startButton.interactable?(Selectable)startButton:back;
 
             var right=DeskWidgets.Box(body,"Цель выпуска",670,88,442,410);
             ui.Fill(right,"Фон",0,0,442,410,DeskPalette.Base);
@@ -120,7 +125,7 @@ namespace StreamerLifeTrue
         private void UpdateDraftLabels()
         {
             DeskWidgets.Set(draftCount,(draftTitle?.Length??0)+" / "+BroadcastRules.MaxTitleLength);
-            DeskWidgets.Set(draftFormatNote,OptionDescription(BroadcastRules.Formats,draftFormat));
+            DeskWidgets.Set(draftFormatNote,CanUseFormat(draftFormat,out string reason)?OptionDescription(BroadcastRules.Formats,draftFormat):reason);
             DeskWidgets.Set(draftSummary,draftGoal=="none"?"Свободная игра, без задания.":"Личный план. Без наград и штрафов.");
         }
     }

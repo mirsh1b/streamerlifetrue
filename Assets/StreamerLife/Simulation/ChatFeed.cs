@@ -62,9 +62,15 @@ namespace StreamerLifeTrue
             {"Обязательно продолжать?","Нет, эфир можно завершить."},
             {"Это онлайн-сервис?","Нет, всё работает локально."}
         };
+        private static readonly string[] PracticeTalk={"как идёт разбор?","интересная тема","смотрю и чай мешаю","тут нужен внимательный ответ"};
+        private static readonly string[,] PracticeQuestions={{"Какой сейчас формат?","Разбираю локальные задания."},
+            {"Есть ли настоящая запись трансляции?","Нет, работаю с фактическим локальным контекстом."},
+            {"Можно выбрать другой формат позже?","Да, эфиры свободные."},
+            {"А результат гарантирован?","Нет, всё зависит от фактических действий."}};
         private readonly StreamRandom _rng;
         private readonly bool _fps;
         private readonly bool _entertainment;
+        private readonly bool _practice,_suppressQuestions;
         private readonly List<ChatMessage> _messages = new List<ChatMessage>();
         private readonly ReadOnlyCollection<ChatMessage> _view;
         private readonly HashSet<string> _used = new HashSet<string>();
@@ -79,15 +85,21 @@ namespace StreamerLifeTrue
         public int AudioComplaints { get; private set; }
         public int AudioRecoveries { get; private set; }
 
-        public ChatFeed(int seed, bool fps, bool entertainment=false)
+        public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null)
         {
-            _fps = fps;_entertainment=entertainment;
+            _fps = fps;_entertainment=entertainment;_practice=practiceFormat!=null;_suppressQuestions=practiceFormat=="channel_questions";
             _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
             _view = _messages.AsReadOnly();
         }
 
         public void Tick(int tick, AudienceModel audience, MicQuality quality)
         {
+            if(_suppressQuestions)
+            {
+                if(audience.Count>0&&tick%150==0&&tick-_lastLineTick>=130&&_rng.Unit()<.52)
+                    Comment(tick,audience,PracticeTalk);
+                return;
+            }
             if (Question != null)
             {
                 Question.SecondsLeft = Math.Max(0, (Question.Deadline - tick) / (double)StreamRules.TickRate);
@@ -120,7 +132,7 @@ namespace StreamerLifeTrue
                 }
                 if (text == null)
                 {
-                    string[,] pool = _entertainment?EntertainmentQuestions:_fps ? FpsQuestions : Questions;
+                    string[,] pool = _entertainment?EntertainmentQuestions:_practice?PracticeQuestions:_fps ? FpsQuestions : Questions;
                     int offset = _rng.Next(pool.GetLength(0));
                     for (int i = 0; i < pool.GetLength(0); i++)
                     {
@@ -143,7 +155,7 @@ namespace StreamerLifeTrue
                 else _nextQuestionTick = tick + 200;
             }
             else if (tick % 150 == 0 && tick - _lastLineTick >= 130 && _rng.Unit() < 0.52)
-                Comment(tick, audience, _entertainment?EntertainmentTalk:_fps ? FpsTalk : Talk);
+                Comment(tick, audience, _entertainment?EntertainmentTalk:_practice?PracticeTalk:_fps ? FpsTalk : Talk);
         }
 
         public bool Answer(int tick, AudienceModel audience)
@@ -161,7 +173,7 @@ namespace StreamerLifeTrue
         {
             if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
             string line = ChooseUnused(audience.IsReturning(viewer) ?
-                (_entertainment?EntertainmentReturning:_fps ? FpsReturning : Returning) : (_entertainment?EntertainmentHello:_fps ? FpsHello : Hello));
+                (_entertainment||_practice?EntertainmentReturning:_fps ? FpsReturning : Returning) : (_entertainment||_practice?EntertainmentHello:_fps ? FpsHello : Hello));
             if (line != null) Add(tick, AudienceModel.Nick(viewer), line);
         }
 
@@ -191,6 +203,15 @@ namespace StreamerLifeTrue
                 string message = "Посмотрим, как работает «" + ArenaRules.UpgradeName(upgrade) + "».";
                 if (!_used.Contains(message)) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), message);
             }
+        }
+
+        public void FormatQuestion(int tick,string nick,string text)
+        {
+            if(!string.IsNullOrEmpty(nick)&&!string.IsNullOrEmpty(text))Add(tick,nick,text,false);
+        }
+        public void FormatReply(int tick,string text)
+        {
+            if(!string.IsNullOrEmpty(text))Add(tick,"Вы",text,false);
         }
 
         public void Entertainment(int tick,AudienceModel audience,EntertainmentReceipt receipt)

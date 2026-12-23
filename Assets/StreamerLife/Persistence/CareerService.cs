@@ -75,6 +75,7 @@ namespace StreamerLifeTrue
         public bool SetBroadcastDraft(string title,string formatId,string goalId)
         {
             if(!CanChangeEquipment())return false;
+            if(!BroadcastRules.IsFormatAvailable(Profile,formatId,out string formatReason))return Fail(formatReason);
             if(!BroadcastRules.TryDraft(title,formatId,goalId,out var draft))
                 return Fail("Проверьте название, формат и необязательную цель эфира.");
             var old=Profile.BroadcastDraft;
@@ -86,12 +87,13 @@ namespace StreamerLifeTrue
         {
             if (!HasSave) return Fail("Сначала создайте или загрузите карьеру.");
             if (ActiveSession != null) return Fail("Эфир уже идёт.");
+            if(!BroadcastRules.IsFormatAvailable(Profile,Profile.BroadcastDraft.FormatId,out string formatReason))return Fail(formatReason);
             if (Profile.CompletedStreams >= int.MaxValue - 1) return Fail("Журнал эфиров заполнен.");
             int id = Profile.CompletedStreams + 1;
             ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
-                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft);
+                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft, history: Profile.History);
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;
@@ -106,6 +108,19 @@ namespace StreamerLifeTrue
                 _autoFinalizeAttempted = true;
                 FinishStream();
             }
+        }
+
+        public bool InspectFormatOption(int taskId,int option)
+        {
+            if(HasPendingSettlement)return false;
+            if(ActiveSession==null||!ActiveSession.InspectFormatOption(taskId,option))return Fail("Этот вариант уже недоступен.");
+            return Success();
+        }
+        public bool ChooseFormatOption(int taskId,int option)
+        {
+            if(HasPendingSettlement)return false;
+            if(ActiveSession==null||!ActiveSession.ChooseFormatOption(taskId,option))return Fail("Ответ недоступен или окно завершилось.");
+            return Success();
         }
 
         public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);

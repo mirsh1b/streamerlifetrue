@@ -39,7 +39,10 @@ namespace StreamerLifeTrue
         public static IReadOnlyList<BroadcastOption> Formats { get; }=Array.AsReadOnly(new[]
         {
             new BroadcastOption("contour", "Контур", "Игровой эфир на арене. Результаты поступают из настоящих раундов."),
-            new BroadcastOption("virtual_entertainment", "Виртуальные развлечения", "Свободный эфир с локальными вымышленными играми и коллекцией. Только игровые рубли.")
+            new BroadcastOption("virtual_entertainment", "Виртуальные развлечения", "Свободный эфир с локальными вымышленными играми и коллекцией. Только игровые рубли."),
+            new BroadcastOption("sound_workshop","Мастерская звука","Сравните реальные локальные A/B аудиопримеры и выберите подходящее звучание."),
+            new BroadcastOption("result_review","Разбор результатов","Обсудите фактические сохранённые события арены. Это не видеоповтор."),
+            new BroadcastOption("channel_questions","Вопросы каналу","Ответьте активным зрителям по тому, что действительно происходило на канале.")
         });
         public static IReadOnlyList<BroadcastOption> Goals { get; }=Array.AsReadOnly(new[]
         {
@@ -60,6 +63,18 @@ namespace StreamerLifeTrue
             var result=new List<BroadcastOption>();
             foreach(var goal in Goals)if(IsGoalAvailable(formatId,goal.Id))result.Add(goal);
             return result.AsReadOnly();
+        }
+        public static bool IsPracticeFormat(string id)=>id=="sound_workshop"||id=="result_review"||id=="channel_questions";
+        public static bool IsFormatAvailable(CareerProfile profile,string id,out string reason)
+        {
+            reason=null;
+            if(!IsFormatKnown(id)){reason="Формат неизвестен.";return false;}
+            if(id=="result_review"&&(profile==null||!ResultReviewRun.IsAvailable(profile.History)))
+            {
+                reason="Пока нет сохранённого события арены для настоящего разбора. Можно выбрать любой другой формат.";
+                return false;
+            }
+            return true;
         }
         public static BroadcastOption Format(string id) => Find(Formats,id);
         public static BroadcastOption Goal(string id) => Find(Goals,id);
@@ -97,7 +112,7 @@ namespace StreamerLifeTrue
                 case "finish": return result.ElapsedSeconds>=StreamRules.DurationSeconds;
                 case "win_round": return result.FpsWins>0;
                 case "clean_audio": return result.ElapsedSeconds>=StreamRules.MinimumFollowerSeconds&&result.NormalSoundFraction>=.80;
-                case "answer_questions":return result.Answers>=2;
+                case "answer_questions":return result.Answers+result.FormatQuestionAnswers>=2;
                 default:return false;
             }
         }

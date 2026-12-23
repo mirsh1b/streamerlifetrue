@@ -82,9 +82,26 @@ namespace StreamerLifeTrue
                 ? StreamRules.Clamp(result.FpsAccuracy * 0.65 + (result.FpsRounds > 0 ? result.FpsWins / (double)result.FpsRounds : 0) * 0.25 +
                     Math.Min(1, result.FpsKills / 25.0) * 0.10, 0, 1)
                 : attempts == 0 ? 0 : (double)result.CorrectSorts / attempts;
-            double interaction = result.Answers + result.MissedQuestions == 0 ? 0.3 :
-                result.Answers / (double)(result.Answers + result.MissedQuestions);
-            double quality = 0.42 * technique + 0.37 * result.NormalSoundFraction + 0.21 * interaction;
+            // A real non-FPS format is judged by its own observed tasks, not penalized
+            // for the absence of a fictional arena score. Virtual entertainment luck is
+            // never skill; only the fact of providing content can contribute neutrally.
+            string format = result.Recap?.FormatId;
+            if(BroadcastRules.IsPracticeFormat(format))
+            {
+                int tasks=result.FormatAnswered+result.FormatMissed;
+                technique=tasks==0?0:result.FormatCorrect/(double)tasks;
+            }
+            else if(format=="virtual_entertainment")
+            {
+                technique=.12;
+                foreach(var e in result.Recap.Events)
+                    if(e.Kind==BroadcastEventKind.EntertainmentPlayed){technique=.45;break;}
+            }
+            int answered=result.Answers+result.FormatQuestionAnswers;
+            int missed=result.MissedQuestions+(format=="channel_questions"?result.FormatMissed:0);
+            double interaction=answered+missed==0 ? .3 : answered/(double)(answered+missed);
+            double quality = StreamRules.Clamp(0.42 * technique + 0.37 * result.NormalSoundFraction + 0.21 * interaction +
+                (result.FormatVarietyApplied ? .025 : 0),0,1);
             // Ratings move in both directions. Strong reputation is harder to maintain.
             double expected = 0.50 + previous / 400.0;
             double delta = (quality - expected) * 4.0 * elapsed;

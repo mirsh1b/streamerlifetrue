@@ -5,12 +5,13 @@ using System.Globalization;
 namespace StreamerLifeTrue
 {
     // Pure domain state. The Unity controller supplies active gameplay time only.
-    public sealed class StreamSession
+    public sealed partial class StreamSession
     {
         private readonly ParcelGame _game;
         private readonly FpsStreamActivity _fps;
         private readonly bool _useFps;
         private readonly bool _usesEntertainment;
+        private readonly bool _usesPracticeFormat;
         private readonly AudienceModel _audience;
         private readonly ChatFeed _chat;
         private readonly BroadcastTimeline _diaryTimeline;
@@ -28,7 +29,7 @@ namespace StreamerLifeTrue
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null)
         {
             Id = id;
             Seed = seed;
@@ -38,10 +39,12 @@ namespace StreamerLifeTrue
             _diaryTimeline = new BroadcastTimeline(MicQuality == MicQuality.Clipping);
             _game = new ParcelGame(unchecked(seed ^ 0x3236A81));
             _usesEntertainment = Draft.FormatId=="virtual_entertainment";
-            _useFps = useFps&&!_usesEntertainment;
+            _usesPracticeFormat = BroadcastRules.IsPracticeFormat(Draft.FormatId);
+            _useFps = useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers);
-            _chat = new ChatFeed(seed, _useFps, _usesEntertainment);
+            _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null);
+            InitializeFormats(seed,history);
             _onJoin = viewer => _chat.Joined(_tick, _audience, viewer);
             _onDonate = (viewer, amount) => _chat.Donation(_tick, viewer, amount);
             _onFollow = viewer => _chat.Followed(_tick, viewer);
@@ -62,9 +65,9 @@ namespace StreamerLifeTrue
         public IReadOnlyList<Parcel> Parcels => _game.Parcels;
         public bool UsesFps => _useFps;
         public bool UsesEntertainment=>_usesEntertainment;
-        public int Score => _useFps ? _fps.Kills : _usesEntertainment?0:_game.Score;
-        public int Streak => _useFps ? _fps.KillStreak : _usesEntertainment?0:_game.Streak;
-        public int Misses => _useFps ? _fps.Shots - _fps.Hits : _usesEntertainment?0:_game.Misses;
+        public int Score => _useFps ? _fps.Kills : (_usesEntertainment||_usesPracticeFormat)?0:_game.Score;
+        public int Streak => _useFps ? _fps.KillStreak : (_usesEntertainment||_usesPracticeFormat)?0:_game.Streak;
+        public int Misses => _useFps ? _fps.Shots - _fps.Hits : (_usesEntertainment||_usesPracticeFormat)?0:_game.Misses;
         public int FpsShots => _fps.Shots;
         public int FpsHits => _fps.Hits;
         public int FpsKills => _fps.Kills;
@@ -104,16 +107,17 @@ namespace StreamerLifeTrue
                 if (MicQuality == MicQuality.Normal) _normalSoundTicks++;
                 _diaryTimeline.AudioTick(_tick, MicQuality);
                 if (_useFps) _fps.Tick();
-                else if (!_usesEntertainment && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(UpgradedMicrophone), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                else if (!_usesEntertainment && !_usesPracticeFormat && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(UpgradedMicrophone), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow);
                 _chat.Tick(_tick, _audience, MicQuality);
+                AdvanceActivity();
             }
         }
 
         internal bool Sort(ParcelShape lane)
         {
-            if (_useFps || _usesEntertainment || IsComplete || !_game.Sort(lane, out bool correct, out bool practice)) return false;
+            if (_useFps || _usesEntertainment || _usesPracticeFormat || IsComplete || !_game.Sort(lane, out bool correct, out bool practice)) return false;
             if (!practice || correct) _chat.Sorted(_tick, _audience, correct, _game.Streak);
             return true;
         }
@@ -122,7 +126,7 @@ namespace StreamerLifeTrue
         {
             if (!_useFps || IsComplete || !_fps.RecordShot(_tick, hit, killed, headshot)) return false;
             _chat.FpsShot(_tick, _audience, hit, killed, headshot, _fps.KillStreak);
-            if(killed) _diaryTimeline.Add(BroadcastEventKind.FirstTag,_tick);
+            if(killed){_diaryTimeline.Add(BroadcastEventKind.FirstTag,_tick);ApplyVarietyAfterRealAction();}
             return true;
         }
 
@@ -131,6 +135,7 @@ namespace StreamerLifeTrue
             if (!_useFps || IsComplete || !_fps.RecordRound(_tick, won, lobbyTier)) return false;
             _chat.FpsRound(_tick, _audience, won);
             _diaryTimeline.Add(BroadcastEventKind.RoundCompleted,_tick,_fps.Rounds);
+            ApplyVarietyAfterRealAction();
             if(won) _diaryTimeline.Add(BroadcastEventKind.RoundWon,_tick,_fps.Wins);
             return true;
         }
@@ -146,6 +151,7 @@ namespace StreamerLifeTrue
         {
             if(IsComplete||receipt==null||!receipt.DuringBroadcast)return;
             _diaryTimeline.Add(BroadcastEventKind.EntertainmentPlayed,_tick,(int)receipt.Kind+1,receipt.Id);
+            if(_usesEntertainment)ApplyVarietyAfterRealAction();
             // Supervising audience sees actual content. Stakes/wins do NOT buy followers or donations;
             // reactions are throttled, the separate donation RNG still only runs with active time.
             if(_audience.Count<=0||_entertainmentComments>=3||
@@ -176,6 +182,7 @@ namespace StreamerLifeTrue
         internal StreamResult Freeze()
         {
             if (_result != null) return _result;
+            FreezeFormat();
             double normal = _tick == 0 ? 0 : _normalSoundTicks / (double)_tick;
             int gross = GrossDonationsRubles;
             int fee = StreamRules.PlatformFee(gross);
@@ -187,13 +194,15 @@ namespace StreamerLifeTrue
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,
                 PayoutRubles = gross - fee,
                 DonorCount = _audience.DonorCount,
-                CorrectSorts = _useFps||_usesEntertainment ? 0 : _game.Score, Misses = _useFps||_usesEntertainment ? 0 : _game.Misses,
+                CorrectSorts = _useFps||_usesEntertainment||_usesPracticeFormat ? 0 : _game.Score, Misses = _useFps||_usesEntertainment||_usesPracticeFormat ? 0 : _game.Misses,
                 FpsShots = _fps.Shots, FpsHits = _fps.Hits, FpsKills = _fps.Kills,
                 FpsHeadshots = _fps.Headshots, FpsRounds = _fps.Rounds, FpsWins = _fps.Wins,
                 ArenaCreditsEarned = _fps.CreditsEarned, ArenaCreditsSpent = _fps.CreditsSpent,
-                Answers = _chat.Answers, BestStreak = _useFps||_usesEntertainment ? 0 : _game.BestStreak, MissedQuestions = _chat.MissedQuestions,
+                Answers = _chat.Answers, BestStreak = _useFps||_usesEntertainment||_usesPracticeFormat ? 0 : _game.BestStreak, MissedQuestions = _chat.MissedQuestions,
                 AudioComplaints = _chat.AudioComplaints, AudioRecoveries = _chat.AudioRecoveries,
-                NormalSoundFraction = normal, Summary = Summary(normal, gross)
+                NormalSoundFraction = normal, Summary = Summary(normal, gross),
+                FormatAnswered=FormatAnswered,FormatCorrect=FormatCorrect,FormatMissed=FormatMissed,
+                FormatQuestionAnswers=FormatQuestionAnswers,FormatVarietyApplied=VarietyBonusApplied
             };
             _diaryTimeline.Finish(_tick);
             _result = results;
@@ -212,6 +221,7 @@ namespace StreamerLifeTrue
                 sound += $" Ответов в чате: {_chat.Answers}; пропущено: {_chat.MissedQuestions}.";
             if (_useFps && _fps.Shots > 0)
                 sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy.ToString("P0", CultureInfo.GetCultureInfo("ru-RU"))}, побед {_fps.Wins}/{_fps.Rounds}.";
+            if(_formatActivity!=null) sound += $" Заданий формата: {FormatAnswered} отвечено, {FormatCorrect} верно, {FormatMissed} пропущено.";
             if (LostSubscribers > 0) sound += $" Отписалось зрителей: {LostSubscribers}.";
             sound += gross == 0 ? " Донатов в этот раз не было." : $" Поддержка от {_audience.DonorCount} зрителей.";
             return sound;
