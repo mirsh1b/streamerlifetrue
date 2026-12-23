@@ -17,3 +17,19 @@ New offline arena domain implements actual shot/hit/kill/headshot/round events a
 
 23 Dec 2026: 1,152,662 checks passed, build .NET Standard2.1 / C#9 0 warnings/errors. 180 first-stream seeds: good 2.75 vs poor 0.85 average viewers; good zero donation 173/180 vs poor 180/180. Four valid 35s FPS wins credited 400 arena credits, scanner cost debited 90 (310 left), ruble wallet unaffected; save/reload preserved arena purchase; new career resets arena. Invalid kill-without-hit, instant round, same-tick duplicate shot rejected. Actual service purchase after 30 additional earned-donation streams.
 Good long-career cases bought mic after 12–42 streams and Legend at 600, but follower totals still ~20k, while a middling 48%-accuracy player stagnated in several scenarios. This is a balancing issue and requires another calibrated pass; not a claim of final 30-hour difficulty. Unreleased Pure Skill reference is its public [Steam page](https://store.steampowered.com/app/5501560/Pure_Skill/) (checked 23 Dec 2026, announced 22 Jan 2027). No source files, content or real cheat software used.
+
+## Rebalanced hardcore FPS and persistent room interaction
+
+23 Dec 2026: 1,152,721 checks passed after retuning, adding actual unique follower churn and curtain persistence, guarding duplicate arena rounds, abandoning in-flight arena purchases with unfinished streams, and requiring a complete upgraded-microphone stream for the tutorial goal. .NET Standard2.1 / C#9 build 0 warnings/errors. Final first-session 180-seed sample: good 2.76 vs idle/poor 0.85 average concurrent viewers; 173/180 good and 180/180 poor sessions received no donations. Actual save/withdraw/purchase path completed after 52 additional scripted-input sessions in the latest isolated save.
+
+Long-run scripted inputs, six careers of 720 × 150 simulated active seconds:
+| Scenario | Microphone purchase (sessions) | Legend (sessions) | Final followers | Final rep |
+|---|---:|---:|---:|---:|
+| skilled #0 | 44 | 615 | 3403 | 100 |
+| skilled #1 | 12 | 660 | 2657 | 100 |
+| skilled #2 + 35 poor streams | 40 | not in 720 | 1409 | 100 |
+| middling #3 | 277 | not in 720 | 179 | 64.5 |
+| middling #4 + 35 poor streams | 157 | not in 720 | 144 | 67.7 |
+| inactive #5 | none | none | 1 | 0 |
+
+615–660 sessions are 25.6–27.5 active streaming hours, leaving room for setup/breaks in the ~30-hour overall design target. Poor block reduced skilled reputation to 11, caused genuine unsubscribes (3) and delayed Legend beyond 720 sessions. Middling players' early upgrade path is intentionally much slower, ~6.5–11.5 active hours in these two seeds; poor gameplay cannot farm a timed Legend. These are **automated gameplay-input simulations, not observed human play or 30 hours of polished rendered game**. Human balance testing remains needed once Unity is runnable.

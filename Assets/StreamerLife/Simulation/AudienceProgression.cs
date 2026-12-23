@@ -33,7 +33,7 @@ namespace StreamerLifeTrue
         {
             // A subscription is not an active viewer. Only a modest fraction returns.
             double reputationFactor = 0.45 + reputation / 100.0;
-            return StreamRules.Clamp((1.7 + subscribers * 0.09) * reputationFactor, 0.7, cap * 0.8);
+            return StreamRules.Clamp((1.7 + subscribers * 0.065) * reputationFactor, 0.7, cap * 0.8);
         }
 
         public static double AfterStream(double previous, StreamResult result)
@@ -51,7 +51,7 @@ namespace StreamerLifeTrue
                 result.Answers / (double)(result.Answers + result.MissedQuestions);
             double quality = 0.42 * technique + 0.37 * result.NormalSoundFraction + 0.21 * interaction;
             // Ratings move in both directions. Strong reputation is harder to maintain.
-            double expected = 0.57 + previous / 500.0;
+            double expected = 0.50 + previous / 400.0;
             double delta = (quality - expected) * 4.0 * elapsed;
             return StreamRules.Clamp(previous + delta, 0, 100);
         }

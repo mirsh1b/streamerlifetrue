@@ -71,6 +71,8 @@ namespace StreamerLifeTrue
         public int GrossDonationsRubles => _audience.GrossDonations;
         public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers : 0;
         public bool IsComplete => _result != null || _tick >= StreamRules.DurationSeconds * StreamRules.TickRate;
+        public int LostSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.LostSubscribers : 0;
+        internal IEnumerable<int> LostFollowerIds => _audience.LostFollowerIds;
         internal IEnumerable<int> SeenIds => _audience.SeenIds;
         internal IEnumerable<int> NewFollowerIds => _audience.NewFollowerIds;
 
@@ -146,7 +148,7 @@ namespace StreamerLifeTrue
             {
                 Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
-                AverageViewers = AverageViewers, NewSubscribers = NewSubscribers,
+                AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, PayoutRubles = gross - fee,
                 DonorCount = _audience.DonorCount,
                 CorrectSorts = _useFps ? 0 : _game.Score, Misses = _useFps ? 0 : _game.Misses,
@@ -173,6 +175,7 @@ namespace StreamerLifeTrue
                 sound += $" Ответов в чате: {_chat.Answers}; пропущено: {_chat.MissedQuestions}.";
             if (_useFps && _fps.Shots > 0)
                 sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy:P0}, побед {_fps.Wins}/{_fps.Rounds}.";
+            if (LostSubscribers > 0) sound += $" Отписалось зрителей: {LostSubscribers}.";
             sound += gross == 0 ? " Донатов в этот раз не было." : $" Поддержка от {_audience.DonorCount} зрителей.";
             return sound;
         }

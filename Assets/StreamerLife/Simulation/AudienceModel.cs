@@ -36,6 +36,7 @@ namespace StreamerLifeTrue
         private readonly int[] _returningFollowers;
         private readonly int[] _returningKnown;
         private readonly HashSet<int> _newFollowers = new HashSet<int>();
+        private readonly HashSet<int> _lostFollowers = new HashSet<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
         private readonly HashSet<int> _donors = new HashSet<int>();
         private readonly int _cap;
@@ -49,6 +50,8 @@ namespace StreamerLifeTrue
         public int GrossDonations { get; private set; }
         public int DonorCount => _donors.Count;
         public int NewSubscribers => _newFollowers.Count;
+        public int LostSubscribers => _lostFollowers.Count;
+        public IEnumerable<int> LostFollowerIds => _lostFollowers;
         public IEnumerable<int> NewFollowerIds => _newFollowers;
         public IEnumerable<int> SeenIds => _seen;
         internal AudienceModel(int seed, int subscribers, double reputation, long careerTime,
@@ -132,12 +135,20 @@ namespace StreamerLifeTrue
                     if (tick >= 600 && age >= 400 && !_followers.Contains(person.Id) &&
                         !_newFollowers.Contains(person.Id))
                     {
-                        double followProbability = (0.002 + quality * quality * 0.012) * audioFactor;
+                        double followProbability = (0.0015 + quality * quality * 0.0065) * audioFactor;
                         if (_followRng.Unit() < followProbability)
                         {
                             _newFollowers.Add(person.Id);
                             followed?.Invoke(person.Id);
                         }
+                    }
+                    if (tick >= 600 && age >= 400 && _followers.Contains(person.Id) &&
+                        !_lostFollowers.Contains(person.Id))
+                    {
+                        // Unsatisfied actual returning followers can leave; not an arbitrary time decay.
+                        double departureRisk = (1 - quality) * (1 - quality) *
+                            (audioFactor < 0.60 ? 0.009 : 0.0018);
+                        if (_followRng.Unit() < departureRisk) _lostFollowers.Add(person.Id);
                     }
                     if (tick < 500 || age < 400 || _donors.Contains(person.Id)) continue;
                     // Some watchers almost never donate. Even great streams can pay exactly zero.

@@ -45,13 +45,13 @@ namespace StreamerLifeTrue
                 Kills++;
                 KillStreak++;
                 BestKillStreak = Math.Max(BestKillStreak, KillStreak);
-                _momentum = StreamRules.Clamp(_momentum + 0.12 + (headshot ? 0.035 : 0), -1, 1);
+                _momentum = StreamRules.Clamp(_momentum + 0.095 + (headshot ? 0.035 : 0), -1, 1);
             }
-            else if (hit) _momentum = StreamRules.Clamp(_momentum + 0.025, -1, 1);
+            else if (hit) _momentum = StreamRules.Clamp(_momentum + 0.035, -1, 1);
             else
             {
                 KillStreak = 0;
-                _momentum = StreamRules.Clamp(_momentum - 0.055, -1, 1);
+                _momentum = StreamRules.Clamp(_momentum - 0.025, -1, 1);
             }
             return true;
         }

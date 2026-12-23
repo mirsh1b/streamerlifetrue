@@ -73,7 +73,7 @@ internal static class SimulationSmoke
             Check(x.ElapsedSeconds == other.ElapsedSeconds && x.CorrectSorts == other.CorrectSorts &&
                 x.FpsShots == other.FpsShots && x.FpsHits == other.FpsHits && x.FpsKills == other.FpsKills &&
                 x.FpsRounds == other.FpsRounds && x.FpsWins == other.FpsWins && x.Answers == other.Answers && x.NewSubscribers == other.NewSubscribers &&
-                x.AverageViewers == other.AverageViewers && x.GrossDonationsRubles == other.GrossDonationsRubles &&
+                x.AverageViewers == other.AverageViewers && x.LostSubscribers == other.LostSubscribers && x.GrossDonationsRubles == other.GrossDonationsRubles &&
                 x.Summary == other.Summary, "30/60/120 fps invariant output");
     }
 
@@ -126,11 +126,11 @@ internal static class SimulationSmoke
                 }
                 if (legend < 0 && profile.Tier == CareerTier.Legend) legend = i;
             }
-            Console.WriteLine($"Career scenario {scenario} style {style}: mic={firstMic} ({firstMic*2.5:F1} min), legend={legend}, tiers={string.Join(",",tiers)}, followers={profile.Subscribers}, rep={profile.Reputation:F1}, gross={profile.TotalGrossDonations} ₽, low-reputation block={minAfterGood:F1}");
+            Console.WriteLine($"Career scenario {scenario} style {style}: mic={firstMic} ({firstMic*2.5:F1} min), legend={legend}, tiers={string.Join(",",tiers)}, followers={profile.Subscribers}, rep={profile.Reputation:F1}, gross={profile.TotalGrossDonations} ₽, low-reputation block={minAfterGood:F1}, lost followers={profile.LifetimeUnfollows}");
             Check(legend < 0 || legend >= 600, "no legend before active-time gate");
             if (style == 0) Check(profile.Tier != CareerTier.Legend, "bad creator cannot time-farm Legend");
             if (style == 2) Check(firstMic > 0 && firstMic < 250, "skilled player has a legitimate mic upgrade path");
-            if (scenario == 2) Check(minAfterGood < 70 && profile.Reputation > minAfterGood, "reputation falls and recovers");
+            if (scenario == 2) Check(minAfterGood < 70 && profile.Reputation > minAfterGood && profile.LifetimeUnfollows > 0, "reputation falls, actual followers leave, and recovery is possible");
         }
     }
 
@@ -146,6 +146,12 @@ internal static class SimulationSmoke
         Check(!service.PurchaseMicrophone(), "starter budget below price");
         Check(!service.WithdrawDonations(), "withdraw minimum enforced");
         Check(service.MarkSatAtDesk(), "tutorial persisted");
+        Check(!service.Profile.CurtainsClosed, "curtains open by default");
+        Check(service.SetCurtainsClosed(true), "closing curtains commits");
+        Check(new CareerService(store).Profile.CurtainsClosed, "curtains persist across load");
+        long curtainRevision = service.Profile.Revision;
+        Check(service.SetCurtainsClosed(true) && service.Profile.Revision == curtainRevision, "same curtain command idempotent");
+        Check(service.SetCurtainsClosed(false) && !new CareerService(store).Profile.CurtainsClosed, "opening curtains persists");
         Check(service.StartStream(19), "first stream begins");
         var session = service.ActiveSession;
         service.Advance(12.0);
@@ -162,7 +168,14 @@ internal static class SimulationSmoke
         Check(!service.RecordFpsShot(true, true), "same-tick duplicate shot rejected");
         int seed = service.ActiveSession.Seed;
         service.Advance(70);
+        Check(service.RecordFpsRound(true, 0), "valid round after time and kill");
+        Check(service.ArenaCredits == 100 && service.Profile.ArenaCredits == 0, "live arena wallet is transactional");
+        Check(!service.RecordFpsRound(true, 0), "duplicate round not credited");
+        Check(service.PurchaseArenaUpgrade(ArenaUpgrade.Scanner) && service.ArenaCredits == 10, "live upgrade on earned credits");
+        Check(!service.SetCurtainsClosed(true), "apartment interaction blocked during stream");
         var crash = new CareerService(store);
+        Check(crash.Profile.ArenaCredits == 0 && crash.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 0,
+            "unfinished stream and arena changes discarded together");
         Check(crash.Profile.CompletedStreams == 1 && crash.ActiveSession == null, "crash discards unfinished stream");
         Check(crash.StartStream() && crash.ActiveSession.Seed == seed, "restart same unfinished seed; cannot reroll");
         Check(crash.SetMicGain(0.55), "valid gain");
@@ -229,7 +242,10 @@ internal static class SimulationSmoke
         Check(!installed.InstallMicrophone(), "repeat installation rejected");
         Check(installed.StartStream(2237), "new microphone stream");
         installed.Advance(35);
-        Check(installed.FinishStream() && installed.Profile.GoalComplete, "first new mic stream objective");
+        Check(installed.FinishStream() && !installed.Profile.GoalComplete, "early finish does not fake full upgraded stream objective");
+        Check(installed.StartStream(2238), "complete upgraded microphone stream");
+        installed.Advance(150);
+        Check(installed.ActiveSession == null && installed.Profile.GoalComplete, "full new microphone stream objective");
         Check(installed.Profile.History.Count <= 5, "journal bounded");
         Check(installed.ArenaCredits >= 310 && installed.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1,
             "career and arena state persist together");

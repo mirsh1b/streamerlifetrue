@@ -157,6 +157,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int PeakViewers { get; internal set; }
         [DataMember(IsRequired = true)] public double AverageViewers { get; internal set; }
         [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
+        [DataMember] public int LostSubscribers { get; internal set; }
+        public int SubscriberDelta => NewSubscribers - LostSubscribers;
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int DonorCount { get; internal set; }
@@ -194,7 +196,7 @@ namespace StreamerLifeTrue
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
-                NewSubscribers <= StreamRules.MaxViewerIdentity &&
+                NewSubscribers <= StreamRules.MaxViewerIdentity && LostSubscribers >= 0 && LostSubscribers <= StreamRules.MaxViewerIdentity &&
                 DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
                 PlatformFeeRubles == StreamRules.PlatformFee(GrossDonationsRubles) &&
@@ -208,12 +210,12 @@ namespace StreamerLifeTrue
                 FpsShots >= 0 && FpsShots <= 2000 &&
                 FpsHits >= 0 && FpsHits <= FpsShots && FpsKills >= 0 && FpsKills <= FpsHits &&
                 FpsHeadshots >= 0 && FpsHeadshots <= FpsHits &&
-                FpsRounds >= 0 && FpsRounds <= 5 && FpsWins >= 0 && FpsWins <= FpsRounds &&
+                FpsRounds >= 0 && FpsRounds <= ElapsedSeconds / ArenaRules.MinimumValidRoundSeconds && FpsWins >= 0 && FpsWins <= FpsRounds &&
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
                 Summary != null && Summary.Length <= 600 &&
-                (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || NewSubscribers == 0);
+                (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || (NewSubscribers == 0 && LostSubscribers == 0));
         }
 
     }
