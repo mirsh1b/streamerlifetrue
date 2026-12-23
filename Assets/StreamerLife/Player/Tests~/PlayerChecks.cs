@@ -117,8 +117,8 @@ namespace StreamerLifeTrue
                 }
             }
             var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
-            var floors=new List<int>();var ceilings=new List<int>();
-            var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add);
+            var floors=new List<int>();var ceilings=new List<int>();var curtains=new List<int>();
+            var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add,curtains.Add);
             presentation.Apply(3,5,false,true); // Restore real saved palette, installed device in idle pose.
             Assert(walls.Count==1&&walls[0]==3&&desks.Count==1&&desks[0]==5,"restore two different saved finishes");
             Assert(microphone.Count==1&&!microphone[0],"restore idle pose once");
@@ -139,6 +139,10 @@ namespace StreamerLifeTrue
             presentation.Apply(5,2,false,false,4,1);presentation.Apply(5,2,false,false,4,1);
             Assert(floors.Count==2&&ceilings.Count==3&&ceilings[2]==1,"ceiling-only change neither repaints floor nor repeats");
             Assert(walls.Count==2&&desks.Count==2&&microphone.Count==4,"floor and ceiling don't disturb other scene state");
+            Assert(curtains.Count==1&&curtains[0]==0,"legacy curtain fabric uses original color");
+            for(int i=1;i<=5;i++){presentation.Apply(5,2,false,false,4,1,i);presentation.Apply(5,2,false,false,4,1,i);}
+            Assert(curtains.Count==6&&curtains[5]==5,"all six curtain fabrics apply exactly once, including black");
+            Assert(walls.Count==2&&desks.Count==2&&floors.Count==2&&ceilings.Count==3&&microphone.Count==4,"curtain finish cannot alter other finishes or microphone");
             Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
                 " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
             return 0;
