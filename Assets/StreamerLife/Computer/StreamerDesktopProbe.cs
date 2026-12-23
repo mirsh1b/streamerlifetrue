@@ -54,11 +54,11 @@ namespace StreamerLifeTrue
             Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
             Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
             Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
-            Click("Интерьер");Page("Interior");Click("Стены 5");Click("Стол 5");
+            Click("Интерьер");Page("Interior");Click("Стены 5");Click("Категория Столешница");Click("Столешница 5");Click("Категория Пол");Click("Пол 5");Click("Категория Потолок");Click("Потолок 5");
             Check("swatches only preview until apply",service.Profile.WallPaintIndex==0&&service.Profile.DeskFinishIndex==0);
-            Click("Применить отделку");Check("both materials saved atomically",service.Profile.WallPaintIndex==5&&service.Profile.DeskFinishIndex==5);
+            Click("Применить отделку");Check("both materials saved atomically",service.Profile.WallPaintIndex==5&&service.Profile.DeskFinishIndex==5&&service.Profile.FloorFinishIndex==5&&service.Profile.CeilingPaintIndex==5);
             Check("swatches reload",new CareerService(new CareerStore(directory)).Profile.DeskFinishIndex==5);
-            Click("Стены 2");Click("Назад");Page("Studio");Check("leaving discards uncommitted draft",service.Profile.WallPaintIndex==5);
+            Click("Категория Стены");Click("Стены 2");Click("Назад");Page("Studio");Check("leaving discards uncommitted draft",service.Profile.WallPaintIndex==5);
             Click("Лавка");Page("Shop");Check("new career cannot buy without funds",!ButtonNamed("Заказ").IsInteractable());Check("real price",TextContains(StreamRules.Rubles(StreamRules.MicrophonePrice)));
             Click("Студия");Click("Модули арены");Page("Modules");Click("Коллекция");Page("Finishes");Click("Осмотреть 2");Check("locked cosmetic cannot be equipped",!ButtonNamed("Надеть расцветку").IsInteractable());
             Check("escape collection",desktop.HandleEscape());Page("Modules");Check("escape modules",desktop.HandleEscape());Page("Studio");

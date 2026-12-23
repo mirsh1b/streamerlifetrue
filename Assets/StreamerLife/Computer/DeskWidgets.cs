@@ -10,10 +10,10 @@ namespace StreamerLifeTrue
     // The full composition scales uniformly; text never changes its own wrapping on resize.
     internal static class DeskPalette
     {
-        internal static readonly Color Ink = Hex(0x12151c), Base = Hex(0x191d25), Panel = Hex(0x212631);
-        internal static readonly Color Rim = Hex(0x404753), Soft = Hex(0xaeb8c6), White = Hex(0xf4f3ed);
-        internal static readonly Color Iris = Hex(0xc3bbfa), Mint = Hex(0x9bd3be), Peach = Hex(0xf6bd8b);
-        internal static readonly Color Salmon = Hex(0xffa49a), Blue = Hex(0xaecaf3), Deep = Hex(0x303443);
+        internal static readonly Color Ink = Hex(0x101010), Base = Hex(0x191919), Panel = Hex(0x222222);
+        internal static readonly Color Rim = Hex(0x494949), Soft = Hex(0xb9b9b5), White = Hex(0xf6f5f0);
+        internal static readonly Color Iris = Hex(0xe8e7e1), Mint = Hex(0x9bc5af), Peach = Hex(0xe8b88b);
+        internal static readonly Color Salmon = Hex(0xe99d94), Blue = Hex(0xd8dddd), Deep = Hex(0x343434);
         internal static Color Hex(int value) => (Color)new Color32((byte)(value >> 16), (byte)(value >> 8), (byte)value, 255);
     }
 
@@ -79,10 +79,10 @@ namespace StreamerLifeTrue
             var b = bg.gameObject.AddComponent<Button>();
             var colors = b.colors;
             colors.normalColor = primary ? DeskPalette.Iris : DeskPalette.Deep;
-            colors.highlightedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x475161);
-            colors.selectedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x4c5568);
+            colors.highlightedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x505050);
+            colors.selectedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x575757);
             colors.pressedColor = primary ? DeskPalette.Blue : DeskPalette.Rim;
-            colors.disabledColor = DeskPalette.Hex(0x30323c);
+            colors.disabledColor = DeskPalette.Hex(0x333333);
             colors.fadeDuration = .06f;
             b.colors = colors;
             b.targetGraphic = bg;

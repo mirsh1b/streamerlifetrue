@@ -10,7 +10,7 @@ namespace StreamerLifeTrue
     // Bounded loader for the small, authored CC0 mesh subset. No network or third-party importer.
     internal sealed class ContourMeshBank : IDisposable
     {
-        private readonly Dictionary<string,Mesh> meshes=new Dictionary<string,Mesh>(6);
+        private readonly Dictionary<string,Mesh> meshes=new Dictionary<string,Mesh>(11);
         internal ContourMeshBank()
         {
             var pack=Resources.Load<TextAsset>("Volna/ContourMeshes");
@@ -19,7 +19,7 @@ namespace StreamerLifeTrue
             using(var zipped=new GZipStream(src,CompressionMode.Decompress))
             using(var r=new BinaryReader(zipped)){
                 if(Encoding.ASCII.GetString(r.ReadBytes(4))!="CNTR"||r.ReadUInt16()!=1)throw new InvalidDataException("Неверная версия моделей арены.");
-                int count=r.ReadUInt16();if(count!=6)throw new InvalidDataException("Неполный набор моделей арены.");
+                int count=r.ReadUInt16();if(count!=11)throw new InvalidDataException("Неполный набор моделей арены.");
                 for(int i=0;i<count;i++){
                     string key=Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));
                     int n=r.ReadInt32(),ix=r.ReadInt32();

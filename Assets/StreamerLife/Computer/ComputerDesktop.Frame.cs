@@ -8,6 +8,7 @@ namespace StreamerLifeTrue
         private RectTransform body;
         private void Show(Page next)
         {
+            if(page==Page.Browser)browser?.Unmount();
             if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
@@ -30,7 +31,7 @@ namespace StreamerLifeTrue
                 ui.Label(pageRoot,"Индикатор эфира",280,14,310,48,next==Page.Pause?"ЭФИР НА ПАУЗЕ":"В ЭФИРЕ",19,true,DeskPalette.Salmon);
             }
             balance=ui.Label(pageRoot,"Кошелёк",706,11,169,50,"",21,true,DeskPalette.White,TextAnchor.MiddleRight);
-            string backText=next==Page.Studio?"Встать  ·  E":next==Page.Live?"Пауза  ·  Esc":next==Page.Pause?"Вернуться":"Назад";
+            string backText=browserReturnFrom.HasValue&&browserReturnFrom.Value==next?"В браузер":next==Page.Studio?"Встать  ·  E":next==Page.Live?"Пауза  ·  Esc":next==Page.Pause?"Вернуться":"Назад";
             back=ui.Button(pageRoot,"Назад",893,16,236,42,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
             if(next==Page.RetrySave){back.gameObject.SetActive(false);}
             body=DeskWidgets.Box(pageRoot,"Содержание",20,84,1112,505);
@@ -50,6 +51,7 @@ namespace StreamerLifeTrue
                 case Page.Career:BuildCareer();break;
                 case Page.RetrySave:BuildRetrySave();break;
                 case Page.Interior:BuildInterior();break;
+                case Page.Browser:BuildBrowser();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
@@ -63,7 +65,7 @@ namespace StreamerLifeTrue
                 ui.Fill(pageRoot,text+" · выбран",x,65,width,3,DeskPalette.Iris);
                 return null;
             }
-            return ui.Button(pageRoot,text,x,18,width,37,text,()=>{Cue("click");if(to==Page.Interior)OpenInterior();else Show(to);});
+            return ui.Button(pageRoot,text,x,18,width,37,text,()=>{browserReturnFrom=null;Cue("click");if(to==Page.Interior)OpenInterior();else Show(to);});
         }
         private void WaveLogo(Transform p,float x,float y)
         {

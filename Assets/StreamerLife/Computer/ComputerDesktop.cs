@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -97,6 +97,8 @@ namespace StreamerLifeTrue
         public bool HandleEscape()
         {
             if(!seated||suspended)return false;
+            if(page==Page.Browser){if(browser==null||!browser.Back())Show(Page.Studio);return true;}
+            if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio)return false;
             if(page==Page.RetrySave)return true;
             if(page==Page.Finishes){Show(Page.Modules);return true;}
@@ -158,7 +160,7 @@ namespace StreamerLifeTrue
             r.localRotation=Quaternion.identity;r.localScale=Vector3.one*(.578f/1152f);
             r.localPosition=new Vector3(0,0,-.0015f);
             ui.Fill(r,"Фон",0,0,1152,648,DeskPalette.Ink);
-            ui.Fill(r,"Цвет студии",0,0,13,648,DeskPalette.Iris);
+            ui.Fill(r,"Цвет студии",0,0,6,648,DeskPalette.Iris);
             ui.Label(r,"Платформа",64,58,810,68,"Тихая волна",40,true,DeskPalette.Iris);
             monitorClock=ui.Label(r,"Часы",889,68,205,44,"",30,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             monitorTitle=ui.Label(r,"Состояние",64,177,1024,110,"",64,true);
@@ -178,7 +180,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             if(monitor!=null){monitor.gameObject.SetActive(false);Destroy(monitor.gameObject);}
             overlay=null;monitor=null;pageRoot=null;
