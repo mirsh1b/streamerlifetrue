@@ -73,6 +73,24 @@ for name,text,w,h,size,bold in [
  ('browser navigation','Браузер',96,36,16,True),('materials navigation','Интерьер',105,36,16,True),
  ('coins','1 999 ₽',239,43,23,True),('last delivery','Доставка: коробка у двери',437,38,15,False),
  ]:audit(name,text,w,h,size,bold,True)
+# Shared real domain labels and representative numeric combinations.
+import sys
+domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'
+rules=(domain/'BroadcastRules.cs')
+if rules.is_file():
+ values=rules.read_text(encoding='utf-8')
+ kinds=re.findall(r'new BroadcastOption\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)',values)
+ for ident,name,desc in kinds:
+  if ident in ('none','finish','win_round','clean_audio','answer_questions'):
+   audit('goal '+ident,name,384,23,18,True,True)
+   audit('goal text '+ident,desc,384,38,14,False,True)
+  else:
+   audit('format '+ident,name,294,31,17,True,True)
+   audit('format description '+ident,desc,620,48,16,False,True)
+audit('weekly metrics','Эфиры: 112   /   Активно: 280:00\nСредняя аудитория: 1234,0   /   Пик: 4321\nДонаты: 100 000 ₽   /   Комиссия: 12 000 ₽\nНа счёт: 88 000 ₽\nПодписки: +1359   /   −897',521,146,16,True,False)
+audit('weekly source','Записанное событие 00:35. Открыть детали.',521,28,15,False,True)
+audit('old audience','Впервые учтённые: 105   /   Вернувшиеся: 16. Старая история неполная.',615,47,17,True,True)
+audit('goal result','Ответить зрителям: наблюдение выполнено',409,62,16,False,True)
 fonts=list((base/'Resources/Volna').glob('*.ttf'))
 seen=set()
 for p in base.glob('*.cs'):

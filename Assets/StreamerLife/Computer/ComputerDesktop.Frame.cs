@@ -8,8 +8,11 @@ namespace StreamerLifeTrue
         private RectTransform body;
         private void Show(Page next)
         {
+            if(page==Page.Draft&&next!=Page.Draft&&!resetDraftView&&draftDirty&&!CommitDraft())return;
+            DropFormatView();
             CloseAppMenu(false);
             if(page==Page.Browser)browser?.Unmount();
+            if(page==Page.Entertainment)entertainment?.Unmount();
             if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
@@ -22,9 +25,9 @@ namespace StreamerLifeTrue
             BuildDesktopBar(next);
             bool live=next==Page.Live||next==Page.Pause||next==Page.RetrySave||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
             if(!live) {
-                studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career);
+                studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career||next==Page.Draft);
                 shopTab=Nav("Лавка",149,119,Page.Shop,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview);
-                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview);
+                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview||next==Page.DiaryWeek||((next==Page.Result||next==Page.ResultDetail)&&(returnPage==Page.Journal||returnPage==Page.DiaryWeek)));
                 Nav("Интерьер",411,148,Page.Interior,next==Page.Interior);
                 if(DeskBrowserBridge.Create!=null)Nav("Браузер",564,139,Page.Browser,next==Page.Browser);
             } else {
@@ -55,6 +58,10 @@ namespace StreamerLifeTrue
                 case Page.RetrySave:BuildRetrySave();break;
                 case Page.Interior:BuildInterior();break;
                 case Page.Browser:BuildBrowser();break;
+                case Page.Draft:BuildDraft();break;
+                case Page.ResultDetail:BuildRecapDetail();break;
+                case Page.DiaryWeek:BuildDiaryWeek();break;
+                case Page.Entertainment:BuildEntertainment();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
@@ -117,7 +124,7 @@ namespace StreamerLifeTrue
             Cue("end");
             if(hasResult){
                 selectedResult=career.Profile.History[0];
-                returnPage=Page.Studio;
+                returnPage=Page.Studio;eventPageIndex=0;
                 Show(Page.Result);
             } else {Show(Page.Studio);Hint("Эфир завершён без записи результата.",5);}
         }

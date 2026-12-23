@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using Unity.Profiling;
 
 namespace StreamerLifeTrue
 {
@@ -22,7 +23,9 @@ namespace StreamerLifeTrue
         private readonly ContourLighting lighting;
         private readonly ContourPulseFx fx;
         private int finish=-1;
-        private bool freezeAfterRender;
+        private bool freezeAfterRender,lightsOffAfterRender;
+        private float nextObserverRender;
+        private static readonly ProfilerMarker DrawMarker=new ProfilerMarker("StreamerLife.Contour.Present");
         private ContourRound frozenPreview;
         private readonly Dictionary<int,Material> swatches=new Dictionary<int,Material>();
         private Transform stage,tube,showcase;
@@ -72,7 +75,7 @@ namespace StreamerLifeTrue
         }
         private void OnRendered(ScriptableRenderContext context,Camera rendered)
         {
-            if(rendered==camera&&freezeAfterRender){camera.enabled=false;lighting?.Set(false,false);freezeAfterRender=false;}
+            if(rendered==camera&&freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
         }
         private int requestedHeight=540;
         internal void SetSurfaceDemand(bool playing,bool direct)
@@ -102,7 +105,7 @@ namespace StreamerLifeTrue
         }
         internal void ShowFinish(int selected)
         {
-            if(disposed)return;frozenPreview=null;freezeAfterRender=true;
+            if(disposed)return;frozenPreview=null;freezeAfterRender=true;lightsOffAfterRender=true;
             if(showcase==null){
                 showcase=Node(root.transform,"Витрина расцветок").transform;
                 showcase.localPosition=new Vector3(0,20,0);
@@ -182,11 +185,19 @@ namespace StreamerLifeTrue
                 actors.Add(a);lamps.Add(light.GetComponent<Renderer>());
             }
         }
-        internal void Present(ContourRound r,bool preview,bool reduced)
+        internal void Present(ContourRound r,bool preview,bool reduced,bool controlling=false)
         {
+            using var scope=DrawMarker.Auto();
             if(r==null||disposed)return;
-            if(preview&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
-            frozenPreview=preview?r:null;freezeAfterRender=preview;
+            bool rest=preview||r.Done;
+            if(rest&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
+            if(!rest&&!controlling&&Time.unscaledTime<nextObserverRender&&surface.IsCreated())return;
+            if(!rest&&!controlling)nextObserverRender=Time.unscaledTime+1f/30f;
+            // Captured game keeps rendering every frame. When reading chat, the small video
+            // feed updates at 30Hz while the authoritative round still advances fixed 60Hz;
+            // a finished score frame is static, not a permanently rendering second 3D world.
+            frozenPreview=rest?r:null;freezeAfterRender=rest||!controlling;
+            lightsOffAfterRender=rest;
             if(!surface.IsCreated())surface.Create();
             Map(r.Map);stage.gameObject.SetActive(true);
             if(showcase!=null)showcase.gameObject.SetActive(false);
@@ -208,7 +219,7 @@ namespace StreamerLifeTrue
             fx.Fire(r,result,tube.TransformPoint(new Vector3(0,.008f,-.195f)),reduced);
         }
         private static Vector3 V(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;}}
+        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;nextObserverRender=0;}}
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}

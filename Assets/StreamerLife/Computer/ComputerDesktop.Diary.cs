@@ -1,0 +1,112 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StreamerLifeTrue
+{
+    public sealed partial class ComputerDesktop
+    {
+        private const int DiaryRows=5;
+        private int diaryPageIndex,weekIndex,eventPageIndex;
+        private void BuildJournal(bool review)
+        {
+            var p=career.Profile;
+            Section(body,"РЕДАКЦИЯ  /  ЖУРНАЛ КАНАЛА",0,0,660);
+            Title(body,review?"Перевод в кошелёк":"Дневник эфиров",0,25,689);
+            if(review){BuildTransfer();return;}
+            ui.Button(body,"Открыть недели",815,29,297,42,"Итоги по неделям",()=>{weekIndex=weekWindow=0;Cue("click");Show(Page.DiaryWeek);});
+            var left=DeskWidgets.Box(body,"Выпуски",0,88,686,410);
+            ui.Fill(left,"Фон",0,0,686,410,DeskPalette.Base);
+            Section(left,"ПОСЛЕДНИЕ 20 ВЫПУСКОВ",15,3,450);
+            int total=p.History.Count;
+            int pages=Math.Max(1,(total+DiaryRows-1)/DiaryRows);
+            diaryPageIndex=Math.Clamp(diaryPageIndex,0,pages-1);
+            ui.Label(left,"Записей",471,2,200,30,total+" записей",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
+            if(total==0){
+                ui.Label(left,"Пустой журнал",17,92,652,86,"Здесь появится твой первый эфир.",24,true);
+                ui.Label(left,"Пояснение",17,185,652,114,"Можно играть свободно. Журнал записывает факты после завершения выпуска, даже если никто не отправит донат.",17,false,DeskPalette.Soft);
+            }else{
+                int start=diaryPageIndex*DiaryRows;
+                for(int i=0;i<DiaryRows&&start+i<total;i++){
+                    var result=p.History[start+i];float y=40+i*59;
+                    var row=ui.Button(left,"Выпуск "+result.Id,13,y,660,54,"",()=>{
+                        selectedResult=result;returnPage=Page.Journal;eventPageIndex=0;Cue("click");Show(Page.Result);
+                    });
+                    string title=result.Recap?.Title??("Эфир №"+result.Id);
+                    string date=result.Recap==null?"Ранний выпуск":"Нед. "+result.Recap.WeekIndex;
+                    SingleLineTitle(ui.Label(row.transform,"Название",12,0,389,31,title,17,true),title);
+                    ui.Label(row.transform,"Время",12,31,389,22,"№"+result.Id+"   /   "+Timecode(result.ElapsedSeconds)+"   /   "+date,13,false,DeskPalette.Soft);
+                    ui.Label(row.transform,"Пик",409,0,108,52,"Пик "+result.PeakViewers,15,false,DeskPalette.Soft);
+                    ui.Label(row.transform,"Доход",516,0,130,52,StreamRules.Rubles(result.PayoutRubles),17,true,DeskPalette.White,TextAnchor.MiddleRight);
+                }
+            }
+            var prev=ui.Button(left,"Раньше в журнале",14,353,184,43,"Позднее",()=>{
+                diaryPageIndex=Math.Max(0,diaryPageIndex-1);Show(Page.Journal);
+            });prev.interactable=diaryPageIndex>0;
+            ui.Label(left,"Страница журнала",204,353,278,43,(diaryPageIndex+1)+" / "+pages,17,true,DeskPalette.White,TextAnchor.MiddleCenter);
+            var next=ui.Button(left,"Дальше в журнале",487,353,184,43,"Раньше",()=>{
+                diaryPageIndex=Math.Min(pages-1,diaryPageIndex+1);Show(Page.Journal);
+            });next.interactable=diaryPageIndex+1<pages;
+            var right=DeskWidgets.Box(body,"Счёт студии",703,88,409,410);
+            ui.Fill(right,"Фон",0,0,409,410,DeskPalette.Base);
+            Section(right,"СЧЁТ ПЛАТФОРМЫ",15,10,379);
+            ui.Label(right,"Резерв",15,47,379,68,StreamRules.Rubles(p.PendingDonations),34,true);
+            ui.Label(right,"Средства",15,119,379,53,"Донаты уже за вычетом комиссии платформы.",15,false,DeskPalette.Soft);
+            bool ready=p.PendingDonations>=StreamRules.MinimumWithdrawalRubles;
+            int withdraw=ready?p.PendingDonations-StreamRules.WithdrawalFee(p.PendingDonations):0;
+            ui.Label(right,"Вывод сейчас",15,180,379,65,ready?"Доступно к переводу: "+StreamRules.Rubles(withdraw):"Минимум для перевода: "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles),18,true);
+            ui.Label(right,"Разница",15,258,379,73,"Кошелёк отдельно. Дневник не начисляет деньги.",15,false,DeskPalette.Soft);
+            var transfer=ui.Button(right,"Перевод средств",15,351,379,45,"Перевести в кошелёк",()=>{Cue("click");Show(Page.TransferReview);},ready);
+            transfer.interactable=ready;
+            footerDefault="Последние 20 завершённых выпусков. Забытые подробности прошлых версий не восстанавливаются выдуманными данными.";
+        }
+        private void BuildResult()
+        {
+            var result=selectedResult;
+            if(result==null&&career.Profile.History.Count>0)result=career.Profile.History[0];
+            if(result==null){Show(Page.Journal);return;}
+            selectedResult=result;var recap=result.Recap;
+            Section(body,"ИТОГИ ВЫПУСКА №"+result.Id+"  /  "+Timecode(result.ElapsedSeconds),0,0,1110);
+            string title=recap?.Title??("Эфир №"+result.Id);
+            SingleLineTitle(ui.Label(body,"Название выпуска",0,28,1112,52,title,26,true),title);
+            var left=DeskWidgets.Box(body,"Аудитория и выпуск",0,88,648,410);
+            ui.Fill(left,"Фон",0,0,648,410,DeskPalette.Base);
+            Section(left,"АУДИТОРИЯ",16,6,616);
+            Metric(left,16,41,194,"Пик зрителей",result.PeakViewers.ToString());
+            Metric(left,224,41,194,"В среднем",result.ElapsedSeconds>0?result.AverageViewers.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU")):"—");
+            Metric(left,432,41,196,"Подписчики",(result.SubscriberDelta>0?"+":"")+result.SubscriberDelta);
+            ui.Fill(left,"Разделитель",16,136,616,1,DeskPalette.Rim);
+            string visitors=recap==null?"До ведения журнала: данных о визитах нет":recap.ViewerHistoryComplete?
+                "Новые: "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+"   /   Всего: "+recap.DistinctViewers:
+                "Впервые учтённые: "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+". Старая история неполная.";
+            ui.Label(left,"Визиты",16,144,615,47,visitors,17,true);
+            int quality=Mathf.RoundToInt((float)(result.NormalSoundFraction*100));
+            ui.Label(left,"Качество звука",16,194,615,31,result.ElapsedSeconds>0?"Звук в норме: "+quality+"% времени":"Звук: нет измеренного времени",17,true);
+            ui.Fill(left,"Шкала звука",16,232,616,7,DeskPalette.Rim);
+            if(quality>0)ui.Fill(left,"Нормальный звук",16,232,616*quality/100f,7,DeskPalette.Mint);
+            Section(left,"НАБЛЮДЕНИЕ",16,248,616);
+            string note=recap?.Insight??result.Summary;
+            var noteView=new DeskScrollableNote(ui,left,16,280,616,66,note);
+            scrollPage=noteView.Page;
+            preferredFocus=ui.Button(left,"Подробности эфира",16,353,616,43,"Подробности записи",()=>{
+                eventPageIndex=0;Cue("click");Show(Page.ResultDetail);
+            },true);
+            var right=DeskWidgets.Box(body,"Выписка",666,88,446,410);
+            ui.Fill(right,"Фон",0,0,446,410,DeskPalette.Base);
+            Section(right,"СРЕДСТВА ПЛАТФОРМЫ  /  ПОСЛЕ ЭФИРА",14,8,416);
+            RecapMoney(right,"Донаты",StreamRules.Rubles(result.GrossDonationsRubles),46);
+            RecapMoney(right,"Комиссия",StreamRules.Rubles(result.PlatformFeeRubles),105);
+            RecapMoney(right,"Начислено на счёт",StreamRules.Rubles(result.PayoutRubles),164,true);
+            RecapMoney(right,"Остаток на счёте",recap==null?"—":StreamRules.Rubles(recap.PendingAfterSettlementRubles),223);
+            RecapMoney(right,"Можно было вывести",recap==null?"—":StreamRules.Rubles(recap.WithdrawableAfterSettlementRubles),282);
+            ui.Label(right,"Примечание",14,346,416,46,"Снимок расчёта на момент завершения. Сейчас баланс может быть другим.",15,false,DeskPalette.Soft);
+            footerDefault="Просмотр записи не меняет статистику, кошелёк или ход игры.";
+        }
+        private void RecapMoney(Transform p,string label,string value,float y,bool highlight=false)
+        {
+            ui.Label(p,label,15,y,260,52,label,16,false,DeskPalette.Soft);
+            ui.Label(p,"Сумма",276,y,155,52,value,18,true,highlight?DeskPalette.Mint:DeskPalette.White,TextAnchor.MiddleRight);
+            ui.Fill(p,"Граница",15,y+53,416,1,DeskPalette.Rim);
+        }
+    }
+}

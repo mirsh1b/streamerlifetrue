@@ -27,10 +27,11 @@ namespace StreamerLifeTrue
             apps=DeskWidgets.Box(viewport,"Меню приложений",0,0,1152,648);
             var backdrop=ui.Fill(apps,"Закрыть вне меню",0,0,1152,648,new Color(0,0,0,.62f));
             backdrop.raycastTarget=true;backdrop.gameObject.AddComponent<DeskMenuBackdrop>().Press=()=>DismissApplications();
-            ui.Fill(apps,"Падающая тень",13,35,469,466,new Color(0,0,0,.52f));
-            var frame=ui.Fill(apps,"Панель приложений",8,30,469,466,DeskPalette.Rim);
+            float menuHeight=DeskEntertainmentBridge.Create!=null?529:466;
+            ui.Fill(apps,"Падающая тень",13,35,469,menuHeight,new Color(0,0,0,.52f));
+            var frame=ui.Fill(apps,"Панель приложений",8,30,469,menuHeight,DeskPalette.Rim);
             frame.raycastTarget=true;
-            var panel=ui.Fill(frame.transform,"Станция",1,1,467,464,DeskPalette.Base);
+            var panel=ui.Fill(frame.transform,"Станция",1,1,467,menuHeight-2,DeskPalette.Base);
             panel.raycastTarget=true;
             ui.Label(panel.transform,"Система",15,7,320,36,"Приложения",23,true);
             ui.Label(panel.transform,"Сеанс",16,47,306,25,"ЛОКАЛЬНАЯ СТАНЦИЯ    /    01",12,true,DeskPalette.Soft);
@@ -41,9 +42,10 @@ namespace StreamerLifeTrue
             AppRow(panel.transform,2,1,"Лавка","Оборудование и коврики",()=>Show(Page.Shop));
             AppRow(panel.transform,3,2,"Журнал","Итоги эфиров и переводы",()=>Show(Page.Journal));
             AppRow(panel.transform,4,3,"Интерьер","Отделка квартиры",OpenInterior);
+            if(DeskEntertainmentBridge.Create!=null)AppRow(panel.transform,5,4,"Развлечения","Игровая площадка без сети",OpenEntertainment);
             var p=career.Profile;
             string ledger=p.PendingDeliveryKind==DeliveryKind.None?"Доставка: нет активного заказа":p.ActiveDeliveryStatus==OrderStatus.Carried?"Доставка: коробка у тебя":"Доставка: коробка у двери";
-            ui.Label(panel.transform,"Состояние",15,414,437,38,ledger,15,false,DeskPalette.Soft);
+            ui.Label(panel.transform,"Состояние",15,menuHeight-52,437,38,ledger,15,false,DeskPalette.Soft);
             if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(close.gameObject);
             Cue("click");
         }

@@ -99,6 +99,7 @@ namespace StreamerLifeTrue
                 Check("included browser provides real UI journey",DeskBrowserBridge.ProbeJourney!=null);
                 DeskBrowserBridge.ProbeJourney(Click,Page,desktop.HandleEscape,()=>desktop.ProbePage);Page("Studio");
             }else report.AppendLine("SKIP browser journey: optional module not installed");
+            VerifyOptionalDraft();
             Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
             Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
             Click("Интерьер");Page("Interior");Click("Стены 5");Click("Категория Столешница");Click("Столешница 5");Click("Категория Пол");Click("Пол 5");Click("Категория Потолок");Click("Потолок 5");Click("Категория Шторы");Click("Шторы 5");
@@ -112,6 +113,7 @@ namespace StreamerLifeTrue
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
             Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            Check("direct start uses saved draft, no forced goal",service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
             Check("disabled primary match action remains readable",ButtonNamed("Войти в арену").colors.disabledColor.r>=.50f&&ButtonNamed("Войти в арену").GetComponentInChildren<Text>().color.r<.07f);
             double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
             Check("actual live gain control exists",actualFader!=null);
@@ -142,6 +144,7 @@ namespace StreamerLifeTrue
             Check("pause again",desktop.HandleEscape());Click("Закончить эфир");Page("Result");
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
             Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
+            VerifySettledDiary();
             int balance=service.Profile.Balance;Click("Журнал");Page("Journal");Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
@@ -155,6 +158,7 @@ namespace StreamerLifeTrue
             Click("Повторить сохранение");Page("Result");Check("retry commits once after releasing lock",!service.HasPendingSettlement&&service.Profile.CompletedStreams==settled+1);
             VerifyMatCheckout();
             VerifyEarnedMicrophone(anchor,view);
+            VerifyDiaryPagination(anchor,view);
             desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
         }
         private void ReadSurface()
