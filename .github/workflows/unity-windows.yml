@@ -1,5 +1,12 @@
-name: Unity Windows x64 (manual, licensed)
+name: Unity Windows x64 (licensed)
 on:
+  # The first trusted integration (and future deliberate workflow changes) starts a
+  # build; ordinary source pushes do not consume additional license seats.
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/unity-windows.yml'
   workflow_dispatch:
     inputs:
       version:
@@ -21,7 +28,7 @@ concurrency:
 
 jobs:
   build:
-    # Only the owner's explicitly dispatched main revision may use Unity license credentials.
+    # Only trusted main or its explicit dispatch can use Unity license credentials.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -42,8 +49,12 @@ jobs:
           fi
       - name: Require actual startup scene and valid source structure
         run: python3 Tools/verify_project.py --require-startup
-      - name: Check standard runner disk space
-        run: df -h
+      - name: Free space on ephemeral standard runner for Unity/HDRP import
+        shell: bash
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /usr/share/swift
+          df -h
+
       - name: Build Windows Mono x64 with official Unity 6000.7.1f1 image
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54
         env:
@@ -63,11 +74,11 @@ jobs:
         # and returns it at job end; no machine-bound .ulf or unsupported manual activation.
       - name: Validate and package candidate build (not a release)
         env:
-          BUILD_VERSION: ${{ inputs.version }}
+          BUILD_VERSION: ${{ inputs.version || '0.1.0' }}
         run: |
           python3 Tools/package_game_release.py --build-dir Build/StandaloneWindows64 --output-dir Artifacts --version "$BUILD_VERSION" --commit "$GITHUB_SHA"
       - name: Store candidate for manual Windows playtest
-        if: inputs.upload_artifact == true
+        if: github.event_name == 'push' || inputs.upload_artifact == true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Streamer-Life-True-Windows-x64-candidate
