@@ -46,7 +46,7 @@ namespace StreamerLifeTrue
             var cameraObject=new GameObject("Камера арены",typeof(Camera));
             cameraObject.transform.SetParent(root.transform,false);cameraObject.layer=Layer;camera=cameraObject.GetComponent<Camera>();
             camera.nearClipPlane=.045f;camera.farClipPlane=85;camera.fieldOfView=63;
-            camera.cullingMask=1<<Layer;camera.useOcclusionCulling=false;camera.allowMSAA=false;camera.allowHDR=false;
+            camera.cullingMask=1<<Layer;camera.allowMSAA=false;camera.allowHDR=false;
             camera.clearFlags=CameraClearFlags.SolidColor;
             var hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;

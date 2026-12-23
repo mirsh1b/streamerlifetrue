@@ -19,9 +19,9 @@ namespace StreamerLifeTrue
             ui.Fill(pageRoot,"Нижняя линия",0,598,1152,1,DeskPalette.Rim);
             WaveLogo(pageRoot,21,24);
             ui.Label(pageRoot,"Бренд",73,9,175,54,"Тихая волна",22,true);
-            bool live=next==Page.Live||next==Page.Pause||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
+            bool live=next==Page.Live||next==Page.Pause||next==Page.RetrySave||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
             if(!live) {
-                studioTab=Nav("Студия",245,110,Page.Studio,next==Page.Studio);
+                studioTab=Nav("Студия",245,110,Page.Studio,next==Page.Studio||next==Page.Career);
                 shopTab=Nav("Лавка",361,95,Page.Shop,next==Page.Shop||next==Page.OrderReview);
                 journalTab=Nav("Журнал",462,110,Page.Journal,next==Page.Journal||next==Page.TransferReview);
             } else {
@@ -29,8 +29,9 @@ namespace StreamerLifeTrue
                 ui.Label(pageRoot,"Индикатор эфира",280,14,310,48,next==Page.Pause?"ЭФИР НА ПАУЗЕ":"В ЭФИРЕ",19,true,DeskPalette.Salmon);
             }
             balance=ui.Label(pageRoot,"Кошелёк",630,11,245,50,"",21,true,DeskPalette.White,TextAnchor.MiddleRight);
-            string backText=next==Page.Studio?"Встать":next==Page.Live?"Пауза  ·  Esc":next==Page.Pause?"Вернуться":"Назад";
+            string backText=next==Page.Studio?"Встать  ·  E":next==Page.Live?"Пауза  ·  Esc":next==Page.Pause?"Вернуться":"Назад";
             back=ui.Button(pageRoot,"Назад",893,16,236,42,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
+            if(next==Page.RetrySave){back.gameObject.SetActive(false);}
             body=DeskWidgets.Box(pageRoot,"Содержание",20,84,1112,505);
             footer=ui.Label(pageRoot,"Подсказка",23,601,1108,43,"",15,false,DeskPalette.Soft);
             footerDefault="Tab: выбрать   •   Enter: нажать   •   Esc: назад";
@@ -45,6 +46,8 @@ namespace StreamerLifeTrue
                 case Page.Result:BuildResult();break;
                 case Page.Modules:BuildModules();break;
                 case Page.Finishes:BuildFinishes();break;
+                case Page.Career:BuildCareer();break;
+                case Page.RetrySave:BuildRetrySave();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)

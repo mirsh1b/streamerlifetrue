@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -29,7 +29,8 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool StreamPaused => seated && (suspended || page==Page.Pause);
+        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && career?.ActiveSession==null;
+        public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
         {
@@ -97,6 +98,7 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(page==Page.Studio)return false;
+            if(page==Page.RetrySave)return true;
             if(page==Page.Finishes){Show(Page.Modules);return true;}
             if(page==Page.Modules){Show(showModsFromLive&&career.ActiveSession!=null?Page.Live:Page.Studio);return true;}
             if(page==Page.Live){Show(Page.Pause);return true;}
@@ -113,6 +115,7 @@ namespace StreamerLifeTrue
             bool live=career.ActiveSession!=null;int newest=NewestId();
             if(wasLive&&!live) OnEnded(newest!=lastResultId);
             wasLive=live;lastResultId=newest;
+            if(live && seated && !suspended && career.ActiveSession.IsComplete && page!=Page.RetrySave)Show(Page.RetrySave);
             if(!seated){if(Time.unscaledTime>=refreshAt){RefreshMonitor();refreshAt=Time.unscaledTime+.5f;}return;}
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
             if(suspended)return;
@@ -137,7 +140,7 @@ namespace StreamerLifeTrue
         {
             previousWidth=Screen.width;previousHeight=Screen.height;
             // Small strip of the bezel/table remains visible; avoid deforming the 16:9 interface.
-            float scale=Mathf.Min(Screen.width*.965f/1152f,Screen.height*.943f/648f);
+            float scale=Mathf.Min(Screen.width*.92f/1152f,Screen.height*.90f/648f);
             viewport.localScale=Vector3.one*Mathf.Max(.12f,scale);
         }
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)

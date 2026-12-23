@@ -10,9 +10,9 @@ namespace StreamerLifeTrue
         {
             Section(body,"ЭФИРНАЯ СТУДИЯ",12,0,500);Title(body,"Сегодня в эфире",12,25,640);
             var p=career.Profile;
-            ui.Label(body,"Карьера",522,0,574,36,TierName(p.Tier)+"   /   Подписчики: "+p.Subscribers,18,true,DeskPalette.White,TextAnchor.MiddleRight);
+            ui.Button(body,"Прогресс канала",721,1,374,39,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;
-            ui.Label(body,"Опыт",516,41,580,34,"Репутация: "+Mathf.RoundToInt((float)p.Reputation)+" из 100   /   В эфире: "+(minutes/60)+" ч "+(minutes%60)+" мин",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
+            ui.Label(body,"Опыт",516,41,580,34,"Подписчики: "+p.Subscribers+"   /   В эфире: "+(minutes/60)+" ч "+(minutes%60)+" мин",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             ui.Fill(body,"Обложка",0,91,648,406,DeskPalette.Panel);
             ui.Label(body,"Игра",20,101,605,55,"КОНТУР",31,true);
             ui.Label(body,"Правило",21,157,602,61,"Дуэль от первого лица против локального бота. Победы открывают новые лобби и дают кредиты на модули.",18,false,DeskPalette.Soft);
