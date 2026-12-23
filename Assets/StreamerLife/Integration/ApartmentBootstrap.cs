@@ -25,9 +25,17 @@ namespace StreamerLifeTrue
         private void Awake()
         {
 #if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!ApartmentPlayerProbe.BeforeWorld(this, out string playerProbeDirectory)) return;
             if (!ApartmentPlayerEvidence.BeforeWorld(this)) return;
-#endif
+            bool initialized = TryInitialize();
+            if (playerProbeDirectory != null)
+            {
+                if (initialized) ApartmentPlayerProbe.Attach(this, playerProbeDirectory);
+                else ApartmentPlayerProbe.FailStartup(playerProbeDirectory, StartupError);
+            }
+#else
             TryInitialize();
+#endif
         }
 
         public bool TryInitialize()
@@ -43,7 +51,7 @@ namespace StreamerLifeTrue
                 if (GetComponentsInChildren<ApartmentGameFlow>(true).Length != 0)
                     throw new InvalidOperationException("В стартовой сцене уже есть контроллер игры.");
 
-                worldRoot = new GameObject("Квартира • После шести");
+                worldRoot = new GameObject("Квартира • Streamer Life");
                 worldRoot.transform.SetParent(transform, false);
 
                 Layout = ApartmentFactory.Build(worldRoot.transform);
@@ -69,7 +77,8 @@ namespace StreamerLifeTrue
                     setWallPaint: Layout.SetWallPaint,
                     setFloorFinish: Layout.SetFloorFinish,
                     setCeilingPaint: Layout.SetCeilingPaint,
-                    setCurtainFinish: Layout.SetCurtainFinish);
+                    setCurtainFinish: Layout.SetCurtainFinish,
+                    refreshReflections: Layout.RefreshReflections);
 
                 ConfigureCamera(GameFlow.Player.Eyes);
                 Physics.SyncTransforms();

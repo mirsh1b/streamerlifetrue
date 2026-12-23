@@ -34,6 +34,14 @@ namespace StreamerLifeTrue.EditorAssets
                     refs[wood].GetTexture("_NormalMap")==normals,"shared HDRP scan was replaced or mutated");
                 rig.SetDeskFinish(-15);Require(rig.DeskFinishIndex==0,"invalid finish must return to natural ash");
 
+                var caseRenderer=rig.Pc.GetComponent<MeshRenderer>();
+                var abs=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseABS");
+                var steel=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseSteel");
+                var led=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseIndicator");
+                var feet=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseRubber");
+                Require(abs && steel && led && feet,"all original office-PC swatches are bound to physical geometry");
+                var expected=new Vector4(.0451862f,.04970657f,.05951124f,1);
+                Require((abs.GetVector("_BaseColor")-expected).sqrMagnitude<1e-8f,"office PC front panel must retain original linear material values");
                 var baseScreen=rig.ScreenCenter.localPosition;var note=rig.transform.Find("StationSketch");var baseNote=note.localPosition;
                 foreach(string shape in new[]{"small","desk"})foreach(string print in new[]{"ink","wave","grid","amber"})
                 {
@@ -43,6 +51,7 @@ namespace StreamerLifeTrue.EditorAssets
                     Require(cloth.gameObject.activeSelf && cloth.sharedMaterials[1]==Resources.Load<Material>("Workstation/Mats/"+sku),"actual installed cloth "+sku);
                     if(print=="wave")
                     {
+                        if(shape=="desk")ValidateSupport(rig,cloth.transform);
                         var box=rig.CreateDeliveryBox(fixture.transform,sku);
                         var dims=Vector3.Scale(box.GetComponent<BoxCollider>().size,box.transform.localScale);
                         Require(Mathf.Abs(dims.x-(shape=="desk" ? .49518f : .36666f))<.001f,"real parcel dimensions "+sku);
@@ -82,6 +91,32 @@ namespace StreamerLifeTrue.EditorAssets
             }
             finally { UnityEngine.Object.DestroyImmediate(fixture); }
         }
+        // Native vertices transformed through a rotated fixture prove contact support, not just catalogue dimensions.
+        private static void ValidateSupport(WorkstationRig rig,Transform mat)
+        {
+            foreach(var name in new[]{"Keyboard","Headphones","Monitor","StationSketch","Mouse"})
+            {
+                var item=rig.transform.Find(name);var verts=item.GetComponent<MeshFilter>().sharedMesh.vertices;
+                var bottom=float.PositiveInfinity;int foot=0;
+                foreach(var p in verts)
+                {
+                    if(name=="Keyboard"&&p.z>=.07f)continue;
+                    if(name=="Mouse"&&p.z>=.037f)continue;
+                    bottom=Mathf.Min(bottom,item.TransformPoint(p).y);
+                }
+                foreach(var p in verts)
+                {
+                    if(name=="Keyboard"&&p.z>=.07f)continue;
+                    if(name=="Mouse"&&p.z>=.037f)continue;
+                    var world=item.TransformPoint(p);if(world.y>bottom+.0005f)continue;
+                    var q=mat.InverseTransformPoint(world);
+                    Require(.550f-Mathf.Abs(q.x)>.004f && .230f-Mathf.Abs(q.z)>.004f,"cloth support beneath "+name);
+                    foot++;
+                }
+                Require(foot>2,"real support vertices "+name);
+            }
+        }
+
         private static Vector3[] Baked(SkinnedMeshRenderer renderer)
         {
             var mesh=new Mesh();try{renderer.BakeMesh(mesh,false);return mesh.vertices;}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><LangVersion>9</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AdapterProof.cs"/>
+    <Compile Include="../CareerEntertainmentAdapter.cs"/>
+    <Compile Include="../EntertainmentViewData.cs"/>
+    <Compile Include="../../../Simulation/*.cs"/>
+    <Compile Include="../../../Persistence/*.cs"/>
+  </ItemGroup>
+</Project>

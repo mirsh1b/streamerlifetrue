@@ -68,19 +68,24 @@ namespace StreamerLifeTrue
 
         public void Move(float delta, float sensitivity)
         {
+            using var measured=ApartmentPerf.Walk.Auto();
             if (!IsWalking || delta <= 0f) return;
-            if (!skipMouse)
+            float previousYaw=yaw,previousPitch=pitch;
+            if(!skipMouse)
             {
-                yaw = Mathf.Repeat(yaw + Input.GetAxisRaw("Mouse X") * sensitivity, 360f);
-                pitch = Mathf.Clamp(pitch - Input.GetAxisRaw("Mouse Y") * sensitivity, -85f, 85f);
+                yaw=Mathf.Repeat(yaw+Input.GetAxisRaw("Mouse X")*sensitivity,360f);
+                pitch=Mathf.Clamp(pitch-Input.GetAxisRaw("Mouse Y")*sensitivity,-85f,85f);
             }
-            skipMouse = false;
-            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
-            Eyes.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            bool restore=skipMouse;skipMouse=false;
+            // Do not dirty the Transform/collider and camera with an unchanged orientation on every
+            // idle frame. Restore on place/resume, then only apply genuine look-axis changes.
+            if(restore||yaw!=previousYaw)transform.rotation=Quaternion.Euler(0f,yaw,0f);
+            if(restore||pitch!=previousPitch)Eyes.transform.localRotation=Quaternion.Euler(pitch,0f,0f);
             // Key polling avoids dependence on a project's customised analog axis curves.
             var input = new Vector2((Input.GetKey(KeyCode.D) ? 1 : 0) - (Input.GetKey(KeyCode.A) ? 1 : 0),
                 (Input.GetKey(KeyCode.W) ? 1 : 0) - (Input.GetKey(KeyCode.S) ? 1 : 0));
             var target = Vector2.ClampMagnitude(input, 1f) * 1.78f;
+            var body=transform;var right=body.right;var forward=body.forward;
             var remaining = Mathf.Min(delta, .12f); // Don't clip across the room after an OS stall.
             while (remaining > .00001f)
             {
@@ -88,11 +93,11 @@ namespace StreamerLifeTrue
                 remaining -= dt;
                 planarVelocity = Vector2.MoveTowards(planarVelocity, target, (target == Vector2.zero ? 15f : 11f) * dt);
                 fallSpeed = capsule.isGrounded ? -1.5f : Mathf.Max(-14f, fallSpeed - 12f * dt);
-                var from = transform.position;
-                var velocity = transform.right * planarVelocity.x + transform.forward * planarVelocity.y;
+                var from=body.position;
+                var velocity=right*planarVelocity.x+forward*planarVelocity.y;
                 var contact = capsule.Move((velocity + Vector3.up * fallSpeed) * dt);
                 if ((contact & CollisionFlags.Below) == 0) { stepDistance = 0; continue; }
-                var moved = Vector3.ProjectOnPlane(transform.position - from, Vector3.up).magnitude;
+                var moved=Vector3.ProjectOnPlane(body.position-from,Vector3.up).magnitude;
                 if (moved < .0008f || planarVelocity.sqrMagnitude < .04f) continue;
                 stepDistance += moved;
                 if (stepDistance >= .73f)

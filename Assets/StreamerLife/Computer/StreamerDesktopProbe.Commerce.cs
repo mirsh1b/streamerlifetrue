@@ -40,7 +40,7 @@ namespace StreamerLifeTrue
             var earned=Path.Combine(directory,"earned-microphone");
             service=new CareerService(new CareerStore(earned));
             Check("new earned-only test career",service.StartNewCareer(false)&&service.MarkSatAtDesk());
-            foreach(int seed in new[]{403,5001}){
+            foreach(int seed in new[]{403,7674,10498,15007}){
                 Check("start real seeded broadcast",service.StartStream(seed)&&service.SetMicGain(.55));
                 for(int step=0;step<1500&&service.ActiveSession!=null;step++){
                     service.Advance(.1);if(service.ActiveSession==null)break;
@@ -49,17 +49,21 @@ namespace StreamerLifeTrue
                     if(service.ActiveSession.ActiveQuestion!=null)service.AnswerQuestion();
                 }
             }
-            Check("real voluntary donations available, not spending cash yet",service.Profile.PendingDonations==176&&service.Profile.Balance==1850);
+            Check("real voluntary donations available, not spending cash yet",service.Profile.PendingDonations==598&&service.Profile.Balance==1850);
             desktop.Initialize(service,anchor,cam);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
             Click("Журнал");Click("Перевод средств");Page("TransferReview");
             Click("Принять перевод");Page("Journal");
-            Check("real transfer net reaches wallet",service.Profile.Balance==2003&&service.Profile.PendingDonations==0);
+            Check("real transfer net reaches wallet",service.Profile.Balance==2417&&service.Profile.PendingDonations==0);
             Click("Лавка");Click("Заказ");Page("OrderReview");Click("Заказ");Page("Shop");
-            Check("paid microphone once using actual viewers/withdrawal",service.Profile.Balance==4&&service.Profile.OrderStatus==OrderStatus.AtDoor&&!ButtonNamed("Заказ").IsInteractable());
+            Check("paid microphone once using actual viewers/withdrawal",service.Profile.Balance==418&&service.Profile.OrderStatus==OrderStatus.AtDoor&&!ButtonNamed("Заказ").IsInteractable());
+            Click("К коврикам");Page("Mats");
+            Check("sufficient cash but second parcel honestly blocked",service.Profile.Balance>=DeskMatCatalog.Get("mat_small_ink").PriceRubles&&!ButtonNamed("Действие с ковриком").IsInteractable()&&TextContains("предыдущую доставку"));
             Check("microphone delivery accepted on same real rules",service.PickUpDelivery() && service.InstallDelivery());
             Click("Студия");Check("installed mic reflected in sound card",TextContains("Студийный микрофон"));
+            Click("Лавка");Click("К коврикам");Click("Действие с ковриком");Click("Оплатить коврик");
+            Check("affordable next delivery unlocked after installing prior order",service.Profile.Balance==19&&service.Profile.PendingDeskMatId=="mat_small_ink");
             var reloaded=new CareerService(new CareerStore(earned));
-            Check("upgraded microphone and four rubles persist",reloaded.Profile.Balance==4&&reloaded.Profile.OrderStatus==OrderStatus.Installed);
+            Check("upgraded microphone, second receipt and nineteen rubles persist",reloaded.Profile.Balance==19&&reloaded.Profile.OrderStatus==OrderStatus.Installed&&reloaded.Profile.PendingDeskMatId=="mat_small_ink");
         }
     }
 }

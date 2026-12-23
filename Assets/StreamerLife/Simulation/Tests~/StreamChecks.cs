@@ -90,6 +90,7 @@ internal static partial class SimulationSmoke
         StreamResult historical = good.First(x => x.GrossDonationsRubles > 0);
         int originalFee = historical.PlatformFeeRubles;
         int originalPercent = historical.AppliedPlatformFeePercent;
+        var originalRecap=historical.Recap; historical.Recap=null; // legacy rate fixture, prior to recorded recap
         historical.FeePercentAtSettlement = 9;
         historical.PlatformFeeRubles = StreamRules.PlatformFeeAtRate(historical.GrossDonationsRubles, 9);
         historical.PayoutRubles = historical.GrossDonationsRubles - historical.PlatformFeeRubles;
@@ -98,6 +99,7 @@ internal static partial class SimulationSmoke
         historical.FeePercentAtSettlement = originalPercent;
         historical.PlatformFeeRubles = originalFee;
         historical.PayoutRubles = historical.GrossDonationsRubles-originalFee;
+        historical.Recap=originalRecap;
     }
 
 

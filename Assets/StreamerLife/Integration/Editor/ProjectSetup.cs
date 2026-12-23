@@ -92,6 +92,7 @@ namespace StreamerLifeTrue
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
                 new[] { GraphicsDeviceType.Direct3D11 });
             ConfigureLegacyInput();
+            ProjectBrandIcon.Configure();
             AssetDatabase.SaveAssets();
             Debug.Log("Streamer Life True: HDRP project configured. Review the HDRP Wizard and render the start scene before accepting.");
         }

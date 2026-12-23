@@ -14,6 +14,7 @@ namespace StreamerLifeTrue
         readonly Image dot;
         readonly ApartmentPreferences prefs;
         Selectable first;
+        readonly HudRevision hudRevision=new HudRevision();
         static readonly Color Ink = new Color(.97f, .97f, .97f);
         static readonly Color Subtle = new Color(.73f, .73f, .75f);
         static readonly Color Accent = new Color(.82f, .83f, .85f);
@@ -55,18 +56,21 @@ namespace StreamerLifeTrue
 
         public void SetHud(bool walking, string goal, string action, string message)
         {
-            dot.enabled = walking;
-            ShowBadge(objective, walking ? goal : null);
-            ShowBadge(hint, walking ? action : null);
-            ShowBadge(toast, message);
+            using var measured=ApartmentPerf.Hud.Auto();
+            int font=Size(16);
+            var changes=hudRevision.Project(walking,goal,action,message,font);
+            if((changes&HudChange.Dot)!=0)dot.enabled=walking;
+            if((changes&HudChange.Goal)!=0)ShowBadge(objective,walking?goal:null,font);
+            if((changes&HudChange.Action)!=0)ShowBadge(hint,walking?action:null,font);
+            if((changes&HudChange.Notice)!=0)ShowBadge(toast,message,font);
         }
-        void ShowBadge(Text label, string value)
+        void ShowBadge(Text label, string value,int font)
         {
             var parent = label.transform.parent.gameObject;
             bool show = !string.IsNullOrEmpty(value);
             if (show)
             {
-                label.fontSize = Size(16);
+                if(label.fontSize!=font)label.fontSize=font;
                 if (label.text != value) label.text = value;
             }
             if (parent.activeSelf != show) parent.SetActive(show);

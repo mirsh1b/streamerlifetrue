@@ -68,18 +68,10 @@ namespace StreamerLifeTrue
             int? paid=p.DeskMatPaidRubles(selected.Id);
             ui.Label(sheet,"Цена изделия",438,216,239,43,StreamRules.Rubles(paid??selected.PriceRubles),23,true,DeskPalette.White,TextAnchor.MiddleRight);
             ui.Fill(sheet,"Линия",15,261,665,1,DeskPalette.Rim);
-            string state,action;bool enabled=false,equip=false;
-            if(p.EquippedDeskMatId==selected.Id){state="Коврик уже лежит на твоём столе.";action="Установлен";}
-            else if(p.IsDeskMatOwned(selected.Id)){state="Уже куплен. Можно расстелить снова бесплатно.";action="Постелить";enabled=true;equip=true;}
-            else if(p.PendingDeskMatId==selected.Id){
-                bool carried=p.ActiveDeliveryStatus==OrderStatus.Carried;
-                state=carried?"Коробка у тебя. Подойди к рабочему столу.":"Заказ оплачен. Забери коробку у входной двери.";
-                action=carried?"Нужно установить":"Доставлен";
-            }else if(p.PendingDeliveryKind!=DeliveryKind.None){state="Сначала заверши предыдущую доставку: у квартиры одна входящая коробка.";action="Идёт другая доставка";}
-            else if(p.Balance<selected.PriceRubles){state="В кошельке не хватает "+StreamRules.Rubles(selected.PriceRubles-p.Balance)+".";action="Не хватает средств";}
-            else{state="Фактура и размер совпадают с предметом в квартире. Доставка включена.";action="Заказать";enabled=true;}
-            ui.Label(sheet,"Описание заказа",16,264,662,63,state,16,false,DeskPalette.Soft);
-            var order=ui.Button(sheet,"Действие с ковриком",15,336,665,54,action,()=>{
+            var offer=DeskMatOffer.For(p,selected);
+            bool enabled=offer.CanAct,equip=offer.Kind==DeskMatOfferKind.Owned;
+            ui.Label(sheet,"Описание заказа",16,264,662,63,offer.Description,16,false,DeskPalette.Soft);
+            var order=ui.Button(sheet,"Действие с ковриком",15,336,665,54,offer.Action,()=>{
                 if(equip){
                     if(!career.EquipDeskMat(selected.Id)){Fail();return;}
                     Cue("click");Show(Page.Mats);Hint("Выбранный коврик уже на столе.");
@@ -102,8 +94,11 @@ namespace StreamerLifeTrue
                 if(!career.PurchaseDeskMat(item.Id)){Fail();return;}
                 Cue("click");Show(Page.Mats);Hint("Заказ оплачен. Коробка у входной двери.",5);
             },true);
-            accept.interactable=p.PendingDeliveryKind==DeliveryKind.None && !p.IsDeskMatPurchased(item.Id) && p.Balance>=item.PriceRubles;
+            accept.interactable=DeskMatOffer.For(p,item).Kind==DeskMatOfferKind.Available;
             preferredFocus=accept;
+            int cashAfter=Math.Max(0,p.Balance-item.PriceRubles),micGap=StreamRules.MicrophonePrice-cashAfter;
+            if(p.OrderStatus==OrderStatus.Available && micGap>0)
+                ui.Label(body,"Цена выбора",10,464,1089,34,"Коврик меняет только вид стола. После покупки до микрофона не хватит "+StreamRules.Rubles(micGap)+".",16,false,DeskPalette.Peach);
             ui.Button(body,"Отмена коврика",835,385,264,57,"Отмена",()=>{Cue("click");Show(Page.Mats);});
         }
 

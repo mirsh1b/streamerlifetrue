@@ -19,6 +19,7 @@ namespace StreamerLifeTrue
         private readonly Choices choices;
         internal int FloorIndex { get; private set; }
         internal int CeilingIndex { get; private set; }
+        internal float CeilingDiffuseReturn => CeilingIndex==0 ? 1f : Mathf.Clamp(paints[CeilingIndex].linear.grayscale/.824f,.08f,1.18f);
         internal ApartmentSurfaceFinishes(Transform root)
         {
             var asset=Resources.Load<TextAsset>(ResourceRoot+"SurfaceFinishPalette");

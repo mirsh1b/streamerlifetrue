@@ -7,7 +7,7 @@ namespace StreamerLifeTrue
     [DataContract]
     public sealed partial class CareerProfile
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 3;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
         [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
         [DataMember(IsRequired = true)] public long Revision { get; internal set; }
@@ -56,6 +56,8 @@ namespace StreamerLifeTrue
             RestoreDeskMatState();
             if (LifetimeFollows == 0 && LifetimeUnfollows == 0 && _followers != null && _followers.Count > 0)
                 LifetimeFollows = _followers.Count;
+            RestoreDiary();
+            RestoreEntertainment();
         }
 
         public int ArenaCredits => _arenaWallet.Credits;
@@ -76,13 +78,14 @@ namespace StreamerLifeTrue
 
         internal static CareerProfile New()
         {
-            return new CareerProfile
+            var profile = new CareerProfile
             {
                 Version = CurrentVersion, CareerId = Guid.NewGuid().ToString("N"),
                 Balance = StreamRules.InitialBalance, _initialSavingsRubles = StreamRules.InitialBalance, Reputation = 20,
                 OrderStatus = OrderStatus.Available, MicGain = StreamRules.DefaultMicGain,
                 _history = new List<StreamResult>(), _known = new List<int>(), _followers = new List<int>()
             };
+            profile.NewDiary();profile.NewEntertainment();return profile;
         }
 
         internal CareerProfile Copy()
@@ -94,6 +97,8 @@ namespace StreamerLifeTrue
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();
             CopyDeskMatState(candidate);
+            CopyDiaryState(candidate);
+            CopyEntertainmentState(candidate);
             return candidate;
         }
 
@@ -105,6 +110,7 @@ namespace StreamerLifeTrue
 
             long pending = (long)PendingDonations + result.PayoutRubles;
             if (pending > StreamRules.WealthLimit) return false;
+            if (!ApplyDiary(stream,result,(int)pending)) return false;
             var existing = new HashSet<int>(_followers);
             int added = 0;
             int lost = 0;
@@ -192,14 +198,14 @@ namespace StreamerLifeTrue
                 !StreamRules.IsFinite(MicGain) || MicGain < 0 || MicGain > 1 ||
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||
-                _history.Count != Math.Min(CompletedStreams, StreamRules.HistoryLimit) ||
+                _history.Count != ExpectedDiaryHistoryCount ||
                 LifetimeFollows - LifetimeUnfollows != _followers.Count ||
                 _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
-            if (!ValidateDeskMatState(out long paidMats)) return false;
+            if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState()) return false;
             long spend = MicrophonePaidRubles + paidMats;
-            if (Balance != InitialSavingsRubles + TotalCashTransferred - spend ||
+            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
                 PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 

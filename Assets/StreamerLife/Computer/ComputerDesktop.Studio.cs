@@ -12,28 +12,32 @@ namespace StreamerLifeTrue
             Section(body,"РАБОЧЕЕ МЕСТО  /  РЕЖИССЁРСКИЙ ПУЛЬТ",0,0,665);
             ui.Label(body,"Заголовок",0,28,508,51,"Эфирная студия",31,true);
             if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",507,32,151,35,"Браузер",OpenBrowser);
-            ui.Button(body,"Прогресс канала",692,2,420,32,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
+            ui.Button(body,"Прогресс канала",692,2,420,32,"Статистика канала",()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;
-            ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" подписчиков   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
+            ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" "+AudienceNoun(p.Subscribers)+"   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             var program=DeskWidgets.Box(body,"Окно источника",0,85,668,407);
             ui.Fill(program,"Подложка",0,0,668,407,DeskPalette.Base);
             ui.Fill(program,"Индекс источника",0,0,668,30,DeskPalette.Panel);
             ui.Label(program,"Источник",13,0,333,30,"01   /   ИГРОВОЙ ЗАХВАТ",13,true,DeskPalette.White);
             ui.Label(program,"Локальная сцена",354,0,301,30,"ПРЕДПРОСМОТР",12,true,DeskPalette.Soft,TextAnchor.MiddleRight);
-            Display(program,"Предпросмотр КОНТУРА",0,30,494,277.875f,false,false);
-            var sidebar=DeskWidgets.Box(program,"Паспорт игры",499,30,169,278);
-            ui.Label(sidebar,"Игра",8,5,157,48,"КОНТУР",22,true);
-            ui.Label(sidebar,"Карточка источника",8,53,152,91,"Дуэль с ботом. Победа даёт кредиты.",16,false,DeskPalette.Soft,TextAnchor.UpperLeft);
-            ui.Fill(sidebar,"Деление",9,148,146,1,DeskPalette.Rim);
-            ui.Label(sidebar,"Раунд",8,158,150,55,"Раунд: "+ArenaRules.RoundSeconds+" с",17,true);
-            ui.Button(sidebar,"Модули арены",6,217,152,44,"Модули",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
+            bool contour=p.BroadcastDraft.FormatId=="contour"||!HasFormat(p.BroadcastDraft.FormatId);
+            if(contour) {
+                Display(program,"Предпросмотр КОНТУРА",0,30,494,277.875f,false,false);
+                var sidebar=DeskWidgets.Box(program,"Паспорт игры",499,30,169,278);
+                ui.Label(sidebar,"Игра",8,5,157,48,"КОНТУР",22,true);
+                ui.Label(sidebar,"Карточка источника",8,53,152,91,"Дуэль с ботом. Победа даёт кредиты.",16,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+                ui.Fill(sidebar,"Деление",9,148,146,1,DeskPalette.Rim);
+                ui.Label(sidebar,"Раунд",8,158,150,55,"Раунд: "+ArenaRules.RoundSeconds+" с",17,true);
+                ui.Button(sidebar,"Модули арены",6,217,152,44,"Модули",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
+            }else{
+                Section(program,"СОХРАНЁННЫЙ ФОРМАТ",18,51,625);
+                ui.Label(program,"Формат",18,91,625,72,OptionName(BroadcastRules.Formats,p.BroadcastDraft.FormatId),28,true);
+                ui.Label(program,"Назначение",18,169,625,111,OptionDescription(BroadcastRules.Formats,p.BroadcastDraft.FormatId),19,false,DeskPalette.Soft);
+            }
             ui.Fill(program,"Таймлайн",0,309,668,1,DeskPalette.Rim);
-            ui.Label(program,"Выпуск",12,316,294,72,"Эфир "+Timecode(StreamRules.DurationSeconds)+"   /   "+ContourMap.Name(lobby),18,true);
-            preferredFocus=ui.Button(program,"Начать эфир",323,328,328,53,"Начать эфир",()=>{
-                FlushGain();
-                if(!career.StartStream()){Fail();return;}
-                Cue("start");wasLive=true;lastQuestion=-1;ResetArena();Show(Page.Live);
-            },true);
+            ui.Label(program,"Выпуск",12,316,260,72,"Эфир "+Timecode(StreamRules.DurationSeconds)+"   /   "+(contour?ContourMap.Name(lobby):"другой формат"),18,true);
+            ui.Button(program,"Подготовить черновик",282,328,147,53,"Черновик",OpenDraft);
+            preferredFocus=ui.Button(program,"Начать эфир",438,328,213,53,"Начать эфир",StartQuickStream,true);
             var mic=DeskWidgets.Box(body,"Звуковая карта",685,85,427,407);
             ui.Fill(mic,"Фон",0,0,427,407,DeskPalette.Base);
             ui.Fill(mic,"Шапка",0,0,427,30,DeskPalette.Panel);
@@ -50,8 +54,14 @@ namespace StreamerLifeTrue
         private double? pendingGain;
         private void SetGain(float normalized)
         {
-            pendingGain=Mathf.Clamp01(normalized);
-            // Do not write a save for every mouse movement. Flush on release/idle, navigation and exit.
+            normalized=Mathf.Clamp01(normalized);
+            // Live gain is transactional in the active session, not a disk write. Apply it in
+            // this input frame so a stream settling while the slider moves cannot miss the setting.
+            if(career?.ActiveSession!=null){
+                pendingGain=null;if(!career.SetMicGain(normalized))Fail();return;
+            }
+            pendingGain=normalized;
+            // Idle gain writes the actual profile; coalesce mouse motion and flush on navigation.
             gainDue=Time.unscaledTime+.15f;
         }
         private void FlushGain()
@@ -84,17 +94,20 @@ namespace StreamerLifeTrue
                     Hint("Встроенная проверка звука. Реальный микрофон не включается.");
                 });
             }
+            int shownPercent=-1;MicQuality? shownQuality=null;
             return () => {
                 if(pendingGain.HasValue&&Time.unscaledTime>=gainDue)FlushGain();
-                double gain=pendingGain??career.Profile.MicGain;
+                double gain=DeskSignalProjection.Gain(career,pendingGain);
                 var q=StreamRules.EvaluateMic(gain,upgraded);
                 double level=StreamRules.SignalLevel(gain,upgraded);
                 if(career.ActiveSession!=null&&!pendingGain.HasValue) {
                     q=career.ActiveSession.MicQuality;level=career.ActiveSession.MicLevel;
                 }
-                slider.SetValueWithoutNotify(Mathf.RoundToInt((float)gain*100));
-                DeskWidgets.Set(percent,Mathf.RoundToInt((float)gain*100)+"%");
-                DeskWidgets.Set(status,q==MicQuality.Quiet?"Усиление: тихо":q==MicQuality.Clipping?"Усиление: перегруз":"Усиление: норма");
+                int displayPercent=Mathf.RoundToInt((float)gain*100);
+                if(displayPercent!=shownPercent||Mathf.Abs(slider.value-displayPercent)>.01f){
+                    slider.SetValueWithoutNotify(displayPercent);DeskWidgets.Set(percent,displayPercent+"%");shownPercent=displayPercent;
+                }
+                if(shownQuality!=q){DeskWidgets.Set(status,q==MicQuality.Quiet?"Усиление: тихо":q==MicQuality.Clipping?"Усиление: перегруз":"Усиление: норма");shownQuality=q;}
                 if(tall&&ApartmentAudio.Instance!=null&&ApartmentAudio.Instance.IsMicTestPlaying) level=ApartmentAudio.Instance.MicTestMeter;
                 var tone=q==MicQuality.Normal?DeskPalette.Mint:q==MicQuality.Clipping?DeskPalette.Salmon:DeskPalette.Peach;
                 status.color=tone;signal.color=tone;
@@ -116,12 +129,10 @@ namespace StreamerLifeTrue
             });
             footerDefault="Время на паузе не входит в итоги эфира.";
         }
-        private static string TierName(CareerTier tier)
+        private static string AudienceNoun(int value)
         {
-            switch(tier){
-                case CareerTier.Regular:return "Постоянный автор";case CareerTier.Recognized:return "Узнаваемый";
-                case CareerTier.Established:return "Известный";case CareerTier.Legend:return "Легенда";default:return "Новичок";
-            }
+            int tens=value%100,unit=value%10;
+            return tens>=11&&tens<=14?"подписчиков":unit==1?"подписчик":unit>=2&&unit<=4?"подписчика":"подписчиков";
         }
     }
 }

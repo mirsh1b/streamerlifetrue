@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.HighDefinition;
+using Unity.Profiling;
 
 namespace StreamerLifeTrue
 {
@@ -22,7 +23,9 @@ namespace StreamerLifeTrue
         private readonly ContourLighting lighting;
         private readonly ContourPulseFx fx;
         private int finish=-1;
-        private bool freezeAfterRender;
+        private bool freezeAfterRender,lightsOffAfterRender;
+        private float nextObserverRender;
+        private static readonly ProfilerMarker DrawMarker=new ProfilerMarker("StreamerLife.Contour.Present");
         private ContourRound frozenPreview;
         private readonly Dictionary<int,Material> swatches=new Dictionary<int,Material>();
         private Transform stage,tube,showcase;
@@ -31,6 +34,9 @@ namespace StreamerLifeTrue
         private readonly List<Renderer> lamps=new List<Renderer>();
         private int tier=-1;
         private bool disposed;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal int RenderedFrames {get;private set;}
+#endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
         internal Vector3 World(ContourPoint p)=>root.transform.position+new Vector3((float)p.X,(float)p.Y,(float)p.Z);
@@ -60,7 +66,8 @@ namespace StreamerLifeTrue
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
             hd.volumeLayerMask=1<<Layer;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
-            surface.Create();camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
+            if(!surface.Create())throw new InvalidOperationException("Не удалось создать графическую поверхность мини-игры.");
+            camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
             tubeFinish=new Material(atlas){name="КОНТУР • экипированная расцветка"};
             tube=Model(camera.transform,"emitter",V(ContourViewRecipe.ToolCenter),V(ContourViewRecipe.ToolSize),tubeFinish);
             tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler));
@@ -71,7 +78,31 @@ namespace StreamerLifeTrue
         }
         private void OnRendered(ScriptableRenderContext context,Camera rendered)
         {
-            if(rendered==camera&&freezeAfterRender){camera.enabled=false;lighting?.Set(false,false);freezeAfterRender=false;}
+            if(rendered!=camera)return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            RenderedFrames++;
+#endif
+            if(freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
+        }
+        private int requestedHeight=540;
+        internal void SetSurfaceDemand(bool playing,bool direct)
+        {
+            if(disposed||surface==null)return;
+            int height=ContourViewRecipe.SurfaceHeight(Screen.width,Screen.height,playing,direct,SystemInfo.graphicsMemorySize);
+            if(requestedHeight==height)return;requestedHeight=height;
+            int oldWidth=surface.width,oldHeight=surface.height;
+            if(oldHeight==height)return;
+            // Keep the RenderTexture object itself stable: all miniatures/full views reference it.
+            // Roll back to the last good size if the larger target cannot be allocated.
+            camera.targetTexture=null;
+            try{
+                surface.Release();surface.width=height*16/9;surface.height=height;
+                if(!surface.Create())throw new InvalidOperationException("Не удалось создать новый размер.");
+            }catch(Exception e){
+                surface.Release();surface.width=oldWidth;surface.height=oldHeight;
+                if(surface.Create())Debug.LogWarning("КОНТУР: оставлен прежний размер изображения. "+e.Message);
+                else Debug.LogError("КОНТУР: графическая поверхность потеряна. "+e.Message);
+            }finally{camera.targetTexture=surface;frozenPreview=null;}
         }
         internal void SetFinish(int value)
         {
@@ -81,7 +112,7 @@ namespace StreamerLifeTrue
         }
         internal void ShowFinish(int selected)
         {
-            if(disposed)return;frozenPreview=null;freezeAfterRender=true;
+            if(disposed)return;frozenPreview=null;freezeAfterRender=true;lightsOffAfterRender=true;
             if(showcase==null){
                 showcase=Node(root.transform,"Витрина расцветок").transform;
                 showcase.localPosition=new Vector3(0,20,0);
@@ -161,11 +192,19 @@ namespace StreamerLifeTrue
                 actors.Add(a);lamps.Add(light.GetComponent<Renderer>());
             }
         }
-        internal void Present(ContourRound r,bool preview,bool reduced)
+        internal void Present(ContourRound r,bool preview,bool reduced,bool controlling=false)
         {
+            using var scope=DrawMarker.Auto();
             if(r==null||disposed)return;
-            if(preview&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
-            frozenPreview=preview?r:null;freezeAfterRender=preview;
+            bool rest=preview||r.Done;
+            if(rest&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
+            if(!rest&&!controlling&&Time.unscaledTime<nextObserverRender&&surface.IsCreated())return;
+            if(!rest&&!controlling)nextObserverRender=Time.unscaledTime+1f/30f;
+            // Captured game keeps rendering every frame. When reading chat, the small video
+            // feed updates at 30Hz while the authoritative round still advances fixed 60Hz;
+            // a finished score frame is static, not a permanently rendering second 3D world.
+            frozenPreview=rest?r:null;freezeAfterRender=rest||!controlling;
+            lightsOffAfterRender=rest;
             if(!surface.IsCreated())surface.Create();
             Map(r.Map);stage.gameObject.SetActive(true);
             if(showcase!=null)showcase.gameObject.SetActive(false);
@@ -187,7 +226,7 @@ namespace StreamerLifeTrue
             fx.Fire(r,result,tube.TransformPoint(new Vector3(0,.008f,-.195f)),reduced);
         }
         private static Vector3 V(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;}}
+        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;nextObserverRender=0;}}
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}

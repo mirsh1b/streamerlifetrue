@@ -42,9 +42,11 @@ if($BuildKind -eq 'development'){
         $capture=Join-Path $out "$name-evidence"
         $probe=[Diagnostics.ProcessStartInfo]::new()
         $probe.FileName=$exe;$probe.WorkingDirectory=$root;$probe.UseShellExecute=$false
-        foreach($arg in @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$probeLog,$flag,$directoryFlag,$capture)){
+        foreach($arg in @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$probeLog,$flag)){
             $probe.ArgumentList.Add($arg)
         }
+        if ($directoryFlag) { $probe.ArgumentList.Add($directoryFlag) }
+        $probe.ArgumentList.Add($capture)
         $test=[Diagnostics.Process]::Start($probe)
         try{
             $deadline=[DateTime]::UtcNow.AddMinutes(8);$focusTries=0
@@ -66,7 +68,8 @@ if($BuildKind -eq 'development'){
     try {
         Invoke-DevelopmentProbe 'apartment' '-probeStreamerApartment' '-streamerCaptureDir' 'STL_APARTMENT_PROBE'
         Invoke-DevelopmentProbe 'desktop' '-probeStreamerDesktop' '-streamerDesktopCaptureDir' 'STL_DESKTOP_PROBE'
-        "Development Player actual WARP scene/UI probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
+        Invoke-DevelopmentProbe 'player' '-probeApartmentPlayer' '' 'STL_PLAYER_PROBE'
+        "Development Player actual WARP scene/UI/world probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
         Get-Content $summary
     } catch { "FAIL: $($_.Exception.Message)" | Add-Content $summary; throw }
     return

@@ -31,12 +31,13 @@ namespace StreamerLifeTrue
         public const int MaxViewers = 2500;
         public const int MaxViewerIdentity = 40000;
         public const double WorkZoneStart = 0.625;
-        public const int HistoryLimit = 5;
+        public const int HistoryLimit = BroadcastRules.HistoryLimit;
         public const int WealthLimit = 1000000000;
         public const int SubscribersLimit = MaxViewerIdentity;
         public const double DefaultMicGain = 0.39;
 
-        public static string Rubles(int amount)
+        public static string Rubles(int amount) => Rubles((long)amount);
+        public static string Rubles(long amount)
         {
             return amount.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", "\u00A0") + "\u00A0₽";
         }
@@ -211,6 +212,7 @@ namespace StreamerLifeTrue
         [DataMember] public int ArenaCreditsSpent { get; internal set; }
         public double FpsAccuracy => FpsShots == 0 ? 0 : FpsHits / (double)FpsShots;
         [DataMember(IsRequired = true)] public string Summary { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public BroadcastRecap Recap { get; internal set; }
 
         internal bool IsValid()
         {
@@ -238,7 +240,7 @@ namespace StreamerLifeTrue
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
-                Summary != null && Summary.Length <= 600 &&
+                Summary != null && Summary.Length <= 600 && (Recap==null || Recap.IsValid(this)) &&
                 (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || (NewSubscribers == 0 && LostSubscribers == 0));
         }
 

@@ -135,6 +135,8 @@ namespace StreamerLifeTrue
             {
                 case "chair":OneShot(id,2,worldPosition,true,.60f);break;
                 case "switch":OneShot(id,2,worldPosition,true,.76f);break;
+                case "mat-place":OneShot("mat_place",2,worldPosition,true,.79f);break;
+                case "mat-unroll":OneShot("mat_unroll",2,worldPosition,true,.79f);break;
                 case "pickup":case "install":OneShot(id,2,worldPosition,true,.63f);break;
                 case "click":case "start":case "end":PlayInterface(id);break;
             }

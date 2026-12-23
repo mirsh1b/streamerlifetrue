@@ -14,6 +14,7 @@ namespace StreamerLifeTrue
         private readonly MaterialPropertyBlock change = new MaterialPropertyBlock();
         private readonly Color[] tints;
         internal int Index { get; private set; }
+        internal float DiffuseReturn => Index==0 ? 1f : Mathf.Clamp(tints[Index].linear.grayscale/.94f,.08f,1.18f);
 
         internal ApartmentWallPaint(Transform root)
         {

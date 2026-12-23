@@ -11,6 +11,13 @@ namespace StreamerLifeTrue
         private ComputerViewMode viewMode;
         private Transform screenAnchor;
         private Camera roomCamera;
+        private Transform exemptMonitor;
+        public void ConfigurePhysicalMonitorOcclusion(Transform monitorRoot)
+        {
+            exemptMonitor=monitorRoot;
+            var caster=overlay!=null?overlay.GetComponent<PhysicalMonitorRaycaster>():null;
+            if(caster!=null)caster.ExemptMonitor=monitorRoot;
+        }
         private Image matte;
         private Text modeCaption;
         public ComputerViewMode ViewMode=>viewMode;

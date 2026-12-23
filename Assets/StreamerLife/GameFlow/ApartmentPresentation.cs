@@ -17,15 +17,19 @@ namespace StreamerLifeTrue
         bool rendered = true;
         readonly Action<bool> evening;
         readonly StudioAppearanceBinding appearance;
+        readonly Action refreshReflections;
+        readonly PresentationRevision projection=new PresentationRevision();
+        public int PresentationVersion=>projection.Version;
+        public string Goal { get; private set; }
         bool? shownInstalled;
         ParcelPlace shownPlace;
         bool? shownEvening;
 
         public ApartmentPresentation(Transform parcelAnchor, ApartmentWalker player,
-            WorkstationRig workstation, Action<bool> setEvening, Action<int> setWallPaint, Action<int> setFloorFinish, Action<int> setCeilingPaint, Action<int> setCurtainFinish)
+            WorkstationRig workstation, Action<bool> setEvening, Action<int> setWallPaint, Action<int> setFloorFinish, Action<int> setCeilingPaint, Action<int> setCurtainFinish, Action refreshReflections=null)
         {
             walker = player; rig = workstation; parcelLocation = parcelAnchor;
-            evening=setEvening;
+            evening=setEvening;this.refreshReflections=refreshReflections;
             appearance = new StudioAppearanceBinding(setWallPaint, i => rig.SetDeskFinish(i), live => rig.SetStreamingMicPose(live), setFloorFinish, setCeilingPaint, setCurtainFinish);
             WorldActionTarget.Bind(rig.Chair, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.DeskSurface, ApartmentAction.Workstation);
@@ -62,39 +66,46 @@ namespace StreamerLifeTrue
 
         public void Sync(CareerService service)
         {
+            using var measured=ApartmentPerf.Projection.Auto();
             var profile=service.Profile;
-            if (profile == null) return;
-            bool lightingChanged=shownEvening != profile.Evening;
-            if (lightingChanged) { shownEvening = profile.Evening; evening?.Invoke(profile.Evening); }
-            bool installed=profile.UpgradedMicrophone, switched=shownInstalled!=installed;
-            if(switched){rig.SetMicrophoneInstalled(installed);shownInstalled=installed;}
-            // A paused or unfocused ACTIVE live session holds its pose. A finished session waiting for
-            // a disk retry is NOT on air and retracts the mic once, without re-paying any settlement.
-            appearance.Apply(profile.WallPaintIndex,profile.DeskFinishIndex,service.IsBroadcastLive,switched,profile.FloorFinishIndex,profile.CeilingPaintIndex,profile.CurtainFinishIndex);
-            if(shownMat!=profile.EquippedDeskMatId)
-            {rig.SetMousepad(profile.EquippedDeskMatId);shownMat=profile.EquippedDeskMatId;}
-            string sku=profile.PendingDeliveryKind!=DeliveryKind.None?profile.DeliveryProductId:null;
-            var order=profile.ActiveDeliveryStatus;
-            var place=string.IsNullOrEmpty(sku)?ParcelPlace.Hidden:
-                order==OrderStatus.AtDoor?ParcelPlace.Door:order==OrderStatus.Carried?ParcelPlace.Hands:ParcelPlace.Hidden;
-            var change=ParcelProjection.Decide(parcel!=null,parcelSku,shownPlace,sku,place);
+            bool live=service.IsBroadcastLive;
+            // Keep the visual repair path if an external engine destruction removes pending parcel.
+            bool missingParcel=shownPlace!=ParcelPlace.Hidden&&!parcel;
+            if(!projection.Needs(profile,live,missingParcel))return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ApartmentPerf.ActualProjectionApplies++;
+#endif
+            Apply(new PresentationSnapshot(profile,live));
+            projection.Applied(profile,live);
+        }
+        void Apply(PresentationSnapshot next)
+        {
+            Goal=next.Goal;
+            if(shownEvening!=next.Evening){shownEvening=next.Evening;evening?.Invoke(next.Evening);}
+            bool switched=shownInstalled!=next.Installed;
+            if(switched){rig.SetMicrophoneInstalled(next.Installed);shownInstalled=next.Installed;}
+            bool deskChanged=appearance.Apply(next.Wall,next.Desk,next.Live,switched,next.Floor,next.Ceiling,next.Curtain);
+            bool matChanged=shownMat!=next.MatSku;
+            if(matChanged){rig.SetMousepad(next.MatSku);shownMat=next.MatSku;}
+            // One on-demand cube refresh for a real equipment/desk-finish save. No refresh on
+            // camera motion, streaming mic animation, idle frames or unchanged settings.
+            if(switched||deskChanged||matChanged)refreshReflections?.Invoke();
+            var change=ParcelProjection.Decide(parcel!=null,parcelSku,shownPlace,next.ParcelSku,next.Place);
             if(change==ParcelChange.None)return;
             if(change==ParcelChange.Remove){ClearParcel();shownPlace=ParcelPlace.Hidden;return;}
-            if(change==ParcelChange.Create)MakeParcel(sku);
-            shownPlace=place;
-            bool carried=place==ParcelPlace.Hands;
-            // The same package follows door → hands. Installing removes it on the committed save.
+            if(change==ParcelChange.Create)MakeParcel(next.ParcelSku);
+            shownPlace=next.Place;bool carried=next.Place==ParcelPlace.Hands;
             parcel.SetActive(false);
-            parcel.transform.SetParent(carried ? walker.Eyes.transform : parcelLocation, false);
-            parcel.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            foreach (var collider in boxColliders) collider.enabled = !carried;
-            if (carried) MoveParcel(); else ShowBox(true);
-            parcel.SetActive(true);
-            Physics.SyncTransforms();
+            parcel.transform.SetParent(carried?walker.Eyes.transform:parcelLocation,false);
+            parcel.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+            foreach(var collider in boxColliders)collider.enabled=!carried;
+            if(carried)MoveParcel();else ShowBox(true);
+            parcel.SetActive(true);Physics.SyncTransforms();
         }
 
         public void MoveParcel()
         {
+            using var measured=ApartmentPerf.Parcel.Auto();
             if (shownPlace != ParcelPlace.Hands || !parcel) return;
             var eye = walker.Eyes.transform;
             // Start the whole physical box near the player's chest and sweep its real oriented dimensions

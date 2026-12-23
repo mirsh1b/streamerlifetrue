@@ -7,16 +7,16 @@ namespace StreamerLifeTrue
     /// <summary>Two indoor looks with permanent blackout curtains. No simulated sun, sky portal or exterior.</summary>
     public sealed class ApartmentLighting : MonoBehaviour
     {
-        private Light living, kitchen, taskStrip, bounce;
+        private Light living, kitchen, taskStrip, bounce, ceilingReturn;
+        private float wallReflectance=1f,ceilingReflectance=1f;
         private VolumeProfile ownedProfile;
         private Exposure exposure;
         private ApartmentReflection reflections;
         private MaterialPropertyBlock block;
         private Renderer ceilingDiffuser, taskDiffuser;
         private static readonly int Emissive = Shader.PropertyToID("_EmissiveColor");
-        private float timeBlend, target;
-        private const float TransitionSeconds = 4.5f;
-        public bool IsEvening => target > .5f;
+        private ApartmentLightTransition transition;
+        public bool IsEvening => transition.IsEvening;
         public bool LampOn => false; // Compatibility with old save/build callers; no separate lamp remains.
 
         internal void Configure()
@@ -34,13 +34,18 @@ namespace StreamerLifeTrue
             exposure.mode.Override(ExposureMode.Fixed);
             var tone = ownedProfile.Add<Tonemapping>(false);
             tone.mode.Override(TonemappingMode.ACES);
+            // Keep the higher indoor exposure from smearing bright surfaces or monitor lettering.
+            ownedProfile.Add<Bloom>(false).intensity.Override(.045f);
+            ownedProfile.Add<MotionBlur>(false).intensity.Override(0f);
 
-            // Point units are candelas (110cd ≈ 1380 lm isotropic); rectangle units are nits.
-            // Each real source is placed just below its corresponding physical shade/diffuser.
+            // Point units are candelas; rectangle units are nits. Put the emitting points at
+            // the measured centres of the opal diffusers, not beneath opaque shadow discs.
             living = Make("Living room opal pendant",LightType.Point,
-                new Vector3(-.58f,2.184f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
+                new Vector3(-.58f,2.292f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
+            living.shapeRadius=.085f;
             kitchen = Make("Kitchen opal pendant",LightType.Point,
-                new Vector3(.89f,2.122f,-1.272f),Vector3.down,LightUnit.Candela,true,4.9f);
+                new Vector3(.89f,2.239f,-1.272f),Vector3.down,LightUnit.Candela,true,4.9f);
+            kitchen.shapeRadius=.095f;
             taskStrip=Make("Undercabinet working light",LightType.Rectangle,
                 new Vector3(.527f,1.473f,-2.496f),Vector3.down,LightUnit.Nits,false,2f);
             taskStrip.areaSize=new Vector2(1.18f,.031f);
@@ -52,13 +57,21 @@ namespace StreamerLifeTrue
                 LightUnit.Nits,false,1.45f);
             screen.areaSize=new Vector2(.558f,.310f);
             screen.colorTemperature=6400f;screen.intensity=23f;
-            // Small low-energy room return is an interior approximation of bounced lamplight,
-            // not a hidden window light. It illuminates neither outdoors nor through a curtain.
+            // HDRP without baked GI sees direct lamps and almost no diffuse room return. Use
+            // only broad, low-luminance reflected indoor light, not another visible lamp or sun.
             bounce=Make("Interior diffuse wall return",LightType.Rectangle,
                 new Vector3(-2.31f,1.61f,-.38f),Vector3.right,LightUnit.Nits,false,4.6f);
             bounce.areaSize=new Vector2(1.55f,1.64f);
+            ceilingReturn=Make("Interior diffuse ceiling return",LightType.Rectangle,
+                new Vector3(-.08f,2.61f,.06f),Vector3.down,LightUnit.Nits,false,5.1f);
+            ceilingReturn.areaSize=new Vector2(3.9f,4.22f);
             ceilingDiffuser=transform.parent.Find("CeilingLight/GlobeGlass")?.GetComponent<Renderer>();
             taskDiffuser=transform.parent.Find("Kitchen/GlobeGlass")?.GetComponent<Renderer>();
+            // Real opal shades transmit their own light. An opaque shadow from the visual
+            // proxy mesh gave two large black ceiling discs in the actual Windows player.
+            // Keep the separate metal/cable housing's shadows; only the emitter shell is exempt.
+            if(ceilingDiffuser)ceilingDiffuser.shadowCastingMode=ShadowCastingMode.Off;
+            if(taskDiffuser)taskDiffuser.shadowCastingMode=ShadowCastingMode.Off;
             block=new MaterialPropertyBlock();
             var refl=new GameObject("Local room reflections (on demand)");
             refl.transform.SetParent(transform,false);refl.transform.localPosition=new Vector3(.1f,1.34f,.15f);
@@ -68,20 +81,32 @@ namespace StreamerLifeTrue
 
         public void SetEvening(bool evening, bool immediate = false)
         {
-            target=evening ? 1f : 0f;
-            if(reflections)reflections.Request(immediate ? 0.12f : TransitionSeconds + 0.10f);
-            if(immediate){timeBlend=target;Apply();}
+            ApplyChange(transition.Select(evening, immediate));
         }
 
         internal void RefreshSurfaces() { if (reflections) reflections.Request(.28f); }
+
+        internal void UpdateDiffuseReturns(float wall, float ceiling)
+        {
+            wallReflectance=Mathf.Clamp(wall,.08f,1.18f);
+            ceilingReflectance=Mathf.Clamp(ceiling,.08f,1.18f);
+            Apply();RefreshSurfaces();
+        }
 
         public void SetLampOn(bool on) { /* Legacy call: the desk lamp was removed. */ }
 
         private void Update()
         {
-            if(Mathf.Approximately(timeBlend,target))return;
-            timeBlend=Mathf.MoveTowards(timeBlend,target,Time.deltaTime/TransitionSeconds);
+            ApplyChange(transition.Advance(Time.deltaTime));
+        }
+
+        private void ApplyChange(ApartmentLightChange change)
+        {
+            if(change==ApartmentLightChange.None)return;
             Apply();
+            // A tint request may occur mid-fade, and the frame clock can be suspended or slow.
+            // Always refresh again after the actual final illuminated state, not before it.
+            if(change==ApartmentLightChange.Settled && reflections)reflections.Request(.12f);
         }
 
         private Light Make(string name,LightType type,Vector3 position,Vector3 direction,LightUnit unit,bool shadow,float range)
@@ -100,14 +125,21 @@ namespace StreamerLifeTrue
         private void Apply()
         {
             if(!living)return;
-            float t=Mathf.SmoothStep(0f,1f,timeBlend);
-            living.intensity=Mathf.Lerp(118f,47f,t);living.colorTemperature=Mathf.Lerp(3950f,3250f,t);
-            kitchen.intensity=Mathf.Lerp(95f,42f,t);kitchen.colorTemperature=Mathf.Lerp(3770f,3080f,t);
-            taskStrip.intensity=Mathf.Lerp(1320f,760f,t);taskStrip.colorTemperature=Mathf.Lerp(4000f,3250f,t);
-            bounce.intensity=Mathf.Lerp(9.3f,3.5f,t);bounce.colorTemperature=Mathf.Lerp(4000f,3300f,t);
-            if(ceilingDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(36,31,24),new Color(15,10.6f,6.8f),t));ceilingDiffuser.SetPropertyBlock(block);}
-            if(taskDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(27,25,21),new Color(16,12,8),t));taskDiffuser.SetPropertyBlock(block);}
-            exposure.fixedExposure.Override(Mathf.Lerp(5.35f,4.55f,t));
+            float t=Mathf.SmoothStep(0f,1f,transition.Blend);
+            // Calibrated against the real 0.1.0 Windows/WARP room (not the DCC preview).
+            // Day 290/175 cd = about 3640/2200 lm; evening 180/110 cd = 2260/1380 lm.
+            // The broad ceiling return adds only ~930 lm / ~620 lm at neutral finish,
+            // approximating indirect light that is absent without realtime/baked diffuse GI.
+            living.intensity=Mathf.Lerp(290f,180f,t);living.colorTemperature=Mathf.Lerp(4250f,3550f,t);
+            kitchen.intensity=Mathf.Lerp(175f,110f,t);kitchen.colorTemperature=Mathf.Lerp(4100f,3450f,t);
+            taskStrip.intensity=Mathf.Lerp(1650f,1090f,t);taskStrip.colorTemperature=Mathf.Lerp(4200f,3550f,t);
+            bounce.intensity=wallReflectance*Mathf.Lerp(21f,14f,t);bounce.colorTemperature=Mathf.Lerp(4200f,3650f,t);
+            ceilingReturn.intensity=ceilingReflectance*Mathf.Lerp(18f,12f,t);ceilingReturn.colorTemperature=Mathf.Lerp(4200f,3600f,t);
+            if(ceilingDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(48,43,35),new Color(32,26,19),t));ceilingDiffuser.SetPropertyBlock(block);}
+            if(taskDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(36,33,28),new Color(22,18,12),t));taskDiffuser.SetPropertyBlock(block);}
+            // Fixed physical exposure avoids an adapting camera changing brightness when a player
+            // approaches a black or white wall. This is +1.55/+1.45 stops over previous no-lamp values.
+            exposure.fixedExposure.Override(Mathf.Lerp(3.8f,3.1f,t));
         }
 
         private void OnDestroy()

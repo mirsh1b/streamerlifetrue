@@ -67,7 +67,23 @@ namespace StreamerLifeTrue
             desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
             yield return null;yield return null;
             Check("real physical projection",desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace && desktop.ProbeCanvas.worldCamera==view && desktop.ProbeCanvas.transform.parent==anchor && !desktop.ProbeGlass.gameObject.activeSelf);
+            for(int i=0;i<5&&desktop.ProbeRenderedFrames==0;i++)yield return null;
+            int frozenFrames=desktop.ProbeRenderedFrames;
+            Check("studio preview really rendered",frozenFrames>=1);
+            yield return null;yield return null;yield return null;
+            Check("idle studio preview does not render a second world continuously",desktop.ProbeRenderedFrames==frozenFrames);
+            report.AppendLine("Studio idle actual second-camera render count: "+frozenFrames);
+            if(captureDashboard){
+                // Batch mode has no end-of-screen presentation. Render the *real world-space canvas*
+                // through a second HDRP camera at both target resolutions instead of fabricating UI.
+                foreach(int h in new[]{720,1080}){
+                    BeginGlassCapture(view,h);
+                    yield return null;yield return null;yield return null;
+                    SaveGlassCapture(h);EndGlassCapture();
+                }
+            }
             var heldButton=ButtonNamed("Начать эфир");
+            VerifyGlassOcclusion(anchor,view,heldButton);
             Click("Вид монитора");Check("F2 control switches to direct screen",desktop.IsDirectMonitor&&desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay&&desktop.ProbeCanvas.transform.parent==null);
             Check("same studio hierarchy and selection",heldButton==ButtonNamed("Начать эфир"));
             if(captureDashboard && !Application.isBatchMode){
@@ -81,11 +97,16 @@ namespace StreamerLifeTrue
             }
             Click("Вид монитора");Check("physical mouse can select same buttons",!desktop.IsDirectMonitor && desktop.ProbeCanvas.worldCamera==view&&heldButton==ButtonNamed("Начать эфир"));
             Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
+            Click("Приложения");Check("system menu owns focus not standing",desktop.HasSystemPopup&&!desktop.MayStandFromKeyboard);
+            Check("covered start button cannot submit via automated arrow navigation",!ButtonNamed("Начать эфир").IsInteractable());
+            Check("dismiss app drawer without losing current page",desktop.DismissApplications()&&!desktop.HasSystemPopup&&desktop.MayStandFromKeyboard);
+            Click("Приложения");Click("Открыть из меню Журнал");Page("Journal");Click("Студия");Page("Studio");
             if(DeskBrowserBridge.Create!=null){
                 Check("included browser provides real UI journey",DeskBrowserBridge.ProbeJourney!=null);
                 DeskBrowserBridge.ProbeJourney(Click,Page,desktop.HandleEscape,()=>desktop.ProbePage);Page("Studio");
             }else report.AppendLine("SKIP browser journey: optional module not installed");
-            Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
+            VerifyOptionalDraft();
+            Click("Прогресс канала");Page("Career");Check("analytics shows real facts without a required milestone",TextContains("Свободная игра")&&!TextContains("Дальше:"));
             Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
             Click("Интерьер");Page("Interior");Click("Стены 5");Click("Категория Столешница");Click("Столешница 5");Click("Категория Пол");Click("Пол 5");Click("Категория Потолок");Click("Потолок 5");Click("Категория Шторы");Click("Шторы 5");
             Check("swatches only preview until apply",service.Profile.WallPaintIndex==0&&service.Profile.DeskFinishIndex==0);
@@ -98,12 +119,26 @@ namespace StreamerLifeTrue
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
             Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            Check("direct start uses saved draft, no forced goal",service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
+            Check("disabled primary match action remains readable",ButtonNamed("Войти в арену").colors.disabledColor.r>=.50f&&ButtonNamed("Войти в арену").GetComponentInChildren<Text>().color.r<.07f);
+            double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
+            Check("actual live gain control exists",actualFader!=null);
+            actualFader.value=67;
+            Check("live fader changes active gain in same frame",Math.Abs(service.ActiveSession.MicGain-.67)<1e-5&&service.Profile.MicGain==savedGain);
             desktop.SetSuspended(true);Check("suspend blocks desktop raycasts",!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts&&desktop.StreamPaused);
             desktop.SetSuspended(false);yield return null;yield return null;yield return null;
             if(!skipped){
                 Check("arena graphics surface",desktop.ProbeSurface!=null&&desktop.ProbeSurface.IsCreated());
                 yield return null;yield return null;yield return null;
-                ReadSurface();Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
+                Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
+                service.Advance(.45);yield return null;yield return null;yield return null;
+                ReadSurface(); // Actual live first-person camera, not the pre-stream attract frame.
+                Check("active match still renders real frames",desktop.ProbeRenderedFrames>frozenFrames);
+                report.AppendLine("Live second-camera render count: "+desktop.ProbeRenderedFrames);
+                if(captureDashboard){
+                    BeginGlassCapture(view,720);yield return null;yield return null;yield return null;
+                    SaveGlassCapture(720,"match-hud-glass");EndGlassCapture();
+                }
                 var session=service.ActiveSession;var firstRound=desktop.ProbeRound;
                 desktop.SetViewMode(ComputerViewMode.Focus);
                 Check("projection releases captured FPS but preserves stream and round",!desktop.WantsPointerLock && firstRound!=null && firstRound==desktop.ProbeRound && ReferenceEquals(session,service.ActiveSession));
@@ -113,8 +148,11 @@ namespace StreamerLifeTrue
             Check("pause via same Esc action as gameflow",desktop.HandleEscape());Page("Pause");
             Check("cursor restored and loop frozen",!desktop.WantsPointerLock&&desktop.StreamPaused);
             Click("Продолжить эфир");Page("Live");Check("return to dashboard, not accidental fire",!desktop.WantsPointerLock);
+            Check("gain slider still reflects live setting after pause and view switch",Math.Abs(desktop.ProbeCanvas.GetComponentInChildren<Slider>().value-67)<.001f&&TextContains("67%"));
             Check("pause again",desktop.HandleEscape());Click("Закончить эфир");Page("Result");
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
+            Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
+            VerifySettledDiary();
             int balance=service.Profile.Balance;Click("Журнал");Page("Journal");Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
@@ -128,6 +166,10 @@ namespace StreamerLifeTrue
             Click("Повторить сохранение");Page("Result");Check("retry commits once after releasing lock",!service.HasPendingSettlement&&service.Profile.CompletedStreams==settled+1);
             VerifyMatCheckout();
             VerifyEarnedMicrophone(anchor,view);
+            VerifyDiaryPagination(anchor,view);
+            VerifyEntertainment(anchor,view);
+            VerifyEntertainmentLive(anchor,view);
+            VerifyFormatJourneys(anchor,view);
             desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
         }
         private void ReadSurface()
@@ -141,10 +183,11 @@ namespace StreamerLifeTrue
                 for(int y=4;y<frame.height;y+=6)for(int x=4;x<frame.width;x+=6){
                     Color32 c=pixels[y*frame.width+x];inks.Add(((c.r>>4)<<8)|((c.g>>4)<<4)|(c.b>>4));if(c.r>220&&c.b>220&&c.g<40)pink++;n++;
                 }
-                Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
+                // Save failure frames too: they diagnose an empty render or error material without guessing.
                 // Only isolated graphics from this test; no capture of desktop, personal slot or other apps.
                 File.WriteAllBytes(Path.Combine(directory,"arena-probe.png"),frame.EncodeToPNG());
                 report.AppendLine("Captured "+frame.width+"x"+frame.height+"; coarse palette "+inks.Count+" colors.");
+                Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
             }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}
         }
         private void Click(string name)
@@ -179,6 +222,7 @@ namespace StreamerLifeTrue
         private void Complete(string error)
         {
             int code=error!=null?1:skipped?2:0;
+            EndGlassCapture();
             if(error!=null)report.AppendLine("FAIL after "+checks+": "+error);
             else if(!skipped)report.AppendLine("PASS "+checks+" checks.");
             try{if(directory!=null)File.WriteAllText(Path.Combine(directory,"desktop-probe.txt"),report.ToString());}
@@ -196,6 +240,7 @@ namespace StreamerLifeTrue
         internal Canvas ProbeCanvas=>overlay;
         internal Canvas ProbeGlass=>monitor;
         internal ContourRound ProbeRound=>round;
+        internal int ProbeRenderedFrames=>arenaStage?.RenderedFrames??0;
         internal RenderTexture ProbeSurface=>arenaStage?.Surface as RenderTexture;
         internal string ProbePage=>page.ToString();
         internal string ProbeMat=>viewedMat;

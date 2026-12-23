@@ -6,12 +6,21 @@ def append_panels():
   for back in range(2):
    for j in range(NY+1):
     for i in range(NX+1):
-     q=i/NX;t=j/NY;fold=q*15*pi+.18*sin(q*pi)*t+.055*t
-     # 13 cm centre overlap, track above header and hem 4 cm off floor prevent see-through.
+     q=i/NX;t=j/NY
+     # Tailored header: shared overall pitch, but each panel carries a slight, different
+     # gather and gravity relaxes the phase/height towards its weighted bottom hem.
+     phase=.86*side
+     fold=q*15*pi+.29*sin(2.4*pi*q+phase)+.17*sin(5.1*pi*q+.4*phase)
+     fold+=t*(.33*sin(2.65*pi*q+phase)+.09*sin(4*pi*q))+.06*t
      z=(.348 if side==0 else 2.652)+direction*(1.220*q+t*.007*q)
-     # Leading panel sits 18 mm in front of the second, so the centre overlap cannot z-fight.
-     x=(2.140 if side==0 else 2.158)+(.0242*(1+.12*t))*cos(fold)+.0065*t*sin(3.2*pi*q)+back*.0024
-     y=2.528-2.485*t+.006*t*(.5+.5*cos(fold))+.005*sin(q*pi)*t
+     # Keep an actual centre overlap, rather than letting 50 mm pleats intersect inside
+     # an 18 mm layer offset. Flatten the leading fabric edges as a sewn curtain lap does.
+     u=max(0.,min(1.,(q-.765)/.106));lap=u*u*(3-2*u)
+     g=.0219*(1+.18*t)*(.95+.105*sin(q*2.9*pi+phase))
+     main=g*cos(fold)+t*(.0047*sin(3.2*pi*q+phase)+.0023*sin(6.6*pi*q+phase))
+     flat=.0034*cos(fold)+.0011*t*sin(1.7*pi*q+phase)
+     x=(2.140 if side==0 else 2.158)+(1-lap)*main+lap*flat+back*.0024
+     y=2.528-2.485*t+.0085*t*t*(.5+.5*cos(fold))+.0045*sin(1.8*pi*q+.4*phase)*t
      verts.append(bpos((x,y,z)));uvlist.append((q*1.54/.271,(1-t)*2.485/.271))
    for j in range(NY):
     for i in range(NX):

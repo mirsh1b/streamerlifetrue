@@ -182,7 +182,7 @@ internal static partial class SimulationSmoke
         Check(installed.StartStream(2238), "complete upgraded microphone stream");
         installed.Advance(150);
         Check(installed.ActiveSession == null && installed.Profile.GoalComplete, "full new microphone stream objective");
-        Check(installed.Profile.History.Count <= 5, "journal bounded");
+        Check(installed.Profile.History.Count <= BroadcastRules.HistoryLimit, "journal bounded");
         Check(installed.ArenaCredits >= 310 && installed.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1,
             "career and arena state persist together");
         Check(StreamRules.EvaluateMic(0.39, false) != MicQuality.Normal && StreamRules.EvaluateMic(0.39, true)==MicQuality.Normal, "upgrade modifies sound range");

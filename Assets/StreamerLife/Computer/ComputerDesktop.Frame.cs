@@ -8,7 +8,11 @@ namespace StreamerLifeTrue
         private RectTransform body;
         private void Show(Page next)
         {
+            if(page==Page.Draft&&next!=Page.Draft&&!resetDraftView&&draftDirty&&!CommitDraft())return;
+            DropFormatView();
+            CloseAppMenu(false);
             if(page==Page.Browser)browser?.Unmount();
+            if(page==Page.Entertainment)entertainment?.Unmount();
             if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
@@ -21,9 +25,9 @@ namespace StreamerLifeTrue
             BuildDesktopBar(next);
             bool live=next==Page.Live||next==Page.Pause||next==Page.RetrySave||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
             if(!live) {
-                studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career);
+                studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career||next==Page.Draft);
                 shopTab=Nav("Лавка",149,119,Page.Shop,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview);
-                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview);
+                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview||next==Page.DiaryWeek||((next==Page.Result||next==Page.ResultDetail)&&(returnPage==Page.Journal||returnPage==Page.DiaryWeek)));
                 Nav("Интерьер",411,148,Page.Interior,next==Page.Interior);
                 if(DeskBrowserBridge.Create!=null)Nav("Браузер",564,139,Page.Browser,next==Page.Browser);
             } else {
@@ -54,6 +58,10 @@ namespace StreamerLifeTrue
                 case Page.RetrySave:BuildRetrySave();break;
                 case Page.Interior:BuildInterior();break;
                 case Page.Browser:BuildBrowser();break;
+                case Page.Draft:BuildDraft();break;
+                case Page.ResultDetail:BuildRecapDetail();break;
+                case Page.DiaryWeek:BuildDiaryWeek();break;
+                case Page.Entertainment:BuildEntertainment();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
@@ -85,9 +93,15 @@ namespace StreamerLifeTrue
         {
             ui.Fill(pageRoot,"Системная панель",0,0,1152,31,DeskPalette.Base);
             ui.Fill(pageRoot,"Граница системы",0,30,1152,1,DeskPalette.Rim);
-            var mark=DeskWidgets.Box(pageRoot,"Знак станции",19,5,21,21).gameObject.AddComponent<DeskSymbol>();
+            Transform station=pageRoot;
+            bool available=career.ActiveSession==null;
+            if(available){
+                var appsButton=ui.Button(pageRoot,"Приложения",11,2,316,26,"",OpenApplications);
+                var appTone=appsButton.colors;appTone.normalColor=DeskPalette.Base;appsButton.colors=appTone;station=appsButton.transform;
+            }
+            var mark=DeskWidgets.Box(station,"Знак станции",available?7:19,available?2:5,21,21).gameObject.AddComponent<DeskSymbol>();
             mark.Kind=5;mark.raycastTarget=false;
-            ui.Label(pageRoot,"Рабочая станция",48,0,284,30,"ТИХАЯ ВОЛНА   /   РАБОЧАЯ СТАНЦИЯ",12,true,DeskPalette.White);
+            ui.Label(station,"Рабочая станция",available?36:48,available?0:1,275,available?26:29,available?"ТИХАЯ ВОЛНА   /   ПРИЛОЖЕНИЯ":"ТИХАЯ ВОЛНА   /   РАБОЧАЯ СТАНЦИЯ",12,true,DeskPalette.White);
             ui.Fill(pageRoot,"Разрыв строки",339,8,1,13,DeskPalette.Rim);
             ui.Label(pageRoot,"Раздел системы",351,0,281,30,"СТОЛ 01    /    ЛОКАЛЬНЫЙ ПРОФИЛЬ",12,false,DeskPalette.Soft);
             string state=career.ActiveSession!=null?"В эфире":career.Profile.Evening?"Вечер":"18:20";
@@ -110,7 +124,7 @@ namespace StreamerLifeTrue
             Cue("end");
             if(hasResult){
                 selectedResult=career.Profile.History[0];
-                returnPage=Page.Studio;
+                returnPage=Page.Studio;eventPageIndex=0;
                 Show(Page.Result);
             } else {Show(Page.Studio);Hint("Эфир завершён без записи результата.",5);}
         }

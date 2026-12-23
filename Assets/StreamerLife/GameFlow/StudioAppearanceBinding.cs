@@ -14,15 +14,17 @@ namespace StreamerLifeTrue
         public StudioAppearanceBinding(Action<int> wallPaint, Action<int> deskFinish, Action<bool> micPose, Action<int> floorFinish = null, Action<int> ceilingPaint = null, Action<int> curtainFinish = null)
         { paintWall=wallPaint;finishDesk=deskFinish;moveMic=micPose;finishFloor=floorFinish;paintCeiling=ceilingPaint;finishCurtain=curtainFinish; }
 
-        public void Apply(int wallIndex,int deskIndex,bool actuallyLive,bool microphoneReplaced,int floorIndex=0,int ceilingIndex=0,int curtainIndex=0)
+        public bool Apply(int wallIndex,int deskIndex,bool actuallyLive,bool microphoneReplaced,int floorIndex=0,int ceilingIndex=0,int curtainIndex=0)
         {
+            bool deskChanged=desk!=deskIndex;
             if(wall!=wallIndex){paintWall?.Invoke(wallIndex);wall=wallIndex;}
-            if(desk!=deskIndex){finishDesk?.Invoke(deskIndex);desk=deskIndex;}
+            if(deskChanged){finishDesk?.Invoke(deskIndex);desk=deskIndex;}
             if(floor!=floorIndex){finishFloor?.Invoke(floorIndex);floor=floorIndex;}
             if(ceiling!=ceilingIndex){paintCeiling?.Invoke(ceilingIndex);ceiling=ceilingIndex;}
             if(curtain!=curtainIndex){finishCurtain?.Invoke(curtainIndex);curtain=curtainIndex;}
             if(live != actuallyLive || microphoneReplaced)
             {moveMic?.Invoke(actuallyLive);live=actuallyLive;}
+            return deskChanged;
         }
     }
 }

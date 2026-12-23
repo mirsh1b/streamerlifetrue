@@ -166,21 +166,52 @@ namespace StreamerLifeTrue
             foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
             foreach(bool started in new[]{false,true})foreach(bool windowFocus in new[]{false,true})foreach(bool paused in new[]{false,true})
                 Assert(SeatedViewPolicy.MayToggle(m,started,windowFocus,paused)==(m==ApartmentMode.Computer&&started&&windowFocus&&!paused),"mode switch gated by real seat and active window");
-            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})
-                Assert(SeatedViewPolicy.Escape(captured,focusView)==(!captured&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
+            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})foreach(bool popup in new[]{false,true})
+                Assert(SeatedViewPolicy.Escape(captured,focusView,popup)==(!captured&&!popup&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
+            // Compare cached path samples against the exact former per-frame distance algorithm.
+            Assert(SeatPathSolver.Plan(start,Seat,Seat,Right,Forward,(x,y)=>Clear(x,y,barrier),out var route,out var length),"sample real checked detour");
+            var sampler=new SeatDistanceSampler(route,length);
+            for(int i=0;i<=200;i++)
+            {
+                float t=i/200f,remaining=length*t;V3 prior=route[route.Count-1];
+                for(int j=1;j<route.Count;j++)
+                {
+                    float extent=V3.Distance(route[j-1],route[j]);
+                    if(remaining<=extent&&extent>.00001f){prior=V3.Lerp(route[j-1],route[j],remaining/extent);break;}
+                    remaining-=extent;
+                }
+                Assert(V3.Distance(sampler.At(t),prior)<.00001f,"precomputed arc length preserves the actual camera path");
+            }
+            var hud=new HudRevision();
+            Assert(hud.Project(true,"goal","hint",null,16)==HudChange.All,"initial HUD fields all initialize");
+            for(int i=0;i<600;i++)Assert(hud.Project(true,"goal","hint",null,16)==HudChange.None,"stable HUD never rewrites native controls");
+            Assert(hud.Project(true,"goal","hint",null,21)==(HudChange.Goal|HudChange.Action),"accessibility updates both visible labels");
+            Assert(hud.Project(false,"goal","hint",null,21)==(HudChange.Dot|HudChange.Goal|HudChange.Action),"hidden walking HUD clears correctly");
+            Assert(hud.Project(false,null,null,"notice",21)==HudChange.Notice,"notice visible in paused mode");
+            Assert(hud.Project(false,null,null,null,21)==HudChange.Notice,"notice disappears");
+            var hintCache=new InteractionHintCache();int idleRays=0;
+            for(int i=0;i<600;i++)if(hintCache.Due(V3.Zero,Quaternion.Identity,i/60.0,1))idleRays++;
+            Assert(idleRays>=100&&idleRays<120,"stationary hint ray throttled to <=90ms");
+            Assert(hintCache.Due(new V3(.0001f,0,0),Quaternion.Identity,10,1),"real movement invalidates hint");
+            Assert(hintCache.Due(new V3(.0001f,0,0),Quaternion.CreateFromAxisAngle(V3.UnitY,.0001f),10,1),"real gaze change invalidates hint");
+            Assert(hintCache.Due(new V3(.0001f,0,0),Quaternion.CreateFromAxisAngle(V3.UnitY,.0001f),10,2),"saved room projection invalidates hint");
+            hintCache.Invalidate();
+            Assert(hintCache.Due(new V3(.0001f,0,0),Quaternion.CreateFromAxisAngle(V3.UnitY,.0001f),10,2),"resume invalidates hint");
             var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
             var floors=new List<int>();var ceilings=new List<int>();var curtains=new List<int>();
             var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add,curtains.Add);
-            presentation.Apply(3,5,false,true); // Restore real saved palette, installed device in idle pose.
+            Assert(presentation.Apply(3,5,false,true),"initial actual desk finish requires one reflection request");
+            // Restore real saved palette, installed device in idle pose.
             Assert(walls.Count==1&&walls[0]==3&&desks.Count==1&&desks[0]==5,"restore two different saved finishes");
             Assert(microphone.Count==1&&!microphone[0],"restore idle pose once");
-            for(int i=0;i<180;i++)presentation.Apply(3,5,false,false); // walking, seating, opening studio.
+            for(int i=0;i<180;i++)Assert(!presentation.Apply(3,5,false,false),"unchanged desk never asks for reflection refresh"); // walking, seating, opening studio.
             Assert(walls.Count==1&&desks.Count==1&&microphone.Count==1,"desktop/walking do not start a stream or repaint");
             presentation.Apply(3,5,true,false);for(int i=0;i<240;i++)presentation.Apply(3,5,true,false);
             Assert(microphone.Count==2&&microphone[1],"real start approaches only once; pause does not retract");
             presentation.Apply(3,5,false,false);presentation.Apply(3,5,false,false);
             Assert(microphone.Count==3&&!microphone[2],"stream end or frozen settlement retracts only once");
-            presentation.Apply(5,2,false,false);presentation.Apply(5,2,false,false);
+            Assert(presentation.Apply(5,2,false,false),"changed desk finish requests one reflection refresh");
+            Assert(!presentation.Apply(5,2,false,false),"unchanged save no duplicate refresh");
             Assert(walls.Count==2&&walls[1]==5&&desks.Count==2&&desks[1]==2,"atomic wall and desk transition on same snapshot");
             Assert(microphone.Count==3,"repainting does not move microphone");
             presentation.Apply(5,2,false,true);

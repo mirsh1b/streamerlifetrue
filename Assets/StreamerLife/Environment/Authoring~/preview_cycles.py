@@ -69,12 +69,14 @@ if os.environ.get('STL_MONITOR_LAYOUT'):
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=int(samples);scene.cycles.use_denoising=os.environ.get('STL_CYCLES_DENOISE')=='1'
 scene.cycles.max_bounces=6;scene.cycles.diffuse_bounces=3;scene.cycles.glossy_bounces=3;scene.cycles.transparent_max_bounces=3
-scene.render.resolution_x=int(width);scene.render.resolution_y=round(int(width)*9/16);scene.render.resolution_percentage=100
+scene.render.resolution_x=int(width);scene.render.resolution_y=round(int(width)/float(os.environ.get('STL_PREVIEW_ASPECT','1.7777777777778')));scene.render.resolution_percentage=100
 scene.render.image_settings.file_format='PNG';scene.render.image_settings.color_mode='RGB'
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast';scene.view_settings.exposure=0
 world=scene.world or bpy.data.worlds.new('Closed studio, no outside light');scene.world=world;world.use_nodes=True
 bg=world.node_tree.nodes.get('Background');evening=phase=='evening'
 bg.inputs[0].default_value=(0,0,0,1);bg.inputs[1].default_value=0
+light_recipe=os.environ.get('STL_LIGHT_RECIPE','rebalanced')
+if light_recipe not in ('legacy','rebalanced'):raise ValueError('Unknown room light recipe')
 def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  data=bpy.data.lights.new(name,typ);data.energy=energy;data.color=col
  if typ=='AREA':
@@ -87,9 +89,20 @@ def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  if target:ob.rotation_euler=(bpos(target)-ob.location).to_track_quat('-Z','Y').to_euler()
  return ob
 # Only actual interior fixtures; no portal, world light, sun or exterior contribution.
-light('Living opal','POINT',(-.58,2.184,.61),None,61 if evening else 120,(1,.78,.62) if evening else (1,.87,.74),.105)
-light('Kitchen opal','POINT',(.89,2.122,-1.272),None,55 if evening else 98,(1,.72,.54) if evening else (1,.84,.69),.10)
-light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
+# Cycles already traces diffuse bounce. Do not duplicate HDRP's analytic ceiling/wall return.
+# Watt scales preserve the relative change in the physical HDRP lamp recipe, not its exact
+# photometric response or tonemapper. This matched look-development comparison is not WARP.
+if light_recipe=='legacy':
+ light('Living opal','POINT',(-.58,2.184,.61),None,61 if evening else 120,(1,.78,.62) if evening else (1,.87,.74),.105)
+ light('Kitchen opal','POINT',(.89,2.122,-1.272),None,55 if evening else 98,(1,.72,.54) if evening else (1,.84,.69),.10)
+ light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
+else:
+ for ob in scene.objects:
+  if ob.name in ('CeilingLight / GlobeGlass','Kitchen / GlobeGlass'):ob.visible_shadow=False
+ light('Living opal','POINT',(-.58,2.292,.61),None,(61*180/47) if evening else (120*290/118),(1,.81,.68) if evening else (1,.90,.80),.085)
+ light('Kitchen opal','POINT',(.89,2.239,-1.272),None,(55*110/42) if evening else (98*175/95),(1,.78,.63) if evening else (1,.88,.77),.095)
+ light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),(8*1090/760) if evening else (14*1650/1320),(1,.82,.67) if evening else (1,.90,.80),1.18,.031)
+ scene.view_settings.exposure=1.45 if evening else 1.55
 if view in ('game-seat','game-seat-focus','game-entry'):
  from game_cameras import preset
  eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y,scene.render.resolution_y,screen_lift)

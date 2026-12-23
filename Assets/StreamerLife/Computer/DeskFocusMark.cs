@@ -26,11 +26,16 @@ namespace StreamerLifeTrue
         {
             v.Clear();var r=GetPixelAdjustedRect();float w=r.width,h=r.height;
             if(w<12||h<12)return;var m=new DeskMesh(v,r);
-            const float edge=2f,tick=5f,stroke=1.6f;
-            m.Quad(edge,edge,tick,stroke,color);m.Quad(edge,edge,stroke,tick,color);
-            m.Quad(w-edge-tick,edge,tick,stroke,color);m.Quad(w-edge-stroke,edge,stroke,tick,color);
-            m.Quad(edge,h-edge-stroke,tick,stroke,color);m.Quad(edge,h-edge-tick,stroke,tick,color);
-            m.Quad(w-edge-tick,h-edge-stroke,tick,stroke,color);m.Quad(w-edge-stroke,h-edge-tick,stroke,tick,color);
+            // Browser changes a button's background after creating the widget (e.g. active tab).
+            // A two-tone corner stays legible on either pale or dark backgrounds.
+            void Corners(float edge,float tick,float stroke,Color ink){
+                m.Quad(edge,edge,tick,stroke,ink);m.Quad(edge,edge,stroke,tick,ink);
+                m.Quad(w-edge-tick,edge,tick,stroke,ink);m.Quad(w-edge-stroke,edge,stroke,tick,ink);
+                m.Quad(edge,h-edge-stroke,tick,stroke,ink);m.Quad(edge,h-edge-tick,stroke,tick,ink);
+                m.Quad(w-edge-tick,h-edge-stroke,tick,stroke,ink);m.Quad(w-edge-stroke,h-edge-tick,stroke,tick,ink);
+            }
+            Color inner=color,outer=color==DeskPalette.Ink?DeskPalette.White:DeskPalette.Ink;
+            Corners(1.0f,7,3.8f,outer);Corners(2.1f,5,1.6f,inner);
         }
     }
 }

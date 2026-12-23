@@ -55,7 +55,11 @@ def submit_mesh():
    name=key.encode('ascii');raw.extend(struct.pack('<B',len(name))+name+struct.pack('<ii',len(verts),len(inds)))
    for vertex in verts:raw.extend(struct.pack('<8f',*vertex))
    raw.extend(struct.pack('<'+'I'*len(inds),*inds));vt+=len(verts);tt+=len(inds)//3
-  (OUT/(zone+'.bytes')).write_bytes(gzip.compress(bytes(raw),compresslevel=7,mtime=0));stats[zone]={'vertices':vt,'triangles':tt,'materials':len(mats)}
+  compressed=bytearray(gzip.compress(bytes(raw),compresslevel=7,mtime=0))
+  # Python 3.11 may leak the host OS byte via zlib with mtime=0 (3=Unix),
+  # while newer Python uses the canonical unknown-OS value. Avoid dirtying every mesh.
+  compressed[9]=255
+  (OUT/(zone+'.bytes')).write_bytes(compressed);stats[zone]={'vertices':vt,'triangles':tt,'materials':len(mats)}
  (OUT/'GeometryStats.txt').write_text(json.dumps(stats,indent=2)+'\n');print('Studio mesh stats:',stats,flush=True)
 submit_mesh()
 if rest:
