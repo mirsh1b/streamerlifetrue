@@ -14,6 +14,7 @@ if os.environ.get('STL_RELOAD_PACKED')=='1':
 def image_node(tree,path,linear):
  im=bpy.data.images.load(str(path),check_existing=True)
  im.colorspace_settings.name='Non-Color' if linear else 'sRGB'
+ if '_Mask' in path.name:im.alpha_mode='CHANNEL_PACKED'
  n=tree.nodes.new('ShaderNodeTexImage');n.image=im;return n
 for key,(h,r,met) in PALETTE.items():
  mat=bpy.data.materials.get(key)
@@ -40,7 +41,10 @@ for key,(h,r,met) in PALETTE.items():
 if len(args)>6:
  # The separately authored workstation imports actual meshes and textures, not stand-ins.
  import importlib.util
- spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=False)
+ spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=os.environ.get('STL_STUDIO_MIC')=='1')
+if os.environ.get('STL_MONITOR_LAYOUT'):
+ from monitor_preview import place_monitor_layout
+ place_monitor_layout(Path(os.environ['STL_MONITOR_LAYOUT']))
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=int(samples);scene.cycles.use_denoising=os.environ.get('STL_CYCLES_DENOISE')=='1'
 scene.cycles.max_bounces=6;scene.cycles.diffuse_bounces=3;scene.cycles.glossy_bounces=3;scene.cycles.transparent_max_bounces=3
@@ -67,7 +71,7 @@ light('Kitchen opal','POINT',(.89,2.122,-1.272),None,43 if evening else 94,(1,.7
 light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
 if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25,(1,.64,.34),.035,angle=92)
 if view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
-elif view=='seat':eye=(.65,1.20,1.00);aim=(.57,1.09,2.01);lens=20
+elif view=='seat':eye=(.65,1.205,1.035);aim=(.65,1.0282,1.9135);lens=20
 elif view=='window':eye=(-1.51,1.5,-1.28);aim=(1.74,1.22,1.65);lens=22
 else:eye=(-1.10,1.65,-2.05);aim=(.36,1.12,1.94);lens=19
 cam_data=bpy.data.cameras.new('Reference camera');cam=bpy.data.objects.new('Reference camera',cam_data);scene.collection.objects.link(cam);cam.location=bpos(eye)

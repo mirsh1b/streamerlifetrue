@@ -8,6 +8,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 shell();entry();window();kitchenette();life()
 from curtain_preview import append_panels
 append_panels()
+from kitchen_detail import detail
+detail(CACHE)
 def choose_sofa(s):
  s=s.lower();return 'SofaLeg' if 'leg' in s else 'SofaFeet' if 'feet' in s else 'Sofa'
 scanned(CACHE/'sofa.glb','Sofa','Velvet two-seater',(-1.842,.016,.28),90,1,choose_sofa)
