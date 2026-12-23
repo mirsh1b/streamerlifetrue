@@ -166,8 +166,8 @@ namespace StreamerLifeTrue
             foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
             foreach(bool started in new[]{false,true})foreach(bool windowFocus in new[]{false,true})foreach(bool paused in new[]{false,true})
                 Assert(SeatedViewPolicy.MayToggle(m,started,windowFocus,paused)==(m==ApartmentMode.Computer&&started&&windowFocus&&!paused),"mode switch gated by real seat and active window");
-            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})
-                Assert(SeatedViewPolicy.Escape(captured,focusView)==(!captured&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
+            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})foreach(bool popup in new[]{false,true})
+                Assert(SeatedViewPolicy.Escape(captured,focusView,popup)==(!captured&&!popup&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
             var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
             var floors=new List<int>();var ceilings=new List<int>();var curtains=new List<int>();
             var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add,curtains.Add);

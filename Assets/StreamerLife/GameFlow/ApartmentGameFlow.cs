@@ -256,7 +256,7 @@ namespace StreamerLifeTrue
             if (IsPaused) { menus.Back(); SyncInput(); return; }
             if (Mode == ApartmentMode.Computer)
             {
-                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus)==SeatedEscape.PhysicalView)
+                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus,desktop.HasSystemPopup)==SeatedEscape.PhysicalView)
                 {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
                 else SyncInput();
