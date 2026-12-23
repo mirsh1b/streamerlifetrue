@@ -81,10 +81,6 @@ namespace StreamerLifeTrue
             return lo;
         }
 
-        internal static int RoundRubles(double value)
-        {
-            return Math.Max(0, (int)Math.Round(value, MidpointRounding.AwayFromZero));
-        }
     }
 
     // Explicit PRNG keeps a recorded seed reproducible across Unity and CLR versions.
@@ -179,11 +175,6 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int DonorCount { get; internal set; }
-        // Compatibility reads for UI integrations; beginner advertising income and skill-based pay are zero.
-        public int SupportRubles => 0;
-        public int ViewerRubles => PayoutRubles;
-        public int AnswerRubles => 0;
-        public int StreakRubles => 0;
         [DataMember(IsRequired = true)] public int PayoutRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int CorrectSorts { get; internal set; }
         [DataMember(IsRequired = true)] public int Misses { get; internal set; }

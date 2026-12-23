@@ -153,6 +153,7 @@ internal static class SimulationSmoke
                 "failed lock acquisition leaves in-memory profile unchanged");
         }
         Check(service.SetLampOn(true), "retry after lock released succeeds");
+        Check(service.SetLampOn(false), "optional daytime lamp switch off");
         Check(service.HasSave && service.Profile.Balance == StreamRules.InitialBalance, "new career saved");
         Check(!service.StartNewCareer(false), "reject unconfirmed overwrite");
         Check(!service.PurchaseMicrophone(), "starter budget below price");
@@ -197,7 +198,9 @@ internal static class SimulationSmoke
         Check(crash.ActiveSession == null && crash.Profile.CompletedStreams == 2, "auto finish actual stream");
         Check(!service.FinishStream(), "stale service cannot overwrite another valid settlement");
         var applied = new CareerService(store);
-        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening, "reload real persisted result");
+        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening &&
+            applied.Profile.LampOn, "reload real persisted first evening with auto lamp");
+        Check(applied.SetLampOn(false), "player can manually disable evening lamp");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
         Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
         int cashBeforeFinish = applied.Profile.Balance;
@@ -234,6 +237,7 @@ internal static class SimulationSmoke
             }
             Check(applied.ActiveSession == null, "full stream commits");
         }
+        Check(!applied.Profile.LampOn, "subsequent evening streams do not override manual lamp switch");
         Check(applied.WithdrawDonations(), "withdraw genuine accrued wallet");
         Check(applied.Profile.PendingDonations == 0, "wallet decremented");
         Check(!applied.WithdrawDonations(), "repeat transfer rejected");
@@ -263,8 +267,10 @@ internal static class SimulationSmoke
         File.WriteAllText(store.SavePath, "corruption");
         var recovered = new CareerService(store);
         Check(recovered.LoadStatus == CareerLoadStatus.Recovered && recovered.HasSave, "checksum/corruption backup recovery");
-        Check(recovered.SetLampOn(false), "can save recovered data");
-        Check(!new CareerService(store).Profile.LampOn, "repaired primary valid");
+        bool lamp = !recovered.Profile.LampOn;
+        Check(recovered.SetLampOn(lamp), "can save recovered data");
+        var repaired = new CareerService(store);
+        Check(repaired.LoadStatus == CareerLoadStatus.Loaded && repaired.Profile.LampOn == lamp, "repaired primary valid");
         File.WriteAllText(store.SavePath, "broken");
         File.WriteAllText(store.BackupPath, "broken too");
         var invalid = new CareerService(store);
@@ -343,6 +349,12 @@ internal static class SimulationSmoke
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&
                 StreamRules.WithdrawalFee(150) == 23 && StreamRules.WithdrawalFee(149) == 0,
                 "December 2026 integer settlement examples");
+            CareerTierRequirement next = AudienceProgression.NextRequirement(CareerTier.Newcomer).Value;
+            Check(next.Tier == CareerTier.Regular && next.MinStreamSeconds == 3600 && next.MinSubscribers == 18 && next.MinReputation == 30 &&
+                AudienceProgression.NextRequirement(CareerTier.Legend) == null, "next tier display reads the authoritative milestones");
+            Check(AudienceProgression.Tier(90000, 1800, 74) == CareerTier.Legend &&
+                AudienceProgression.Tier(90000, 1800, 73.9) == CareerTier.Established &&
+                AudienceProgression.Tier(89999, 1800, 100) == CareerTier.Established, "rank requirements exact; reputation decreases can demote");
             Check(StreamRules.MinimumPendingForPrice(1850, 1999) == 172 && StreamRules.MinimumPendingForPrice(1999, 1999) == 0 && StreamRules.MinimumPendingForPrice(1980, 1999) == 150, "fee-aware purchase threshold");
             Console.WriteLine($"PASS: {_checks} checks");
             return 0;

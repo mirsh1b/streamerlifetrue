@@ -188,6 +188,7 @@ namespace StreamerLifeTrue
             if (Profile.Evening == evening) return Success();
             var candidate = Profile.Copy();
             candidate.Evening = evening;
+            if (evening) candidate.LampOn = true;
             return Save(candidate);
         }
 

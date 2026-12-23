@@ -126,7 +126,11 @@ namespace StreamerLifeTrue
 
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
-                Evening = true;
+                if (!Evening)
+                {
+                    Evening = true;
+                    LampOn = true;
+                }
                 if (UpgradedMicrophone && result.ElapsedSeconds >= StreamRules.DurationSeconds) GoalComplete = true;
             }
             return true;

@@ -39,3 +39,5 @@ Latest owner correction: curtains are permanently closed, no outside gameplay. T
 After removal: .NET Standard2.1 C#9 compile 0 warnings/errors; focused FPS, wallet, crash, recovery and 180-seed tests repeated in 57,987 passing assertions. Pacing code unchanged.
 
 Next QA: 1,152,789 passing long-run assertions including free cosmetic finish unlock/equip, all six module costs & levels, old-save optional-field migration, altered-but-valid JSON checksum recovery, lock-failure atomicity, and history view caching. Fee-aware purchase target added and verified in a separate focused run, 58,090 checks PASS. Cosmetic choices affect only the miniature arena instrument material, never stats or currency.
+
+Following integrated art review: first evening transition now persists LampOn=true exactly once, subsequent broadcasts preserve manual lamp setting, next tier requirements centralized and tested. 58,095 focused assertions PASS, Std2.1 C#9 0 warnings/errors. No guaranteed-viewer-money compatibility properties remain.

@@ -4,29 +4,57 @@ namespace StreamerLifeTrue
 {
     public enum CareerTier { Newcomer, Regular, Recognized, Established, Legend }
 
+    public readonly struct CareerTierRequirement
+    {
+        internal CareerTierRequirement(CareerTier tier, long seconds, int subscribers, double reputation, int viewerCap)
+        {
+            Tier = tier; MinStreamSeconds = seconds; MinSubscribers = subscribers;
+            MinReputation = reputation; ViewerCap = viewerCap;
+        }
+        public CareerTier Tier { get; }
+        public long MinStreamSeconds { get; }
+        public int MinSubscribers { get; }
+        public double MinReputation { get; }
+        public int ViewerCap { get; }
+    }
+
     // Long-term pacing targets, not a promise of scripted promotions.
     // 25 hours active streaming + setup, equipment and breaks is the ~30-hour design horizon.
     public static class AudienceProgression
     {
+        private static readonly CareerTierRequirement[] Milestones =
+        {
+            new CareerTierRequirement(CareerTier.Newcomer, 0, 0, 0, 24),
+            new CareerTierRequirement(CareerTier.Regular, 3600, 18, 30, 80),
+            new CareerTierRequirement(CareerTier.Recognized, 21600, 160, 48, 240),
+            new CareerTierRequirement(CareerTier.Established, 54000, 650, 60, 700),
+            new CareerTierRequirement(CareerTier.Legend, 90000, 1800, 74, 2500)
+        };
+
         public static CareerTier Tier(long streamSeconds, int subscribers, double reputation)
         {
-            if (streamSeconds >= 90000 && subscribers >= 1800 && reputation >= 74) return CareerTier.Legend;
-            if (streamSeconds >= 54000 && subscribers >= 650 && reputation >= 60) return CareerTier.Established;
-            if (streamSeconds >= 21600 && subscribers >= 160 && reputation >= 48) return CareerTier.Recognized;
-            if (streamSeconds >= 3600 && subscribers >= 18 && reputation >= 30) return CareerTier.Regular;
+            // Evaluate current requirements rather than retaining a once-awarded title:
+            // reputation or follower loss can demote a channel.
+            for (int i = Milestones.Length - 1; i > 0; i--)
+            {
+                CareerTierRequirement requirement = Milestones[i];
+                if (streamSeconds >= requirement.MinStreamSeconds && subscribers >= requirement.MinSubscribers &&
+                    reputation >= requirement.MinReputation)
+                    return requirement.Tier;
+            }
             return CareerTier.Newcomer;
+        }
+
+        public static CareerTierRequirement? NextRequirement(CareerTier current)
+        {
+            int index = (int)current;
+            return index < 0 || index >= Milestones.Length - 1 ? (CareerTierRequirement?)null : Milestones[index + 1];
         }
 
         public static int ViewerCap(CareerTier tier)
         {
-            switch (tier)
-            {
-                case CareerTier.Legend: return 2500;
-                case CareerTier.Established: return 700;
-                case CareerTier.Recognized: return 240;
-                case CareerTier.Regular: return 80;
-                default: return 24;
-            }
+            int index = (int)tier;
+            return index >= 0 && index < Milestones.Length ? Milestones[index].ViewerCap : Milestones[0].ViewerCap;
         }
 
         internal static double OrganicTarget(int subscribers, double reputation, int cap)
