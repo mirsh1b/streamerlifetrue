@@ -129,7 +129,7 @@ namespace StreamerLifeTrue
                 DeskWidgets.Set(lobbyComment,lobbyFeed.Latest);
                 DeskWidgets.Set(fullStats,info+"   /   Щит: "+round.Shield+"%   /   Зрители: "+s.Viewers);
                 var q=s.ActiveQuestion;
-                DeskWidgets.Set(fullQuestion,q==null?"Tab: курсор   •   Esc: пауза":q.Nick+": "+q.Text+"   [F] ответить");
+                DeskWidgets.Set(fullQuestion,q==null?"Tab: курсор   •   Esc: пауза   •   F2: вид монитора":q.Nick+": "+q.Text+"   [F] ответить");
             }
         }
         private ContourReticle Display(Transform p,string name,float x,float y,float width,float height,bool clickable,bool overlayAim)
