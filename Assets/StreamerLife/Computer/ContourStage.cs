@@ -133,7 +133,7 @@ namespace StreamerLifeTrue
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
             stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();
             float x=(float)map.HalfX,z=(float)map.HalfZ;
-            shell?.Dispose();var architecture=new ContourArchitecture(map);
+            shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
             foreach(var b in map.Blocks)
