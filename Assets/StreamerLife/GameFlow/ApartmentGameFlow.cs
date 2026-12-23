@@ -26,7 +26,7 @@ namespace StreamerLifeTrue
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, exitPitch, transitionFov, framedAspect=-1;
         Quaternion beforeSeatFacing;
-        int skipUntilFrame;
+        int skipUntilFrame, lastWorldUseFrame=-1;
         bool focused, initialized, exitApproved, detached, syncingInput;
         bool? desktopSuspended;
         string notice;
@@ -102,13 +102,15 @@ namespace StreamerLifeTrue
                     if (Mode == ApartmentMode.Walking)
                     {
                         Player.Move(Time.unscaledDeltaTime, prefs.Sensitivity);
-                        var target = WorldActionTarget.Aim(Player.Eyes);
-                        if (target != null)
+                        if(Input.GetKeyDown(KeyCode.E)) TryUseFocusedObject();
+                        else
                         {
-                            hint = ApartmentPresentation.Hint(target.Action, Career.Profile);
-                            if (hint != null && Input.GetKeyDown(KeyCode.E)) Interact(target);
+                            var target=WorldActionTarget.Aim(Player.Eyes);
+                            if(target!=null)hint=ApartmentPresentation.Hint(target.Action,Career.Profile);
                         }
                     }
+                    else if (Mode == ApartmentMode.Computer && Input.GetKeyDown(KeyCode.E) && desktop.MayStandFromKeyboard)
+                        RequestStandAtComputer();
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
                 }
             }
@@ -135,26 +137,29 @@ namespace StreamerLifeTrue
             Career.Advance(Time.unscaledDeltaTime);
         }
 
-        void Interact(WorldActionTarget target)
+        // A public gameplay command for keyboard/accessibility/automated input. No remote target,
+        // teleport or arbitrary transaction is accepted: the player must actually see it from nearby.
+        public bool TryUseFocusedObject()
         {
+            if(!initialized || !focused || IsPaused || Mode!=ApartmentMode.Walking || Time.frameCount<=skipUntilFrame ||
+                Time.frameCount==lastWorldUseFrame)return false;
+            var target=WorldActionTarget.Aim(Player.Eyes);
+            if(target==null || ApartmentPresentation.Hint(target.Action,Career.Profile)==null)return false;
+            lastWorldUseFrame=Time.frameCount;
             var point=target.transform.position;
             switch (target.Action)
             {
                 case ApartmentAction.Workstation:
-                    if (Career.Profile.OrderStatus == OrderStatus.Carried)
-                    {
-                        if (Saved(Career.InstallMicrophone()))
-                        { roomAudio?.PlayCue("install", rig.MicrophoneMount.position); Notify("Новый микрофон установлен."); }
-                    }
-                    else RequestSit();
-                    break;
+                    if (Career.Profile.OrderStatus != OrderStatus.Carried)return RequestSit();
+                    if (!Saved(Career.InstallMicrophone()))return false;
+                    roomAudio?.PlayCue("install", rig.MicrophoneMount.position); Notify("Новый микрофон установлен.");return true;
                 case ApartmentAction.Delivery:
-                    if (Saved(Career.PickUpMicrophone()))
-                    { roomAudio?.PlayCue("pickup",point); Notify("Посылка у тебя. Отнеси её к столу."); }
-                    break;
+                    if (!Saved(Career.PickUpMicrophone()))return false;
+                    roomAudio?.PlayCue("pickup",point); Notify("Посылка у тебя. Отнеси её к столу.");return true;
                 case ApartmentAction.Lamp:
-                    if (Saved(Career.SetLampOn(!Career.Profile.LampOn))) roomAudio?.PlayCue("switch",point);
-                    break;
+                    if (!Saved(Career.SetLampOn(!Career.Profile.LampOn)))return false;
+                    roomAudio?.PlayCue("switch",point);return true;
+                default:return false;
             }
         }
 
@@ -164,23 +169,25 @@ namespace StreamerLifeTrue
             world.Sync(Career.Profile); return ok;
         }
 
-        void RequestSit()
+        bool RequestSit()
         {
-            if (Mode != ApartmentMode.Walking || IsPaused) return;
+            if (Mode != ApartmentMode.Walking || IsPaused) return false;
             var seat = rig.SeatEye;
             var aim = rig.ScreenCenter.position - seat.position;
             if (aim.sqrMagnitude < .01f || !SeatTrajectory.TryPlan(Player.Eyes.transform, seat.position,
                 Quaternion.LookRotation(aim, Vector3.up), seat, prefs.ReducedMotion, out trajectory))
-            { Notify("Не подойти к креслу с этой стороны. Обойди его сбоку."); return; }
+            { Notify("Не подойти к креслу с этой стороны. Обойди его сбоку."); return false; }
             beforeSeatFloor = Player.transform.position; beforeSeatFacing=Player.Eyes.transform.rotation;
             transitionFov = Player.Eyes.fieldOfView;
             Player.FreezeBody(); Mode = ApartmentMode.Seating;
-            roomAudio?.PlayCue("chair", seat.position); SyncInput();
+            roomAudio?.PlayCue("chair", seat.position); SyncInput(); return true;
         }
 
-        void RequestStand()
+        void RequestStand() => RequestStandAtComputer();
+        public bool RequestStandAtComputer()
         {
-            if (Mode != ApartmentMode.Computer || IsPaused || Career.ActiveSession != null) return;
+            if (!initialized || !focused || Mode != ApartmentMode.Computer || IsPaused ||
+                Career.ActiveSession != null || !desktop.MayStandFromKeyboard) return false;
             var seat = rig.SeatEye;
             exitYaw = beforeSeatFacing.eulerAngles.y;
             exitPitch = Mathf.Clamp(Mathf.DeltaAngle(0f,beforeSeatFacing.eulerAngles.x),-85f,85f);
@@ -193,9 +200,9 @@ namespace StreamerLifeTrue
                 if (!SeatTrajectory.TryPlan(Player.Eyes.transform, clear + Vector3.up * ApartmentWalker.EyeHeight,
                     Quaternion.Euler(exitPitch, exitYaw, 0), seat, prefs.ReducedMotion, out trajectory)) continue;
                 exitFloor = clear; transitionFov = Player.Eyes.fieldOfView; Mode = ApartmentMode.Standing;
-                desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput(); return;
+                desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput(); return true;
             }
-            Notify("Рядом с креслом нет свободного места для выхода.");
+            Notify("Рядом с креслом нет свободного места для выхода."); return false;
         }
 
         void Travel()
