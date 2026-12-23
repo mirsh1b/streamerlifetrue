@@ -56,7 +56,7 @@ namespace StreamerLifeTrue
                 if(q!=null&&q.Id!=lastQuestion){lastQuestion=q.Id;Cue("question");}
                 mix();if(contour)ArenaLabels();
             };
-            footerDefault=contour?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"Используй доступные кнопки формата. Esc: пауза; F2: вид монитора.";
+            footerDefault=contour?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"F: ответить зрителю   •   Esc: пауза   •   F2: вид монитора.";
         }
 
         private void TryAnswer()

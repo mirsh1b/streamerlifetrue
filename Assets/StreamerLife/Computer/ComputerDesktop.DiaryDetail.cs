@@ -32,13 +32,11 @@ namespace StreamerLifeTrue
             ui.Fill(summary,"Граница",16,299,409,1,DeskPalette.Rim);
             var evidence=ui.Label(summary,"Подробность события",16,307,409,89,recap?.Insight??result.Summary,16,false,DeskPalette.White);
             int total=recap?.Events?.Count??0;
-            int pages=Math.Max(1,(total+EventRows-1)/EventRows);
-            eventPageIndex=Math.Clamp(eventPageIndex,0,pages-1);
+            var slice=new DiaryPageSlice(total,eventPageIndex,EventRows);int pages=slice.Pages;eventPageIndex=slice.Page;
             if(total==0)ui.Label(events,"Нет события",16,80,623,138,"Подробная хронология для этой записи отсутствует. Мы не придумываем события прошлых эфиров.",20,false,DeskPalette.Soft);
             else {
-                int start=eventPageIndex*EventRows;
-                for(int i=0;i<EventRows&&start+i<total;i++){
-                    var item=recap.Events[start+i];float y=40+i*59;
+                for(int at=slice.Start;at<slice.End;at++){
+                    var item=recap.Events[at];float y=40+(at-slice.Start)*59;
                     bool source=recap.InsightEventId==item.Id;
                     var row=ui.Button(events,"Событие "+item.Id,14,y,627,53,"",()=>DeskWidgets.Set(evidence,Timecode(item.Seconds)+"   /   "+item.Text));
                     ui.Label(row.transform,"Время",11,0,78,52,Timecode(item.Seconds),17,true);

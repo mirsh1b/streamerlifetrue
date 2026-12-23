@@ -19,16 +19,14 @@ namespace StreamerLifeTrue
             ui.Fill(left,"Фон",0,0,686,410,DeskPalette.Base);
             Section(left,"ПОСЛЕДНИЕ 20 ВЫПУСКОВ",15,3,450);
             int total=p.History.Count;
-            int pages=Math.Max(1,(total+DiaryRows-1)/DiaryRows);
-            diaryPageIndex=Math.Clamp(diaryPageIndex,0,pages-1);
+            var slice=new DiaryPageSlice(total,diaryPageIndex,DiaryRows);int pages=slice.Pages;diaryPageIndex=slice.Page;
             ui.Label(left,"Записей",471,2,200,30,total+" записей",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             if(total==0){
                 ui.Label(left,"Пустой журнал",17,92,652,86,"Здесь появится твой первый эфир.",24,true);
                 ui.Label(left,"Пояснение",17,185,652,114,"Можно играть свободно. Журнал записывает факты после завершения выпуска, даже если никто не отправит донат.",17,false,DeskPalette.Soft);
             }else{
-                int start=diaryPageIndex*DiaryRows;
-                for(int i=0;i<DiaryRows&&start+i<total;i++){
-                    var result=p.History[start+i];float y=40+i*59;
+                for(int at=slice.Start;at<slice.End;at++){
+                    var result=p.History[at];float y=40+(at-slice.Start)*59;
                     var row=ui.Button(left,"Выпуск "+result.Id,13,y,660,54,"",()=>{
                         selectedResult=result;returnPage=Page.Journal;eventPageIndex=0;Cue("click");Show(Page.Result);
                     });

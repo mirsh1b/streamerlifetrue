@@ -100,7 +100,7 @@ namespace StreamerLifeTrue
                 DeskBrowserBridge.ProbeJourney(Click,Page,desktop.HandleEscape,()=>desktop.ProbePage);Page("Studio");
             }else report.AppendLine("SKIP browser journey: optional module not installed");
             VerifyOptionalDraft();
-            Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
+            Click("Прогресс канала");Page("Career");Check("analytics shows real facts without a required milestone",TextContains("Свободная игра")&&!TextContains("Дальше:"));
             Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
             Click("Интерьер");Page("Interior");Click("Стены 5");Click("Категория Столешница");Click("Столешница 5");Click("Категория Пол");Click("Пол 5");Click("Категория Потолок");Click("Потолок 5");Click("Категория Шторы");Click("Шторы 5");
             Check("swatches only preview until apply",service.Profile.WallPaintIndex==0&&service.Profile.DeskFinishIndex==0);
@@ -159,6 +159,7 @@ namespace StreamerLifeTrue
             VerifyMatCheckout();
             VerifyEarnedMicrophone(anchor,view);
             VerifyDiaryPagination(anchor,view);
+            VerifyEntertainment(anchor,view);
             desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
         }
         private void ReadSurface()

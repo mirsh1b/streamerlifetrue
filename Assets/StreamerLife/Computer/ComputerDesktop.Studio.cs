@@ -12,7 +12,7 @@ namespace StreamerLifeTrue
             Section(body,"РАБОЧЕЕ МЕСТО  /  РЕЖИССЁРСКИЙ ПУЛЬТ",0,0,665);
             ui.Label(body,"Заголовок",0,28,508,51,"Эфирная студия",31,true);
             if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",507,32,151,35,"Браузер",OpenBrowser);
-            ui.Button(body,"Прогресс канала",692,2,420,32,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
+            ui.Button(body,"Прогресс канала",692,2,420,32,"Статистика канала",()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;
             ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" "+AudienceNoun(p.Subscribers)+"   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             var program=DeskWidgets.Box(body,"Окно источника",0,85,668,407);
@@ -133,13 +133,6 @@ namespace StreamerLifeTrue
         {
             int tens=value%100,unit=value%10;
             return tens>=11&&tens<=14?"подписчиков":unit==1?"подписчик":unit>=2&&unit<=4?"подписчика":"подписчиков";
-        }
-        private static string TierName(CareerTier tier)
-        {
-            switch(tier){
-                case CareerTier.Regular:return "Постоянный автор";case CareerTier.Recognized:return "Узнаваемый";
-                case CareerTier.Established:return "Известный";case CareerTier.Legend:return "Легенда";default:return "Новичок";
-            }
         }
     }
 }

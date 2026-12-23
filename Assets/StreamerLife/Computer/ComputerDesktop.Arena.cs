@@ -75,7 +75,6 @@ namespace StreamerLifeTrue
         {
             var s=career.ActiveSession;
             if(s==null||page!=Page.Live||suspended)return;
-            if(Input.GetKeyDown(KeyCode.F))TryAnswer();
             var r=round;
             bool letGo=Input.GetKeyDown(KeyCode.Tab)&&captured;
             if(letGo)Capture(false);

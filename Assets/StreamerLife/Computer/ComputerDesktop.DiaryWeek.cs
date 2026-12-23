@@ -23,8 +23,8 @@ namespace StreamerLifeTrue
             // Stable ordering, regardless of the domain's collection order. Sort only on opening
             // or explicit navigation, not each refresh; weekly figures are already computed by core.
             var ordered=new List<BroadcastWeek>(weeks);ordered.Sort((a,b)=>b.WeekIndex.CompareTo(a.WeekIndex));
-            int windows=Math.Max(1,(ordered.Count+5)/6);weekWindow=Math.Clamp(weekWindow,0,windows-1);
-            int start=weekWindow*6,end=Math.Min(start+6,ordered.Count);
+            var slice=new DiaryPageSlice(ordered.Count,weekWindow,6);
+            int windows=slice.Pages;weekWindow=slice.Page;int start=slice.Start,end=slice.End;
             weekIndex=Math.Clamp(weekIndex,start,end-1);
             var selected=ordered[weekIndex];
             var left=DeskWidgets.Box(body,"Недельные данные",0,88,545,410);
@@ -40,10 +40,11 @@ namespace StreamerLifeTrue
             ui.Fill(right,"Граница",15,281,521,1,DeskPalette.Rim);
             var sourceLabel=ui.Label(right,"Источник",15,291,521,29,"",14,true,DeskPalette.Soft);
             var source=ui.Button(right,"Открыть источник недели",15,350,521,46,"Открыть запись",()=>{
-                foreach(var entry in profile.History)if(entry.Recap!=null&&entry.Recap.WeekIndex==selected.WeekIndex){
-                    selectedResult=entry;returnPage=Page.DiaryWeek;eventPageIndex=0;
-                    for(int i=0;i<entry.Recap.Events.Count;i++)if(entry.Recap.Events[i].Id==entry.Recap.InsightEventId){eventPageIndex=i/EventRows;break;}
-                    Show(Page.ResultDetail);return;
+                var entry=DeskDiaryProjection.LatestSource(profile.History,selected.WeekIndex);
+                if(entry!=null){
+                    selectedResult=entry;returnPage=Page.DiaryWeek;
+                    eventPageIndex=DeskDiaryProjection.EvidencePage(entry.Recap,EventRows);
+                    Show(Page.ResultDetail);
                 }
             });
             var sourceText=ui.Label(right,"Доступность источника",15,320,521,28,"",15,false,DeskPalette.Soft);
@@ -56,8 +57,7 @@ namespace StreamerLifeTrue
                     "Донаты: "+StreamRules.Rubles(selected.GrossDonationsRubles)+"   /   Комиссия: "+StreamRules.Rubles(selected.PlatformFeeRubles)+"\n"+
                     "На счёт: "+StreamRules.Rubles(selected.PayoutRubles)+"\nПодписки: +"+selected.NewSubscribers+"   /   −"+selected.LostSubscribers);
                 DeskWidgets.Set(gap,(selected.HasHistoricalGap?"Часть старых данных отсутствует. ":"")+(selected.ViewerHistoryComplete?"Новые визиты: ":"Впервые учтённые: ")+selected.NewViewerVisits+"   /   Повторные: "+selected.ReturningViewerVisits+".");
-                StreamResult kept=null;foreach(var entry in profile.History)
-                    if(entry.Recap!=null&&entry.Recap.WeekIndex==selected.WeekIndex){kept=entry;break;}
+                StreamResult kept=DeskDiaryProjection.LatestSource(profile.History,selected.WeekIndex);
                 source.interactable=kept!=null;
                 DeskWidgets.Set(sourceLabel,kept==null?"ПОДРОБНОСТИ":"ИСТОЧНИК  /  ЭФИР №"+kept.Id);
                 string sourceInfo=kept==null?"Эта запись вышла за пределы последних 20.":"Сохранённая хронология этого выпуска.";

@@ -61,7 +61,7 @@ namespace StreamerLifeTrue
             Section(body,"РЕДАКЦИЯ  /  ЧЕРНОВИК №"+(career.Profile.CompletedStreams+1),0,0,734);
             Title(body,"Подготовка выпуска",0,25,738);
             ui.Button(body,"Черновик отменить",787,29,150,40,"Отменить",()=>{
-                LoadDraft();Show(Page.Studio);Hint("Изменения не сохранены. Эфир не начат.");
+                resetDraftView=true;draftDirty=false;Show(Page.Studio);Hint("Изменения не сохранены. Эфир не начат.");
             });
             ui.Button(body,"Черновик сохранить",948,29,164,40,"Сохранить",()=>{
                 if(!CommitDraft())return;
@@ -89,7 +89,10 @@ namespace StreamerLifeTrue
                 if(!HasFormat(option.Id))continue;
                 var choice=option;float x=16+(i%2)*315,y=200+(i/2)*34;
                 var b=ui.Button(left,"Формат "+option.Id,x,y,306,31,option.Name,()=>{
-                    if(draftFormat!=choice.Id){draftFormat=choice.Id;draftDirty=true;Cue("click");Show(Page.Draft);}
+                    if(draftFormat!=choice.Id){draftFormat=choice.Id;
+                        if(draftFormat!="contour"&&draftGoal=="win_round")draftGoal="none";
+                        draftDirty=true;Cue("click");Show(Page.Draft);}
+                    
                 },draftFormat==option.Id);
                 b.interactable=true;i++;
             }
@@ -101,6 +104,7 @@ namespace StreamerLifeTrue
             Section(right,"02   /   НЕОБЯЗАТЕЛЬНЫЙ ПЛАН",15,7,415);
             int row=0;
             foreach(var option in BroadcastRules.Goals){
+                if(draftFormat!="contour"&&option.Id=="win_round")continue;
                 var choice=option;float y=43+row++*63;
                 var b=ui.Button(right,"Цель "+option.Id,14,y,414,61,"",()=>{
                     if(draftGoal!=choice.Id){draftGoal=choice.Id;draftDirty=true;Cue("click");Show(Page.Draft);}

@@ -102,6 +102,10 @@ internal static class ArenaBehaviorTests
             Check(reload.ArenaFinish==1&&reload.ArenaWins==3&&reload.ArenaCredits==remain,"appearance and virtual account survive reload");
             Check(reload.Profile.Balance==initialCash&&reload.Profile.History.Count==1,"actual diary and cash kept distinct");
             var rec=reload.Profile.History[0];Check(rec.FpsWins==3&&rec.FpsKills>0&&rec.FpsShots>=rec.FpsHits,"real receipt gameplay data");
+            Check(rec.Recap!=null&&rec.Recap.Events.Count>=3,"actual arena results generate meaningful diary events");
+            if(rec.Recap.InsightEventId>=0){var evidence=new DiaryPageSlice(rec.Recap.Events.Count,DeskDiaryProjection.EvidencePage(rec.Recap,5),5);bool present=false;
+                for(int at=evidence.Start;at<evidence.End;at++)if(rec.Recap.Events[at].Id==rec.Recap.InsightEventId)present=true;
+                Check(present,"actual source event belongs to projected evidence page");}
             Check(reload.StartNewCareer(true)&&reload.ArenaWins==0&&reload.ArenaFinish==0,"confirmed new slot resets arena too");
             Console.WriteLine("Real stream: three wins, "+rec.FpsKills+" tags, "+rec.FpsShots+" pulses; credits/finish/receipt survived reload.");
         } finally {Directory.Delete(dir,true);}
@@ -120,6 +124,7 @@ internal static class ArenaBehaviorTests
         Check(bytes<=1024,"fixed-step arena steady-state allocates no recurring managed objects");
         Console.WriteLine("Managed arena 1800 fixed steps, 8 bots: "+bytes+" bytes allocated after warm-up.");
     }
+    static void DiaryProjectionChecks(){DiaryProjectionTests.Run(Check);}
     static void SignalProjectionChecks()
     {
         string dir=Path.Combine(Path.GetTempPath(),"volna-gain-"+Guid.NewGuid().ToString("N"));
@@ -221,6 +226,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

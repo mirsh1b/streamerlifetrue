@@ -80,7 +80,7 @@ namespace StreamerLifeTrue
 
         public void SetSuspended(bool value)
         {
-            if(value)FlushGain();suspended=value;formatView?.SetSuspended(value);if(value){Capture(false);arenaStage?.Sleep();}else if(seated&&page==Page.Live)RefreshArena();else if(seated&&page==Page.Studio&&arenaStage!=null)arenaStage.Present(CurrentMap(),true,reduced);
+            if(value)FlushGain();suspended=value;formatView?.SetSuspended(value);if(value){Capture(false);arenaStage?.Sleep();}else if(seated&&page==Page.Live&&career.ActiveSession?.Draft.FormatId=="contour")RefreshArena();else if(seated&&page==Page.Studio&&arenaStage!=null&&career.Profile.BroadcastDraft.FormatId=="contour")arenaStage.Present(CurrentMap(),true,reduced);
             if(input!=null){input.interactable=!value;input.blocksRaycasts=!value;}
             if(value) Deselect();
         }
@@ -138,7 +138,10 @@ namespace StreamerLifeTrue
             if(!captured&&Input.GetKeyDown(KeyCode.Tab))ui.Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown))scrollPage?.Invoke(1);
-            if(page==Page.Live&&live&&career.ActiveSession.Draft.FormatId=="contour")TickArena();
+            if(page==Page.Live&&live){
+                if(Input.GetKeyDown(KeyCode.F))TryAnswer();
+                if(career.ActiveSession.Draft.FormatId=="contour")TickArena();
+            }
             if(Time.unscaledTime<refreshAt)return;
             refreshAt=Time.unscaledTime+.1f;
             Refresh();

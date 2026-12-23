@@ -15,6 +15,9 @@ namespace StreamerLifeTrue
     internal static class DeskEntertainmentBridge
     {
         internal static Func<IDeskEntertainment> Create { get; set; }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Action<Action<string>,Action<string>,Func<bool>,Func<string>> ProbeJourney {get;set;}
+#endif
     }
     internal sealed class DeskEntertainmentContext
     {
