@@ -187,16 +187,6 @@ namespace StreamerLifeTrue
             return Save(candidate);
         }
 
-        public bool SetCurtainsClosed(bool closed)
-        {
-            if (!HasSave) return Fail("Карьера не загружена.");
-            if (ActiveSession != null) return Fail("Шторы можно закрыть после эфира.");
-            if (Profile.CurtainsClosed == closed) return Success();
-            var candidate = Profile.Copy();
-            candidate.CurtainsClosed = closed;
-            return Save(candidate);
-        }
-
         private bool CanChangeEquipment()
         {
             if (!HasSave) return Fail("Карьера не загружена.");

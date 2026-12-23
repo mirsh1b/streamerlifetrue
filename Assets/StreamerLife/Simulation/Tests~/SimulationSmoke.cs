@@ -146,12 +146,6 @@ internal static class SimulationSmoke
         Check(!service.PurchaseMicrophone(), "starter budget below price");
         Check(!service.WithdrawDonations(), "withdraw minimum enforced");
         Check(service.MarkSatAtDesk(), "tutorial persisted");
-        Check(!service.Profile.CurtainsClosed, "curtains open by default");
-        Check(service.SetCurtainsClosed(true), "closing curtains commits");
-        Check(new CareerService(store).Profile.CurtainsClosed, "curtains persist across load");
-        long curtainRevision = service.Profile.Revision;
-        Check(service.SetCurtainsClosed(true) && service.Profile.Revision == curtainRevision, "same curtain command idempotent");
-        Check(service.SetCurtainsClosed(false) && !new CareerService(store).Profile.CurtainsClosed, "opening curtains persists");
         Check(service.StartStream(19), "first stream begins");
         var session = service.ActiveSession;
         service.Advance(12.0);
@@ -172,7 +166,6 @@ internal static class SimulationSmoke
         Check(service.ArenaCredits == 100 && service.Profile.ArenaCredits == 0, "live arena wallet is transactional");
         Check(!service.RecordFpsRound(true, 0), "duplicate round not credited");
         Check(service.PurchaseArenaUpgrade(ArenaUpgrade.Scanner) && service.ArenaCredits == 10, "live upgrade on earned credits");
-        Check(!service.SetCurtainsClosed(true), "apartment interaction blocked during stream");
         var crash = new CareerService(store);
         Check(crash.Profile.ArenaCredits == 0 && crash.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 0,
             "unfinished stream and arena changes discarded together");

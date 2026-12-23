@@ -26,7 +26,6 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public bool HasSatAtDesk { get; internal set; }
         [DataMember(IsRequired = true)] public bool Evening { get; internal set; }
         [DataMember(IsRequired = true)] public bool LampOn { get; internal set; }
-        [DataMember] public bool CurtainsClosed { get; internal set; }
         [DataMember(IsRequired = true)] public bool GoalComplete { get; internal set; }
         [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
 

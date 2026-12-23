@@ -33,3 +33,7 @@ Long-run scripted inputs, six careers of 720 × 150 simulated active seconds:
 | inactive #5 | none | none | 1 | 0 |
 
 615–660 sessions are 25.6–27.5 active streaming hours, leaving room for setup/breaks in the ~30-hour overall design target. Poor block reduced skilled reputation to 11, caused genuine unsubscribes (3) and delayed Legend beyond 720 sessions. Middling players' early upgrade path is intentionally much slower, ~6.5–11.5 active hours in these two seeds; poor gameplay cannot farm a timed Legend. These are **automated gameplay-input simulations, not observed human play or 30 hours of polished rendered game**. Human balance testing remains needed once Unity is runnable.
+
+Latest owner correction: curtains are permanently closed, no outside gameplay. The temporary curtain field/action was removed; DataContract ignores the previously optional field when loading a prior prototype save. It is not a gameplay system.
+
+After removal: .NET Standard2.1 C#9 compile 0 warnings/errors; focused FPS, wallet, crash, recovery and 180-seed tests repeated in 57,987 passing assertions. Pacing code unchanged.
