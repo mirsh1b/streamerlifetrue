@@ -41,3 +41,6 @@
 - `Environment/ApartmentLighting.cs`, `ApartmentReflection.cs`: фактические interior sources, blackout, independent paint, bounded returns, refresh when saved physical surfaces or transition change.
 - `Launcher/`: отдельный net48 x64 updater 1.1.3, actual Windows NTFS zone preserved. `Launcher/release-signal.json` only points at independently confirmed complete releases; future clients verify official API/digests, no secret. 
 - `Tools/unity_build_cache.py`: official compatible narrow import/shader cache (budget guard), `Tools/Invoke-WindowsSmoke.ps1`: actual WARP + development probes, `Tools/Invoke-LauncherInstallSmoke.ps1`: isolated native launcher regression on disposable Windows CI. Source compile ≠ real Unity execution. See Docs/PROGRESS.md.
+
+## Update02 verified source
+- `Computer/Formats/` — реальная логика/UGUI двухслойного A/B, local match review и Q&A; `Audio/Formats/` — отдельно лицензированные/авторские WAV+workshop bank, metrics/validation; `Simulation/StreamSession.Formats.cs` + `FormatRecap.cs` и `Persistence/CareerDiary.cs` — единственная simulation/persistence запись, schema v4. Интегральный source checkpoint 1588d3d, actual native play ещё предстоит. Не дублировать clock, ledger, viewer identity в будущих desktop/OBS/scenes.
