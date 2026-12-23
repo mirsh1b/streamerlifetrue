@@ -6,12 +6,12 @@
 |---|---|
 | `ProjectSettings/ProjectVersion.txt`, `Packages/manifest.json` | Зафиксированный редактор и пакеты HDRP |
 | `Assets/StreamerLife/Integration/` | Настройка HDRP, сборка стартовой сцены, связывание независимых модулей |
-| `Assets/StreamerLife/Apartment/` | Планировка, интерьер, свет, окно и точки игрока / техники |
-| `Assets/StreamerLife/Workstation/` | Стол, компьютер, монитор, микрофоны, коробка, проводка |
+| `Assets/StreamerLife/Environment/` | Планировка, интерьер, свет, окно и точки игрока / техники; ApartmentFactory.Build(parent) → ApartmentLayout |
+| `Assets/StreamerLife/Workstation/` | Стол, компьютер, монитор, микрофоны, коробка, проводка; WorkstationRig.Create(deskAnchor) |
 | `Assets/StreamerLife/Simulation/` | Чистые правила эфира, зрители, чат, мини-игра, доход и заказ |
 | `Assets/StreamerLife/Persistence/` | Версионированное локальное сохранение и настройки |
-| `Assets/StreamerLife/UI/` | Интерфейс, физический монитор, экран эфира и итоги; команды в симуляцию |
-| `Assets/StreamerLife/Player/` | Режимы персонажа, коллизии, взаимодействие и ввод |
+| `Assets/StreamerLife/UI/` | Интерфейс, физический монитор, экран эфира и итоги; ComputerDesktop.Initialize(service, screenCenter, camera) |
+| `Assets/StreamerLife/Player/` | Режимы персонажа, коллизии, взаимодействие и ввод; ApartmentGameFlow.Build(...) |
 | `Assets/StreamerLife/Audio/` | Звуки квартиры, интерфейса и ощущение действий |
 | `Assets/StreamerLife/Tests/` | Реальные автоматизированные тесты и диагностические проверки |
 
