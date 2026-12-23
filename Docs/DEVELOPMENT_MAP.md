@@ -10,7 +10,7 @@
 | `Assets/StreamerLife/Workstation/` | Стол, компьютер, монитор, микрофоны, коробка, проводка; WorkstationRig.Create(deskAnchor) |
 | `Assets/StreamerLife/Simulation/` | Чистые правила эфира, зрители, чат, мини-игра, доход и заказ |
 | `Assets/StreamerLife/Persistence/` | Версионированное локальное сохранение и настройки |
-| `Assets/StreamerLife/UI/` | Интерфейс, физический монитор, экран эфира и итоги; ComputerDesktop.Initialize(service, screenCenter, camera) |
+| `Assets/StreamerLife/Computer/` | Интерфейс, физический монитор, экран эфира и итоги; ComputerDesktop.Initialize(service, screenCenter, camera) |
 | `Assets/StreamerLife/Player/` | Режимы персонажа, коллизии, взаимодействие и ввод; ApartmentGameFlow.Build(...) |
 | `Assets/StreamerLife/Audio/` | Звуки квартиры, интерфейса и ощущение действий |
 | `Assets/StreamerLife/Tests/` | Реальные автоматизированные тесты и диагностические проверки |
