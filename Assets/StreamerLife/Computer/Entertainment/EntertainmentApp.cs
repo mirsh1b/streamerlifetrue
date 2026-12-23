@@ -7,28 +7,31 @@ namespace StreamerLifeTrue
 {
     // One fictional local app; every displayed wallet, probability and outcome is projected from the domain.
     // The renderer never draws another outcome, updates money, opens a web page or runs when the desk is closed.
-    internal sealed class EntertainmentApp
+    internal sealed partial class EntertainmentApp
     {
         private EntertainmentHost host;
         private readonly IEntertainmentData data;
         private RectTransform root;
-        private int focusMark,tab,collectionPage,journalPage;
+        private int tab,collectionPage,journalPage,selectionPage;
+        private long confirmedId;
         private string choice;
         private int stake;
-        private bool confirmation,executing,rebuilding,readingRules;
+        private bool confirmation,executing,rebuilding,readingRules,selecting,suspended;
+        private bool Interactive=>host!=null&&!suspended&&host.Interactive();
         private EntertainmentViewData current;
         private Text wallet,status,quote;
         private Button submit,preview;
         private string localHint,focusAfterBuild;
         private static readonly Color Ink=DeskPalette.Ink, Paper=DeskPalette.White, Soft=DeskPalette.Soft, Edge=DeskPalette.Rim;
         private static readonly string[] Tabs={"Рулетка","Автомат","Кейсы","Коллекция","Журнал"};
+        private static readonly int[] TabWidths={126,126,110,146,126};
 
         internal EntertainmentApp(IEntertainmentData data)=>this.data=data??throw new ArgumentNullException(nameof(data));
         private DeskWidgets UI=>host.UI;
         public void Mount(EntertainmentHost context)
         {
             Unmount();host=context??throw new ArgumentNullException(nameof(context));
-            focusMark=UI.FocusOrder.Count;tab=collectionPage=journalPage=0;choice=null;stake=0;confirmation=readingRules=false;localHint=null;focusAfterBuild=null;Build();
+            suspended=false;tab=collectionPage=journalPage=selectionPage=0;choice=null;stake=0;confirmation=readingRules=selecting=false;localHint=null;focusAfterBuild=null;Build();
         }
         public void Unmount()
         {
@@ -37,7 +40,8 @@ namespace StreamerLifeTrue
         }
         public bool Back()
         {
-            if(host==null)return false;
+            if(!Interactive)return false;
+            if(selecting){selecting=false;confirmation=false;Build();return true;}
             if(readingRules){readingRules=false;confirmation=false;Build();return true;}
             if(confirmation){confirmation=false;Build();return true;}
             if(tab!=0){SelectTab(0);return true;}
@@ -45,15 +49,17 @@ namespace StreamerLifeTrue
         }
         private void ClearPage()
         {
-            if(root)
+            var owned=root;
+            if(host!=null)
+                UI.FocusOrder.RemoveAll(item=>!item||(owned&&item.transform.IsChildOf(owned)));
+            if(owned)
             {
-                if(EventSystem.current!=null && EventSystem.current.currentSelectedGameObject!=null &&
-                   EventSystem.current.currentSelectedGameObject.transform.IsChildOf(root))
+                if(EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&
+                   EventSystem.current.currentSelectedGameObject.transform.IsChildOf(owned))
                     EventSystem.current.SetSelectedGameObject(null);
-                root.gameObject.SetActive(false);UnityEngine.Object.Destroy(root.gameObject);root=null;
+                owned.gameObject.SetActive(false);UnityEngine.Object.Destroy(owned.gameObject);
             }
-            if(host!=null&&focusMark<=UI.FocusOrder.Count)
-                UI.FocusOrder.RemoveRange(focusMark,UI.FocusOrder.Count-focusMark);
+            root=null;
         }
         public void Refresh()
         {
@@ -64,17 +70,17 @@ namespace StreamerLifeTrue
         }
         private void SelectTab(int index)
         {
-            if(executing||host==null||index==tab)return;
-            tab=index;collectionPage=journalPage=0;choice=null;stake=0;confirmation=readingRules=false;localHint=null;Cue("click");Build();
+            if(executing||!Interactive||index==tab)return;
+            tab=index;collectionPage=journalPage=0;choice=null;stake=0;confirmation=readingRules=selecting=false;localHint=null;Cue("click");Build();
         }
         private void SelectChoice(string key)
         {
-            if(executing||host==null||choice==key)return;
-            choice=key;confirmation=false;localHint=null;focusAfterBuild="Проверить цену";Cue("click");Build();
+            if(executing||!Interactive||choice==key)return;
+            choice=key;confirmation=false;selecting=false;localHint=null;focusAfterBuild="Проверить цену";Cue("click");Build();
         }
         private void SelectStake(int rubles)
         {
-            if(executing||host==null||stake==rubles)return;
+            if(executing||!Interactive||stake==rubles)return;
             stake=rubles;confirmation=false;localHint=null;focusAfterBuild="Проверить цену";Cue("click");Build();
         }
         private void Build()
@@ -88,52 +94,68 @@ namespace StreamerLifeTrue
                 ClearPage(); current=data.Read(host.Career,tab,choice,stake);
                 choice=current.Choice;stake=current.Stake;
                 wallet=status=quote=null;submit=preview=null;
-                root=DeskWidgets.Box(host.Host,"Локальная игра · Тихая волна",0,0,1112,505);
-                UI.Fill(root,"Монохромный фон",0,0,1112,505,Ink);
-                UI.Fill(root,"Линия окна",0,46,1112,1,Edge);
-                UI.Label(root,"Название приложения",10,0,207,35,"ПАУЗА / ИГРОТЕКА",21,true,Paper);
-                for(int i=0;i<Tabs.Length;i++)
-                {
-                    int destination=i;var button=Btn(root,"Раздел "+Tabs[i],224+i*132,3,126,37,Tabs[i],()=>SelectTab(destination),tab==i);
-                    if(tab==i)button.interactable=false;
-                }
-                UI.Label(root,"Локальный режим",895,1,207,40,"ТОЛЬКО ИГРОВЫЕ ₽",15,true,Soft,TextAnchor.MiddleRight);
-                wallet=UI.Label(root,"Настоящий игровой баланс",10,51,375,36,"",22,true,Paper);
-                status=UI.Label(root,"Сводка сессии",400,51,702,36,"",15,false,Soft,TextAnchor.MiddleRight);
-                if(readingRules)BuildRules();else if(tab==4)BuildLedger();else if(tab==3)BuildCollection();else BuildGame();
+                if(host.Compact)BuildCompact();else BuildWide();
+                var input=root.gameObject.AddComponent<CanvasGroup>();input.interactable=Interactive;input.blocksRaycasts=Interactive;
                 UpdateBudget();
                 if(!string.IsNullOrEmpty(restore)&&EventSystem.current!=null)
                 {
-                    for(int i=focusMark;i<UI.FocusOrder.Count;i++)
+                    foreach(var item in UI.FocusOrder)
                     {
-                        var item=UI.FocusOrder[i];
-                        if(item&&item.name==restore&&item.IsInteractable())
+                        if(item&&item.transform.IsChildOf(root)&&item.name==restore&&item.IsInteractable())
                         {EventSystem.current.SetSelectedGameObject(item.gameObject);break;}
                     }
                 }
             }
             finally{rebuilding=false;}
         }
+        private void BuildWide()
+        {
+            root=DeskWidgets.Box(host.Host,"Локальная игра · Тихая волна",0,0,1112,505);
+            UI.Fill(root,"Монохромный фон",0,0,1112,505,Ink);
+            UI.Fill(root,"Линия окна",0,46,1112,1,Edge);
+            UI.Label(root,"Название приложения",10,0,207,35,"ИГРОТЕКА",21,true,Paper);
+            int tabX=224;
+            for(int i=0;i<Tabs.Length;i++)
+            {
+                int destination=i;var button=Btn(root,"Раздел "+Tabs[i],tabX,3,TabWidths[i],37,Tabs[i],()=>SelectTab(destination),tab==i);
+                tabX+=TabWidths[i]+6;
+                if(tab==i)button.interactable=false;
+            }
+            UI.Label(root,"Локальный режим",895,1,207,40,"ТОЛЬКО ИГРОВЫЕ ₽",15,true,Soft,TextAnchor.MiddleRight);
+            wallet=UI.Label(root,"Настоящий игровой баланс",10,51,375,36,"",22,true,Paper);
+            status=UI.Label(root,"Сводка сессии",400,51,702,41,"",15,false,Soft,TextAnchor.MiddleRight);
+            if(readingRules)BuildRules();else if(selecting)BuildSelections();else if(tab==4)BuildLedger();else if(tab==3)BuildCollection();else BuildGame();
+        }
+        public void SetSuspended(bool value)
+        {
+            if(suspended==value)return;
+            suspended=value;
+            if(value&&confirmation){confirmation=false;Build();}
+            if(root)
+            {
+                var group=root.GetComponent<CanvasGroup>();if(group){group.interactable=Interactive;group.blocksRaycasts=Interactive;}
+            }
+        }
         private void UpdateBudget()
         {
             DeskWidgets.Set(wallet,current.BalanceLine);
-            DeskWidgets.Set(status,current.SummaryLine);
+            DeskWidgets.Set(status,host.Compact?current.TotalsLine:current.SummaryLine);
             DeskWidgets.Set(quote,localHint??(confirmation?current.ConfirmationLine:current.AvailabilityLine));
-            if(preview)preview.interactable=current.CanCommit&&!confirmation&&!executing;
-            if(submit)submit.interactable=confirmation&&current.CanCommit&&!executing;
+            if(preview)preview.interactable=Interactive&&current.CanCommit&&!confirmation&&!executing;
+            if(submit)submit.interactable=Interactive&&confirmation&&current.CanCommit&&!executing;
         }
         private void AskCommit()
         {
-            if(host==null||executing||!root||!root.gameObject.activeInHierarchy||!preview||!preview.IsInteractable())return;
+            if(!Interactive||executing||!root||!root.gameObject.activeInHierarchy||!preview||!preview.IsInteractable())return;
             var fresh=data.Read(host.Career,tab,choice,stake);
             if(!fresh.CanCommit){localHint=fresh.AvailabilityLine;current=fresh;UpdateBudget();return;}
-            current=fresh;confirmation=true;localHint=null;focusAfterBuild="Отменить действие";Build();
+            current=fresh;confirmedId=fresh.ExpectedId;confirmation=true;localHint=null;focusAfterBuild="Отменить действие";Build();
         }
         private void Commit()
         {
-            if(!confirmation||executing||host==null||!root||!root.gameObject.activeInHierarchy||!submit||!submit.IsInteractable())return;
+            if(!confirmation||executing||!Interactive||!root||!root.gameObject.activeInHierarchy||!submit||!submit.IsInteractable())return;
             var fresh=data.Read(host.Career,tab,choice,stake);
-            if(!fresh.CanCommit||fresh.Revision!=current.Revision||fresh.Choice!=choice||fresh.Stake!=stake)
+            if(!fresh.CanCommit||fresh.ExpectedId!=confirmedId||fresh.Revision!=current.Revision||fresh.WalletRubles!=current.WalletRubles||fresh.Choice!=choice||fresh.Stake!=stake)
             {
                 confirmation=false;localHint=fresh.CanCommit?"Условия изменились. Проверь сумму снова.":fresh.AvailabilityLine;
                 focusAfterBuild="Проверить цену";Build();return;
@@ -142,13 +164,21 @@ namespace StreamerLifeTrue
             try
             {
                 // Commit through the authoritative career service; an unchanged profile is not a win.
-                success=data.Commit(host.Career,tab,choice,stake,out error);
-                confirmation=false;
+                success=data.Commit(host.Career,confirmedId,tab,choice,stake,out error);
                 localHint=success?null:error;
                 if(success)Cue("click");
                 focusAfterBuild="Проверить цену";
             }
-            finally{executing=false;}
+            catch(Exception failure)
+            {
+                // Unexpected service failure is not a result or a reason to run the action again.
+                // Re-read the authoritative ledger; no synthetic reward is presented.
+                Debug.LogException(failure);
+                error="Операция не подтверждена. Проверь сохранённый игровой журнал.";
+                localHint=error;success=false;
+                focusAfterBuild=null;
+            }
+            finally{confirmation=false;executing=false;}
             if(!success&&!string.IsNullOrEmpty(error))host.Hint?.Invoke(error);
             Build();
         }
@@ -165,7 +195,7 @@ namespace StreamerLifeTrue
         {
             UI.Label(root,"Игра и правила",10,93,605,27,current.Title,21,true);
             var art=DeskWidgets.Box(root,"Оригинальная векторная иллюстрация",0,126,618,286).gameObject.AddComponent<EntertainmentArtwork>();
-            art.Display((EntertainmentArtwork.Picture)tab,current.Wheel,current.Reels,current.Edition);
+            art.Display((EntertainmentArtwork.Picture)tab,current.Wheel,current.Reels,current.Edition,current.CosmeticId);
             UI.Label(root,"Фактический результат",14,418,594,33,current.OutcomeTitle,21,true);
             UI.Label(root,"Разбор исхода",14,453,586,46,current.OutcomeDetail,15,false,Soft);
             UI.Fill(root,"Граница решений",624,96,1,406,Edge);
@@ -173,15 +203,19 @@ namespace StreamerLifeTrue
             Btn(root,"Полные правила",916,93,180,34,"Все правила",()=>{confirmation=false;readingRules=true;focusAfterBuild="Вернуться к игре";Build();});
             UI.Label(root,"Вероятности и выплаты",644,130,454,66,current.Rules,15,false,Soft);
             UI.Label(root,"Выбор",644,198,454,22,current.ChoiceLabel,14,true,Soft);
-            int options=Mathf.Min(4,current.Choices.Length);
-            for(int i=0;i<options;i++)
+            int options=current.Choices.Length;
+            if(options>4)
+                Btn(root,"Выбрать условие",644,225,452,36,current.SelectedLabel??"Выбрать исход",()=>{
+                    confirmation=false;selecting=true;selectionPage=0;Build();
+                });
+            else for(int i=0;i<options;i++)
             {
                 var item=current.Choices[i];float w=(452-(options-1)*6)/Mathf.Max(1,options);
                 var b=Btn(root,"Вариант "+item.Key,644+i*(w+6),225,w,36,item.Label,()=>SelectChoice(item.Key),item.Key==choice);
                 if(item.Key==choice)b.interactable=false;
             }
             UI.Label(root,"Ставка или цена",644,269,452,23,current.StakeLabel,14,true,Soft);
-            int count=Mathf.Min(4,current.Stakes.Length);
+            int count=current.Stakes.Length;
             for(int i=0;i<count;i++)
             {
                 int amount=current.Stakes[i];float width=(452-(count-1)*6)/Mathf.Max(1,count);
@@ -197,6 +231,22 @@ namespace StreamerLifeTrue
             }
             UI.Label(root,"Без реальных выплат",644,465,454,35,"Только внутри игры. Можно остановиться в любой момент.",13,false,Soft);
         }
+        private void BuildSelections()
+        {
+            UI.Label(root,"Список исходов",10,95,1092,39,"ВЫБРАТЬ УСЛОВИЕ  /  "+current.Title,24,true);
+            int total=Mathf.Max(1,Mathf.CeilToInt(current.Choices.Length/49f));
+            selectionPage=Mathf.Clamp(selectionPage,0,total-1);
+            int first=selectionPage*49;
+            for(int i=first;i<current.Choices.Length&&i<first+49;i++)
+            {
+                int k=i-first;var item=current.Choices[i];
+                var b=Btn(root,"Вариант "+item.Key,10+(k%7)*156,140+(k/7)*43,150,37,item.Label,()=>SelectChoice(item.Key),item.Key==choice);
+                if(item.Key==choice)b.interactable=false;
+            }
+            Btn(root,"Закрыть выбор",10,455,242,35,"Вернуться к игре",()=>{selecting=false;Build();});
+            PageControls(total,selectionPage,value=>{selectionPage=value;Build();});
+        }
+
         private void BuildRules()
         {
             UI.Label(root,"Полные правила",10,95,1092,39,"ПРАВИЛА И ВЕРОЯТНОСТИ  /  "+current.Title,24,true);
@@ -225,7 +275,7 @@ namespace StreamerLifeTrue
                 int x=9+(position%4)*274,y=134+(position/4)*153;
                 UI.Fill(root,"Карточка "+position,x,y,262,143,DeskPalette.Base);
                 var art=DeskWidgets.Box(root,"Предмет "+position,x+7,y+6,248,81).gameObject.AddComponent<EntertainmentArtwork>();
-                art.Display(EntertainmentArtwork.Picture.Collection,tier:item.Tier);
+                art.Display(EntertainmentArtwork.Picture.Collection,tier:item.Tier,itemId:item.Id);
                 UI.Label(root,"Имя предмета "+position,x+9,y+91,244,27,item.Name,15,true,Paper);
                 UI.Label(root,"Серия предмета "+position,x+9,y+117,244,21,item.Detail,12,false,Soft);
                 position++;
@@ -262,59 +312,19 @@ namespace StreamerLifeTrue
         }
     }
 
-    // Compiles without the later optional desktop registration. A real domain implementation is mandatory.
-    // No dummy outcome source, wallet or disabled fake app is registered in the current branch.
-    internal interface IEntertainmentData
-    {
-        EntertainmentViewData Read(CareerService career,int tab,string choice,int stake);
-        bool Commit(CareerService career,int tab,string choice,int stake,out string error);
-    }
-
     internal sealed class EntertainmentHost
     {
         internal readonly RectTransform Host;
         internal readonly DeskWidgets UI;
         internal readonly CareerService Career;
         internal readonly Action<string> Hint;
-        internal readonly bool ReducedMotion;
-        internal EntertainmentHost(RectTransform root,DeskWidgets ui,CareerService career,Action<string> hint,bool reducedMotion)
+        internal readonly bool ReducedMotion,Compact;
+        internal readonly Func<bool> Interactive;
+        internal EntertainmentHost(RectTransform root,DeskWidgets ui,CareerService career,Action<string> hint,bool reducedMotion,bool compact=false,Func<bool> interactive=null)
         {
-            Host=root;UI=ui;Career=career;Hint=hint;ReducedMotion=reducedMotion;
+            Host=root;UI=ui;Career=career;Hint=hint;ReducedMotion=reducedMotion;Compact=compact;Interactive=interactive??(()=>true);
             if(!Host||UI==null||Career==null)throw new ArgumentException("Incomplete local app context.");
         }
     }
 
-    // Plain UI snapshot. All fields are populated by the authoritative simulation adapter, no RNG or wallet storage here.
-#pragma warning disable CS0649
-    internal sealed class EntertainmentViewData
-    {
-        internal readonly struct Option
-        {
-            internal readonly string Key,Label;
-            internal Option(string key,string label){Key=key;Label=label;}
-        }
-        internal readonly struct Entry
-        {
-            internal readonly string Title,Cost,Paid,Net;
-            internal Entry(string title,string cost,string paid,string net){Title=title;Cost=cost;Paid=paid;Net=net;}
-        }
-        internal readonly struct Cosmetic
-        {
-            internal readonly string Name,Detail;
-            internal readonly int Tier;
-            internal Cosmetic(string name,string detail,int tier){Name=name;Detail=detail;Tier=tier;}
-        }
-        internal long Revision;
-        internal string Choice,Title,Subtitle,Rules,FullRules,ChoiceLabel,StakeLabel,BalanceLine,SummaryLine,
-            AvailabilityLine,ConfirmationLine,CommitLabel,OutcomeTitle,OutcomeDetail,CollectionLine;
-        internal int Stake;
-        internal bool CanCommit;
-        internal int? Wheel,Edition;
-        internal int[] Reels;
-        internal Option[] Choices=Array.Empty<Option>();
-        internal int[] Stakes=Array.Empty<int>();
-        internal Entry[] Journal=Array.Empty<Entry>();
-        internal Cosmetic[] Collection=Array.Empty<Cosmetic>();
-    }
-#pragma warning restore CS0649
 }
