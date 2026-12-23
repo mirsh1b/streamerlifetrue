@@ -90,7 +90,7 @@ namespace StreamerLifeTrue
                 var choice=option;float x=16+(i%2)*315,y=200+(i/2)*34;
                 var b=ui.Button(left,"Формат "+option.Id,x,y,306,31,option.Name,()=>{
                     if(draftFormat!=choice.Id){draftFormat=choice.Id;
-                        if(draftFormat!="contour"&&draftGoal=="win_round")draftGoal="none";
+                        if(!BroadcastRules.IsGoalAvailable(draftFormat,draftGoal))draftGoal="none";
                         draftDirty=true;Cue("click");Show(Page.Draft);}
                     
                 },draftFormat==option.Id);
@@ -103,8 +103,7 @@ namespace StreamerLifeTrue
             ui.Fill(right,"Фон",0,0,442,410,DeskPalette.Base);
             Section(right,"02   /   НЕОБЯЗАТЕЛЬНЫЙ ПЛАН",15,7,415);
             int row=0;
-            foreach(var option in BroadcastRules.Goals){
-                if(draftFormat!="contour"&&option.Id=="win_round")continue;
+            foreach(var option in BroadcastRules.GoalsForFormat(draftFormat)){
                 var choice=option;float y=43+row++*63;
                 var b=ui.Button(right,"Цель "+option.Id,14,y,414,61,"",()=>{
                     if(draftGoal!=choice.Id){draftGoal=choice.Id;draftDirty=true;Cue("click");Show(Page.Draft);}

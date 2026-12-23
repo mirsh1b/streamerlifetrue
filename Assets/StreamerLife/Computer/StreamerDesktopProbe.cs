@@ -160,6 +160,7 @@ namespace StreamerLifeTrue
             VerifyEarnedMicrophone(anchor,view);
             VerifyDiaryPagination(anchor,view);
             VerifyEntertainment(anchor,view);
+            VerifyEntertainmentLive(anchor,view);
             VerifyFormatJourneys(anchor,view);
             desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
         }
