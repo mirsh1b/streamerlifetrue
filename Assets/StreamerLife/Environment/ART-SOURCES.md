@@ -1,0 +1,25 @@
+# Apartment art: sources, modifications, and attribution
+
+One furnished 4.80 × 5.60 m studio. Interior coordinates are in metres, +Y up, +Z looking from the seat to the monitor. The workstation module owns the desk, chair, and hardware; this environment owns only the room around it. Artwork in this directory is not taken from Streamer Life Simulator 2.
+
+## Selected source assets
+- **Glam Velvet Sofa**, Eric Chadwick; © 2021 Wayfair, LLC. [Original and author credit](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptation: geometry and UVs for Unity coordinates; remove product presentation and optional light; convert velvet, feet and leg materials to HDRP. Attribution applies to the model and baked texture derivatives; no endorsement implied.
+- **Wood Floor**, Dimitrios Savva ([Poly Haven](https://polyhaven.com/a/wood_floor)); CC0 1.0.
+- **Beige Wall 001**, photographed by Dimitrios Savva, processed by Rico Cilliers ([Poly Haven](https://polyhaven.com/a/beige_wall_001)); CC0 1.0.
+- **Potted Plant 04**, James Ray Cock ([Poly Haven](https://polyhaven.com/a/potted_plant_04)); CC0 1.0. Scan of a small zebra haworthia in a ceramic pot. Keep its silhouette and silhouette gaps at sill distance; do not make a billboard of it.
+
+The Poly Haven material and model files are [CC0](https://polyhaven.com/license), not just free to download. Derivatives use channel-packed mask maps; input maps are from the artist, not generated substitutes. Assets marked CC BY retain their attribution when this content is redistributed. Keep this file and the credits shipped with the game together.
+
+## Spatial contract (root-local, metres)
+|Anchor|Position|Purpose|
+|---|---|---|
+|Spawn|(-1.10,0,-2.05), yaw +24°|Clear standing start; faces desk|
+|Desk|(.65,0,1.80), yaw 0°|Workstation floor-centre origin; front is -Z|
+|Seat|(.65,0,1.00)|Seat character's **floor** anchor|
+|Stand|(0,0,.65)|Safe dismount left of chair|
+|DeliverySpot|(-2.00,.76,-1.85)|Top of low entry console; parcel belongs to gameplay|
+|Door|(-1.10,0,-2.80)|Closed entry door; no city navigation|
+|Window|(2.40,1.60,1.50)|Right-side daylight; no real-world location|
+|Lamp|(.05,1.24,2.00)|Local warm desk-light position, not lamp geometry|
+
+ApartmentFactory.Build(Transform parent) returns an ApartmentLayout. It supplies the anchors above and an ApartmentLighting controller accepting SetEvening(evening, immediate). Stand and seat positions do not include eye height.
