@@ -13,9 +13,12 @@ namespace StreamerLifeTrue
         {
             route = null; length = 0;
             if (!clear(start,start) || !clear(end,end)) return false;
+            // The straight path is the Euclidean shortest route. Ask PhysX once and skip
+            // the entire graph, heap allocations and corner rounding whenever it is clear.
+            if(clear(start,end)){route=new List<V3>(2){start,end};length=V3.Distance(start,end);return true;}
             V3 high = seat + V3.UnitY * Math.Max(.48f, start.Y - seat.Y);
             var nodes = new List<V3> { start, end, high };
-            foreach (float side in new[] {-1f, 1f})
+            for(int side=-1;side<=1;side+=2)
             {
                 nodes.Add(high + right * (.54f * side));
                 nodes.Add(high + right * (.54f * side) - forward * .50f);
@@ -34,7 +37,7 @@ namespace StreamerLifeTrue
                 seen[next]=true;
                 for(int j=1;j<n;++j)
                 {
-                    if(seen[j]||j==next)continue;
+                    if(seen[j]||j==next||(next==0&&j==1))continue; // direct blocked edge already tested
                     float dist=V3.Distance(nodes[next],nodes[j]);
                     if(costs[next]+dist>=costs[j]||!clear(nodes[next],nodes[j]))continue;
                     costs[j]=costs[next]+dist;previous[j]=next;

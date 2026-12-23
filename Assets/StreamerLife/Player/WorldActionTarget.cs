@@ -17,6 +17,10 @@ namespace StreamerLifeTrue
 
         public static WorldActionTarget Aim(Camera camera)
         {
+            using var measured=ApartmentPerf.Interaction.Auto();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ApartmentPerf.ActualRays++;
+#endif
             var eye = camera.transform;
             // Exactly the first solid surface blocks the ray, including decorative props and walls.
             if (!Physics.Raycast(eye.position, eye.forward, out var hit, 1.8f,
