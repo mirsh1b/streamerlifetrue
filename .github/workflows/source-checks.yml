@@ -35,6 +35,8 @@ jobs:
         run: |
           python3 Tools/test_package_game_release.py
           python3 Tools/test_verify_release_pair.py
+      - name: Test optional Unity cache policy without credentials or native build
+        run: python3 Tools/test_unity_build_cache.py
       - name: Setup .NET 8
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
