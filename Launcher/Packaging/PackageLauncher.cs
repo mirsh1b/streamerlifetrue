@@ -41,6 +41,9 @@ namespace StreamerLife.Launcher
             var assembly=AssemblyName.GetAssemblyName(binary);
             if(assembly.Name!="StreamerLifeTrue.Launcher"||assembly.Version==null||assembly.Version.Build<0)
                 throw Wire.Bad("Wrong managed assembly identity.");
+            var policy=LauncherMetadata.Inspect(binary);
+            if(!policy.net48||!policy.systemDefault||!policy.noCertOverrides)
+                throw Wire.Bad("Expected .NET Framework 4.8 target metadata, Windows system TLS and no certificate policy override.");
             string version=assembly.Version.ToString(3);
             DateTime time=input.LastWriteTimeUtc;
             if(builtUtc!=null&&(!builtUtc.EndsWith("Z",StringComparison.Ordinal)||

@@ -9,17 +9,24 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName=".NET Framework 4.8")]
 [assembly: AssemblyTitle("После шести • Streamer Life True")]
 [assembly: AssemblyProduct("Streamer Life True Launcher")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 namespace StreamerLife.Launcher
 {
     internal static class Program
     {
         [STAThread]
-        static void Main(string[] args) => UpdateHandoff.Run(args);
+        static void Main(string[] args)
+        {
+            // Inherit the Windows Schannel policy, including future protocol versions. Never substitute
+            // certificate validation and never pin weak/legacy TLS versions just to reach GitHub.
+            System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.SystemDefault;
+            UpdateHandoff.Run(args);
+        }
     }
 
     internal sealed class LauncherForm : Form

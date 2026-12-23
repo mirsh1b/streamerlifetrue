@@ -22,7 +22,7 @@ namespace StreamerLife.Launcher
                 UseCookies = false,
                 AutomaticDecompression = DecompressionMethods.None
             });
-            http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamerLifeTrue-Launcher/1.0");
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamerLifeTrue-Launcher/"+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
             http.Timeout = Timeout.InfiniteTimeSpan; // Timeouts cover both response headers and each read below.
         }
         static bool CdnRoute(Uri uri)

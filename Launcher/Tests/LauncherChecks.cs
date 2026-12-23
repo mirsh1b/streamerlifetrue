@@ -113,6 +113,10 @@ namespace StreamerLife.Launcher
         }
         static async Task VerifySelf(string scratch,string realExe)
         {
+            var meta=LauncherMetadata.Inspect(realExe);
+            Check(meta.net48,"actual EXE declares .NETFramework,Version=v4.8 metadata");
+            Check(meta.systemDefault,"actual entry point calls Windows SystemDefault TLS");
+            Check(meta.noCertOverrides,"actual EXE contains no known certificate-validation override setters");
             var bytes=File.ReadAllBytes(realExe);string version=System.Reflection.AssemblyName.GetAssemblyName(realExe).Version.ToString(3);
             byte[] bundle;
             using(var memory=new MemoryStream())
@@ -121,6 +125,7 @@ namespace StreamerLife.Launcher
                 bundle=memory.ToArray();
             }
             var desc=Manifest(bundle,'c');desc.Version=version;desc.Archive=Wire.LauncherArchive;desc.EntryPoint=Wire.LauncherExe;desc.Validate(true);
+            Check(LauncherUpdates.Newer(desc,new Version(1,1,0,0)),"current release is available to installed 1.1.0");
             Check(LauncherUpdates.Newer(desc,new Version(1,0,0,0))&&!LauncherUpdates.Newer(desc,Version.Parse(version))&&!LauncherUpdates.Newer(desc,new Version(99,0,0)),"strict self-update version ordering (no loop or downgrade)");
             var tag="launcher-v"+version;
             var entryRelease=new GitRelease {Tag=tag,Published=desc.BuiltUtc,Draft=false,Prerelease=false,Assets=new List<GitAsset>{

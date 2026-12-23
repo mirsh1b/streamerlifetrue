@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework><OutputType>WinExe</OutputType>
     <AssemblyName>StreamerLifeTrue.Launcher</AssemblyName><PlatformTarget>x64</PlatformTarget>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo><GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic><LangVersion>latest</LangVersion><ApplicationManifest>Source/app.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup>
