@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName=".NET Framework 4.8")]
 [assembly: AssemblyTitle("Streamer Life")]
 [assembly: AssemblyProduct("Streamer Life — лаунчер")]
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
 
 namespace StreamerLife.Launcher
 {
@@ -184,6 +184,7 @@ namespace StreamerLife.Launcher
             catch(System.Net.Http.HttpRequestException e){Failure(ReleaseRequestFailure.Describe(e));}
             catch(System.Net.WebException e){Failure(ReleaseRequestFailure.Describe(e));}
             catch(SerializationException){Failure("Не удалось прочитать описание выпуска.");}
+            catch(NotSupportedException){Failure("Windows не поддерживает формат пути сборки. Предыдущая версия сохранена.");}
             catch(IOException){Failure("Не удалось прочитать или записать файлы сборки.");}
             catch(UnauthorizedAccessException){Failure("Нет доступа к папке установки.");}
             catch(System.ComponentModel.Win32Exception){Failure("Windows не разрешила открыть обновлённый лаунчер.");}

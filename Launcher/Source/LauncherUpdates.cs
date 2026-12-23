@@ -172,13 +172,4 @@ namespace StreamerLife.Launcher
         }
     }
 
-    internal static class TrustedStart
-    {
-        // Keep Windows Attachment Manager / ShellExecute policy in force for content from GitHub.
-        public static void MarkFromWeb(string file)
-        {
-            if(Environment.OSVersion.Platform==PlatformID.Win32NT)
-                File.WriteAllText(file+":Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://github.com/"+Wire.Repo+"/releases\r\n");
-        }
-    }
 }
