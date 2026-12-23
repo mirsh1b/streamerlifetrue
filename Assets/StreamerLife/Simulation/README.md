@@ -17,7 +17,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 | `ArenaRules.cs` | Separate fictional arena credits, round reward, lobby gates, exact upgrade costs, cosmetic finish unlock/equip |
 | `FpsStreamActivity.cs` | Validate real FPS event statistics; current transactional arena wallet; skill momentum |
 | `StreamSession.cs` | Fixed-time session clock, viewer-time integral, result freeze, local signal and quality |
-| `AudienceProgression.cs` | Long-term ranked requirements, caps, organic baseline, post-stream reputation; tier can demote |
+| `AudienceProgression.cs` | Long-term ranked requirements, earned reach capacity independent of current badge, organic baseline, post-stream reputation; tier can demote |
 | `AudienceModel.cs` | Actual simulated watchers, joins/leaves, returning followers, optional donations, unique follows / unsubscribes; separate deterministic RNG streams |
 | `ChatFeed.cs` | Local Russian questions and short causal messages from active watchers. No external API or repeated fake chat |
 | `ParcelGame.cs` | Dormant initial activity used by former prototype; not selected in current default FPS runtime; never expose both by accident |
@@ -37,6 +37,7 @@ Before adding a required field, provide a migration/default or advance the suppo
 
 ## Reproduce pure tests
 ```sh
+dotnet build Assets/StreamerLife/Simulation/Tests~/Compatibility/DomainCompatibility.csproj -c Release
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release -- --long
 ```

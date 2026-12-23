@@ -57,6 +57,13 @@ namespace StreamerLifeTrue
             return index >= 0 && index < Milestones.Length ? Milestones[index].ViewerCap : Milestones[0].ViewerCap;
         }
 
+        // Reach potential comes from accumulated viewers and streaming experience, not a cosmetic title.
+        // Reputation loss still lowers actual discovery/retention but does not instantaneously erase a mature audience.
+        public static int ViewerCapForCareer(long streamSeconds, int subscribers)
+        {
+            return ViewerCap(Tier(streamSeconds, subscribers, 100));
+        }
+
         internal static double OrganicTarget(int subscribers, double reputation, int cap)
         {
             // A subscription is not an active viewer. Only a modest fraction returns.

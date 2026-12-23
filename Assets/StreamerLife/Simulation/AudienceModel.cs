@@ -67,8 +67,7 @@ namespace StreamerLifeTrue
             _returningKnown = new List<int>(_known).ToArray();
             Array.Sort(_returningFollowers);
             Array.Sort(_returningKnown);
-            CareerTier tier = AudienceProgression.Tier(careerTime, subscribers, reputation);
-            _cap = AudienceProgression.ViewerCap(tier);
+            _cap = AudienceProgression.ViewerCapForCareer(careerTime, subscribers);
             _poolSize = Math.Max(40, _cap * 16);
             _organicTarget = AudienceProgression.OrganicTarget(subscribers, reputation, _cap);
             _wave = 0.75 + 0.5 * _rng.Unit();

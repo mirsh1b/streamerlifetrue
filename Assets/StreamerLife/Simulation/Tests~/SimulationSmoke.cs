@@ -414,6 +414,9 @@ internal static class SimulationSmoke
             Check(AudienceProgression.Tier(90000, 1800, 74) == CareerTier.Legend &&
                 AudienceProgression.Tier(90000, 1800, 73.9) == CareerTier.Established &&
                 AudienceProgression.Tier(89999, 1800, 100) == CareerTier.Established, "rank requirements exact; reputation decreases can demote");
+            Check(AudienceProgression.ViewerCapForCareer(90000, 1800) == 2500 &&
+                AudienceProgression.Tier(90000, 1800, 0) == CareerTier.Newcomer,
+                "demoted badge does not erase earned reach capacity; actual retention still falls");
             Check(StreamRules.MinimumPendingForPrice(1850, 1999) == 172 && StreamRules.MinimumPendingForPrice(1999, 1999) == 0 && StreamRules.MinimumPendingForPrice(1980, 1999) == 150, "fee-aware purchase threshold");
             Console.WriteLine($"PASS: {_checks} checks");
             return 0;
