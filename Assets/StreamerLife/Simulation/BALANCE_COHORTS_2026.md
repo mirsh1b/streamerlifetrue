@@ -47,3 +47,16 @@ A learning player with practice and genuinely earned in-arena upgrades reached L
 **Exploit probe**: 1,000 × 29.5-second synthetic perfect-shot releases, real domain clock, no valid round earned, no new followers, no tip money, no arena credits, reputation fell to 0; no timed farming shortcut. Exact stable-seed crash settlement, wallet idempotency, invalid round, and stale writer tests are in PersistenceChecks and ArenaChecks.
 
 Execution: 104.09 seconds pure CLR for the extended cohort suite on this machine, 294,491 assertions passed including the preceding focused smoke checks. This timing is not a Unity FPS or Windows rendering benchmark.
+
+## Optional premium desk mat: paired economy regression
+
+`dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release -- --mat-cohort`
+
+12 matched Learner seeds, 720 full streams each, once with existing free starter mat and once after **actually buying** the highest-price 1,599 ₽ large decorative mat from starting savings, picking up, installing, then using otherwise identical inputs and seed schedules. No aim/earning bonus. The premium purchase leaves 251 ₽ initially, so subsequent mic purchase requires more earned support; no fabricated reward.
+
+| Scenario | Mic by 30 active h | Mic p10 / p50 / p90 active h | Legend by 30 active h |
+|---|---:|---:|---:|
+| Original starter, no extra spending | 12 / 12 | 1.8 / 2.9 / 4.4 | 12 / 12 |
+| 1,599 ₽ mat first | 12 / 12 | 9.3 / 10.1 / 11.1 | 9 / 12 |
+
+Actual trade-off: approximately seven extra active hours to mic on the median paired cohort, with no permanent hard lock for competent learners. This is intentionally hard and optional; player UI should clearly show cash left and the cosmetic nature of the item, not sell it as a skill/income boost. Same overall 30-hour target applies when the user chooses the primary equipment path. 110,125 focused + paired assertions passed; scripted-input model, not human rendered play.

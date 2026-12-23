@@ -56,9 +56,14 @@ internal static partial class SimulationSmoke
             "These use synthetic input patterns, not human play or observed real-world earnings.");
     }
 
-    private static CohortOutcome RunCohortCareer(Persona persona, int caseSeed, int sessions)
+    private static CohortOutcome RunCohortCareer(Persona persona, int caseSeed, int sessions, string firstMatId = null)
     {
         CareerProfile profile = CareerProfile.New();
+        if (firstMatId != null)
+        {
+            Check(profile.PurchaseDeskMat(firstMatId) && profile.PickUpDelivery() && profile.InstallDelivery() && profile.IsValid(),
+                "initial cosmetic spending is an actual valid mat transaction");
+        }
         var outcome = new CohortOutcome();
         for (int episode = 1; episode <= sessions; episode++)
         {
@@ -173,6 +178,30 @@ internal static partial class SimulationSmoke
         StreamResult result = stream.Freeze();
         Check(profile.ApplyFinished(stream, result), "broad real profile settlement");
         return result;
+    }
+
+    private static void RunMatCohort()
+    {
+        const int sessions = 720;
+        var normal = new List<CohortOutcome>();
+        var spendFirst = new List<CohortOutcome>();
+        for (int seed = 0; seed < 12; seed++)
+        {
+            normal.Add(RunCohortCareer(Persona.Learner, seed, sessions));
+            // Most expensive decorative mat, paid from actual starter cash before microphone.
+            // Learner input, seed schedule and subsequent donation rules otherwise identical.
+            spendFirst.Add(RunCohortCareer(Persona.Learner, seed, sessions, "mat_desk_amber"));
+        }
+        var a = normal.Where(x=>x.MicSession>0).Select(x=>x.MicSession*2.5/60).OrderBy(x=>x).ToArray();
+        var b = spendFirst.Where(x=>x.MicSession>0).Select(x=>x.MicSession*2.5/60).OrderBy(x=>x).ToArray();
+        Console.WriteLine("Mat spending paired cohort: 12 learner seeds, 720 full streams each. " +
+            "Starter/no mat purchase vs 1,599 ₽ largest premium mat bought before first stream.");
+        Console.WriteLine($"Mic: no purchase {a.Length}/12 p10/50/90={P(a,.1)}/{P(a,.5)}/{P(a,.9)} active h; " +
+            $"premium mat {b.Length}/12 p10/50/90={P(b,.1)}/{P(b,.5)}/{P(b,.9)} active h. " +
+            $"Legend reached {normal.Count(x=>x.LegendSession>0)}/12 vs {spendFirst.Count(x=>x.LegendSession>0)}/12.");
+        Check(a.Length>0 && b.Length>0 && Quantile(b,.5)>Quantile(a,.5),
+            "cosmetic spending delays equipment meaningfully without blocking all legitimate progression");
+        Check(spendFirst.Any(x=>x.LegendSession>0), "optional decor does not permanently softlock a competent career");
     }
 
     private static void ShortExitExploit()
