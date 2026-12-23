@@ -33,9 +33,9 @@ namespace StreamerLifeTrue
                 mesh.indexFormat=vertices.Length<=ushort.MaxValue?IndexFormat.UInt16:IndexFormat.UInt32;
                 mesh.vertices=vertices;mesh.uv=uv;mesh.triangles=indices;
                 mesh.RecalculateNormals();mesh.RecalculateBounds();mesh.UploadMeshData(true);
-                material=new Material(seed){name="КОНТУР • цвет облицовки"};material.SetTexture("_UnlitColorMap",palette);material.SetColor("_UnlitColor",Color.white);
+                material=new Material(seed){name="КОНТУР • цвет облицовки"};material.SetTexture("_BaseColorMap",palette);material.SetColor("_BaseColor",Color.white);
                 target.AddComponent<MeshFilter>().sharedMesh=mesh;
-                var r=target.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.Off;r.receiveShadows=false;
+                var r=target.AddComponent<MeshRenderer>();r.sharedMaterial=material;r.shadowCastingMode=ShadowCastingMode.On;r.receiveShadows=true;
             }catch{Dispose();throw;}
         }
         private static Vector3 P(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);

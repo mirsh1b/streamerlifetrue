@@ -1,0 +1,70 @@
+{
+  "styles": [
+    {
+      "label": "Ясень",
+      "srgb": "#AC947D",
+      "linearMultiplier": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "smoothMin": 0,
+      "smoothMax": 1
+    },
+    {
+      "label": "Орех",
+      "srgb": "#79563E",
+      "linearMultiplier": [
+        0.463471,
+        0.314242,
+        0.234894
+      ],
+      "smoothMin": 0.02,
+      "smoothMax": 0.92
+    },
+    {
+      "label": "Дуб медовый",
+      "srgb": "#B98C53",
+      "linearMultiplier": [
+        1.176,
+        0.885568,
+        0.421791
+      ],
+      "smoothMin": 0.015,
+      "smoothMax": 0.97
+    },
+    {
+      "label": "Серый дуб",
+      "srgb": "#898783",
+      "linearMultiplier": [
+        0.606382,
+        0.818135,
+        1.106726
+      ],
+      "smoothMin": 0,
+      "smoothMax": 0.82
+    },
+    {
+      "label": "Шалфей",
+      "srgb": "#839481",
+      "linearMultiplier": [
+        0.550163,
+        1.0,
+        1.070448
+      ],
+      "smoothMin": 0.005,
+      "smoothMax": 0.77
+    },
+    {
+      "label": "Матовый чёрный",
+      "srgb": "#363A3B",
+      "linearMultiplier": [
+        0.08942,
+        0.142877,
+        0.21326
+      ],
+      "smoothMin": 0,
+      "smoothMax": 0.64
+    }
+  ]
+}

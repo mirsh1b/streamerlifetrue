@@ -93,11 +93,11 @@ def kitchenette():
   for dx in [-.010,.010]:tube(z,'Socket pin',[(x+dx,1.092,-2.738),(x+dx,1.092,-2.732)],.0028,'Ink')
 def life():
  z='Living'
- box(z,'Flatwoven rug',(-1.20,.006,.26),(1.45,.012,2.25),'Rug',.005)
- for x in [-1.895,-.505]:box(z,'Bound rug edge',(x,.0128,.26),(.027,.002,2.18),'RugBorder',.0006)
+ box(z,'Flatwoven rug',(-1.426,.006,.26),(1.902,.012,2.25),'Rug',.005)
+ for x in [-2.349,-.505]:box(z,'Bound rug edge',(x,.0128,.26),(.027,.002,2.18),'RugBorder',.0006)
  for zz in [-.822,1.342]:
-  box(z,'Woven border',(-1.20,.013,zz),(1.40,.002,.051),'RugBorder',.0007)
-  for i in range(42):tube(z,'Fringe',[(-1.878+i*.033,.007,zz+(.038 if zz>0 else -.038)),(-1.878+i*.033+.005*sin(i),.004,zz+(.084 if zz>0 else -.084))],.0024,'RugYarn',5)
+  box(z,'Woven border',(-1.426,.013,zz),(1.845,.002,.051),'RugBorder',.0007)
+  for i in range(56):tube(z,'Fringe',[(-2.342+i*.033,.007,zz+(.038 if zz>0 else -.038)),(-2.342+i*.033+.005*sin(i),.004,zz+(.084 if zz>0 else -.084))],.0024,'RugYarn',5)
  # Original small gallery print, non-reflective frame and paper ground, native UVs for the image.
  box(z,'Archive frame',(.40,1.83,2.765),(.62,.85,.045),'Walnut',.005)
  box(z,'Warm passe-partout',(.40,1.83,2.739),(.575,.806,.004),'Paper')

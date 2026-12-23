@@ -9,6 +9,7 @@ namespace StreamerLifeTrue
         private void BuildStudio()
         {
             Section(body,"ЭФИРНАЯ СТУДИЯ",12,0,500);Title(body,"Сегодня в эфире",12,25,640);
+            if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",397,26,201,43,"Браузер",OpenBrowser);
             var p=career.Profile;
             ui.Button(body,"Прогресс канала",721,1,374,39,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;

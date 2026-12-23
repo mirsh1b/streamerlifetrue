@@ -62,7 +62,10 @@ namespace StreamerLifeTrue
                     worldRoot.transform, Layout.Spawn, Layout.DeliverySpot, Layout.LightSwitch,
                     Workstation, audio, desktop,
                     evening => Layout.Lighting.SetEvening(evening),
-                    on => Layout.Lighting.SetLampOn(on), IsolatedSaveDirectory);
+                    on => Layout.Lighting.SetLampOn(on), IsolatedSaveDirectory,
+                    setWallPaint: Layout.SetWallPaint,
+                    setFloorFinish: Layout.SetFloorFinish,
+                    setCeilingPaint: Layout.SetCeilingPaint);
 
                 ConfigureCamera(GameFlow.Player.Eyes);
                 Physics.SyncTransforms();
@@ -139,7 +142,7 @@ namespace StreamerLifeTrue
             var style = new GUIStyle(GUI.skin.box) { fontSize = 18, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             GUI.Box(new Rect(Screen.width * .1f, Screen.height * .25f,
                 Screen.width * .8f, Screen.height * .42f),
-                "Streamer Life True\n\nНе удалось запустить квартиру.\n" + StartupError +
+                "Streamer Life\n\nНе удалось запустить квартиру.\n" + StartupError +
                 "\n\nПроверьте Console / Player.log.", style);
         }
     }

@@ -1,6 +1,9 @@
 """The kitchen and desk-side still-life. No extra interactions or apartments."""
 from room_helpers import *
 def detail(cache):
+ # One useful household basket on the archive cupboard's measured middle shelf.
+ # The source surface top is at 1.248m, with ~26cm clear height and 42cm clear depth.
+ scanned(cache/'wicker_basket_02/model.gltf','Cabinet','Storage basket',(-1.925,1.249,2.18),86,.82,'Basket')
  z='Kitchen'
  scanned(cache/'wooden_bowl_01/model.gltf',z,'Turned wooden bowl',(-.045,.871,-2.53),33,.94,'Bowl')
  scanned(cache/'food_apple_01/model.gltf',z,'Red apple',(-.088,.895,-2.526),27,.93,'Apple')
