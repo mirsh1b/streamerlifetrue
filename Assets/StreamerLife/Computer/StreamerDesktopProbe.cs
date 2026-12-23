@@ -52,6 +52,10 @@ namespace StreamerLifeTrue
             desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
             yield return null;yield return null;
             Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
+            if(DeskBrowserBridge.Create!=null){
+                Check("included browser provides real UI journey",DeskBrowserBridge.ProbeJourney!=null);
+                DeskBrowserBridge.ProbeJourney(Click,Page,desktop.HandleEscape,()=>desktop.ProbePage);Page("Studio");
+            }else report.AppendLine("SKIP browser journey: optional module not installed");
             Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
             Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
             Click("Интерьер");Page("Interior");Click("Стены 5");Click("Категория Столешница");Click("Столешница 5");Click("Категория Пол");Click("Пол 5");Click("Категория Потолок");Click("Потолок 5");

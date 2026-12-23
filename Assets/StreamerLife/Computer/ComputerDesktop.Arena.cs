@@ -92,6 +92,7 @@ namespace StreamerLifeTrue
                 if(shot&&!r.Done){
                     var p=r.Fire();
                     if(p.Fired){
+                        arenaStage?.Pulse(r,p,reduced);
                         bool recorded=career.RecordFpsShot(p.Hit,p.Tagged,p.Precision);
                         if(!recorded)Debug.LogWarning("КОНТУР: запись импульса отклонена правилами студии.");
                         Cue(p.Hit?"tag":"pulse");

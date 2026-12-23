@@ -14,6 +14,9 @@ namespace StreamerLifeTrue
     internal static class DeskBrowserBridge
     {
         internal static Func<IDeskBrowser> Create { get; set; }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Action<Action<string>,Action<string>,Func<bool>,Func<string>> ProbeJourney { get; set; }
+#endif
     }
     internal sealed class DeskBrowserContext
     {

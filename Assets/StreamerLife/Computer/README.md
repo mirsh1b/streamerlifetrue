@@ -27,7 +27,7 @@
 - `ContourStage.cs`, `ContourMeshBank.cs` — изолированная камера HDRP, RenderTexture, ленивое включение и освобождение ресурсов. Камера не содержит аудиослушателя и не снимает квартиру.
 - `ContourArchitecture.cs` — детерминированная геометрия стационарных элементов по данным карты; `ContourArchitectureView.cs` загружает её одним мешем и одной палитрой на лобби.
 - `DeskWidgets.cs`, `DeskMesh.cs`, `DeskScrollableNote.cs`, `StreamChatView.cs`, `ContourReticle.cs` — доступные элементы над настоящими данными симуляции.
-- Источники моделей: [Kenney Starter Kit FPS](https://github.com/KenneyNL/Starter-Kit-FPS) и [Kenney Mini Arena](https://github.com/KenneyNL/Starter-Kit-Basic-Scene), CC0; исходный коммит, модель–файл и контрольные суммы в `ARENA-ASSETS.json`. Шрифт с кириллицей и знаком ₽: `FONT-LICENSE.txt`. Бренд, карты, игровая логика и интерфейс оригинальные; материалы сторонних коммерческих игр в проект не входят.
+- Источники моделей: [Kenney Starter Kit FPS](https://github.com/KenneyNL/Starter-Kit-FPS) и [Kenney Mini Arena](https://github.com/KenneyNL/Starter-Kit-Basic-Scene), CC0; исходный коммит, модель–файл и контрольные суммы в `ARENA-ASSETS.json`. Фактура площадок — [Concrete Floor 02](https://polyhaven.com/a/concrete_floor_02) фотографа Rob Tuytel (Poly Haven, CC0); один упакованный detail-map для HDRP. Шрифт с кириллицей и знаком ₽: `FONT-LICENSE.txt`. Бренд, карты, игровая логика и интерфейс оригинальные; материалы сторонних коммерческих игр в проект не входят.
 
 ## Воспроизводимые проверки
 
