@@ -44,3 +44,5 @@ Kitchen still life: [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) and
 
 ## Wall finishes
 ApartmentLayout.SetWallPaint(0…5) applies a catalog choice to the two paintable wall mesh groups only; ApartmentLayout.WallPaintIndex reports the current choice. Zero restores the exact authored split finish (sage accent / warm side walls). The other five are warm white, stone grey, sage, slate blue and matte charcoal. Bump, plaster scan, UVs and roughness stay intact. The dark finish is charcoal with about 4.4% diffuse reflectance at the sampled plaster median, not a featureless zero-black surface. The simulation owns both save index and value validation; this renderer never persists a separate choice. Call after constructing/loading a room.
+
+Storage detail: [Wicker Basket 02](https://polyhaven.com/a/wicker_basket_02), Kuutti Siitonen, CC0. The woven model is sized and placed on the existing cabinet shelf and uses native PBR maps.

@@ -47,7 +47,7 @@ for key,(h,r,met) in PALETTE.items():
 if len(args)>6:
  # The separately authored workstation imports actual meshes and textures, not stand-ins.
  import importlib.util
- spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=os.environ.get('STL_STUDIO_MIC')=='1')
+ spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=os.environ.get('STL_STUDIO_MIC')=='1',mic_pose=float(os.environ.get('STL_MIC_POSE','0')),desk_finish=int(os.environ.get('STL_DESK_FINISH','0')))
 if os.environ.get('STL_MONITOR_LAYOUT'):
  from monitor_preview import place_monitor_layout
  place_monitor_layout(Path(os.environ['STL_MONITOR_LAYOUT']))

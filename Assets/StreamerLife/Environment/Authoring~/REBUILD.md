@@ -27,7 +27,7 @@ From the repository root, with Blender 4.3.2, Python 3.9+, NumPy and Pillow:
     OPENBLAS_NUM_THREADS=1 python3 "$T/validate_blackout.py" "$A"
     python3 "$T/validate_surfaces.py" "$A"
 
-The optional 24,970,339-byte original source cache (56 files, SHA-256 pinned) lives **outside**
+The optional 28,034,848-byte original source cache (61 files, SHA-256 pinned) lives **outside**
 Assets. If an upstream file changes or disappears, the downloader stops rather than
 trusting a different asset. The poster and prep card reference DejaVu Sans by default;
 DEJAVU_FONT_DIR can point at an alternate local directory containing the same regular/bold font files.
@@ -41,7 +41,7 @@ DEJAVU_FONT_DIR can point at an alternate local directory containing the same re
 
       STL_RELOAD_PACKED=1 STL_CYCLES_DENOISE=1 blender -b --factory-startup --python-exit-code 1 -P "$T/preview_cycles.py" -- "$R" room-review.png entry evening 1152 32
 
-  Optional last argument: workstation author's compatible Blender importer. STL_STUDIO_MIC=1 selects its upgraded microphone. STL_MONITOR_LAYOUT may reference a raster export from the real computer UI for DCC proof only. The runtime monitor uses the live canvas and does not read that file.
+  Optional last argument: workstation author's compatible Blender importer. STL_STUDIO_MIC=1 selects its upgraded microphone. STL_MIC_POSE (0…1) and STL_DESK_FINISH (0…5) select the actual hero asset state. STL_MONITOR_LAYOUT may reference a raster export from the real computer UI for DCC proof only. The runtime monitor uses the live canvas and does not read that file.
 - A DCC preview is not a Unity Game View screenshot. A managed compile is not a Windows player build. Final visual QA requires running the project with its pinned Unity editor/HDRP, checking entry and seated exposures, flicker, normal map direction, raycast distances, curtain occlusion, and local cubemap update after the lighting changes.
 
 ## Optional decode microbenchmark

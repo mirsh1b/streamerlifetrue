@@ -3,7 +3,7 @@ from pathlib import Path
 from PIL import Image,ImageOps,ImageDraw,ImageFont
 import sys
 cache=Path(sys.argv[1]);out=Path(sys.argv[2])
-for key,k in [('wooden_bowl_01','Bowl'),('food_apple_01','Apple')]:
+for key,k in [('wooden_bowl_01','Bowl'),('food_apple_01','Apple'),('wicker_basket_02','Basket')]:
  images=cache/key/'textures'
  def find(t):return next(images.glob('*'+t+'*'))
  def im(t,mode):

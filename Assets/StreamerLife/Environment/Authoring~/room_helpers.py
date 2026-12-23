@@ -4,7 +4,7 @@ from mathutils import Vector,Matrix
 from math import sin,cos,pi
 def bpos(p):return Vector((p[0],p[2],p[1]))
 PALETTE={
-'Bowl':('#ffffff',.54,0),'Apple':('#ffffff',.37,0),'Note':('#ffffff',.86,0),
+'Basket':('#ece2cc',.72,0),'Bowl':('#ffffff',.54,0),'Apple':('#ffffff',.37,0),'Note':('#ffffff',.86,0),
 
 'OakFloor':('#ffffff',.54,0),'Plaster':('#fffdf7',.85,0),'Accent':('#a0b7ad',.88,0),
 'Ceiling':('#eeeae0',.91,0),'Ivory':('#e2e4de',.47,0),'Trim':('#cfcec2',.60,0),

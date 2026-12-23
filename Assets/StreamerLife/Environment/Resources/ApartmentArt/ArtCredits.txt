@@ -41,3 +41,5 @@ All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptatio
 Opaque blackout drapes are sewn shut across the opening in this vertical slice. No toggle, no save field, no exterior geometry or outdoor photograph. Natural-looking daytime and evening light is provided by the apartment fixtures.
 
 Kitchen still life: [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) and [Food Apple 01](https://polyhaven.com/a/food_apple_01), both by Oliver Harries, CC0. Rescaled at true tabletop size with HDRP surface conversion. Prep card and studio print are original art.
+
+Storage detail: [Wicker Basket 02](https://polyhaven.com/a/wicker_basket_02), Kuutti Siitonen, CC0. The woven model is sized and placed on the existing cabinet shelf and uses native PBR maps.
