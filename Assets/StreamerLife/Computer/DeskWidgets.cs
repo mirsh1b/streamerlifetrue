@@ -82,7 +82,10 @@ namespace StreamerLifeTrue
             colors.highlightedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x505050);
             colors.selectedColor = primary ? DeskPalette.White : DeskPalette.Hex(0x575757);
             colors.pressedColor = primary ? DeskPalette.Blue : DeskPalette.Rim;
-            colors.disabledColor = DeskPalette.Hex(0x333333);
+            // Primary actions have dark text: a dark disabled fill made near-end match controls
+            // and unavailable confirmation labels almost unreadable (1.51:1). Keep the disabled
+            // primary fill clearly dimmer than enabled, but >=4.95:1 against Ink.
+            colors.disabledColor = DeskPalette.Hex(primary ? 0x828282 : 0x333333);
             colors.fadeDuration = .06f;
             b.colors = colors;
             b.targetGraphic = bg;

@@ -81,3 +81,16 @@ for p in base.glob('*.cs'):
 print('Glyphs checked',len(seen),'missing',[(f.name,''.join(c for c in sorted(seen) if ord(c) not in TTFont(f).getBestCmap())) for f in fonts])
 print('Cases:',len(rows),'estimated overflows',len(problems))
 for e in problems:print(*e)
+
+# ColorTween applies these authored UI fills; dark primary text must remain readable after disable.
+def luma(x):
+ c=x/255
+ return c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4
+widgets=(base/'DeskWidgets.cs').read_text(encoding='utf-8')
+disabled=re.search(r'disabledColor\s*=\s*DeskPalette.Hex\(primary \? 0x([0-9a-f]{6})',widgets)
+assert disabled,'Primary disabled color must be explicit and separate from dark secondary'
+fill=int(disabled.group(1)[:2],16)
+ratio=(luma(fill)+.05)/(luma(0x10)+.05)
+print('Primary disabled text contrast: %.2f:1'%ratio)
+missing=[(f.name,c) for f in fonts for c in sorted(seen) if ord(c) not in TTFont(f).getBestCmap()]
+if problems or missing or ratio<4.5:raise SystemExit(1)
