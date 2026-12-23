@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Audio;
+
+namespace StreamerLifeTrue
+{
+    /// <summary>Local audio only. No microphone, network or platform services.</summary>
+    public sealed class ApartmentAudio : MonoBehaviour
+    {
+        public static ApartmentAudio Instance { get; private set; }
+        public bool IsMicTestPlaying => mic && mic.isPlaying;
+        public float MicTestMeter { get; private set; }
+        public float MasterVolume { get; private set; }
+        public float RoomVolume { get; private set; }
+        public float UiVolume { get; private set; }
+        private const string Prefix="StreamerLife.Audio.";
+        private const string Root="StreamerAudio/";
+        private readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>(StringComparer.Ordinal);
+        private readonly Dictionary<string,int> variants=new Dictionary<string,int>(StringComparer.Ordinal);
+        private readonly float[] meterBuffer=new float[128];
+        private AudioSource fan,windowBed,mic;
+        private AudioSource[] roomVoices,uiVoices;
+        private AudioMixer mixer;
+        private AudioMixerGroup roomGroup,uiGroup;
+        private int roomVoice,uiVoice;
+        private float micGain, nextFootAt;
+        private bool settingsDirty, busesReady;
+
+        public static ApartmentAudio Create(Transform pc,Transform window)
+        {
+            if(Instance) return Instance;
+            var go=new GameObject("Звук квартиры");var audio=go.AddComponent<ApartmentAudio>();
+            audio.Init(pc,window);
+            return audio;
+        }
+
+        private void Init(Transform pc,Transform window)
+        {
+            Instance=this;
+            mixer=Resources.Load<AudioMixer>(Root+"ApartmentMix");
+            if(mixer)
+            {
+                var rooms=mixer.FindMatchingGroups("Master/Room");var uis=mixer.FindMatchingGroups("Master/UI");
+                if(rooms.Length>0 && uis.Length>0){roomGroup=rooms[0];uiGroup=uis[0];}
+            }
+            foreach(var clip in Resources.LoadAll<AudioClip>(Root)) clips[clip.name]=clip;
+            roomVoices=MakePool(8,true);uiVoices=MakePool(4,false);
+            mic=MakeSource("Контроль микрофона",false);
+            fan=Loop("fan",pc ? pc.TransformPoint(new Vector3(0,.27f,.10f)):transform.position,.30f,.65f);
+            windowBed=Loop("window",window ? window.position:transform.position,.36f,.85f);
+            MasterVolume=PlayerPrefs.GetFloat(Prefix+"master",.84f);
+            RoomVolume=PlayerPrefs.GetFloat(Prefix+"room",.76f);
+            UiVolume=PlayerPrefs.GetFloat(Prefix+"ui",.77f);
+            ApplyVolumes();
+        }
+
+        // Unity may refuse exposed AudioMixer values during Awake. Set again in Start, after DSP initialization.
+        private void Start(){ ApplyVolumes(); }
+        private AudioSource[] MakePool(int count,bool spatial)
+        { var pool=new AudioSource[count];for(int i=0;i<pool.Length;i++)pool[i]=MakeSource((spatial?"Предмет ":"Интерфейс ")+i,spatial);return pool; }
+        private AudioSource MakeSource(string label,bool spatial)
+        {
+            var obj=new GameObject(label);obj.transform.SetParent(transform,false);
+            var src=obj.AddComponent<AudioSource>();src.playOnAwake=false;src.loop=false;
+            src.spatialBlend=spatial?1:0;src.dopplerLevel=0;src.rolloffMode=AudioRolloffMode.Logarithmic;
+            src.minDistance=spatial?.56f:1;src.maxDistance=10;src.priority=spatial?150:60;
+            src.outputAudioMixerGroup=spatial?roomGroup:uiGroup;
+            return src;
+        }
+        private AudioSource Loop(string clip,Vector3 position,float volume,float minDistance)
+        {
+            var s=MakeSource(clip,true);s.transform.position=position;s.loop=true;s.volume=volume;s.minDistance=minDistance;
+            if(clips.TryGetValue(clip,out var c)){s.clip=c;s.Play();} return s;
+        }
+
+        public void SetVolumes(float master,float room,float ui)
+        {
+            MasterVolume=Mathf.Clamp01(master);RoomVolume=Mathf.Clamp01(room);UiVolume=Mathf.Clamp01(ui);
+            PlayerPrefs.SetFloat(Prefix+"master",MasterVolume);PlayerPrefs.SetFloat(Prefix+"room",RoomVolume);
+            PlayerPrefs.SetFloat(Prefix+"ui",UiVolume);settingsDirty=true;ApplyVolumes();
+        }
+        private static float Db(float gain)=>gain<=.0001f?-80f:Mathf.Clamp(20f*Mathf.Log10(gain),-80f,0f);
+        private void ApplyVolumes()
+        {
+            // Fallback keeps mute and subgroup controls effective, including while importing projects in the Editor.
+            busesReady=mixer && roomGroup && uiGroup
+                && mixer.SetFloat("MasterDb",Db(MasterVolume)) && mixer.SetFloat("RoomDb",Db(RoomVolume))
+                && mixer.SetFloat("UiDb",Db(UiVolume));
+            float room=busesReady?1:MasterVolume*RoomVolume;float ui=busesReady?1:MasterVolume*UiVolume;
+            if(fan)fan.volume=.30f*room;if(windowBed)windowBed.volume=.36f*room;if(mic)mic.volume=micGain*ui;
+            if(roomVoices!=null)foreach(var voice in roomVoices)voice.volume=room;
+            if(uiVoices!=null)foreach(var voice in uiVoices)voice.volume=ui;
+        }
+
+        public void PlayStep(Vector3 worldPosition,bool hall)
+        {
+            if(Time.unscaledTime<nextFootAt)return;nextFootAt=Time.unscaledTime+.12f;
+            OneShot(hall?"step_hall":"step_room",4,worldPosition,true,.58f);
+        }
+        public void PlayCue(string id,Vector3 worldPosition)
+        {
+            switch(id)
+            {
+                case "chair":OneShot(id,2,worldPosition,true,.60f);break;
+                case "switch":OneShot(id,2,worldPosition,true,.76f);break;
+                case "pickup":case "install":OneShot(id,2,worldPosition,true,.63f);break;
+                case "click":case "start":case "end":PlayInterface(id);break;
+            }
+        }
+        public void PlayInterface(string id)
+        {
+            switch(id)
+            {
+                case "click":OneShot(id,3,default,false,.46f);break;
+                case "sort":case "miss":case "answer":OneShot(id,2,default,false,.46f);break;
+                case "pulse":OneShot(id,3,default,false,.38f);break;
+                case "tag":OneShot(id,2,default,false,.50f);break;
+                case "round-win":case "round-loss":case "upgrade":OneShot(id,1,default,false,.59f);break;
+                case "start":case "end":OneShot(id,1,default,false,.72f);break;
+            }
+        }
+        private void OneShot(string family,int count,Vector3 at,bool spatial,float level)
+        {
+            variants.TryGetValue(family,out var n);variants[family]=(n+1)%count;
+            if(!clips.TryGetValue(family+"_"+n,out var clip))return;
+            var voices=spatial?roomVoices:uiVoices;if(voices==null)return;
+            int index=spatial?roomVoice:uiVoice;var target=voices[index];index=(index+1)%voices.Length;
+            if(spatial){roomVoice=index; target.transform.position=at;}else uiVoice=index;
+            target.Stop();target.pitch=1;target.PlayOneShot(clip,level);
+        }
+        public void PlayMicTest(bool upgraded,float gain)
+        {
+            if(!mic || !clips.TryGetValue(upgraded?"mic_studio":"mic_budget",out var c))return;
+            float g=Mathf.Clamp01(gain);micGain=.12f+.78f*g;
+            mic.Stop();mic.clip=c;mic.volume=micGain*(busesReady?1:MasterVolume*UiVolume);mic.Play();
+        }
+        private void Update()
+        {
+            float target=0;
+            if(IsMicTestPlaying)
+            {
+                mic.GetOutputData(meterBuffer,0);float power=0,peak=0;
+                foreach(float sample in meterBuffer){power+=sample*sample;peak=Mathf.Max(peak,Mathf.Abs(sample));}
+                target=Mathf.Clamp01(2.4f*Mathf.Sqrt(power/meterBuffer.Length)+.85f*peak);
+            }
+            MicTestMeter=Mathf.MoveTowards(MicTestMeter,target,Time.unscaledDeltaTime*(target>MicTestMeter?15f:4f));
+        }
+        private void Flush(){if(settingsDirty){PlayerPrefs.Save();settingsDirty=false;}}
+        private void OnApplicationPause(bool paused){if(paused)Flush();}
+        private void OnDestroy(){if(Instance==this)Instance=null;Flush();}
+    }
+}
