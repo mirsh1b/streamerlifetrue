@@ -64,6 +64,23 @@ def verify(require_startup: bool = False) -> list[str]:
         else:
             guids[guid] = meta
 
+    assemblies: dict[str, Path] = {}
+    for asmdef in sorted(p for p in objects if p.suffix == ".asmdef"):
+        try:
+            definition = json.loads((ROOT / asmdef).read_text(encoding="utf-8"))
+            name = definition["name"]
+            references = definition.get("references", [])
+            if name in assemblies:
+                errors.append(f"Duplicate assembly name: {name}")
+            assemblies[name] = asmdef
+            if len(set(references)) != len(references):
+                errors.append(f"Duplicate explicit assembly references: {asmdef}")
+            if "TestAssemblies" in definition.get("optionalUnityReferences", []) and (
+                    "UnityEngine.TestRunner" in references or "UnityEditor.TestRunner" in references):
+                errors.append(f"Legacy TestAssemblies flag duplicates explicit test runner references: {asmdef}")
+        except (OSError, ValueError, TypeError, KeyError) as ex:
+            errors.append(f"Invalid assembly definition {asmdef}: {ex}")
+
     version_file = ROOT / "ProjectSettings/ProjectVersion.txt"
     expected_version = "m_EditorVersion: 6000.7.1f1"
     if not version_file.is_file() or expected_version not in version_file.read_text().splitlines():

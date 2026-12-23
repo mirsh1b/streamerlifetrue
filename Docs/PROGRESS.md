@@ -13,7 +13,7 @@
 | Передвижение/ввод — player | feature/player-gameflow ab98f007e8d6248f2474a26a315b8996f493ebb9 | Настоящие raycast/collision/посадка, доступность, сейв/коробка/установка, экран согласован с физическим стеклом/FOV. 356 численных проверок и managed 0/0; Unity Game View не выполнен. |
 | Лаунчер — player | main c65952a (feature/compact-launcher 9b625c56f2b95d48870376e826f4659621a79964) | 1.1.0, 39/39 воспроизведены с реальным Win64 PE32+; ZIP 76222 байта SHA256 63614646c68ceccde0acfd7563723f7e90d7717f6da7ca0185fdb1735de926c7. Windows UI не запущен; нет игрового релиза. |
 
-**Проверки:** официальные package.json архива 6000.7.1f1/d6f3d73be958; HDRP 17.7.0 / Core17.7.0 / uGUI2.7.0 / Test Framework1.9.0. Локально официальные UnityEngine/Editor DLL + оригинальный HDRP Runtime собраны как managed-референсы; exact 82faa37: 52 runtime и 6 Editor C# компилируются 0 errors, 0 warnings, EditMode test assembly 0/0; тесты компиляции не равны Unity import/graphics. Лицензия Personal теперь проверена авторизованным workflow, GPU Windows по-прежнему не доступен здесь.
+**Проверки:** официальные package.json архива 6000.7.1f1/d6f3d73be958; HDRP 17.7.0 / Core17.7.0 / uGUI2.7.0 / Test Framework1.9.0. Локально официальные UnityEngine/Editor DLL + оригинальный HDRP Runtime собраны как managed-референсы; exact 82faa37: 52 runtime и 6 Editor C# компилируются 0 errors, 0 warnings, EditMode and PlayMode test assemblies 0/0; тесты компиляции не равны Unity import/graphics. Лицензия Personal теперь проверена авторизованным workflow, GPU Windows по-прежнему не доступен здесь.
 
 **Не объявлять готовым:** полный Unity import, нативные EditMode/PlayMode тесты, Windows player, графические сравнения/FPS, сквозной ручной игровой вечер. CPU/DCC рендеры не являются кадрами Unity. Релиз игры отсутствует.
 
@@ -26,3 +26,7 @@
 AGENTS.md содержит все устойчивые требования. Каждый модульный агент сохраняет WIP в своей feature-ветке примерно каждые 5 минут, передаёт точный checkpoint SHA и ограничения. Интегратор обновляет этот файл и DEVELOPMENT_MAP.md после реальной интеграции/проверки. Не записывать секреты.
 
 Новая очередь: отдельный `Computer/Browser/` (локальный офлайн-браузер с оригинальными fictional сайтами, реальными командами CareerService); игрок/gameflow разрабатывает в согласованной зоне. Launcher 1.1.1 feature b57148c61f00e78c7344555dce10d5f966503621 проверен разработчиком (43/43; реальный PE/ZIP 76300 байт), отдельно интегрировать после first build checkpoint, Windows native запуск не подтверждён. Следом 1.1.2: собственная версия и авторская обложка.
+
+### Реальный licensed import, 2026-12-23 UTC
+- [Source integrity 51403895143](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51403895143) completed SUCCESS all checks.
+- [Windows build 51403895240](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51403895240) failed on native Assembly Definition validation: both test asmdefs had obsolete optionalUnityReferences TestAssemblies plus explicit UnityEngine.TestRunner/UnityEditor.TestRunner. The owner license was accepted and actual Unity 6000.7.1f1 resolved all 31 packages (HDRP 17.7.0 / uGUI 2.7.0); not a license or missing package failure. Removed duplicate legacy property and extended source checker to catch it; rerun automatically on this trusted main patch. No Player binary yet.

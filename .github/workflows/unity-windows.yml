@@ -1,6 +1,6 @@
 name: Unity Windows x64 (licensed)
 on:
-  # The first trusted integration (and future deliberate workflow changes) starts a
+  # A trusted main integration or deliberate retry (including native assembly fixes) starts a
   # build; ordinary source pushes do not consume additional license seats.
   push:
     branches:
