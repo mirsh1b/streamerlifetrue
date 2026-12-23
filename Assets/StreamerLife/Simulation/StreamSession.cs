@@ -8,6 +8,8 @@ namespace StreamerLifeTrue
     public sealed class StreamSession
     {
         private readonly ParcelGame _game;
+        private readonly FpsStreamActivity _fps;
+        private readonly bool _useFps;
         private readonly AudienceModel _audience;
         private readonly ChatFeed _chat;
         private int _tick;
@@ -21,15 +23,17 @@ namespace StreamerLifeTrue
 
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
-            IEnumerable<int> known, IEnumerable<int> followers)
+            IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true)
         {
             Id = id;
             Seed = seed;
             UpgradedMicrophone = upgraded;
             MicGain = microphoneGain;
             _game = new ParcelGame(unchecked(seed ^ 0x3236A81));
+            _useFps = useFps;
+            _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers);
-            _chat = new ChatFeed(seed);
+            _chat = new ChatFeed(seed, _useFps);
             _onJoin = viewer => _chat.Joined(_tick, _audience, viewer);
             _onDonate = (viewer, amount) => _chat.Donation(_tick, viewer, amount);
             _onFollow = viewer => _chat.Followed(_tick, viewer);
@@ -45,15 +49,27 @@ namespace StreamerLifeTrue
         public IReadOnlyList<ChatMessage> Chat => _chat.Messages;
         public StreamQuestion ActiveQuestion => _chat.Question;
         public IReadOnlyList<Parcel> Parcels => _game.Parcels;
-        public int Score => _game.Score;
-        public int Streak => _game.Streak;
-        public int Misses => _game.Misses;
+        public bool UsesFps => _useFps;
+        public int Score => _useFps ? _fps.Kills : _game.Score;
+        public int Streak => _useFps ? _fps.KillStreak : _game.Streak;
+        public int Misses => _useFps ? _fps.Shots - _fps.Hits : _game.Misses;
+        public int FpsShots => _fps.Shots;
+        public int FpsHits => _fps.Hits;
+        public int FpsKills => _fps.Kills;
+        public int FpsHeadshots => _fps.Headshots;
+        public int FpsRounds => _fps.Rounds;
+        public int FpsWins => _fps.Wins;
+        public double FpsAccuracy => _fps.Accuracy;
+        public int ArenaCredits => _fps.Wallet.Credits;
+        public int ArenaWins => _fps.Wallet.Wins;
+        public int ArenaLevel(ArenaUpgrade upgrade) => _fps.Wallet.Level(upgrade);
+        internal ArenaWallet ArenaSnapshot() => _fps.Wallet.Copy();
         public double MicGain { get; private set; }
         public bool UpgradedMicrophone { get; }
         public MicQuality MicQuality => StreamRules.EvaluateMic(MicGain, UpgradedMicrophone);
         public double MicLevel => StreamRules.SignalLevel(MicGain, UpgradedMicrophone);
         public int GrossDonationsRubles => _audience.GrossDonations;
-        public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumPayableSeconds ? _audience.NewSubscribers : 0;
+        public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers : 0;
         public bool IsComplete => _result != null || _tick >= StreamRules.DurationSeconds * StreamRules.TickRate;
         internal IEnumerable<int> SeenIds => _audience.SeenIds;
         internal IEnumerable<int> NewFollowerIds => _audience.NewFollowerIds;
@@ -70,8 +86,9 @@ namespace StreamerLifeTrue
                 // Area under the viewer curve counts the preceding interval, not the next sample.
                 _viewerTicks += Viewers;
                 if (MicQuality == MicQuality.Normal) _normalSoundTicks++;
-                if (_game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, _game.Momentum, _chat.Question?.Viewer ?? -1,
+                if (_useFps) _fps.Tick();
+                else if (_game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
+                _audience.Tick(_tick, MicQuality, _useFps ? _fps.Momentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow);
                 _chat.Tick(_tick, _audience, MicQuality);
             }
@@ -79,8 +96,29 @@ namespace StreamerLifeTrue
 
         internal bool Sort(ParcelShape lane)
         {
-            if (IsComplete || !_game.Sort(lane, out bool correct, out bool practice)) return false;
+            if (_useFps || IsComplete || !_game.Sort(lane, out bool correct, out bool practice)) return false;
             if (!practice || correct) _chat.Sorted(_tick, _audience, correct, _game.Streak);
+            return true;
+        }
+
+        internal bool RecordFpsShot(bool hit, bool killed, bool headshot)
+        {
+            if (!_useFps || IsComplete || !_fps.RecordShot(_tick, hit, killed, headshot)) return false;
+            _chat.FpsShot(_tick, _audience, hit, killed, headshot, _fps.KillStreak);
+            return true;
+        }
+
+        internal bool RecordFpsRound(bool won, int lobbyTier)
+        {
+            if (!_useFps || IsComplete || !_fps.RecordRound(_tick, won, lobbyTier)) return false;
+            _chat.FpsRound(_tick, _audience, won);
+            return true;
+        }
+
+        internal bool PurchaseArenaUpgrade(ArenaUpgrade upgrade)
+        {
+            if (!_useFps || IsComplete || !_fps.Purchase(upgrade)) return false;
+            _chat.FpsUpgrade(_tick, _audience, upgrade);
             return true;
         }
 
@@ -111,8 +149,11 @@ namespace StreamerLifeTrue
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, PayoutRubles = gross - fee,
                 DonorCount = _audience.DonorCount,
-                CorrectSorts = Score, Misses = Misses, Answers = _chat.Answers,
-                BestStreak = _game.BestStreak, MissedQuestions = _chat.MissedQuestions,
+                CorrectSorts = _useFps ? 0 : _game.Score, Misses = _useFps ? 0 : _game.Misses,
+                FpsShots = _fps.Shots, FpsHits = _fps.Hits, FpsKills = _fps.Kills,
+                FpsHeadshots = _fps.Headshots, FpsRounds = _fps.Rounds, FpsWins = _fps.Wins,
+                ArenaCreditsEarned = _fps.CreditsEarned, ArenaCreditsSpent = _fps.CreditsSpent,
+                Answers = _chat.Answers, BestStreak = _useFps ? 0 : _game.BestStreak, MissedQuestions = _chat.MissedQuestions,
                 AudioComplaints = _chat.AudioComplaints, AudioRecoveries = _chat.AudioRecoveries,
                 NormalSoundFraction = normal, Summary = Summary(normal, gross)
             };
@@ -122,7 +163,7 @@ namespace StreamerLifeTrue
 
         private string Summary(double normal, int gross)
         {
-            if (ElapsedSeconds < StreamRules.MinimumPayableSeconds)
+            if (ElapsedSeconds < StreamRules.MinimumFollowerSeconds)
                 return "Эфир завершён рано. Такой короткий выпуск не даёт прироста аудитории. " +
                     (gross == 0 ? "Поддержки от зрителей не было." : "Полученная поддержка учтена.");
             string sound = "Звук был в норме " + (normal * 100).ToString("0", CultureInfo.InvariantCulture) + " % эфира.";
@@ -130,6 +171,8 @@ namespace StreamerLifeTrue
             if (_chat.AudioRecoveries > 0) sound += $" Удалось поправить уровень: {_chat.AudioRecoveries}.";
             if (_chat.Answers > 0 || _chat.MissedQuestions > 0)
                 sound += $" Ответов в чате: {_chat.Answers}; пропущено: {_chat.MissedQuestions}.";
+            if (_useFps && _fps.Shots > 0)
+                sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy:P0}, побед {_fps.Wins}/{_fps.Rounds}.";
             sound += gross == 0 ? " Донатов в этот раз не было." : $" Поддержка от {_audience.DonorCount} зрителей.";
             return sound;
         }

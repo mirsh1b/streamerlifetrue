@@ -14,7 +14,7 @@ namespace StreamerLifeTrue
     {
         public const int TickRate = 20;
         public const int DurationSeconds = 150;
-        public const int MinimumPayableSeconds = 30;
+        public const int MinimumFollowerSeconds = 30;
         public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
         public const int MinimumWithdrawalRubles = 150;
@@ -175,6 +175,16 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int AudioComplaints { get; internal set; }
         [DataMember(IsRequired = true)] public int AudioRecoveries { get; internal set; }
         [DataMember(IsRequired = true)] public bool UpgradedMicrophone { get; internal set; }
+        // Optional additions keep previous unreleased profile format readable.
+        [DataMember] public int FpsShots { get; internal set; }
+        [DataMember] public int FpsHits { get; internal set; }
+        [DataMember] public int FpsKills { get; internal set; }
+        [DataMember] public int FpsHeadshots { get; internal set; }
+        [DataMember] public int FpsRounds { get; internal set; }
+        [DataMember] public int FpsWins { get; internal set; }
+        [DataMember] public int ArenaCreditsEarned { get; internal set; }
+        [DataMember] public int ArenaCreditsSpent { get; internal set; }
+        public double FpsAccuracy => FpsShots == 0 ? 0 : FpsHits / (double)FpsShots;
         [DataMember(IsRequired = true)] public string Summary { get; internal set; }
 
         internal bool IsValid()
@@ -195,8 +205,15 @@ namespace StreamerLifeTrue
                 StreamRules.IsFinite(NormalSoundFraction) && NormalSoundFraction >= 0 &&
                 NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= 30 &&
                 AudioRecoveries >= 0 && AudioRecoveries <= AudioComplaints &&
+                FpsShots >= 0 && FpsShots <= 2000 &&
+                FpsHits >= 0 && FpsHits <= FpsShots && FpsKills >= 0 && FpsKills <= FpsHits &&
+                FpsHeadshots >= 0 && FpsHeadshots <= FpsHits &&
+                FpsRounds >= 0 && FpsRounds <= 5 && FpsWins >= 0 && FpsWins <= FpsRounds &&
+                ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
+                ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
+                ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
                 Summary != null && Summary.Length <= 600 &&
-                (ElapsedSeconds >= StreamRules.MinimumPayableSeconds || NewSubscribers == 0);
+                (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || NewSubscribers == 0);
         }
 
     }

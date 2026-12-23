@@ -132,7 +132,7 @@ namespace StreamerLifeTrue
                     if (tick >= 600 && age >= 400 && !_followers.Contains(person.Id) &&
                         !_newFollowers.Contains(person.Id))
                     {
-                        double followProbability = (0.012 + quality * 0.032) * audioFactor;
+                        double followProbability = (0.002 + quality * quality * 0.012) * audioFactor;
                         if (_followRng.Unit() < followProbability)
                         {
                             _newFollowers.Add(person.Id);

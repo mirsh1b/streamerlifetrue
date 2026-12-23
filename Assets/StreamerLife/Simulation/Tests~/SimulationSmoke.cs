@@ -21,9 +21,9 @@ internal static class SimulationSmoke
         double gain = style == 0 ? 0.2 : 0.55;
         var stream = new StreamSession(profile.CompletedStreams + 1, seed, profile.Subscribers,
             profile.Reputation, profile.TotalStreamSeconds, profile.UpgradedMicrophone, gain,
-            profile.KnownViewerIds, profile.FollowerIds);
+            profile.KnownViewerIds, profile.FollowerIds, profile.ArenaSnapshot());
         var random = new Random(seed ^ 10315);
-        var handled = new HashSet<int>();
+        int killsAtRound = 0;
         var asked = new HashSet<int>();
         for (int step = 0; step < 1500; step++)
         {
@@ -34,13 +34,19 @@ internal static class SimulationSmoke
             {
                 if (style == 1 && step % 100 == 0)
                     stream.SetMicGain(random.NextDouble() < 0.23 ? 0.39 : 0.55);
-                var parcels = stream.Parcels;
-                if (parcels.Count > 0 && parcels[0].InWorkZone && handled.Add(parcels[0].Id))
+                if (step % 5 == 0)
                 {
-                    if (style == 2 || random.NextDouble() < 0.76)
-                        stream.Sort(parcels[0].Shape);
-                    else if (random.NextDouble() < 0.40)
-                        stream.Sort((ParcelShape)(((int)parcels[0].Shape + 1) % 3));
+                    bool hit = random.NextDouble() < (style == 2 ? 0.87 : 0.48);
+                    bool killed = hit && random.NextDouble() < (style == 2 ? 0.37 : 0.15);
+                    bool headshot = hit && random.NextDouble() < 0.20;
+                    Check(stream.RecordFpsShot(hit, killed, headshot), "valid timed FPS shot");
+                }
+                if ((step + 1) % 350 == 0)
+                {
+                    int kills = stream.FpsKills - killsAtRound;
+                    bool won = kills > (style == 2 ? 12 : 7);
+                    Check(stream.RecordFpsRound(won, 0), "round result recorded once at 35s");
+                    killsAtRound = stream.FpsKills;
                 }
                 StreamQuestion question = stream.ActiveQuestion;
                 if (question != null && asked.Add(question.Id) &&
@@ -65,7 +71,8 @@ internal static class SimulationSmoke
         StreamResult z = Play(c, 20261223, 1, 120);
         foreach (StreamResult other in new[] { y, z })
             Check(x.ElapsedSeconds == other.ElapsedSeconds && x.CorrectSorts == other.CorrectSorts &&
-                x.Misses == other.Misses && x.Answers == other.Answers && x.NewSubscribers == other.NewSubscribers &&
+                x.FpsShots == other.FpsShots && x.FpsHits == other.FpsHits && x.FpsKills == other.FpsKills &&
+                x.FpsRounds == other.FpsRounds && x.FpsWins == other.FpsWins && x.Answers == other.Answers && x.NewSubscribers == other.NewSubscribers &&
                 x.AverageViewers == other.AverageViewers && x.GrossDonationsRubles == other.GrossDonationsRubles &&
                 x.Summary == other.Summary, "30/60/120 fps invariant output");
     }
@@ -149,6 +156,10 @@ internal static class SimulationSmoke
         Check(service.Profile.History[0].PayoutRubles == 0 && service.Profile.History[0].NewSubscribers == 0, "early finish no phantom income");
         Check(!service.FinishStream() && service.Profile.CompletedStreams == 1, "duplicate finish blocked");
         Check(service.StartStream(), "new stream");
+        Check(!service.RecordFpsShot(false, true), "kill without hit rejected");
+        Check(!service.RecordFpsRound(true, 0), "instant round credit exploit rejected");
+        Check(service.RecordFpsShot(true, true), "legitimate first shot");
+        Check(!service.RecordFpsShot(true, true), "same-tick duplicate shot rejected");
         int seed = service.ActiveSession.Seed;
         service.Advance(70);
         var crash = new CareerService(store);
@@ -161,13 +172,23 @@ internal static class SimulationSmoke
             crash.Advance(0.1);
             var active = crash.ActiveSession;
             if (active == null) break;
-            if (active.Parcels.Count > 0 && active.Parcels[0].InWorkZone) crash.Sort(active.Parcels[0].Shape);
+            if (step % 5 == 0) crash.RecordFpsShot(true, step % 15 == 0, step % 25 == 0);
+            if ((step + 1) % 350 == 0) crash.RecordFpsRound(true, 0);
             if (active.ActiveQuestion != null) crash.AnswerQuestion();
         }
         Check(crash.ActiveSession == null && crash.Profile.CompletedStreams == 2, "auto finish actual stream");
         Check(!service.FinishStream(), "stale service cannot overwrite another valid settlement");
         var applied = new CareerService(store);
         Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening, "reload real persisted result");
+        Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
+        int cashBeforeUpgrade = applied.Profile.Balance;
+        Check(applied.PurchaseArenaUpgrade(ArenaUpgrade.Scanner) && applied.Profile.ArenaCredits == 310,
+            "authoritative upgrade cost, no arena-credit inflation");
+        Check(applied.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && applied.Profile.Balance == cashBeforeUpgrade,
+            "arena purchase does not debit rubles");
+        var arenaReload = new CareerService(store);
+        Check(arenaReload.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && arenaReload.Profile.ArenaCredits == 310,
+            "arena upgrade persists");
         Check(applied.Profile.History[0].PayoutRubles == applied.Profile.PendingDonations &&
             applied.Profile.History[0].Id == 2, "wallet one settlement not double paid");
 
@@ -184,7 +205,8 @@ internal static class SimulationSmoke
                 applied.Advance(0.1);
                 var active = applied.ActiveSession;
                 if (active == null) break;
-                if (active.Parcels.Count > 0 && active.Parcels[0].InWorkZone) applied.Sort(active.Parcels[0].Shape);
+                if (step % 5 == 0) applied.RecordFpsShot(true, step % 15 == 0, step % 25 == 0);
+                if ((step + 1) % 350 == 0) applied.RecordFpsRound(true, 0);
                 if (active.ActiveQuestion != null) applied.AnswerQuestion();
             }
             Check(applied.ActiveSession == null, "full stream commits");
@@ -209,6 +231,8 @@ internal static class SimulationSmoke
         installed.Advance(35);
         Check(installed.FinishStream() && installed.Profile.GoalComplete, "first new mic stream objective");
         Check(installed.Profile.History.Count <= 5, "journal bounded");
+        Check(installed.ArenaCredits >= 310 && installed.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1,
+            "career and arena state persist together");
         Check(StreamRules.EvaluateMic(0.39, false) != MicQuality.Normal && StreamRules.EvaluateMic(0.39, true)==MicQuality.Normal, "upgrade modifies sound range");
         File.WriteAllText(store.SavePath, "corruption");
         var recovered = new CareerService(store);
@@ -221,7 +245,8 @@ internal static class SimulationSmoke
         Check(invalid.LoadStatus == CareerLoadStatus.Invalid && !invalid.HasSave, "two corrupt saves not missing");
         Check(!invalid.StartNewCareer(false), "do not erase corruption without confirmation");
         Check(invalid.StartNewCareer(true), "confirmed new save");
-        Check(new CareerService(store).Profile.CompletedStreams == 0, "new career after confirmation");
+        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0,
+            "new career resets prior arena and streaming progress");
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
     }
 

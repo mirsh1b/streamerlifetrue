@@ -33,17 +33,20 @@ namespace StreamerLifeTrue
         {
             // A subscription is not an active viewer. Only a modest fraction returns.
             double reputationFactor = 0.45 + reputation / 100.0;
-            return StreamRules.Clamp((1.7 + subscribers * 0.115) * reputationFactor, 0.7, cap * 0.8);
+            return StreamRules.Clamp((1.7 + subscribers * 0.09) * reputationFactor, 0.7, cap * 0.8);
         }
 
         public static double AfterStream(double previous, StreamResult result)
         {
             double elapsed = result.ElapsedSeconds / StreamRules.DurationSeconds;
-            if (result.ElapsedSeconds < StreamRules.MinimumPayableSeconds)
+            if (result.ElapsedSeconds < StreamRules.MinimumFollowerSeconds)
                 return StreamRules.Clamp(previous - 0.35, 0, 100);
 
             int attempts = result.CorrectSorts + result.Misses;
-            double technique = attempts == 0 ? 0 : (double)result.CorrectSorts / attempts;
+            double technique = result.FpsShots > 0
+                ? StreamRules.Clamp(result.FpsAccuracy * 0.65 + (result.FpsRounds > 0 ? result.FpsWins / (double)result.FpsRounds : 0) * 0.25 +
+                    Math.Min(1, result.FpsKills / 25.0) * 0.10, 0, 1)
+                : attempts == 0 ? 0 : (double)result.CorrectSorts / attempts;
             double interaction = result.Answers + result.MissedQuestions == 0 ? 0.3 :
                 result.Answers / (double)(result.Answers + result.MissedQuestions);
             double quality = 0.42 * technique + 0.37 * result.NormalSoundFraction + 0.21 * interaction;

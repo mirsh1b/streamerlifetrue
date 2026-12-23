@@ -47,7 +47,8 @@ namespace StreamerLifeTrue
             int id = Profile.CompletedStreams + 1;
             ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
-                Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds);
+                Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
+                Profile.ArenaSnapshot());
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;
@@ -66,6 +67,29 @@ namespace StreamerLifeTrue
 
         public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);
         public bool AnswerQuestion() => ActiveSession != null && ActiveSession.AnswerQuestion();
+
+        public int ArenaCredits => ActiveSession?.ArenaCredits ?? Profile.ArenaCredits;
+        public int ArenaWins => ActiveSession?.ArenaWins ?? Profile.ArenaWins;
+        public int ArenaLevel(ArenaUpgrade upgrade) => ActiveSession?.ArenaLevel(upgrade) ?? Profile.ArenaLevel(upgrade);
+
+        public bool RecordFpsShot(bool hit, bool killed, bool headshot = false) =>
+            ActiveSession != null && ActiveSession.RecordFpsShot(hit, killed, headshot);
+        public bool RecordFpsRound(bool won, int lobbyTier = 0) =>
+            ActiveSession != null && ActiveSession.RecordFpsRound(won, lobbyTier);
+
+        public bool PurchaseArenaUpgrade(ArenaUpgrade upgrade)
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (!Enum.IsDefined(typeof(ArenaUpgrade), upgrade)) return Fail("Нет такого улучшения арены.");
+            int cost = ArenaRules.UpgradeCost(upgrade, ArenaLevel(upgrade));
+            if (cost == 0) return Fail("Улучшение арены уже на максимальном уровне.");
+            if (ArenaCredits < cost) return Fail("Не хватает игровых кредитов арены.");
+            if (ActiveSession != null)
+                return ActiveSession.PurchaseArenaUpgrade(upgrade) ? Success() : Fail("Улучшение сейчас недоступно.");
+            var candidate = Profile.Copy();
+            if (!candidate.PurchaseArenaUpgrade(upgrade)) return Fail("Улучшение сейчас недоступно.");
+            return Save(candidate);
+        }
 
         public bool SetMicGain(double normalized)
         {

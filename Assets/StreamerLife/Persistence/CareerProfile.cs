@@ -31,6 +31,21 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true, Name = "KnownViewerIds")] private List<int> _known;
         [DataMember(IsRequired = true, Name = "FollowerIds")] private List<int> _followers;
 
+        [DataMember(Name = "ArenaWallet")] private ArenaWallet _arenaWallet = new ArenaWallet();
+
+        [OnDeserialized]
+        private void RestoreArenaWallet(StreamingContext context)
+        {
+            // Previous v1 prototype slots did not have an arena.
+            if (_arenaWallet == null) _arenaWallet = new ArenaWallet();
+        }
+
+        public int ArenaCredits => _arenaWallet.Credits;
+        public int ArenaWins => _arenaWallet.Wins;
+        public int ArenaLevel(ArenaUpgrade upgrade) => _arenaWallet.Level(upgrade);
+        internal ArenaWallet ArenaSnapshot() => _arenaWallet.Copy();
+        internal bool PurchaseArenaUpgrade(ArenaUpgrade upgrade) => _arenaWallet.Purchase(upgrade);
+
         public IReadOnlyList<StreamResult> History => _history.AsReadOnly();
         public int Subscribers => _followers.Count;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
@@ -56,6 +71,7 @@ namespace StreamerLifeTrue
             candidate._history = new List<StreamResult>(_history);
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
+            candidate._arenaWallet = _arenaWallet.Copy();
             return candidate;
         }
 
@@ -69,7 +85,7 @@ namespace StreamerLifeTrue
             if (pending > StreamRules.WealthLimit) return false;
             var existing = new HashSet<int>(_followers);
             int added = 0;
-            if (result.ElapsedSeconds >= StreamRules.MinimumPayableSeconds)
+            if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
                 foreach (int id in stream.NewFollowerIds)
                     if (existing.Add(id)) { _followers.Add(id); added++; }
@@ -79,6 +95,10 @@ namespace StreamerLifeTrue
             foreach (int id in stream.SeenIds)
                 if (known.Add(id)) _known.Add(id);
             if (_known.Count > 256) _known.RemoveRange(0, _known.Count - 256);
+            ArenaWallet arena = stream.ArenaSnapshot();
+            if (!arena.IsValid() || arena.Wins < _arenaWallet.Wins || arena.TotalEarned < _arenaWallet.TotalEarned ||
+                arena.TotalSpent < _arenaWallet.TotalSpent) return false;
+            _arenaWallet = arena;
             _history.Insert(0, result);
             if (_history.Count > StreamRules.HistoryLimit)
                 _history.RemoveAt(_history.Count - 1);
@@ -91,7 +111,7 @@ namespace StreamerLifeTrue
             Reputation = AudienceProgression.AfterStream(Reputation, result);
             CompletedStreams = result.Id;
 
-            if (result.ElapsedSeconds >= StreamRules.MinimumPayableSeconds)
+            if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
                 Evening = true;
                 if (UpgradedMicrophone) GoalComplete = true;
@@ -138,7 +158,7 @@ namespace StreamerLifeTrue
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||
                 _history.Count != Math.Min(CompletedStreams, StreamRules.HistoryLimit) ||
-                !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
+                _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
             long spend = OrderStatus == OrderStatus.Available ? 0 : StreamRules.MicrophonePrice;
