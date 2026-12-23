@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     internal sealed class ParcelGame
     {
         private const int TravelTicks = 80;
-        private const int WorkTicks = 30;
+        private static readonly int WorkTicks = (int)Math.Round(TravelTicks * (1 - StreamRules.WorkZoneStart));
         private readonly StreamRandom _random;
         private readonly List<Parcel> _items = new List<Parcel>();
         private readonly ReadOnlyCollection<Parcel> _view;

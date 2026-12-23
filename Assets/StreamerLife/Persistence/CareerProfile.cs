@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+
+namespace StreamerLifeTrue
+{
+    [DataContract]
+    public sealed class CareerProfile
+    {
+        public const int CurrentVersion = 1;
+        [DataMember(IsRequired = true)] public int Version { get; internal set; }
+        [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
+        [DataMember(IsRequired = true)] public long Revision { get; internal set; }
+        [DataMember(IsRequired = true)] public int Balance { get; internal set; }
+        [DataMember(IsRequired = true)] public int PendingDonations { get; internal set; }
+        [DataMember(IsRequired = true)] public long TotalGrossDonations { get; internal set; }
+        [DataMember(IsRequired = true)] public long TotalPlatformFees { get; internal set; }
+        [DataMember(IsRequired = true)] public long TotalTransferFees { get; internal set; }
+        [DataMember(IsRequired = true)] public long TotalCashTransferred { get; internal set; }
+        [DataMember(IsRequired = true)] public int CompletedStreams { get; internal set; }
+        [DataMember(IsRequired = true)] public long TotalStreamTicks { get; internal set; }
+        [DataMember(IsRequired = true)] public double Reputation { get; internal set; }
+        [DataMember(IsRequired = true)] public OrderStatus OrderStatus { get; internal set; }
+        [DataMember(IsRequired = true)] public bool HasSatAtDesk { get; internal set; }
+        [DataMember(IsRequired = true)] public bool Evening { get; internal set; }
+        [DataMember(IsRequired = true)] public bool LampOn { get; internal set; }
+        [DataMember(IsRequired = true)] public bool GoalComplete { get; internal set; }
+        [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
+
+        [DataMember(IsRequired = true, Name = "History")] private List<StreamResult> _history;
+        [DataMember(IsRequired = true, Name = "KnownViewerIds")] private List<int> _known;
+        [DataMember(IsRequired = true, Name = "FollowerIds")] private List<int> _followers;
+
+        public IReadOnlyList<StreamResult> History => _history.AsReadOnly();
+        public int Subscribers => _followers.Count;
+        public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
+        public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
+        internal IEnumerable<int> KnownViewerIds => _known;
+        internal IEnumerable<int> FollowerIds => _followers;
+        public bool UpgradedMicrophone => OrderStatus == OrderStatus.Installed;
+
+        internal static CareerProfile New()
+        {
+            return new CareerProfile
+            {
+                Version = CurrentVersion, CareerId = Guid.NewGuid().ToString("N"),
+                Balance = StreamRules.InitialBalance, Reputation = 20,
+                OrderStatus = OrderStatus.Available, MicGain = StreamRules.DefaultMicGain,
+                _history = new List<StreamResult>(), _known = new List<int>(), _followers = new List<int>()
+            };
+        }
+
+        internal CareerProfile Copy()
+        {
+            var candidate = (CareerProfile)MemberwiseClone();
+            candidate._history = new List<StreamResult>(_history);
+            candidate._known = new List<int>(_known);
+            candidate._followers = new List<int>(_followers);
+            return candidate;
+        }
+
+        internal bool ApplyFinished(StreamSession stream, StreamResult result)
+        {
+            if (stream == null || result == null || result.Id != CompletedStreams + 1 ||
+                !result.IsValid() || result.UpgradedMicrophone != UpgradedMicrophone)
+                return false;
+
+            long pending = (long)PendingDonations + result.PayoutRubles;
+            if (pending > StreamRules.WealthLimit) return false;
+            var existing = new HashSet<int>(_followers);
+            int added = 0;
+            if (result.ElapsedSeconds >= StreamRules.MinimumPayableSeconds)
+            {
+                foreach (int id in stream.NewFollowerIds)
+                    if (existing.Add(id)) { _followers.Add(id); added++; }
+            }
+            if (result.NewSubscribers != added) return false;
+            var known = new HashSet<int>(_known);
+            foreach (int id in stream.SeenIds)
+                if (known.Add(id)) _known.Add(id);
+            if (_known.Count > 256) _known.RemoveRange(0, _known.Count - 256);
+            _history.Insert(0, result);
+            if (_history.Count > StreamRules.HistoryLimit)
+                _history.RemoveAt(_history.Count - 1);
+
+            TotalGrossDonations += result.GrossDonationsRubles;
+            TotalPlatformFees += result.PlatformFeeRubles;
+            PendingDonations = (int)pending;
+            MicGain = stream.MicGain;
+            TotalStreamTicks += (long)Math.Round(result.ElapsedSeconds * StreamRules.TickRate);
+            Reputation = AudienceProgression.AfterStream(Reputation, result);
+            CompletedStreams = result.Id;
+
+            if (result.ElapsedSeconds >= StreamRules.MinimumPayableSeconds)
+            {
+                Evening = true;
+                if (UpgradedMicrophone) GoalComplete = true;
+            }
+            return true;
+        }
+
+        internal bool Purchase()
+        {
+            if (OrderStatus != OrderStatus.Available || Balance < StreamRules.MicrophonePrice) return false;
+            Balance -= StreamRules.MicrophonePrice;
+            OrderStatus = OrderStatus.AtDoor;
+            return true;
+        }
+
+        internal bool Withdraw()
+        {
+            if (PendingDonations < StreamRules.MinimumWithdrawalRubles) return false;
+            int fee = StreamRules.WithdrawalFee(PendingDonations);
+            int transfer = PendingDonations - fee;
+            if ((long)Balance + transfer > StreamRules.WealthLimit) return false;
+            TotalTransferFees += fee;
+            TotalCashTransferred += transfer;
+            Balance += transfer;
+            PendingDonations = 0;
+            return true;
+        }
+
+        internal bool IsValid()
+        {
+            if (Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+                Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
+                Balance < 0 || Balance > StreamRules.WealthLimit ||
+                PendingDonations < 0 || PendingDonations > StreamRules.WealthLimit ||
+                TotalGrossDonations < 0 || TotalGrossDonations > StreamRules.WealthLimit * 100L ||
+                TotalPlatformFees < 0 || TotalPlatformFees > TotalGrossDonations ||
+                TotalTransferFees < 0 || TotalCashTransferred < 0 ||
+                TotalCashTransferred > StreamRules.WealthLimit * 100L ||
+                TotalTransferFees > TotalGrossDonations - TotalPlatformFees ||
+                TotalStreamTicks < 0 || TotalStreamTicks > (long)CompletedStreams * StreamRules.DurationSeconds * StreamRules.TickRate ||
+                !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
+                !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
+                !StreamRules.IsFinite(MicGain) || MicGain < 0 || MicGain > 1 ||
+                GoalComplete && OrderStatus != OrderStatus.Installed ||
+                _history == null || _known == null || _followers == null ||
+                _history.Count != Math.Min(CompletedStreams, StreamRules.HistoryLimit) ||
+                !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
+                return false;
+
+            long spend = OrderStatus == OrderStatus.Available ? 0 : StreamRules.MicrophonePrice;
+            if (Balance != StreamRules.InitialBalance + TotalCashTransferred - spend ||
+                PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
+                return false;
+
+            int expected = CompletedStreams;
+            long recentGross = 0;
+            long recentFees = 0;
+            int recentSubscribers = 0;
+            foreach (StreamResult entry in _history)
+            {
+                if (entry == null || !entry.IsValid() || entry.Id != expected--) return false;
+                recentGross += entry.GrossDonationsRubles;
+                recentFees += entry.PlatformFeeRubles;
+                recentSubscribers += entry.NewSubscribers;
+            }
+            return recentGross <= TotalGrossDonations && recentFees <= TotalPlatformFees &&
+                recentSubscribers <= Subscribers;
+        }
+
+        private static bool ValidIds(List<int> ids, int max)
+        {
+            if (ids.Count > max) return false;
+            var distinct = new HashSet<int>();
+            foreach (int id in ids)
+                if (id < 0 || id >= StreamRules.MaxViewerIdentity || !distinct.Add(id)) return false;
+            return true;
+        }
+    }
+}

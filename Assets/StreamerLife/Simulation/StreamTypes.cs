@@ -15,15 +15,17 @@ namespace StreamerLifeTrue
         public const int TickRate = 20;
         public const int DurationSeconds = 150;
         public const int MinimumPayableSeconds = 30;
-        public const int InitialBalance = 2200;
+        public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
         public const int MinimumWithdrawalRubles = 150;
         public const int SimulatedMinutesPerFullStream = 90;
         public const int MaxDonationPerViewer = 150;
-        public const int MaxViewers = 24;
+        public const int MaxViewers = 2500;
+        public const int MaxViewerIdentity = 40000;
+        public const double WorkZoneStart = 0.625;
         public const int HistoryLimit = 5;
         public const int WealthLimit = 1000000000;
-        public const int SubscribersLimit = 1000000;
+        public const int SubscribersLimit = MaxViewerIdentity;
         public const double DefaultMicGain = 0.39;
 
         public static string Rubles(int amount)
@@ -56,10 +58,10 @@ namespace StreamerLifeTrue
         }
 
         // December 2026 small-creator donation/withdrawal reference. Integer rubles, midpoint away from zero.
-        public static int PlatformFee(int gross) => RoundRubles(Math.Max(0, gross) * 0.12);
+        public static int PlatformFee(int gross) => (int)(((long)Math.Max(0, gross) * 12 + 50) / 100);
         public static int WithdrawalFee(int pending)
         {
-            return pending < MinimumWithdrawalRubles ? 0 : 20 + RoundRubles(pending * 0.019);
+            return pending < MinimumWithdrawalRubles ? 0 : 20 + (int)(((long)pending * 19 + 500) / 1000);
         }
 
         internal static int RoundRubles(double value)
@@ -182,9 +184,9 @@ namespace StreamerLifeTrue
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
-                NewSubscribers <= StreamRules.MaxViewers &&
-                DonorCount >= 0 && DonorCount <= 40 &&
-                GrossDonationsRubles >= 0 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
+                NewSubscribers <= StreamRules.MaxViewerIdentity &&
+                DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
+                GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
                 PlatformFeeRubles == StreamRules.PlatformFee(GrossDonationsRubles) &&
                 PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
                 CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&

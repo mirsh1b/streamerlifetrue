@@ -1,0 +1,193 @@
+using System;
+
+namespace StreamerLifeTrue
+{
+    // Commands update a candidate profile, then publish it in memory only after an atomic save.
+    // Do not call Advance while paused or unfocused. No real-world clock is used.
+    public sealed class CareerService
+    {
+        private readonly CareerStore _store;
+        private bool _autoFinalizeAttempted;
+
+        public CareerService(CareerStore store)
+        {
+            _store = store ?? throw new ArgumentNullException(nameof(store));
+            CareerLoadResult load = _store.Load();
+            LoadStatus = load.Status;
+            LastError = load.Message;
+            Profile = load.Profile ?? CareerProfile.New();
+        }
+
+        public CareerProfile Profile { get; private set; }
+        public StreamSession ActiveSession { get; private set; }
+        public CareerLoadStatus LoadStatus { get; private set; }
+        public bool HasSave => LoadStatus == CareerLoadStatus.Loaded || LoadStatus == CareerLoadStatus.Recovered;
+        public string LastError { get; private set; }
+
+        public bool StartNewCareer(bool confirmed)
+        {
+            if (ActiveSession != null) return Fail("Сначала завершите текущий эфир.");
+            if (LoadStatus != CareerLoadStatus.Missing && !confirmed)
+                return Fail("Подтвердите создание новой карьеры вместо существующей.");
+
+            CareerProfile candidate = CareerProfile.New();
+            if (!_store.Commit(candidate, HasSave ? Profile : null, LoadStatus, true, out string error))
+                return Fail(error);
+            Profile = candidate;
+            LoadStatus = CareerLoadStatus.Loaded;
+            LastError = null;
+            return true;
+        }
+
+        public bool StartStream(int? seed = null)
+        {
+            if (!HasSave) return Fail("Сначала создайте или загрузите карьеру.");
+            if (ActiveSession != null) return Fail("Эфир уже идёт.");
+            if (Profile.CompletedStreams >= int.MaxValue - 1) return Fail("Журнал эфиров заполнен.");
+            int id = Profile.CompletedStreams + 1;
+            ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
+                Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
+                Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds);
+            _autoFinalizeAttempted = false;
+            LastError = null;
+            return true;
+        }
+
+        public void Advance(double activeSeconds)
+        {
+            if (ActiveSession == null) return;
+            ActiveSession.Advance(activeSeconds);
+            if (ActiveSession.IsComplete && !_autoFinalizeAttempted)
+            {
+                _autoFinalizeAttempted = true;
+                FinishStream();
+            }
+        }
+
+        public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);
+        public bool AnswerQuestion() => ActiveSession != null && ActiveSession.AnswerQuestion();
+
+        public bool SetMicGain(double normalized)
+        {
+            if (!StreamRules.IsFinite(normalized) || normalized < 0 || normalized > 1)
+                return Fail("Недопустимый уровень микрофона.");
+            if (ActiveSession != null) return ActiveSession.SetMicGain(normalized);
+            if (!HasSave) return Fail("Карьера не загружена.");
+            // Quantize only the idle setting to avoid repeatedly saving invisible sub-percent slider changes.
+            normalized = Math.Round(normalized * 100) / 100;
+            if (Math.Abs(Profile.MicGain - normalized) < 0.00001) return Success();
+            var candidate = Profile.Copy();
+            candidate.MicGain = normalized;
+            return Save(candidate);
+        }
+
+        public bool FinishStream()
+        {
+            if (ActiveSession == null) return Fail("Сейчас нет активного эфира.");
+            StreamResult result = ActiveSession.Freeze();
+            var candidate = Profile.Copy();
+            if (!candidate.ApplyFinished(ActiveSession, result))
+                return Fail("Не удалось записать результаты эфира.");
+            if (!Save(candidate)) return false;
+            ActiveSession = null;
+            _autoFinalizeAttempted = false;
+            return true;
+        }
+
+        public bool PurchaseMicrophone()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.OrderStatus != OrderStatus.Available) return Fail("Микрофон уже куплен.");
+            if (Profile.Balance < StreamRules.MicrophonePrice)
+                return Fail("Не хватает " + StreamRules.Rubles(StreamRules.MicrophonePrice - Profile.Balance) + ".");
+            var candidate = Profile.Copy();
+            if (!candidate.Purchase()) return Fail("Покупка сейчас недоступна.");
+            return Save(candidate);
+        }
+
+        public bool PickUpMicrophone()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.OrderStatus != OrderStatus.AtDoor) return Fail("У двери нет вашей коробки.");
+            var candidate = Profile.Copy();
+            candidate.OrderStatus = OrderStatus.Carried;
+            return Save(candidate);
+        }
+
+        public bool InstallMicrophone()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.OrderStatus != OrderStatus.Carried) return Fail("Сначала заберите коробку у двери.");
+            var candidate = Profile.Copy();
+            candidate.OrderStatus = OrderStatus.Installed;
+            // Keep the actual gain; broader range/noisefloor is a property of the new device.
+            return Save(candidate);
+        }
+
+        public bool WithdrawDonations()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.PendingDonations < StreamRules.MinimumWithdrawalRubles)
+                return Fail("Для вывода нужно не менее " + StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles) + ".");
+            var candidate = Profile.Copy();
+            if (!candidate.Withdraw()) return Fail("Не удалось провести перевод.");
+            return Save(candidate);
+        }
+
+        public bool MarkSatAtDesk()
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (Profile.HasSatAtDesk) return Success();
+            var candidate = Profile.Copy();
+            candidate.HasSatAtDesk = true;
+            return Save(candidate);
+        }
+
+        public bool SetEvening(bool evening)
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (ActiveSession != null) return Fail("Световое состояние меняется между эфирами.");
+            if (Profile.Evening == evening) return Success();
+            var candidate = Profile.Copy();
+            candidate.Evening = evening;
+            return Save(candidate);
+        }
+
+        public bool SetLampOn(bool on)
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (ActiveSession != null) return Fail("Включите лампу после эфира.");
+            if (Profile.LampOn == on) return Success();
+            var candidate = Profile.Copy();
+            candidate.LampOn = on;
+            return Save(candidate);
+        }
+
+        private bool CanChangeEquipment()
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (ActiveSession != null) return Fail("Завершите эфир, чтобы выполнить это действие.");
+            return true;
+        }
+
+        private bool Save(CareerProfile candidate)
+        {
+            candidate.Revision = Profile.Revision + 1;
+            if (!_store.Commit(candidate, Profile, LoadStatus, false, out string error)) return Fail(error);
+            Profile = candidate;
+            LoadStatus = CareerLoadStatus.Loaded;
+            return Success();
+        }
+
+        private bool Success() { LastError = null; return true; }
+        private bool Fail(string error) { LastError = error; return false; }
+
+        private static int StableSeed(string key, int streamId)
+        {
+            // Stable between app restarts, not CLR-specific string.GetHashCode.
+            uint hash = 2166136261;
+            foreach (char character in key) hash = unchecked((hash ^ character) * 16777619);
+            return unchecked((int)((hash ^ (uint)streamId) * 16777619));
+        }
+    }
+}
