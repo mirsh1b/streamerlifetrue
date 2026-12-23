@@ -170,7 +170,7 @@ namespace StreamerLifeTrue
         {
             if(monitor==null)return;
             var s=career.ActiveSession;var p=career.Profile;
-            DeskWidgets.Set(monitorClock,p.Evening?"19:10":"18:20");
+            DeskWidgets.Set(monitorClock,p.Evening?"Вечер":"18:20");
             DeskWidgets.Set(monitorTitle,s!=null?"В ЭФИРЕ":p.History.Count>0?"Эфир завершён":"Студия готова");
             DeskWidgets.Set(monitorDetail,s!=null?"Зрители: "+s.Viewers+"    /    "+Timecode(s.ElapsedSeconds)
                 :p.History.Count==0?"КОНТУР    /    Первый выход в эфир":"Последний эфир: "+Timecode(p.History[0].ElapsedSeconds)+"    /    Пик: "+p.History[0].PeakViewers);

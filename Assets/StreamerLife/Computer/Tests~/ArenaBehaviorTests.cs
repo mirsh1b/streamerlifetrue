@@ -130,6 +130,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        MapChecks();PlayChecks();ConnectivityChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

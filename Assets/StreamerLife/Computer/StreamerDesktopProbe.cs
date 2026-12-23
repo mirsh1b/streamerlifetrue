@@ -1,0 +1,144 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.UI;
+
+namespace StreamerLifeTrue
+{
+    // Opt in ONLY with -probeStreamerDesktop on a development player. Uses its own temporary slot;
+    // does not change the player's profile, settings, existing UI or scene camera.
+    public sealed class StreamerDesktopProbe : MonoBehaviour
+    {
+        private ComputerDesktop desktop;
+        private CareerService service;
+        private readonly StringBuilder report=new StringBuilder("Streamer desktop runtime probe\n");
+        private string directory;
+        private int checks;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void TryRun()
+        {
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-probeStreamerDesktop")<0)return;
+            new GameObject("Изолированная проверка рабочего стола",typeof(StreamerDesktopProbe));
+        }
+        private IEnumerator Start()
+        {
+            directory=Path.Combine(Application.temporaryCachePath,"VolnaProbe-"+Guid.NewGuid().ToString("N"));
+            var steps=Steps();
+            while(true){
+                bool more=false;object current=null;Exception error=null;
+                try{more=steps.MoveNext();if(more)current=steps.Current;}catch(Exception e){error=e;}
+                if(error!=null){Complete(error.ToString());yield break;}
+                if(!more){Complete(null);yield break;}
+                yield return current;
+            }
+        }
+        private IEnumerator Steps()
+        {
+            Directory.CreateDirectory(directory);
+            // Existing title/menu overlay remains untouched. Our test uses only its own graphic raycaster.
+            service=new CareerService(new CareerStore(directory));
+            Check("empty isolated slot",!service.HasSave);Check("create isolated career",service.StartNewCareer(false));
+            var anchor=new GameObject("Стекло тестового монитора").transform;anchor.SetParent(transform,false);
+            var view=new GameObject("Вид на монитор",typeof(Camera)).GetComponent<Camera>();
+            view.transform.SetParent(transform,false);view.enabled=false;
+            desktop=gameObject.AddComponent<ComputerDesktop>();desktop.Initialize(service,anchor,view);
+            Check("physical glass exists when walking",desktop.ProbeGlass!=null&&desktop.ProbeGlass.gameObject.activeInHierarchy&&!desktop.ProbeCanvas.gameObject.activeSelf);
+            desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
+            yield return null;yield return null;
+            Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
+            Click("Прогресс канала");Page("Career");Check("next channel requirement",TextContains("Дальше:"));
+            Click("Назад");Page("Studio");Click("Журнал");Page("Journal");Check("empty journal",TextContains("первый эфир"));
+            Click("Лавка");Page("Shop");Check("new career cannot buy without funds",!ButtonNamed("Заказ").IsInteractable());Check("real price",TextContains(StreamRules.Rubles(StreamRules.MicrophonePrice)));
+            Click("Студия");Click("Модули арены");Page("Modules");Click("Коллекция");Page("Finishes");Click("Осмотреть 2");Check("locked cosmetic cannot be equipped",!ButtonNamed("Надеть расцветку").IsInteractable());
+            Check("escape collection",desktop.HandleEscape());Page("Modules");Check("escape modules",desktop.HandleEscape());Page("Studio");
+            desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
+            Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
+            Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            desktop.SetSuspended(true);Check("suspend blocks desktop raycasts",!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts&&desktop.StreamPaused);
+            desktop.SetSuspended(false);yield return null;yield return null;yield return null;
+            if(SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null){
+                Check("arena graphics surface",desktop.ProbeSurface!=null&&desktop.ProbeSurface.IsCreated());
+                yield return null;yield return null;yield return null;
+                ReadSurface();Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
+            }else report.AppendLine("SKIP GPU readback / arena focus: null graphics device");
+            service.Advance(1.25);yield return null;
+            Check("pause via same Esc action as gameflow",desktop.HandleEscape());Page("Pause");
+            Check("cursor restored and loop frozen",!desktop.WantsPointerLock&&desktop.StreamPaused);
+            Click("Продолжить эфир");Page("Live");Check("return to dashboard, not accidental fire",!desktop.WantsPointerLock);
+            Check("pause again",desktop.HandleEscape());Click("Закончить эфир");Page("Result");
+            Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
+            int balance=service.Profile.Balance;Click("Журнал");Page("Journal");Click("Выпуск 1");Page("Result");
+            Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
+            Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
+            desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
+        }
+        private void ReadSurface()
+        {
+            var surface=desktop.ProbeSurface;var previous=RenderTexture.active;Texture2D frame=null;
+            try{
+                RenderTexture.active=surface;
+                frame=new Texture2D(surface.width,surface.height,TextureFormat.RGB24,false);
+                frame.ReadPixels(new Rect(0,0,surface.width,surface.height),0,0,false);frame.Apply(false,false);
+                var pixels=frame.GetPixels32();var inks=new HashSet<int>();int pink=0,n=0;
+                for(int y=4;y<frame.height;y+=6)for(int x=4;x<frame.width;x+=6){
+                    Color32 c=pixels[y*frame.width+x];inks.Add(((c.r>>4)<<8)|((c.g>>4)<<4)|(c.b>>4));if(c.r>220&&c.b>220&&c.g<40)pink++;n++;
+                }
+                Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
+                // Only isolated graphics from this test; no capture of desktop, personal slot or other apps.
+                File.WriteAllBytes(Path.Combine(directory,"arena-probe.png"),frame.EncodeToPNG());
+                report.AppendLine("Captured "+frame.width+"x"+frame.height+"; coarse palette "+inks.Count+" colors.");
+            }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}
+        }
+        private void Click(string name)
+        {
+            Canvas.ForceUpdateCanvases();
+            var b=ButtonNamed(name);Check(name+" interactable",b.isActiveAndEnabled&&b.IsInteractable());
+            if(!FitsViewport(b))throw new InvalidOperationException(name+" outside viewport.");
+            var rect=(RectTransform)b.transform;var hit=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(null,rect.TransformPoint(rect.rect.center)),button=PointerEventData.InputButton.Left};
+            var hits=new List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
+            var actual=hits.Count==0?null:hits[0].gameObject.GetComponentInParent<Button>();
+            Check(name+" top graphics hit",actual==b);
+            ExecuteEvents.Execute(b.gameObject,hit,ExecuteEvents.pointerClickHandler);
+        }
+        private static bool FitsViewport(Button b)
+        {
+            var corners=new Vector3[4];((RectTransform)b.transform).GetWorldCorners(corners);
+            foreach(var p in corners)if(p.x<-.5f||p.y<-.5f||p.x>Screen.width+.5f||p.y>Screen.height+.5f)return false;
+            return true;
+        }
+        private void Page(string expected)=>Check("page "+expected,desktop.ProbePage==expected);
+        private Button ButtonNamed(string name){
+            foreach(var b in desktop.ProbeCanvas.GetComponentsInChildren<Button>())if(b.name==name)return b;
+            throw new InvalidOperationException("No active button "+name+" on "+desktop.ProbePage);
+        }
+        private bool TextContains(string text){foreach(var t in desktop.ProbeCanvas.GetComponentsInChildren<Text>())if(t.text.IndexOf(text,StringComparison.Ordinal)>=0)return true;return false;}
+        private void Check(string test,bool ok)
+        {
+            if(!ok)throw new InvalidOperationException(test);
+            checks++;report.AppendLine("PASS "+test);
+        }
+        private void Complete(string error)
+        {
+            if(error==null)report.AppendLine("PASS "+checks+" checks.");else report.AppendLine("FAIL after "+checks+": "+error);
+            try{File.WriteAllText(Path.Combine(directory,"desktop-probe.txt"),report.ToString());}catch(Exception io){Debug.LogError(io.Message);}
+            string end="StreamerDesktopProbe "+(error==null?"PASS":"FAIL")+": "+directory;
+            if(error==null)Debug.Log(end);else Debug.LogError(end+"\n"+error);
+            gameObject.SetActive(false);Destroy(gameObject);
+            if(!Application.isEditor)Application.Quit(error==null?0:1);
+        }
+    }
+    public sealed partial class ComputerDesktop
+    {
+        internal Canvas ProbeCanvas=>overlay;
+        internal Canvas ProbeGlass=>monitor;
+        internal RenderTexture ProbeSurface=>arenaStage?.Surface as RenderTexture;
+        internal string ProbePage=>page.ToString();
+    }
+}
+#endif

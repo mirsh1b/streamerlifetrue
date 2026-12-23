@@ -13,6 +13,9 @@ namespace StreamerLifeTrue
         private const int Layer=30;
         private readonly GameObject root;
         private readonly Camera camera;
+        private readonly HDAdditionalCameraData hd;
+        private ContourArchitectureView shell;
+        private bool showcaseLens;
         private readonly RenderTexture surface;
         private readonly ContourMeshBank bank;
         private readonly Material atlas,tubeFinish;
@@ -48,7 +51,7 @@ namespace StreamerLifeTrue
             camera.nearClipPlane=.045f;camera.farClipPlane=85;camera.fieldOfView=63;
             camera.cullingMask=1<<Layer;camera.allowMSAA=false;camera.allowHDR=false;
             camera.clearFlags=CameraClearFlags.SolidColor;
-            var hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
+            hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
             hd.volumeLayerMask=0;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.None;
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
@@ -86,7 +89,7 @@ namespace StreamerLifeTrue
             sampleFinish.SetColor("_UnlitColor",DeskPalette.Hex(inks[Mathf.Clamp(selected,0,3)]));
             var pos=showcase.position+new Vector3(1.52f,1.1f,-2.14f);
             camera.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(showcase.position+new Vector3(0,.48f,0)-pos));
-            camera.fieldOfView=38;camera.GetComponent<HDAdditionalCameraData>().backgroundColorHDR=DeskPalette.Hex(0x273342);camera.enabled=true;
+            showcaseLens=true;camera.fieldOfView=38;hd.backgroundColorHDR=DeskPalette.Hex(0x273342);camera.enabled=true;
         }
         private Material Solid(int rgb)
         {
@@ -122,34 +125,18 @@ namespace StreamerLifeTrue
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
             stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();
             float x=(float)map.HalfX,z=(float)map.HalfZ;
-            int accent=tier%3==0?0xf9aa6e:tier%3==1?0x9de0c9:0xa9a2ff;
-            int sky=tier>=4?0x4c6088:0xa4c8db;
-            camera.backgroundColor=DeskPalette.Hex(sky);camera.GetComponent<HDAdditionalCameraData>().backgroundColorHDR=DeskPalette.Hex(sky);
-            Block(stage,"Пол",new Vector3(0,-.17f,0),new Vector3(x*2,.34f,z*2),0x526576);
-            for(float i=-x+1;i<x;i+=2)Block(stage,"Шов",new Vector3(i,.003f,0),new Vector3(.025f,.012f,2*z),0x647988);
-            for(float i=-z+1;i<z;i+=2)Block(stage,"Шов",new Vector3(0,.004f,i),new Vector3(2*x,.012f,.024f),0x627684);
-            // Faceted perimeter, warm datum stripe, distinct silhouettes and landmarks per lobby.
-            for(int i=0;i<4;i++){
-                bool side=i<2;int sign=(i%2==0?1:-1);float h=2.65f;
-                Vector3 p=side?new Vector3(sign*(x+.10f),h*.5f,0):new Vector3(0,h*.5f,sign*(z+.10f));
-                Vector3 sz=side?new Vector3(.22f,h,2*z+.30f):new Vector3(2*x+.30f,h,.22f);
-                Block(stage,"Панель",p,sz,side?0x778893:0x9aa3a1);
-                Vector3 ribbon=sz;ribbon.y=.11f;ribbon.x+=.025f;ribbon.z+=.025f;p.y=2.15f;
-                Block(stage,"Линия сектора",p,ribbon,accent);
-            }
-            foreach(var b in map.Blocks){
-                Vector3 d=new Vector3((float)b.W,(float)b.H,(float)b.D);
-                Vector3 at=new Vector3((float)b.X,d.y*.5f,(float)b.Z);
-                Block(stage,"Укрытие",at,d,0x435769);
-                Block(stage,"Кромка",at+new Vector3(0,d.y*.5f-.06f,0),new Vector3(d.x+.035f,.09f,d.z+.035f),accent);
-                Model(stage,"baffle",new Vector3(at.x,.28f,at.z),new Vector3(d.x+.03f,.52f,d.z+.04f),atlas);
-            }
+            shell?.Dispose();var architecture=new ContourArchitecture(map);
+            shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
+            camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
+            foreach(var b in map.Blocks)
+                Model(stage,"baffle",new Vector3((float)b.X,.24f,(float)b.Z),new Vector3((float)b.W+.02f,.47f,(float)b.D+.02f),atlas);
             for(int k=0;k<8;k++){
-                float angle=k*45*Mathf.Deg2Rad;
-                Vector3 pos=new Vector3(Mathf.Sin(angle)*(x+4.8f),0,Mathf.Cos(angle)*(z+4.8f));
-                Model(stage,"plinth",pos+Vector3.up*1.6f,new Vector3(6,3,6),atlas);
-                Model(stage,"reeds",pos+Vector3.up*4.3f,new Vector3(1.7f,2.4f,1.7f),atlas);
-                if(k%2==0)Model(stage,"cloud",pos*2+Vector3.up*(8+k*.24f),new Vector3(6,1.5f,3.8f),atlas);
+                float angle=(k*45+17)*Mathf.Deg2Rad;
+                float u=Mathf.Sin(angle),v=Mathf.Cos(angle),scale=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
+                Vector3 pos=new Vector3(u/scale*(x+2.6f),0,v/scale*(z+2.6f));
+                Model(stage,"plinth",pos+Vector3.up*2.35f,new Vector3(2.4f,.42f,2.4f),atlas);
+                Model(stage,"reeds",pos+Vector3.up*3.1f,new Vector3(1.05f,1.22f,1.05f),atlas);
+                if(k%2==0)Model(stage,"cloud",pos*2.6f+Vector3.up*(8+k*.24f),new Vector3(6,1.5f,3.8f),atlas);
             }
             for(int i=0;i<map.BotCount;i++){
                 var a=Node(stage,"Соперник "+(i+1)).transform;
@@ -166,7 +153,7 @@ namespace StreamerLifeTrue
             if(!surface.IsCreated())surface.Create();
             Map(r.Map);stage.gameObject.SetActive(true);
             if(showcase!=null)showcase.gameObject.SetActive(false);
-            camera.fieldOfView=63;camera.GetComponent<HDAdditionalCameraData>().backgroundColorHDR=camera.backgroundColor;camera.enabled=true;
+            if(showcaseLens){showcaseLens=false;camera.fieldOfView=63;hd.backgroundColorHDR=camera.backgroundColor;}camera.enabled=true;
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
             tube.gameObject.SetActive(!preview);
@@ -182,7 +169,7 @@ namespace StreamerLifeTrue
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}
-            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();
+            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();shell?.Dispose();
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
             foreach(var m in swatches.Values)UnityEngine.Object.Destroy(m);
         }
