@@ -24,12 +24,27 @@ namespace StreamerLifeTrue
         DeskWidgets Ui=>host.UI;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Register(){DeskBrowserBridge.Create=()=>new ApartmentBrowser();}
+        static void Register()
+        {
+            DeskBrowserBridge.Create=()=>new ApartmentBrowser();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            DeskBrowserBridge.ProbeJourney=Probe;
+#endif
+        }
         public void Mount(DeskBrowserContext context)
         {
             Unmount();host=context;focusMark=Ui.FocusOrder.Count;Build();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            lastMountedProbeView=this;
+#endif
         }
-        public void Unmount(){Drop();host=null;}
+        public void Unmount()
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(lastMountedProbeView==this)lastMountedProbeView=null;
+#endif
+            Drop();host=null;
+        }
         void Drop()
         {
             rebuilding=true;
