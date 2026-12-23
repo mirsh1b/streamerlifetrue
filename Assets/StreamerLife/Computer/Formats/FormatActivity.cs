@@ -28,11 +28,14 @@ namespace StreamerLifeTrue
         public string Label { get; }
         public string Evidence { get; }
         public string ClipId { get; }
+        public int SourceStreamId { get; }
+        public int SourceEventId { get; }
         internal bool Appropriate { get; }
         internal string Explanation { get; }
-        internal FormatOption(string label,string evidence,string clipId,bool appropriate,string explanation)
+        internal FormatOption(string label,string evidence,string clipId,bool appropriate,string explanation,int sourceStreamId=0,int sourceEventId=0)
         {
             Label=label;Evidence=evidence;ClipId=clipId;Appropriate=appropriate;Explanation=explanation;
+            SourceStreamId=sourceStreamId;SourceEventId=sourceEventId;
         }
     }
 
@@ -62,8 +65,10 @@ namespace StreamerLifeTrue
         public int Option { get; }
         public bool Correct { get; }
         public string Feedback { get; }
-        internal FormatOutcome(int taskId,double atSeconds,int option,bool correct,string feedback)
-        { TaskId=taskId;AtSeconds=atSeconds;Option=option;Correct=correct;Feedback=feedback; }
+        public int SourceStreamId { get; }
+        public int SourceEventId { get; }
+        internal FormatOutcome(int taskId,double atSeconds,int option,bool correct,string feedback,int sourceStreamId=0,int sourceEventId=0)
+        { TaskId=taskId;AtSeconds=atSeconds;Option=option;Correct=correct;Feedback=feedback;SourceStreamId=sourceStreamId;SourceEventId=sourceEventId; }
     }
 
     // Explicit deterministic PRNG, not Unity Random nor a global seed. No ordered answer is always right.

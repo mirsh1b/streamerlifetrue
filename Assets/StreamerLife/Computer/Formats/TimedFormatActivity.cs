@@ -59,7 +59,7 @@ namespace StreamerLifeTrue
             if(task==null||task.Id!=taskId||option<0||option>1||!CanChoose)return false;
             var choice=task.Options[option];answered=true;Answered++;
             if(choice.Appropriate)Correct++;
-            outcomes.Add(new FormatOutcome(task.Id,ElapsedSeconds,option,choice.Appropriate,choice.Explanation));
+            outcomes.Add(new FormatOutcome(task.Id,ElapsedSeconds,option,choice.Appropriate,choice.Explanation,choice.SourceStreamId,choice.SourceEventId));
             return true;
         }
         public void Freeze()
