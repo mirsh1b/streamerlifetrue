@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;

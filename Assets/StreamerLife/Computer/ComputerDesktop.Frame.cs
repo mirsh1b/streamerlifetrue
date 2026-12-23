@@ -24,11 +24,12 @@ namespace StreamerLifeTrue
                 studioTab=Nav("Студия",245,110,Page.Studio,next==Page.Studio||next==Page.Career);
                 shopTab=Nav("Лавка",361,95,Page.Shop,next==Page.Shop||next==Page.OrderReview);
                 journalTab=Nav("Журнал",462,110,Page.Journal,next==Page.Journal||next==Page.TransferReview);
+                Nav("Интерьер",577,119,Page.Interior,next==Page.Interior);
             } else {
                 ui.Fill(pageRoot,"Эфирная метка",256,27,10,19,DeskPalette.Salmon);
                 ui.Label(pageRoot,"Индикатор эфира",280,14,310,48,next==Page.Pause?"ЭФИР НА ПАУЗЕ":"В ЭФИРЕ",19,true,DeskPalette.Salmon);
             }
-            balance=ui.Label(pageRoot,"Кошелёк",630,11,245,50,"",21,true,DeskPalette.White,TextAnchor.MiddleRight);
+            balance=ui.Label(pageRoot,"Кошелёк",706,11,169,50,"",21,true,DeskPalette.White,TextAnchor.MiddleRight);
             string backText=next==Page.Studio?"Встать  ·  E":next==Page.Live?"Пауза  ·  Esc":next==Page.Pause?"Вернуться":"Назад";
             back=ui.Button(pageRoot,"Назад",893,16,236,42,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
             if(next==Page.RetrySave){back.gameObject.SetActive(false);}
@@ -48,6 +49,7 @@ namespace StreamerLifeTrue
                 case Page.Finishes:BuildFinishes();break;
                 case Page.Career:BuildCareer();break;
                 case Page.RetrySave:BuildRetrySave();break;
+                case Page.Interior:BuildInterior();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
@@ -61,7 +63,7 @@ namespace StreamerLifeTrue
                 ui.Fill(pageRoot,text+" · выбран",x,65,width,3,DeskPalette.Iris);
                 return null;
             }
-            return ui.Button(pageRoot,text,x,18,width,37,text,()=>{Cue("click");Show(to);});
+            return ui.Button(pageRoot,text,x,18,width,37,text,()=>{Cue("click");if(to==Page.Interior)OpenInterior();else Show(to);});
         }
         private void WaveLogo(Transform p,float x,float y)
         {
