@@ -7,19 +7,19 @@ namespace StreamerLifeTrue
     /// <summary>Two indoor looks with permanent blackout curtains. No simulated sun, sky portal or exterior.</summary>
     public sealed class ApartmentLighting : MonoBehaviour
     {
-        private Light living, kitchen, taskStrip, desk, bounce;
+        private Light living, kitchen, taskStrip, bounce;
         private VolumeProfile ownedProfile;
         private Exposure exposure;
         private ApartmentReflection reflections;
         private MaterialPropertyBlock block;
         private Renderer ceilingDiffuser, taskDiffuser;
         private static readonly int Emissive = Shader.PropertyToID("_EmissiveColor");
-        private float timeBlend, target, practical, practicalGoal;
+        private float timeBlend, target;
         private const float TransitionSeconds = 4.5f;
         public bool IsEvening => target > .5f;
-        public bool LampOn => practicalGoal > .5f;
+        public bool LampOn => false; // Compatibility with old save/build callers; no separate lamp remains.
 
-        internal void Configure(Transform lampAnchor)
+        internal void Configure()
         {
             var volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
@@ -44,10 +44,6 @@ namespace StreamerLifeTrue
             taskStrip=Make("Undercabinet working light",LightType.Rectangle,
                 new Vector3(.527f,1.473f,-2.496f),Vector3.down,LightUnit.Nits,false,2f);
             taskStrip.areaSize=new Vector2(1.18f,.031f);
-            Vector3 bulb=transform.InverseTransformPoint(lampAnchor.position);
-            desk=Make("Warm desk practical",LightType.Spot,bulb,new Vector3(.56f,.752f,1.65f)-bulb,
-                LightUnit.Candela,true,3.1f);
-            desk.spotAngle=92f;desk.innerSpotAngle=54f;desk.shadowNearPlane=.035f;
             // The real idle desktop stays on in both time states. Realtime HDRP emissive UI
             // does not spill onto neighbouring opaque geometry without ray-traced GI.
             // Approximate just that indirect 16:9 panel contribution: 23 nits across 0.18m².
@@ -73,20 +69,18 @@ namespace StreamerLifeTrue
         public void SetEvening(bool evening, bool immediate = false)
         {
             target=evening ? 1f : 0f;
-            practicalGoal=target;
             if(reflections)reflections.Request(immediate ? 0.12f : TransitionSeconds + 0.10f);
-            if(immediate){timeBlend=target;practical=practicalGoal;Apply();}
+            if(immediate){timeBlend=target;Apply();}
         }
 
         internal void RefreshSurfaces() { if (reflections) reflections.Request(.28f); }
 
-        public void SetLampOn(bool on){practicalGoal=on ? 1f : 0f; if(reflections)reflections.Request(.5f);}
+        public void SetLampOn(bool on) { /* Legacy call: the desk lamp was removed. */ }
 
         private void Update()
         {
-            if(Mathf.Approximately(timeBlend,target)&&Mathf.Approximately(practical,practicalGoal))return;
+            if(Mathf.Approximately(timeBlend,target))return;
             timeBlend=Mathf.MoveTowards(timeBlend,target,Time.deltaTime/TransitionSeconds);
-            practical=Mathf.MoveTowards(practical,practicalGoal,Time.deltaTime*2.7f);
             Apply();
         }
 
@@ -107,11 +101,10 @@ namespace StreamerLifeTrue
         {
             if(!living)return;
             float t=Mathf.SmoothStep(0f,1f,timeBlend);
-            living.intensity=Mathf.Lerp(106f,29f,t);living.colorTemperature=Mathf.Lerp(3950f,3250f,t);
-            kitchen.intensity=Mathf.Lerp(91f,31f,t);kitchen.colorTemperature=Mathf.Lerp(3770f,3080f,t);
+            living.intensity=Mathf.Lerp(118f,47f,t);living.colorTemperature=Mathf.Lerp(3950f,3250f,t);
+            kitchen.intensity=Mathf.Lerp(95f,42f,t);kitchen.colorTemperature=Mathf.Lerp(3770f,3080f,t);
             taskStrip.intensity=Mathf.Lerp(1320f,760f,t);taskStrip.colorTemperature=Mathf.Lerp(4000f,3250f,t);
             bounce.intensity=Mathf.Lerp(9.3f,3.5f,t);bounce.colorTemperature=Mathf.Lerp(4000f,3300f,t);
-            desk.intensity=92f*practical;desk.colorTemperature=2920f;desk.enabled=practical>.005f;
             if(ceilingDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(36,31,24),new Color(15,10.6f,6.8f),t));ceilingDiffuser.SetPropertyBlock(block);}
             if(taskDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(27,25,21),new Color(16,12,8),t));taskDiffuser.SetPropertyBlock(block);}
             exposure.fixedExposure.Override(Mathf.Lerp(5.35f,4.55f,t));

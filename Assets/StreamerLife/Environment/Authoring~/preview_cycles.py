@@ -83,10 +83,9 @@ def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  if target:ob.rotation_euler=(bpos(target)-ob.location).to_track_quat('-Z','Y').to_euler()
  return ob
 # Only actual interior fixtures; no portal, world light, sun or exterior contribution.
-light('Living opal','POINT',(-.58,2.184,.61),None,45 if evening else 108,(1,.78,.62) if evening else (1,.87,.74),.105)
-light('Kitchen opal','POINT',(.89,2.122,-1.272),None,43 if evening else 94,(1,.72,.54) if evening else (1,.84,.69),.10)
+light('Living opal','POINT',(-.58,2.184,.61),None,61 if evening else 120,(1,.78,.62) if evening else (1,.87,.74),.105)
+light('Kitchen opal','POINT',(.89,2.122,-1.272),None,55 if evening else 98,(1,.72,.54) if evening else (1,.84,.69),.10)
 light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
-if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25,(1,.64,.34),.035,angle=92)
 if view in ('game-seat','game-entry'):
  from game_cameras import preset
  eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y)

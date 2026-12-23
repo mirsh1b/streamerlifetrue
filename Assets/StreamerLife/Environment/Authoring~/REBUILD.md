@@ -35,7 +35,7 @@ DEJAVU_FONT_DIR can point at an alternate local directory containing the same re
 ## Geometry, rendering and lights
 
 - The packed APT1 file stores little-endian positions/normals/UVs and triangle indexes, in actual Unity metres. The Blender importer changes handedness exactly once. Exceptions in the runtime reader identify malformed files. Surfaces are per material and per spatial group, not one draw per prop component.
-- 4.8 × 5.6 m interior, +Y up, +Z seated gaze. Workstation, computer UI, and player are bound by the bootstrap, not duplicated in the room. Three practical circuits: living/kitchen glow, cabinet strip and independent desk task lamp. The narrow boxed realtime reflection is refreshed on demand, never once per frame.
+- 4.8 × 5.6 m interior, +Y up, +Z seated gaze. Workstation, computer UI, and player are bound by the bootstrap, not duplicated in the room. The living and kitchen ceiling fixtures plus a cabinet strip illuminate the interior; there is no desk lamp or associated control. The narrow boxed realtime reflection is refreshed on demand, never once per frame.
 - The window is completely behind the fixed blackout curtains. Side returns meet the wall; a pelmet closes the top. Do not add a curtain toggle, transparent plane, outdoor photography, external geometry, or a simulated exterior sun.
 - For an offline DCC geometry/material check, run the supplied preview script with STL_RELOAD_PACKED=1. It reconstructs the **actual packed Unity triangles** and materials rather than using a separate concept scene. The architectural camera choices are entry, kitchen, window, seat; game-entry and game-seat reproduce the implemented vertical FOV and gaze in 16:9 (or compute the sitting fit at the render aspect). Set STL_CYCLES_DENOISE=1 only in a Cycles build that supports OpenImageDenoise. Example (room only):
 
@@ -55,7 +55,7 @@ Run validate_paint.py on the environment folder to check that six indices are st
 In a licensed Unity Editor/Windows player, at the same camera and time, take actual game captures before/after choosing each paint with an independent desk finish. Verify:
 1. Index 0 returns the original two-tone wall, all five other finishes cover shell side and accent only. Ceiling, wall print, trim, desk, furniture and curtain color must remain unchanged except reflected light.
 2. Walk close enough to see the photographed plaster grain in charcoal and white; no pink shaders, blown ceiling disks, transparent cloth or missing texture. Look at the curtain near sill height and from both grazing side angles.
-3. At night, toggle the warm desk practical; the powered dark computer screen should produce a far weaker neutral glow. At day's start, the room remains lit despite fully opaque curtains. Wait for on-demand reflection before comparing.
+3. At night, both ceiling fixtures keep the desk readable. The powered dark computer screen should produce a much weaker neutral glow, without any desk lamp. At day's start, the room remains lit despite fully opaque curtains. Wait for on-demand reflection before comparing.
 4. Save, relaunch, enter and leave the seat. Both the original selection and dark finish remain independent of the desk. A color change should not allocate new material instances; inspect actual player if measuring draw calls, performance and exposure.
 
 ## Floor/ceiling and contact regression
