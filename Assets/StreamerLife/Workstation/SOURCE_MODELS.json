@@ -1,0 +1,91 @@
+[
+  {
+    "asset": "office-desk",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/office-desk",
+    "download": "https://tevy.dev/models/office-desk/v2/lod0.glb",
+    "sha256": "38f07e25dd2203823b25746d7761b0155c87a0049637beda513d11e023fda1ef",
+    "triangles": 9722
+  },
+  {
+    "asset": "office-chair",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/office-chair",
+    "download": "https://tevy.dev/models/office-chair/v1/lod0.glb",
+    "sha256": "afb893f580fc71bcec661f0da12e5899c04c40786ee5c877bc7ef7c8d4de4087",
+    "triangles": 9287
+  },
+  {
+    "asset": "mechanical-keyboard",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/mechanical-keyboard",
+    "download": "https://tevy.dev/models/mechanical-keyboard/v1/lod0.glb",
+    "sha256": "7ec66fc1fe5ac62e35edeb98f0298a1d6f0fd45f0274c26c9a1abb2cb7389b30",
+    "triangles": 38414
+  },
+  {
+    "asset": "gaming-mouse",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/gaming-mouse",
+    "download": "https://tevy.dev/models/gaming-mouse/v1/lod0.glb",
+    "sha256": "e81494c0efb0bc98f8c9590263f82a622f2d833f348b0170fa9ab7ad8c6edde6",
+    "triangles": 18614
+  },
+  {
+    "asset": "desktop-monitor",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/desktop-monitor",
+    "download": "https://tevy.dev/models/desktop-monitor/v1/lod0.glb",
+    "sha256": "9ebf01e10c083652f30c5e4bce298ebdeed0b46f846dcef7dae8b5827e9f09ac",
+    "triangles": 13318
+  },
+  {
+    "asset": "microphone-set",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/microphone-set",
+    "download": "https://tevy.dev/models/microphone-set/v1/lod0.glb",
+    "sha256": "b26101e210c541c8b2acd11bcf9cfab1e6510f52a1c2d8e98461f1c4c023ef46",
+    "triangles": 11292
+  },
+  {
+    "asset": "cardboard-boxes",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/cardboard-boxes",
+    "download": "https://tevy.dev/models/cardboard-boxes/v1/lod0.glb",
+    "sha256": "8aa6acc1c84610c4d01968a12d065a0c4ade6873f8800eff63761ca347f0fb6d",
+    "triangles": 3668
+  },
+  {
+    "asset": "over-ear-headphones",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/over-ear-headphones",
+    "download": "https://tevy.dev/models/over-ear-headphones/v1/lod0.glb",
+    "sha256": "9f9c16fca0be3bb07f5beb25c96b745451abb7ea3b1f49ffeac6ed7dba84cc3d",
+    "triangles": 36580
+  },
+  {
+    "asset": "tower",
+    "creator": "Innerscene",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://www.innerscene.com/tools/library/3d-parts/work-tower-desktop-pc-1e7897c7",
+    "download": "https://www.innerscene.com/api/library/work-tower-desktop-pc-1e7897c7/download",
+    "sha256": "c8ac85845f5e0b1585652c18e350bb71587b6d493819a11d2074afd949c703c2"
+  }
+]
