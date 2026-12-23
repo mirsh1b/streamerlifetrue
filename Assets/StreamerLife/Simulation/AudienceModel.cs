@@ -33,6 +33,8 @@ namespace StreamerLifeTrue
         private readonly HashSet<int> _activeIds = new HashSet<int>();
         private readonly HashSet<int> _known;
         private readonly HashSet<int> _followers;
+        private readonly int[] _returningFollowers;
+        private readonly int[] _returningKnown;
         private readonly HashSet<int> _newFollowers = new HashSet<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
         private readonly HashSet<int> _donors = new HashSet<int>();
@@ -57,6 +59,10 @@ namespace StreamerLifeTrue
             _followRng = new StreamRandom(unchecked(seed ^ 0x1745322));
             _known = new HashSet<int>(known ?? new int[0]);
             _followers = new HashSet<int>(followers ?? new int[0]);
+            _returningFollowers = new List<int>(_followers).ToArray();
+            _returningKnown = new List<int>(_known).ToArray();
+            Array.Sort(_returningFollowers);
+            Array.Sort(_returningKnown);
             CareerTier tier = AudienceProgression.Tier(careerTime, subscribers, reputation);
             _cap = AudienceProgression.ViewerCap(tier);
             _poolSize = Math.Max(40, _cap * 16);
@@ -155,7 +161,14 @@ namespace StreamerLifeTrue
             if (Count >= _cap) return -1;
             for (int attempt = 0; attempt < 18; attempt++)
             {
-                int id = _rng.Next(_poolSize);
+                double choice = _rng.Unit();
+                int id;
+                if (_returningFollowers.Length > 0 && choice < 0.30)
+                    id = _returningFollowers[_rng.Next(_returningFollowers.Length)];
+                else if (_returningKnown.Length > 0 && choice < 0.46)
+                    id = _returningKnown[_rng.Next(_returningKnown.Length)];
+                else if (_cap == 24 && choice > 0.80) id = _rng.Next(Names.Length);
+                else id = _rng.Next(_poolSize);
                 if (!_activeIds.Add(id)) continue;
                 _seen.Add(id);
                 _active.Add(new AudienceMember(id, tick));
