@@ -105,7 +105,7 @@ namespace StreamerLifeTrue
                         v => { prefs.Interface = v; flow.ApplyVolumes(); });
                     view.Button("Назад", Back); break;
                 case ShellPage.Access:
-                    view.Open("Управление", "WASD — шаг   ·   Мышь — взгляд   ·   E — действие   ·   Esc — назад");
+                    view.Open("Управление", "WASD — шаг   ·   Мышь — взгляд   ·   E — действие   ·   F2 — вид ПК   ·   Esc — назад");
                     view.Slider("Чувствительность мыши", prefs.Sensitivity, .3f, 4f, false, v => { prefs.Sensitivity=v; flow.ApplyLookSensitivity(); });
                     view.Button("Размер текста: " + Mathf.RoundToInt(prefs.TextScale * 100) + "%", () =>
                     { prefs.TextScale = prefs.TextScale < 1.1f ? 1.15f : prefs.TextScale < 1.25f ? 1.3f : 1f; Present(); });

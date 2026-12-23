@@ -17,7 +17,15 @@ namespace StreamerLifeTrue
         public const int MinimumFollowerSeconds = 30;
         public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
+        public const string MicrophoneProductId = "mic_mk02";
         public const int MinimumWithdrawalRubles = 150;
+        public const int PlatformFeePercent = 12;
+        public const int WithdrawalFeePermille = 19;
+        public const int WithdrawalFixedRubles = 20;
+        // Fixed references for previously written v1 profiles if later market updates change current defaults.
+        public const int LegacyV1InitialBalance = 1850;
+        public const int LegacyV1MicrophonePrice = 1999;
+        public const int LegacyV1PlatformFeePercent = 12;
         public const int SimulatedMinutesPerFullStream = 90;
         public const int MaxDonationPerViewer = 150;
         public const int MaxViewers = 2500;
@@ -60,10 +68,13 @@ namespace StreamerLifeTrue
         }
 
         // December 2026 small-creator donation/withdrawal reference. Integer rubles, midpoint away from zero.
-        public static int PlatformFee(int gross) => (int)(((long)Math.Max(0, gross) * 12 + 50) / 100);
+        public static int PlatformFee(int gross) => PlatformFeeAtRate(gross, PlatformFeePercent);
+        internal static int PlatformFeeAtRate(int gross, int ratePercent) =>
+            (int)(((long)Math.Max(0, gross) * ratePercent + 50) / 100);
         public static int WithdrawalFee(int pending)
         {
-            return pending < MinimumWithdrawalRubles ? 0 : 20 + (int)(((long)pending * 19 + 500) / 1000);
+            return pending < MinimumWithdrawalRubles ? 0 : WithdrawalFixedRubles +
+                (int)(((long)pending * WithdrawalFeePermille + 500) / 1000);
         }
 
         // Fee-aware target for planned purchase; showing it is advice, never an automatic transfer.
@@ -176,6 +187,8 @@ namespace StreamerLifeTrue
         public int SubscriberDelta => NewSubscribers - LostSubscribers;
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
+        [DataMember] internal int? FeePercentAtSettlement { get; set; }
+        public int AppliedPlatformFeePercent => FeePercentAtSettlement ?? StreamRules.LegacyV1PlatformFeePercent;
         [DataMember(IsRequired = true)] public int DonorCount { get; internal set; }
         [DataMember(IsRequired = true)] public int PayoutRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int CorrectSorts { get; internal set; }
@@ -209,7 +222,8 @@ namespace StreamerLifeTrue
                 NewSubscribers <= StreamRules.MaxViewerIdentity && LostSubscribers >= 0 && LostSubscribers <= StreamRules.MaxViewerIdentity &&
                 DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
-                PlatformFeeRubles == StreamRules.PlatformFee(GrossDonationsRubles) &&
+                AppliedPlatformFeePercent >= 0 && AppliedPlatformFeePercent <= 100 &&
+                PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles, AppliedPlatformFeePercent) &&
                 PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
                 CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&
                 BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= 30 &&

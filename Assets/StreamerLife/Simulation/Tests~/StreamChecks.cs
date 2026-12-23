@@ -87,6 +87,17 @@ internal static partial class SimulationSmoke
         Check(good.Sum(x=>x.GrossDonationsRubles) > poor.Sum(x=>x.GrossDonationsRubles), "donation odds depend on actual quality");
         foreach (StreamResult entry in good.Concat(poor))
             Check(entry.PayoutRubles == entry.GrossDonationsRubles - entry.PlatformFeeRubles, "integer fee/credit equality");
+        StreamResult historical = good.First(x => x.GrossDonationsRubles > 0);
+        int originalFee = historical.PlatformFeeRubles;
+        int originalPercent = historical.AppliedPlatformFeePercent;
+        historical.FeePercentAtSettlement = 9;
+        historical.PlatformFeeRubles = StreamRules.PlatformFeeAtRate(historical.GrossDonationsRubles, 9);
+        historical.PayoutRubles = historical.GrossDonationsRubles - historical.PlatformFeeRubles;
+        Check(historical.IsValid() && historical.AppliedPlatformFeePercent == 9,
+            "historical settlement remains valid with recorded rate rather than a future current tariff");
+        historical.FeePercentAtSettlement = originalPercent;
+        historical.PlatformFeeRubles = originalFee;
+        historical.PayoutRubles = historical.GrossDonationsRubles-originalFee;
     }
 
 

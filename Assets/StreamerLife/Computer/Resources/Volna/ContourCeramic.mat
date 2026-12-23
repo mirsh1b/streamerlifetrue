@@ -12,6 +12,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
+  - _DETAIL_MAP
   - _DISABLE_SSR_TRANSPARENT
   - _NORMALMAP_TANGENT_SPACE
   m_InvalidKeywords: []
@@ -28,6 +29,10 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _DetailMap:
+        m_Texture: {fileID: 2800000, guid: ca501b7fecf75d2d391fb76ed828886d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseColorMap:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
@@ -53,6 +58,11 @@ Material:
     - _MaterialID: 1
     - _NormalMapSpace: 0
     - _NormalScale: 1
+    - _DetailAlbedoScale: 0.78
+    - _DetailNormalScale: 0.46
+    - _DetailSmoothnessScale: 0.22
+    - _UVDetail: 1
+    - _LinkDetailsWithBase: 0
     - _SurfaceType: 0
     - _ZWrite: 1
     - _CullMode: 2
@@ -66,6 +76,7 @@ Material:
     - _StencilWriteMaskGBuffer: 15
     - _StencilWriteMaskMV: 41
     m_Colors:
+    - _UVDetailsMappingMask: {r: 0, g: 1, b: 0, a: 0}
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _EmissiveColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

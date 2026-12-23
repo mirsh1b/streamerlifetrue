@@ -20,9 +20,9 @@
     "materials": 4
   },
   "Entry": {
-    "vertices": 8653,
-    "triangles": 4184,
-    "materials": 7
+    "vertices": 7813,
+    "triangles": 3808,
+    "materials": 5
   },
   "Kitchen": {
     "vertices": 51024,

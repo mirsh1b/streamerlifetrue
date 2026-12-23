@@ -20,7 +20,8 @@ namespace StreamerLifeTrue
         public Transform Mouse { get; private set; }
         public Transform OldMicrophone { get; private set; }
         public Transform NewMicrophone { get; private set; }
-        public Transform LampSwitch { get; private set; }
+        // Retained source compatibility for integrations rolling forward; the removed lamp has no scene object.
+        public Transform LampSwitch => null;
 
         // Filled by Unity JsonUtility, not by direct C# assignment.
 #pragma warning disable CS0649
@@ -31,6 +32,9 @@ namespace StreamerLifeTrue
         private Transform budgetLead, studioLead;
         private bool broadcastKnown,lastBroadcast;
         private DeskFinish finish;
+        private DeskMatRig deskMat;
+        public string EquippedDeskMatId => deskMat?.Current ?? "mat_starter";
+        public void SetMousepad(string sku){deskMat?.Set(sku);mechanism?.RefreshSupport();}
         private BroadcastMicMechanism mechanism;
         public int DeskFinishIndex => finish?.Current ?? 0;
         public float StreamingMicPose => mechanism?.Pose ?? 0f;
@@ -80,7 +84,7 @@ namespace StreamerLifeTrue
             Pc=items["Tower"]; Chair=items["Chair"]; DeskSurface=items["Desk"]; Monitor=items["Monitor"];
             Keyboard=items["Keyboard"]; Mouse=items["Mouse"];
             budgetLead=items["BudgetLead"]; studioLead=items["StudioLead"];
-            OldMicrophone=items["OldMic"]; NewMicrophone=items["StudioMic"]; LampSwitch=items["Lamp"];
+            OldMicrophone=items["OldMic"]; NewMicrophone=items["StudioMic"];
             Box(DeskSurface,new Vector3(0,.728f,0),new Vector3(1.40f,.025f,.70f));
             foreach(float x in new[]{-.63f,.63f}) foreach(float z in new[]{-.3f,.3f})
                 Box(DeskSurface,new Vector3(x,.357f,z),new Vector3(.026f,.713f,.05f));
@@ -96,13 +100,13 @@ namespace StreamerLifeTrue
             Box(mechanism.Capsule,new Vector3(0,.075f,-.005f),new Vector3(.15f,.23f,.16f));
             Box(mechanism.Capsule,new Vector3(0,.115f,-.130f),new Vector3(.151f,.151f,.014f));
             Box(NewMicrophone,new Vector3(0,.027f,-.014f),new Vector3(.072f,.21f,.09f));
-            Box(LampSwitch,new Vector3(0,.01f,0),new Vector3(.151f,.023f,.151f));
-            Box(LampSwitch,new Vector3(.154f,.348f,-.331f),new Vector3(.115f,.135f,.135f));
             Box(Keyboard,new Vector3(0,.021f,0),new Vector3(.36f,.042f,.138f));
             Box(Mouse,new Vector3(.082f,.024f,-.035f),new Vector3(.072f,.042f,.126f));
             SeatEye=Anchor("SeatEye",new Vector3(0,1.205f,-.765f));
             ScreenCenter=Anchor("ScreenCenter",new Vector3(0,1.0282f,.1135f));
             ScreenCenter.localRotation=Quaternion.Euler(3f,0,0);
+            deskMat=new DeskMatRig(transform,items["MousePadStarter"],Keyboard,items["Headphones"],Monitor,ScreenCenter,items["StationSketch"]);
+            mechanism.SetSupport(deskMat.ContactHeight);
             MicrophoneMount=Anchor("MicrophoneMount",new Vector3(.64f,.757f,.335f));
             DeskInteract=Anchor("DeskInteract",new Vector3(-.085f,.778f,-.180f));
             StandExit=Anchor("StandExit",new Vector3(-.65f,0,-1.15f));
@@ -146,11 +150,21 @@ namespace StreamerLifeTrue
             if(studioLead) studioLead.gameObject.SetActive(installed);
         }
 
-        public GameObject CreateDeliveryBox(Transform floorAnchor)
+        public GameObject CreateDeliveryBox(Transform floorAnchor,string productId=null)
         {
             if(!floorAnchor) throw new ArgumentNullException(nameof(floorAnchor));
             var parcel=Spawn("Parcel",floorAnchor);
             parcel.transform.localPosition=Vector3.zero; parcel.transform.localRotation=Quaternion.identity;
+            if(!string.IsNullOrEmpty(productId) && (productId.StartsWith("mat_small_",StringComparison.Ordinal) || productId.StartsWith("mat_desk_",StringComparison.Ordinal)))
+            {
+                bool full=productId.StartsWith("mat_desk_",StringComparison.Ordinal);
+                parcel.transform.localScale=full?new Vector3(1.31f,.44f,.45f):new Vector3(.97f,.38f,.43f);
+                var r=parcel.GetComponent<MeshRenderer>();var materials=r.sharedMaterials;
+                var label=Resources.Load<Material>("Workstation/Mats/Parcel_"+(full?"desk":"small"));
+                int slot=Array.FindIndex(materials,m=>m && m.name=="DeliveryLabel");
+                if(!label||slot<0)throw new InvalidOperationException("Missing desk mat parcel contents label.");
+                materials[slot]=label;r.sharedMaterials=materials;
+            }
             Box(parcel.transform,new Vector3(0,.125f,0),new Vector3(.378f,.248f,.255f));
             return parcel;
         }

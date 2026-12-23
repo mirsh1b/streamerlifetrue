@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -36,21 +36,25 @@ namespace StreamerLifeTrue
         {
             if(service==null) throw new ArgumentNullException(nameof(service));
             if(screenCenter==null) throw new ArgumentNullException(nameof(screenCenter));
-            TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;
+            TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;viewedMat="mat_small_ink";
             career=service; ui=new DeskWidgets();
             ui.HighContrast=largeContrast;
+            screenAnchor=screenCenter; roomCamera=worldCamera; viewMode=ComputerViewMode.Physical;
             BuildMonitor(screenCenter,worldCamera);
-            // Unity Overlay canvases must be scene roots; the separate world canvas stays on the glass.
+            // One event surface changes render mode without rebuilding its windows or live game.
             overlay=NewCanvas(null,"Экран компьютера",RenderMode.ScreenSpaceOverlay);
             if(gameObject.scene.IsValid() && overlay.gameObject.scene!=gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(overlay.gameObject,gameObject.scene);
             overlay.sortingOrder=30;
             overlay.gameObject.AddComponent<GraphicRaycaster>();
             input=overlay.gameObject.AddComponent<CanvasGroup>();
+            matte=ui.Fill(overlay.transform,"Поля экрана",0,0,1,1,Color.black);matte.raycastTarget=true;
+            matte.rectTransform.anchorMin=Vector2.zero;matte.rectTransform.anchorMax=Vector2.one;
+            matte.rectTransform.pivot=new Vector2(.5f,.5f);matte.rectTransform.offsetMin=matte.rectTransform.offsetMax=Vector2.zero;
             viewport=DeskWidgets.Box(overlay.transform,"Рабочая область",0,0,1152,648);
             viewport.anchorMin=viewport.anchorMax=viewport.pivot=new Vector2(.5f,.5f);
             viewport.anchoredPosition=Vector2.zero;
-            Fit();
+            ApplyCanvasMode();
             if(EventSystem.current==null) {
                 var events=new GameObject("Ввод компьютера",typeof(EventSystem),typeof(StandaloneInputModule));
                 events.transform.SetParent(transform,false);
@@ -66,9 +70,11 @@ namespace StreamerLifeTrue
         public void SetSeated(bool value)
         {
             if(career==null||seated==value)return;
-            FlushGain();seated=value;if(!value){Capture(false);arenaStage?.Sleep();}overlay.gameObject.SetActive(value);
-            if(value) { Fit();Show(career.ActiveSession!=null?Page.Live:Page.Studio); }
-            else { Deselect(); RefreshMonitor(); }
+            FlushGain();seated=value;
+            if(!value){Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
+            overlay.gameObject.SetActive(value);monitor.gameObject.SetActive(!value);
+            if(value) { ApplyCanvasMode();Show(career.ActiveSession!=null?Page.Live:Page.Studio); }
+            else { Deselect();RefreshMonitor(); }
         }
 
         public void SetSuspended(bool value)
@@ -106,6 +112,8 @@ namespace StreamerLifeTrue
             if(page==Page.Live){Show(Page.Pause);return true;}
             if(page==Page.Pause){Show(Page.Live);return true;}
             if(page==Page.OrderReview){Show(Page.Shop);return true;}
+            if(page==Page.MatReview){Show(Page.Mats);return true;}
+            if(page==Page.Mats){Show(Page.Shop);return true;}
             if(page==Page.TransferReview){Show(Page.Journal);return true;}
             if(page==Page.Result){Show(returnPage);return true;}
             Show(Page.Studio);return true;
@@ -141,9 +149,8 @@ namespace StreamerLifeTrue
         private void Fit()
         {
             previousWidth=Screen.width;previousHeight=Screen.height;
-            // Small strip of the bezel/table remains visible; avoid deforming the 16:9 interface.
-            float scale=Mathf.Min(Screen.width*.92f/1152f,Screen.height*.90f/648f);
-            viewport.localScale=Vector3.one*Mathf.Max(.12f,scale);
+            float scale=IsDirectMonitor?Mathf.Min(Screen.width/1152f,Screen.height/648f):1f;
+            viewport.localScale=Vector3.one*Mathf.Max(.01f,scale);
         }
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)
         {

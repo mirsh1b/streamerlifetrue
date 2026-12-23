@@ -1,0 +1,11 @@
+{
+  "map": "LinenDye_Color",
+  "choices": [
+    {"id":"original", "label":"Исходный бежевый", "tint":"", "swatch":"#A6A694"},
+    {"id":"warm-white", "label":"Тёплый белый", "tint":"#F5F0E4", "swatch":"#E4DFD4"},
+    {"id":"linen-grey", "label":"Серый лён", "tint":"#A8B0AC", "swatch":"#9CA3A0"},
+    {"id":"midnight", "label":"Ночной синий", "tint":"#485A6C", "swatch":"#425364"},
+    {"id":"graphite", "label":"Графит", "tint":"#5E6165", "swatch":"#575A5D"},
+    {"id":"matte-black", "label":"Матовый чёрный", "tint":"#393B3D", "swatch":"#343638"}
+  ]
+}

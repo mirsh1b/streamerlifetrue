@@ -57,7 +57,7 @@ def cook_models():
  for slug in ['office-desk','office-chair','mechanical-keyboard','gaming-mouse','desktop-monitor','microphone-set','cardboard-boxes','desktop-tower','over-ear-headphones']:
   for i in range(len(source(slug).d['materials'])):makemat(slug,i)
  s='office-desk'
- desk=[i for i,(_,mi,v,*_) in enumerate(segmented(s)) if v[:,1].max()<.741]; write('Desk',geom(s,desk));write('Lamp',geom(s,[7,9,10,11,14,15],tr(center=(-.56,.74,.2),yaw=45)));write('Mug',geom(s,range(94,98),tr(center=(.48,.74,.04))))
+ desk=[i for i,(_,mi,v,*_) in enumerate(segmented(s)) if v[:,1].max()<.741]; write('Desk',geom(s,desk));write('Mug',geom(s,range(94,98),tr(center=(.48,.74,.04))))
  write('Chair',geom('office-chair',transform=tr(yaw=180)))
  write('Keyboard',geom('mechanical-keyboard'))
  write('Mouse',geom('gaming-mouse'))

@@ -25,7 +25,11 @@ internal static partial class SimulationSmoke
             WalletEdgeCases();
             CompatibilityAndIntegrity();
             BrowserChecks();
+            DeskMatDeliveryChecks();
+            VerifiedPurchaseFixture();
             if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
+            if (args.Contains("--cohorts")) RunBroadCohorts();
+            if (args.Contains("--mat-cohort")) RunMatCohort();
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&
                 StreamRules.WithdrawalFee(150) == 23 && StreamRules.WithdrawalFee(149) == 0,
                 "December 2026 integer settlement examples");

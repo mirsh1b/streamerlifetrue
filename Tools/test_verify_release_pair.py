@@ -50,6 +50,11 @@ class VerifyPairTests(unittest.TestCase):
             with self.subTest(patch=patch), tempfile.TemporaryDirectory() as d:
                 p=Path(d); fixture(p,"launcher",**patch)
                 with self.assertRaises(ValueError):verify("launcher",p,COMMIT)
+    def test_development_never_verified_for_publication(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d);fixture(p,"game",buildKind="development")
+            with self.assertRaises(ValueError):verify("game",p,COMMIT)
+            self.assertEqual(verify("game",p,COMMIT,allow_development=True)["buildKind"],"development")
     def test_launcher_extra_path(self):
         for path in ("../escape","a/b.exe","UD.DLL","NUL.dll","aa:stream","CON","StreamerLifeTrue.launcher.exe"):
             with self.subTest(path=path), tempfile.TemporaryDirectory() as d:

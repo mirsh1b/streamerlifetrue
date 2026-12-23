@@ -19,38 +19,46 @@ internal static partial class SimulationSmoke
             FileAccess.ReadWrite, FileShare.None))
         {
             long before = service.Profile.Revision;
-            Check(!service.SetLampOn(true) && service.Profile.Revision == before && !service.Profile.LampOn,
+            Check(!service.SetWallPaint(1) && service.Profile.Revision == before && service.Profile.WallPaintIndex == 0,
                 "failed lock acquisition leaves in-memory profile unchanged");
         }
-        Check(service.SetLampOn(true), "retry after lock released succeeds");
-        Check(service.SetLampOn(false), "optional daytime lamp switch off");
+        Check(service.SetWallPaint(1), "retry after lock released succeeds");
+        Check(service.SetWallPaint(0), "restore original finish");
         Check(service.HasSave && service.Profile.Balance == StreamRules.InitialBalance, "new career saved");
         Check(!service.StartNewCareer(false), "reject unconfirmed overwrite");
         Check(!service.PurchaseMicrophone(), "starter budget below price");
         Check(!service.WithdrawDonations(), "withdraw minimum enforced");
         Check(service.MarkSatAtDesk(), "tutorial persisted");
         Check(service.Profile.WallPaintIndex == 0 && service.Profile.DeskFinishIndex == 0 &&
-            service.Profile.FloorFinishIndex == 0 && service.Profile.CeilingPaintIndex == 0,
-            "original four-surface appearance defaults");
+            service.Profile.FloorFinishIndex == 0 && service.Profile.CeilingPaintIndex == 0 && service.Profile.CurtainFinishIndex == 0,
+            "original five-material appearance defaults");
         int paintCash = service.Profile.Balance;
-        Check(service.SetInteriorPaint(5, 5, 5, 5), "four matte dark finishes can be applied atomically");
+        Check(service.SetInteriorPaint(5, 5, 5, 5, 5), "five matte dark finishes can be applied atomically");
         long paintRevision = service.Profile.Revision;
         Check(service.Profile.Balance == paintCash && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5 &&
-            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5,
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5 && service.Profile.CurtainFinishIndex == 5,
             "free visual customization changes no economy");
         Check(!service.SetInteriorPaint(2, 0, 6, 1) && !service.SetInteriorPaint(2, 0, 1, -1) &&
+            !service.SetInteriorPaint(2, 0, 1, 3, 6) &&
             service.Profile.Revision == paintRevision && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5 &&
-            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5, "invalid floor/ceiling prevents any partial update");
-        Check(service.SetInteriorPaint(5, 5, 5, 5) && service.Profile.Revision == paintRevision, "same finishes idempotent");
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5 && service.Profile.CurtainFinishIndex == 5,
+            "invalid floor/ceiling/curtain prevents any partial update");
+        Check(service.SetInteriorPaint(5, 5, 5, 5) && service.Profile.CurtainFinishIndex == 5 &&
+            service.Profile.Revision == paintRevision, "legacy four-selection preserves curtain and idempotence");
         var paintReload = new CareerService(store);
         Check(paintReload.Profile.WallPaintIndex == 5 && paintReload.Profile.DeskFinishIndex == 5 &&
-            paintReload.Profile.FloorFinishIndex == 5 && paintReload.Profile.CeilingPaintIndex == 5, "dark four-surface combination reloads");
+            paintReload.Profile.FloorFinishIndex == 5 && paintReload.Profile.CeilingPaintIndex == 5 && paintReload.Profile.CurtainFinishIndex == 5,
+            "dark five-material combination reloads");
         Check(service.SetWallPaint(1) && service.Profile.DeskFinishIndex == 5 &&
             service.SetDeskFinish(4) && service.Profile.WallPaintIndex == 1 &&
-            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5, "legacy controls preserve newer surfaces");
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5 && service.Profile.CurtainFinishIndex == 5,
+            "legacy controls preserve newer surfaces");
         Check(service.SetFloorFinish(2) && service.SetCeilingPaint(3) && service.Profile.FloorFinishIndex == 2 &&
             service.Profile.CeilingPaintIndex == 3 && service.Profile.WallPaintIndex == 1 && service.Profile.DeskFinishIndex == 4,
-            "new individual controls preserve both other surfaces");
+            "new individual controls preserve all other surfaces");
+        Check(service.SetCurtainFinish(3) && service.Profile.CurtainFinishIndex == 3 && service.Profile.FloorFinishIndex == 2 &&
+            service.Profile.CeilingPaintIndex == 3 && service.Profile.WallPaintIndex == 1 && service.Profile.DeskFinishIndex == 4,
+            "closed curtain color is its own independent choice");
         Check(service.StartStream(19) && service.IsBroadcastLive, "first stream begins, actual microphone live pose");
         Check(!service.SetInteriorPaint(0,0), "interior changes cannot interrupt a live stream");
         var session = service.ActiveSession;
@@ -91,11 +99,10 @@ internal static partial class SimulationSmoke
         Check(crash.ActiveSession == null && crash.Profile.CompletedStreams == 2, "auto finish actual stream");
         Check(!service.FinishStream(), "stale service cannot overwrite another valid settlement");
         var applied = new CareerService(store);
-        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening &&
-            applied.Profile.LampOn, "reload real persisted first evening with auto lamp");
-        Check(applied.SetLampOn(false), "player can manually disable evening lamp");
+        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening,
+            "reload actual first evening without interactive desk lamp");
         Check(applied.Profile.WallPaintIndex == 1 && applied.Profile.DeskFinishIndex == 4 &&
-            applied.Profile.FloorFinishIndex == 2 && applied.Profile.CeilingPaintIndex == 3,
+            applied.Profile.FloorFinishIndex == 2 && applied.Profile.CeilingPaintIndex == 3 && applied.Profile.CurtainFinishIndex == 3,
             "custom interior survives actual completed streams and reload");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
         Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
@@ -133,16 +140,32 @@ internal static partial class SimulationSmoke
             }
             Check(applied.ActiveSession == null, "full stream commits");
         }
-        Check(!applied.Profile.LampOn, "subsequent evening streams do not override manual lamp switch");
         Check(applied.WithdrawDonations(), "withdraw genuine accrued wallet");
         Check(applied.Profile.PendingDonations == 0, "wallet decremented");
         Check(!applied.WithdrawDonations(), "repeat transfer rejected");
         int cash = applied.Profile.Balance;
         Check(applied.PurchaseMicrophone(), "microphone bought with existing funds");
-        Check(applied.Profile.Balance == cash - StreamRules.MicrophonePrice, "cost debited once");
+        Check(applied.Profile.Balance == cash - StreamRules.MicrophonePrice &&
+            applied.Profile.MicrophonePaidRubles == StreamRules.MicrophonePrice, "actual historical purchase price debited and recorded once");
         Check(!applied.PurchaseMicrophone(), "duplicate purchase rejected");
         var delivery = new CareerService(store);
         Check(delivery.Profile.OrderStatus == OrderStatus.AtDoor, "one box survives save/reload");
+        string historicalDir = Path.Combine(Path.GetTempPath(), "stream-historical-price-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(historicalDir);
+        var historicalStore = new CareerStore(historicalDir);
+        var paidEnvelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
+        var paidBody = JsonNode.Parse(paidEnvelope["Data"].GetValue<string>()).AsObject();
+        // Isolated fixture: actual earlier sale at 1,899 rather than today\u0027s 1,999 price.
+        paidBody["MicrophonePaidRubles"] = 1899;
+        paidBody["Balance"] = delivery.Profile.Balance + (StreamRules.MicrophonePrice - 1899);
+        string paidData = paidBody.ToJsonString();
+        paidEnvelope["Data"] = paidData;
+        paidEnvelope["Checksum"] = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(paidData)));
+        File.WriteAllText(historicalStore.SavePath, paidEnvelope.ToJsonString());
+        var historical = new CareerService(historicalStore);
+        Check(historical.HasSave && historical.Profile.MicrophonePaidRubles == 1899 &&
+            string.Join(" ", OfflineWebCatalog.Get("lavka.local/order", historical).Facts).Contains(StreamRules.Rubles(1899)),
+            "recorded historical purchase price survives a market price change and is shown accurately");
         Check(string.Join(" ", OfflineWebCatalog.Get("lavka.local/order", delivery).Facts).Contains("коробка у входной двери"), "browser actual delivered state");
         Check(delivery.PickUpMicrophone(), "pickup works");
         var carried = new CareerService(store);
@@ -166,10 +189,10 @@ internal static partial class SimulationSmoke
         File.WriteAllText(store.SavePath, "corruption");
         var recovered = new CareerService(store);
         Check(recovered.LoadStatus == CareerLoadStatus.Recovered && recovered.HasSave, "checksum/corruption backup recovery");
-        bool lamp = !recovered.Profile.LampOn;
-        Check(recovered.SetLampOn(lamp), "can save recovered data");
+        int finish = (recovered.Profile.WallPaintIndex+1)%InteriorRules.FinishCount;
+        Check(recovered.SetWallPaint(finish), "can save recovered data");
         var repaired = new CareerService(store);
-        Check(repaired.LoadStatus == CareerLoadStatus.Loaded && repaired.Profile.LampOn == lamp, "repaired primary valid");
+        Check(repaired.LoadStatus == CareerLoadStatus.Loaded && repaired.Profile.WallPaintIndex == finish, "repaired primary valid");
         File.WriteAllText(store.SavePath, "broken");
         File.WriteAllText(store.BackupPath, "broken too");
         var invalid = new CareerService(store);
@@ -177,7 +200,8 @@ internal static partial class SimulationSmoke
         Check(!invalid.StartNewCareer(false), "do not erase corruption without confirmation");
         Check(invalid.StartNewCareer(true), "confirmed new save");
         Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0 && new CareerService(store).Profile.WallPaintIndex == 0 && new CareerService(store).Profile.DeskFinishIndex == 0 &&
-            new CareerService(store).Profile.FloorFinishIndex == 0 && new CareerService(store).Profile.CeilingPaintIndex == 0,
+            new CareerService(store).Profile.FloorFinishIndex == 0 && new CareerService(store).Profile.CeilingPaintIndex == 0 &&
+            new CareerService(store).Profile.CurtainFinishIndex == 0,
             "new career resets prior arena and streaming progress");
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
     }
@@ -221,12 +245,20 @@ internal static partial class SimulationSmoke
         var envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
         var body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
         body.Remove("ArenaWallet");
+        body.Remove("InitialSavingsRubles");
+        body.Remove("MicrophonePaidRubles");
         body.Remove("LifetimeFollows");
         body.Remove("LifetimeUnfollows");
         body.Remove("WallPaintIndex");
         body.Remove("DeskFinishIndex");
         body.Remove("FloorFinishIndex");
         body.Remove("CeilingPaintIndex");
+        body.Remove("CurtainFinishIndex");
+        body.Remove("DeskMatPurchases");
+        body.Remove("EquippedDeskMatId");
+        body.Remove("PendingDeskMatId");
+        body.Remove("DeskMatOrderStatus");
+        body["LampOn"] = true; // legacy desk lamp no longer exposed
         body["CurtainsClosed"] = true; // optional prototype field now intentionally ignored
         string previousBody = body.ToJsonString();
         envelope["Data"] = previousBody;
@@ -235,7 +267,9 @@ internal static partial class SimulationSmoke
         var previous = new CareerService(store);
         Check(previous.LoadStatus == CareerLoadStatus.Loaded && previous.Profile.ArenaCredits == 0 &&
             previous.Profile.ArenaFinish == 0 && previous.Profile.WallPaintIndex == 0 && previous.Profile.DeskFinishIndex == 0 &&
-            previous.Profile.FloorFinishIndex == 0 && previous.Profile.CeilingPaintIndex == 0, "legacy optional-field migration and removed field tolerance");
+            previous.Profile.FloorFinishIndex == 0 && previous.Profile.CeilingPaintIndex == 0 && previous.Profile.CurtainFinishIndex == 0 &&
+            previous.Profile.InitialSavingsRubles == StreamRules.LegacyV1InitialBalance &&
+            previous.Profile.EquippedDeskMatId == DeskMatCatalog.StarterId && previous.Profile.OwnedDeskMatIds.Count == 1, "legacy optional-field migration and removed field tolerance");
         Check(previous.MarkSatAtDesk(), "migration saved in current schema");
         envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
         body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();

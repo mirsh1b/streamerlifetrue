@@ -8,33 +8,41 @@ namespace StreamerLifeTrue
     {
         private void BuildStudio()
         {
-            Section(body,"ЭФИРНАЯ СТУДИЯ",12,0,500);Title(body,"Сегодня в эфире",12,25,640);
-            if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",397,26,201,43,"Браузер",OpenBrowser);
             var p=career.Profile;
-            ui.Button(body,"Прогресс канала",721,1,374,39,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
+            Section(body,"РАБОЧЕЕ МЕСТО  /  РЕЖИССЁРСКИЙ ПУЛЬТ",0,0,665);
+            ui.Label(body,"Заголовок",0,28,508,51,"Эфирная студия",31,true);
+            if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",507,32,151,35,"Браузер",OpenBrowser);
+            ui.Button(body,"Прогресс канала",692,2,420,32,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;
-            ui.Label(body,"Опыт",516,41,580,34,"Подписчики: "+p.Subscribers+"   /   В эфире: "+(minutes/60)+" ч "+(minutes%60)+" мин",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
-            ui.Fill(body,"Обложка",0,91,648,406,DeskPalette.Panel);
-            ui.Label(body,"Игра",20,101,605,55,"КОНТУР",31,true);
-            ui.Label(body,"Правило",21,157,602,61,"Дуэль от первого лица против локального бота. Победы открывают новые лобби и дают кредиты на модули.",18,false,DeskPalette.Soft);
-            Display(body,"Предпросмотр КОНТУРА",20,218,360,182,false,false);
-            var mode=ui.Label(body,"Матч",394,219,232,69,"Карта: "+ContourMap.Name(lobby),18,true);
-            ui.Label(body,"Правила",394,288,232,55,"Раунд: "+ArenaRules.RoundSeconds+" с",16,false,DeskPalette.Soft);
-            ui.Button(body,"Модули арены",394,349,233,46,"Модули арены",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
-            preferredFocus=ui.Button(body,"Начать эфир",20,421,268,56,"Начать эфир",()=>{
+            ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" подписчиков   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
+            var program=DeskWidgets.Box(body,"Окно источника",0,85,668,407);
+            ui.Fill(program,"Подложка",0,0,668,407,DeskPalette.Base);
+            ui.Fill(program,"Индекс источника",0,0,668,30,DeskPalette.Panel);
+            ui.Label(program,"Источник",13,0,333,30,"01   /   ИГРОВОЙ ЗАХВАТ",13,true,DeskPalette.White);
+            ui.Label(program,"Локальная сцена",354,0,301,30,"ПРЕДПРОСМОТР",12,true,DeskPalette.Soft,TextAnchor.MiddleRight);
+            Display(program,"Предпросмотр КОНТУРА",0,30,494,277.875f,false,false);
+            var sidebar=DeskWidgets.Box(program,"Паспорт игры",499,30,169,278);
+            ui.Label(sidebar,"Игра",8,5,157,48,"КОНТУР",22,true);
+            ui.Label(sidebar,"Карточка источника",8,53,152,91,"Дуэль с ботом. Победа даёт кредиты.",16,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+            ui.Fill(sidebar,"Деление",9,148,146,1,DeskPalette.Rim);
+            ui.Label(sidebar,"Раунд",8,158,150,55,"Раунд: "+ArenaRules.RoundSeconds+" с",17,true);
+            ui.Button(sidebar,"Модули арены",6,217,152,44,"Модули",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
+            ui.Fill(program,"Таймлайн",0,309,668,1,DeskPalette.Rim);
+            ui.Label(program,"Выпуск",12,316,294,72,"Эфир "+Timecode(StreamRules.DurationSeconds)+"   /   "+ContourMap.Name(lobby),18,true);
+            preferredFocus=ui.Button(program,"Начать эфир",323,328,328,53,"Начать эфир",()=>{
                 FlushGain();
                 if(!career.StartStream()){Fail();return;}
                 Cue("start");wasLive=true;lastQuestion=-1;ResetArena();Show(Page.Live);
             },true);
-            ui.Label(body,"Длительность",302,421,321,57,"Выпуск: "+Timecode(StreamRules.DurationSeconds),18,false,DeskPalette.Soft);
-            var mic=DeskWidgets.Box(body,"Звуковая карта",665,91,447,406);
-            ui.Fill(mic,"Фон",0,0,447,406,DeskPalette.Base);
-            Section(mic,"ЗВУКОВАЯ КАРТА",18,11,410);
+            var mic=DeskWidgets.Box(body,"Звуковая карта",685,85,427,407);
+            ui.Fill(mic,"Фон",0,0,427,407,DeskPalette.Base);
+            ui.Fill(mic,"Шапка",0,0,427,30,DeskPalette.Panel);
+            ui.Label(mic,"Номер канала",12,0,397,30,"02   /   АУДИОКАНАЛ",13,true);
             bool upgraded=p.OrderStatus==OrderStatus.Installed;
-            ui.Label(mic,"Модель",18,47,410,73,upgraded?"Студийный микрофон":"Настольный микрофон",23,true);
-            var mix=BuildMixer(mic,18,135,409,true);
-            ui.Label(mic,"Источник",19,327,410,68,
-                "Проверка играет в студии. Настоящий микрофон выключен.",16,false,DeskPalette.Soft);
+            ui.Label(mic,"Модель",16,42,397,47,upgraded?"Студийный микрофон":"Настольный микрофон",23,true);
+            ui.Label(mic,"Микрофонный вход",16,90,397,46,upgraded?"МК–02   /   установлен в квартире":"Встроенный тракт   /   рабочий стол",15,false,DeskPalette.Soft);
+            var mix=BuildMixer(mic,16,146,395,true);
+            ui.Label(mic,"Источник",16,346,396,47,"Проверка воспроизводит местный сигнал, без доступа к микрофону.",15,false,DeskPalette.Soft);
             updatePage=mix;
         }
 
@@ -64,6 +72,7 @@ namespace StreamerLifeTrue
             int meterY=tall?48:37;
             ui.Fill(root,"Основа индикатора",0,meterY,width,8,DeskPalette.Rim);
             var signal=ui.Fill(root,"Тестовый уровень",0,meterY,1,8,DeskPalette.Mint);
+            for(int i=1;i<20;i++)ui.Fill(root,"Риска "+i,width*i/20f,meterY,1,8,DeskPalette.Base);
             var slider=ui.Gain(root,0,meterY+16,width,SetGain);
             ui.Fill(root,"Рабочий диапазон",10+(width-20)*(float)StreamRules.MicLow(upgraded),meterY+50,
                 (width-20)*(float)(StreamRules.MicHigh(upgraded)-StreamRules.MicLow(upgraded)),3,DeskPalette.Mint);

@@ -129,6 +129,17 @@ namespace StreamerLifeTrue.Tests
             yield return WaitForMode(flow, ApartmentMode.Computer);
             Assert.That(Vector3.Distance(flow.Player.Eyes.transform.position, rig.SeatEye.position),
                 Is.LessThan(.075f));
+            Assert.That(flow.ComputerView, Is.EqualTo(ComputerViewMode.Physical));
+            Vector3 seatedEye = flow.Player.Eyes.transform.position;
+            Assert.That(flow.RequestComputerView(ComputerViewMode.Focus), Is.True);
+            yield return null;
+            Assert.That(flow.ComputerView, Is.EqualTo(ComputerViewMode.Focus));
+            Assert.That(Vector3.Distance(flow.Player.Eyes.transform.position, seatedEye), Is.LessThan(.002f));
+            Assert.That(flow.RequestComputerView(ComputerViewMode.Focus), Is.False);
+            Assert.That(flow.RequestComputerView(ComputerViewMode.Physical), Is.True);
+            yield return null;
+            Assert.That(flow.ComputerView, Is.EqualTo(ComputerViewMode.Physical));
+            Assert.That(Vector3.Distance(flow.Player.Eyes.transform.position, seatedEye), Is.LessThan(.002f));
             Assert.That(flow.RequestStandAtComputer(), Is.True, "A validated exit must exist.");
             yield return WaitForMode(flow, ApartmentMode.Walking);
             Assert.That(ApartmentWalker.TryFreeFloor(flow.Player.transform.position, out _),

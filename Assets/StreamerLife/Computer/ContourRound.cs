@@ -8,6 +8,7 @@ namespace StreamerLifeTrue
         internal ContourPoint Position;
         internal double Phase, TagCharge, Respawn, Flash, Heading;
         internal int Lives,Integrity;
+        internal double Obscured,ThinkAt;internal bool Repositioning;internal ContourPoint Peek;
         internal bool Active=>Respawn<=0;
         internal ContourPoint Center => Position+new ContourPoint(0,1.15,0);
     }
@@ -44,6 +45,8 @@ namespace StreamerLifeTrue
         internal double PulseFlash=>Math.Max(0,1-sincePulse/.12);
         internal double HurtFlash{get;private set;}
         internal int RivalPulses{get;private set;}
+        internal int LastRivalIndex{get;private set;}=-1;
+        internal ContourPoint LastRivalOrigin,LastRivalContact;
         internal int Level(ArenaUpgrade upgrade)=>ranks[(int)upgrade];
 
         internal ContourRound(int seed,int tier,Func<ArenaUpgrade,int> read)
@@ -106,7 +109,19 @@ namespace StreamerLifeTrue
                 }
                 // Gracefully turn around instead of walking through pillars or exiting the playfield.
                 double turn=Math.Sin(Elapsed*.64+b.Phase)*.5+b.Phase+b.Lives*.29;
-                var m=Map.Slide(b.Position,Math.Cos(turn)*dt*(1.02+i*.03),Math.Sin(turn)*dt*.64,.30);
+                bool direct=Map.Visible(b.Center,Eye);
+                b.Obscured=direct?0:b.Obscured+dt;
+                if(direct)b.Repositioning=false;
+                if(!b.Repositioning&&b.Obscured>.62&&Elapsed>=b.ThinkAt){
+                    b.ThinkAt=Elapsed+.72+i*.029;
+                    b.Repositioning=ContourReposition.Pick(Map,b.Position,Eye,b.Phase,out b.Peek);
+                }
+                double mx=Math.Cos(turn)*(1.02+i*.03),mz=Math.Sin(turn)*.64;
+                if(b.Repositioning){
+                    var step=b.Peek-b.Position;
+                    if(step.Length<.19){b.Repositioning=false;}else{mx=step.X/step.Length*1.52;mz=step.Z/step.Length*1.52;}
+                }
+                var m=Map.Slide(b.Position,mx*dt,mz*dt,.30);
                 if((m-Player).Length<.64)m=b.Position;
                 for(int j=0;j<Bots.Count;j++)if(j!=i&&Bots[j].Active&&(m-Bots[j].Position).Length<.62){m=b.Position;break;}
                 if((m-b.Position).Length<.004)b.Phase+=.86;
@@ -118,13 +133,26 @@ namespace StreamerLifeTrue
                 else b.TagCharge=Math.Max(-1.3,b.TagCharge-dt*.72);
                 if(b.TagCharge<1)continue;
                 b.TagCharge=-.5-rand.NextDouble()*.65;
-                Shield-=30;HurtFlash=1;RivalPulses++;
+                LastRivalIndex=i;LastRivalOrigin=b.Center;LastRivalContact=Eye;Shield-=30;HurtFlash=1;RivalPulses++;
                 if(Shield>0)continue;
                 RivalTags++;Shield=100;invulnerability=2.2;Player=new ContourPoint(0,0,-Map.HalfZ+1.4);
                 jumpOffset=jumpVelocity=0;
             }
         }
 
+        internal ContourPoint VisualEndpoint()
+        {
+            // Cosmetic pulse tip. Actual scoring always uses Fire(), never a tracing effect.
+            double rad=Math.PI/180,cp=Math.Cos(Pitch*rad);
+            var d=new ContourPoint(Math.Sin(Yaw*rad)*cp,Math.Sin(Pitch*rad),Math.Cos(Yaw*rad)*cp);
+            var eye=Eye;double near=0,far=40;
+            for(int i=0;i<12;i++){
+                double mid=(near+far)*.5;var p=eye+d*mid;
+                bool blocked=p.Y<=.03||Math.Abs(p.X)>Map.HalfX||Math.Abs(p.Z)>Map.HalfZ||!Map.Visible(eye,p);
+                if(blocked)far=mid;else near=mid;
+            }
+            return eye+d*near;
+        }
         internal void AssistFocus(double dt)
         {
             int rank=Level(ArenaUpgrade.AimAssist);if(rank==0||dt<=0||Done)return;

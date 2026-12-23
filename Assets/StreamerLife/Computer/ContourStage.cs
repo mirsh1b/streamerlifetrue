@@ -20,6 +20,7 @@ namespace StreamerLifeTrue
         private readonly ContourMeshBank bank;
         private readonly Material atlas,garden,tubeFinish;
         private readonly ContourLighting lighting;
+        private readonly ContourPulseFx fx;
         private int finish=-1;
         private bool freezeAfterRender;
         private ContourRound frozenPreview;
@@ -47,12 +48,12 @@ namespace StreamerLifeTrue
             atlas=new Material(seed){name="КОНТУР • палитра Kenney"};
             var playerPalette=Resources.Load<Texture2D>("Volna/ContourPalette");var plantPalette=Resources.Load<Texture2D>("Volna/ContourGardenPalette");
             if(playerPalette==null||plantPalette==null)throw new InvalidOperationException("Не найдена цветовая палитра арены.");
-            atlas.SetTexture("_BaseColorMap",playerPalette);atlas.SetColor("_BaseColor",Color.white);atlas.SetFloat("_Smoothness",.32f);
+            atlas.SetTexture("_DetailMap",null);atlas.DisableKeyword("_DETAIL_MAP");atlas.SetTexture("_BaseColorMap",playerPalette);atlas.SetColor("_BaseColor",Color.white);atlas.SetFloat("_Smoothness",.32f);
             garden=new Material(atlas){name="КОНТУР • мини-арена Kenney"};garden.SetTexture("_BaseColorMap",plantPalette);garden.SetFloat("_Smoothness",.18f);
             lighting=new ContourLighting(root.transform,Layer);
             var cameraObject=new GameObject("Камера арены",typeof(Camera));
             cameraObject.transform.SetParent(root.transform,false);cameraObject.layer=Layer;camera=cameraObject.GetComponent<Camera>();
-            camera.nearClipPlane=.045f;camera.farClipPlane=85;camera.fieldOfView=63;
+            camera.nearClipPlane=.045f;camera.farClipPlane=85;camera.fieldOfView=ContourViewRecipe.VerticalFov;
             camera.cullingMask=1<<Layer;camera.allowMSAA=false;camera.allowHDR=false;
             camera.clearFlags=CameraClearFlags.SolidColor;
             hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
@@ -61,8 +62,9 @@ namespace StreamerLifeTrue
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
             surface.Create();camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
             tubeFinish=new Material(atlas){name="КОНТУР • экипированная расцветка"};
-            tube=Model(camera.transform,"emitter",new Vector3(.222f,-.165f,.46f),new Vector3(.19f,.19f,.41f),tubeFinish);
-            tube.localRotation=Quaternion.Euler(2,161,4);
+            tube=Model(camera.transform,"emitter",V(ContourViewRecipe.ToolCenter),V(ContourViewRecipe.ToolSize),tubeFinish);
+            tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler));
+            fx=new ContourPulseFx(root.transform,Layer,Solid(0xa6ddcf),Solid(0xf1ad82));
             tube.GetComponentInChildren<Renderer>().shadowCastingMode=ShadowCastingMode.Off;
             RenderPipelineManager.endCameraRendering+=OnRendered;
             } catch {Dispose();throw;}
@@ -131,7 +133,7 @@ namespace StreamerLifeTrue
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
             stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();
             float x=(float)map.HalfX,z=(float)map.HalfZ;
-            shell?.Dispose();var architecture=new ContourArchitecture(map);
+            shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
             foreach(var b in map.Blocks)
@@ -167,11 +169,11 @@ namespace StreamerLifeTrue
             if(!surface.IsCreated())surface.Create();
             Map(r.Map);stage.gameObject.SetActive(true);
             if(showcase!=null)showcase.gameObject.SetActive(false);
-            if(showcaseLens){showcaseLens=false;camera.fieldOfView=63;hd.backgroundColorHDR=camera.backgroundColor;}camera.enabled=true;lighting.Set(true,false);
+            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}camera.enabled=true;lighting.Set(true,false);
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
             tube.gameObject.SetActive(!preview);
-            if(!preview)tube.localRotation=Quaternion.Euler(2-(reduced?0:(float)r.PulseFlash*5),161,4);
+            if(!preview){tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler)+Vector3.left*(reduced?0:(float)r.PulseFlash*5));fx.Tick(r,reduced);}
             for(int i=0;i<actors.Count;i++){
                 var bot=r.Bots[i];var a=actors[i];a.gameObject.SetActive(bot.Active);if(!bot.Active)continue;
                 a.localPosition=new Vector3((float)bot.Position.X, reduced?0:Mathf.Sin((float)r.Elapsed*2+i)*.035f,(float)bot.Position.Z);
@@ -179,7 +181,13 @@ namespace StreamerLifeTrue
                 lamps[i].sharedMaterial=Solid(bot.Flash>.1?0xffffff:bot.TagCharge>.5?0xffdf82:0xf88395);
             }
         }
-        internal void Sleep(){if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;}}
+        internal void Pulse(ContourRound r,ContourPulse result,bool reduced)
+        {
+            if(disposed||tube==null)return;
+            fx.Fire(r,result,tube.TransformPoint(new Vector3(0,.008f,-.195f)),reduced);
+        }
+        private static Vector3 V(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
+        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;}}
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}

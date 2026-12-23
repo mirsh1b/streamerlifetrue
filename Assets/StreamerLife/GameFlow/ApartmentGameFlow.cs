@@ -25,6 +25,11 @@ namespace StreamerLifeTrue
         SeatTrajectory trajectory;
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, exitPitch, transitionFov, framedAspect=-1;
+        int framedPixels=-1;
+        Vector3 framedScreenPoint;
+        Quaternion framedScreenRotation, seatedAim;
+        readonly SeatedViewMotion monitorMotion=new SeatedViewMotion();
+        public ComputerViewMode ComputerView => desktop!=null?desktop.ViewMode:ComputerViewMode.Physical;
         Quaternion beforeSeatFacing;
         int skipUntilFrame, lastWorldUseFrame=-1;
         bool focused, initialized, exitApproved, detached, syncingInput;
@@ -35,7 +40,7 @@ namespace StreamerLifeTrue
         public static ApartmentGameFlow Build(Transform root, Transform spawn, Transform parcelAnchor,
             Transform lampSwitch, WorkstationRig rig, ApartmentAudio audio, ComputerDesktop desktop,
             Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null, Action<int> setWallPaint = null,
-            Action<int> setFloorFinish = null, Action<int> setCeilingPaint = null)
+            Action<int> setFloorFinish = null, Action<int> setCeilingPaint = null, Action<int> setCurtainFinish = null)
         {
             if (root == null || spawn == null || parcelAnchor == null || rig == null || desktop == null)
                 throw new ArgumentException("Квартире нужны точка входа, полка для посылки, стол и интерфейс компьютера.");
@@ -51,12 +56,15 @@ namespace StreamerLifeTrue
             string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
-            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp, setWallPaint, setFloorFinish, setCeilingPaint);
-            WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
+            // The former desk-light arguments remain accepted while old composition calls migrate.
+            // Neither old preference nor a wall switch can restore the removed desk lamp.
+            app.world=new ApartmentPresentation(parcelAnchor,app.Player,rig,setEvening,setWallPaint,setFloorFinish,setCeilingPaint,setCurtainFinish);
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
             app.desktop.StandRequested += app.RequestStand;
             app.desktop.PointerLockChanged += app.SyncInput;
+            app.desktop.ToggleViewRequested += app.ToggleComputerView;
+            app.desktop.MonitorViewChanged += app.OnComputerViewChanged;
             app.desktop.SetSeated(false);
             app.Player.Stepped += app.Footstep;
             app.overlay = new ApartmentOverlay(host.transform, app.prefs);
@@ -109,14 +117,21 @@ namespace StreamerLifeTrue
                             if(target!=null)hint=ApartmentPresentation.Hint(target.Action,Career.Profile);
                         }
                     }
-                    else if (Mode == ApartmentMode.Computer && Input.GetKeyDown(KeyCode.E) && desktop.MayStandFromKeyboard)
-                        RequestStandAtComputer();
+                    else if (Mode == ApartmentMode.Computer)
+                    {
+                        if(Input.GetKeyDown(KeyCode.F2))ToggleComputerView();
+                        else if(Input.GetKeyDown(KeyCode.E)&&desktop.MayStandFromKeyboard)
+                        {
+                            if(ComputerView==ComputerViewMode.Focus)RequestComputerView(ComputerViewMode.Physical);
+                            else RequestStandAtComputer();
+                        }
+                    }
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
                 }
             }
-            if (Career.Profile.OrderStatus == OrderStatus.Carried) goal = "Посылка в руках  ·  Отнеси её к столу";
+            if (Career.Profile.ActiveDeliveryStatus==OrderStatus.Carried) goal = Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat? "Коврик в руках  ·  Отнеси его к столу":"Микрофон в руках  ·  Отнеси его к столу";
             else if (!Career.Profile.HasSatAtDesk) goal = "Подойди к столу";
-            else if (Career.Profile.OrderStatus == OrderStatus.AtDoor) goal = "Доставка  ·  Посылка у входа";
+            else if (Career.Profile.ActiveDeliveryStatus==OrderStatus.AtDoor) goal = Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat?"Доставка коврика  ·  Посылка у входа":"Доставка микрофона  ·  Посылка у входа";
             overlay.SetHud(walking && !IsPaused && Mode == ApartmentMode.Walking, goal, hint,
                 Time.unscaledTime < noticeUntil ? notice : null);
         }
@@ -124,10 +139,19 @@ namespace StreamerLifeTrue
         void LateUpdate()
         {
             if (!initialized) return;
-            if(Mode==ApartmentMode.Computer&&!Mathf.Approximately(framedAspect,Player.Eyes.aspect))
+            if(Mode==ApartmentMode.Computer)
             {
-                framedAspect=Player.Eyes.aspect;
-                Player.Eyes.fieldOfView=ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect);
+                // Wide desk mats raise the real monitor a few millimetres. Track the physical
+                // anchor, not a stale screen rectangle, without translating the seated camera.
+                if(!Mathf.Approximately(framedAspect,Player.Eyes.aspect)||framedPixels!=Screen.height||
+                    Vector3.SqrMagnitude(framedScreenPoint-rig.ScreenCenter.position)>1e-8f||
+                    Quaternion.Angle(framedScreenRotation,rig.ScreenCenter.rotation)>.025f)FrameComputer();
+                if(focused&&!IsPaused)
+                {
+                    Player.Eyes.fieldOfView=monitorMotion.Advance(Time.unscaledDeltaTime,prefs.ReducedMotion);
+                    Player.Eyes.transform.rotation=prefs.ReducedMotion?seatedAim:
+                        Quaternion.RotateTowards(Player.Eyes.transform.rotation,seatedAim,30f*Mathf.Min(.1f,Time.unscaledDeltaTime));
+                }
             }
             SyncAudio();
             // All button/purchase input has already run. Snapshot the real service *after* its sole tick
@@ -151,15 +175,16 @@ namespace StreamerLifeTrue
             switch (target.Action)
             {
                 case ApartmentAction.Workstation:
-                    if (Career.Profile.OrderStatus != OrderStatus.Carried)return RequestSit();
-                    if (!Saved(Career.InstallMicrophone()))return false;
-                    roomAudio?.PlayCue("install", rig.MicrophoneMount.position); Notify("Новый микрофон установлен.");return true;
+                    if(Career.Profile.ActiveDeliveryStatus!=OrderStatus.Carried)return RequestSit();
+                    var mat=Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat;
+                    if(!Saved(Career.InstallDelivery()))return false;
+                    roomAudio?.PlayCue("install",mat?rig.DeskSurface.position:rig.MicrophoneMount.position);
+                    Notify(mat?"Новый коврик на столе.":"Новый микрофон установлен.");return true;
                 case ApartmentAction.Delivery:
-                    if (!Saved(Career.PickUpMicrophone()))return false;
-                    roomAudio?.PlayCue("pickup",point); Notify("Посылка у тебя. Отнеси её к столу.");return true;
-                case ApartmentAction.Lamp:
-                    if (!Saved(Career.SetLampOn(!Career.Profile.LampOn)))return false;
-                    roomAudio?.PlayCue("switch",point);return true;
+                    if(!Saved(Career.PickUpDelivery()))return false;
+                    roomAudio?.PlayCue("pickup",point);
+                    Notify(Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat?
+                        "Коврик в посылке. Отнеси его к столу.":"Микрофон в посылке. Отнеси его к столу.");return true;
                 default:return false;
             }
         }
@@ -210,14 +235,16 @@ namespace StreamerLifeTrue
         {
             bool seating = Mode == ApartmentMode.Seating;
             bool done = trajectory.Advance(Player.Eyes.transform, Time.unscaledDeltaTime);
-            float targetFov = seating ? ComputerFraming.VerticalFov(rig.ScreenCenter, rig.SeatEye.position, Player.Eyes.aspect) : 64f;
+            float targetFov=seating?ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,rig.SeatEye.position,Player.Eyes.aspect,Screen.height):64f;
             Player.Eyes.fieldOfView = Mathf.MoveTowards(Player.Eyes.fieldOfView, targetFov,
                 Mathf.Abs(targetFov-transitionFov) * Time.unscaledDeltaTime * (prefs.ReducedMotion ? 16f : 3.2f));
             if (!done) return;
             trajectory = null; Player.Eyes.fieldOfView = targetFov;
             if (seating)
             {
-                Mode = ApartmentMode.Computer; framedAspect=-1; desktop.SetSeated(true);
+                Mode=ApartmentMode.Computer;framedAspect=-1;framedPixels=-1;
+                desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Physical);
+                FrameComputer(true);
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
@@ -229,11 +256,41 @@ namespace StreamerLifeTrue
             if (IsPaused) { menus.Back(); SyncInput(); return; }
             if (Mode == ApartmentMode.Computer)
             {
+                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus)==SeatedEscape.PhysicalView)
+                {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
                 else SyncInput();
                 return;
             }
             PausePlay();
+        }
+
+        // Both button and F2 use this validated command. It changes neither the seat position,
+        // selected PC page, career session, game activity clock, nor animation of the real mic.
+        void ToggleComputerView() => RequestComputerView(ComputerView==ComputerViewMode.Focus?
+            ComputerViewMode.Physical:ComputerViewMode.Focus);
+        public bool RequestComputerView(ComputerViewMode next)
+        {
+            if(!SeatedViewPolicy.MayToggle(Mode,initialized,focused,IsPaused)||
+                (next!=ComputerViewMode.Physical&&next!=ComputerViewMode.Focus)||next==ComputerView)return false;
+            desktop.SetViewMode(next);return ComputerView==next;
+        }
+        void OnComputerViewChanged(ComputerViewMode next)
+        {
+            if(initialized&&Mode==ApartmentMode.Computer){FrameComputer();SyncInput();}
+        }
+        void FrameComputer(bool immediate=false)
+        {
+            framedAspect=Player.Eyes.aspect;framedPixels=Screen.height;
+            framedScreenPoint=rig.ScreenCenter.position;framedScreenRotation=rig.ScreenCenter.rotation;
+            Vector3 gaze=ComputerFraming.LookDirection(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect);
+            seatedAim=Quaternion.LookRotation(gaze,Vector3.up);
+            if(immediate||prefs.ReducedMotion)Player.Eyes.transform.rotation=seatedAim;
+            float next=ComputerView==ComputerViewMode.Focus?
+                ComputerFraming.VerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect):
+                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect,framedPixels);
+            monitorMotion.Aim(Player.Eyes.fieldOfView,next,immediate||prefs.ReducedMotion);
+            Player.Eyes.fieldOfView=monitorMotion.Current;
         }
 
         void PausePlay()
@@ -351,8 +408,11 @@ namespace StreamerLifeTrue
         {
             if (detached || !initialized) return;
             detached = true; Application.wantsToQuit -= OnWantsToQuit;
-            if (desktop != null) { desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput; }
-            overlay.Dispose();
+            if (desktop != null) {
+                desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
+                desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
+            }
+            world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }

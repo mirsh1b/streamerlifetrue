@@ -20,7 +20,6 @@ The Poly Haven material and model files are [CC0](https://polyhaven.com/license)
 |DeliverySpot|(-2.00,.76,-1.85)|Top of low entry console; parcel belongs to gameplay|
 |Door|(-1.10,0,-2.80)|Closed entry door; no city navigation|
 |Window|(2.40,1.60,1.50)|Position behind permanently closed opaque blackout curtains; no exterior content|
-|Lamp|(.25,1.08,1.66)|Local warm desk-light position, not lamp geometry|
 
 ApartmentFactory.Build(Transform parent) returns an ApartmentLayout. It supplies the anchors above and an ApartmentLighting controller accepting SetEvening(evening, immediate). Stand and seat positions do not include eye height.
 

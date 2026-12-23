@@ -89,6 +89,7 @@ namespace StreamerLifeTrue
             b.onClick.AddListener(() => action());
             Label(b.transform, "Подпись", 6, 0, w - 12, h, label, 17, true,
                 primary ? DeskPalette.Ink : DeskPalette.White, TextAnchor.MiddleCenter);
+            var focus=b.gameObject.AddComponent<DeskFocusMark>();focus.Initialize(primary);
             Add(b);
             return b;
         }

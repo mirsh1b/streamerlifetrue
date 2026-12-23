@@ -17,6 +17,9 @@ namespace StreamerLifeTrue
         public ApartmentLighting Lighting { get; internal set; }
         internal ApartmentWallPaint Paint { get; set; }
         internal ApartmentSurfaceFinishes Finishes { get; set; }
+        internal ApartmentCurtainFinish Curtain { get; set; }
+        public int CurtainFinishIndex => Curtain.Index;
+        public void SetCurtainFinish(int index) { if (Curtain.Apply(index) && Lighting) Lighting.RefreshSurfaces(); }
         public int FloorFinishIndex => Finishes.FloorIndex;
         public int CeilingPaintIndex => Finishes.CeilingIndex;
         public void SetFloorFinish(int index) { if (Finishes.ApplyFloor(index) && Lighting) Lighting.RefreshSurfaces(); }
@@ -44,15 +47,14 @@ namespace StreamerLifeTrue
                     Desk = Child(root, "WorkstationAnchor", new Vector3(.65f,0,1.80f)),
                     Door = Child(root, "EntranceDoor", new Vector3(-1.10f,0,-2.80f)),
                     DeliverySpot = Child(root, "DeliveryShelf", new Vector3(-2.00f,.76f,-1.85f)),
-                    Lamp = Child(root, "PracticalDeskBulb", new Vector3(.25f,1.08f,1.66f)),
-                    Window = Child(root, "WindowInterior", new Vector3(2.40f,1.60f,1.50f)),
-                    LightSwitch = Child(root, "PhysicalWallRocker", new Vector3(-.403f,1.03f,-2.753f))
+                    Window = Child(root, "WindowInterior", new Vector3(2.40f,1.60f,1.50f))
                 };
                 a.Paint = new ApartmentWallPaint(root);
                 a.Finishes = new ApartmentSurfaceFinishes(root);
+                a.Curtain = new ApartmentCurtainFinish(root);
                 InstallCollision(a);
                 a.Lighting = Child(root,"LightRig", Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
-                a.Lighting.Configure(a.Lamp);
+                a.Lighting.Configure();
                 return a;
             }
             catch { Object.Destroy(root.gameObject); throw; }
@@ -82,7 +84,6 @@ namespace StreamerLifeTrue
             Box(t, "South west", new Vector3(-2.05f,1.34f,-2.886f), new Vector3(.9f,2.68f,.172f));
             Box(t, "South east", new Vector3(.95f,1.34f,-2.886f), new Vector3(3.1f,2.68f,.172f));
             Box(a.Door, "Solid entry panel", new Vector3(0,1.07f,-.027f), new Vector3(.965f,2.14f,.075f));
-            a.LightSwitch.gameObject.AddComponent<BoxCollider>().size = new Vector3(.08f,.08f,.038f);
             Box(t, "Parcel console", new Vector3(-2.085f,.38f,-1.85f), new Vector3(.53f,.76f,.91f));
             Box(t, "Sofa", new Vector3(-1.842f,.37f,.28f), new Vector3(.99f,.74f,2.18f));
             Box(t, "Cupboard", new Vector3(-1.934f,.808f,2.253f), new Vector3(.42f,1.616f,.981f));

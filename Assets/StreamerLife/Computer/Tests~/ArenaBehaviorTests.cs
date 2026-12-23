@@ -114,6 +114,28 @@ internal static class ArenaBehaviorTests
         Check(aided.Yaw<initial+4&&aided.Yaw>initial,"in-arena stabilization eases only in range");
         normal.Look(4,0);double noMod=normal.Yaw;normal.AssistFocus(.1);Check(noMod==normal.Yaw,"unowned stabilization has no effect");
     }
+    static void CameraRecipeChecks(ContourPoint[] actualTool)
+    {
+        double[] lo={double.MaxValue,double.MaxValue,double.MaxValue},hi={double.MinValue,double.MinValue,double.MinValue};
+        foreach(var v in actualTool){lo[0]=Math.Min(lo[0],v.X);lo[1]=Math.Min(lo[1],v.Y);lo[2]=Math.Min(lo[2],v.Z);hi[0]=Math.Max(hi[0],v.X);hi[1]=Math.Max(hi[1],v.Y);hi[2]=Math.Max(hi[2],v.Z);}
+        int visible=0;double minX=1,maxX=0,maxY=0;
+        foreach(var v in actualTool){
+            var n=new ContourPoint((v.X-(lo[0]+hi[0])*.5)/(hi[0]-lo[0]),(v.Y-(lo[1]+hi[1])*.5)/(hi[1]-lo[1]),(v.Z-(lo[2]+hi[2])*.5)/(hi[2]-lo[2]));
+            var image=ContourViewRecipe.DisplayPoint(ContourViewRecipe.ToCamera(n));
+            Check(image.Z>.045,"tool never clips into near plane");minX=Math.Min(minX,image.X);maxX=Math.Max(maxX,image.X);maxY=Math.Max(maxY,image.Y);
+            if(image.X>=0&&image.X<=1&&image.Y>=0&&image.Y<=1)visible++;
+        }
+        Check(visible>=actualTool.Length*.92,"at least 92% of tool vertices on screen");
+        Check(minX>.51&&maxX<.965&&maxY<.49,"tool does not obscure crosshair or side bezel");
+        Console.WriteLine("Tool: "+visible+"/"+actualTool.Length+" author vertices visible, central reticle unobstructed.");
+    }
+    static void SignalChecks(){
+        var r=Duel();var p=r.VisualEndpoint();Check(p.Z>=r.Eye.Z&&p.Z<=r.Map.HalfZ+.001,"neutral pulse terminates within court");
+        r.Look(75,-65);p=r.VisualEndpoint();Check(p.Y>=.025&&p.Y<.08,"low pulse meets ground");
+        var idle=Duel();idle.Bots[0].Position=new ContourPoint(.2,0,-3.0);idle.Advance(8,0,0);
+        Check(idle.RivalPulses>0&&idle.LastRivalIndex>=0&&idle.LastRivalIndex<idle.Bots.Count,"visible rival feedback corresponds to a real emitted pulse");
+        Check((idle.LastRivalContact-idle.LastRivalOrigin).Length>1,"real incoming signal endpoints");
+    }
     static void ArtChecks(string path){
         using var file=File.OpenRead(path);
         using var unzip=new GZipStream(file,CompressionMode.Decompress);
@@ -122,7 +144,12 @@ internal static class ArenaBehaviorTests
         int count=bin.ReadUInt16(),verts=0,tris=0;Check(count==11,"eleven author models");
         for(int m=0;m<count;m++){
             var name=Encoding.ASCII.GetString(bin.ReadBytes(bin.ReadByte()));int n=bin.ReadInt32(),ix=bin.ReadInt32();Check(n>0&&ix%3==0,name+" valid counts");
-            for(int i=0;i<n*8;i++)Check(!float.IsNaN(bin.ReadSingle()),name+" finite vertex");
+            var tool=name=="emitter"?new ContourPoint[n]:null;
+            for(int i=0;i<n;i++){
+                float[] v=new float[8];for(int c=0;c<8;c++){v[c]=bin.ReadSingle();Check(!float.IsNaN(v[c]),name+" finite vertex");}
+                if(tool!=null)tool[i]=new ContourPoint(v[0],v[1],v[2]);
+            }
+            if(tool!=null)CameraRecipeChecks(tool);
             for(int i=0;i<ix;i++)Check(bin.ReadUInt16()<n,name+" triangle index");
             verts+=n;tris+=ix/3;
         }
@@ -130,6 +157,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

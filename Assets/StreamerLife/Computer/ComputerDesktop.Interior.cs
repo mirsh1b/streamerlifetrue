@@ -6,22 +6,23 @@ namespace StreamerLifeTrue
     // Display samples are source material medians in sRGB, not promises about lighting in the room.
     public sealed partial class ComputerDesktop
     {
-        private static readonly string[] Surfaces={"Стены","Столешница","Пол","Потолок"};
+        private static readonly string[] Surfaces={"Стены","Столешница","Пол","Потолок","Шторы"};
         private static readonly int[][] FinishSwatches={
             new[]{0x879887,0xd8d1c1,0x9a998f,0x7e987d,0x657076,0x3b3b3a},
             new[]{0xac947d,0x79563e,0xb98c53,0x898783,0x839481,0x363a3b},
             new[]{0x816043,0xcec0a4,0xb78242,0x847b6b,0x684932,0x3f4140},
-            new[]{0xeeeae0,0xf6f6f1,0xe9dab9,0xc4c9ca,0xa6bac7,0x515456}
+            new[]{0xeeeae0,0xf6f6f1,0xe9dab9,0xc4c9ca,0xa6bac7,0x515456},
+            new[]{0xa6a694,0xe4dfd4,0x9ca3a0,0x425364,0x575a5d,0x343638}
         };
-        private readonly int[] draftPaint=new int[4];
+        private readonly int[] draftPaint=new int[5];
         private int surfaceTab;
         private int CurrentPaint(int surface)
         {
             var p=career.Profile;
-            return surface==0?p.WallPaintIndex:surface==1?p.DeskFinishIndex:surface==2?p.FloorFinishIndex:p.CeilingPaintIndex;
+            return surface==0?p.WallPaintIndex:surface==1?p.DeskFinishIndex:surface==2?p.FloorFinishIndex:surface==3?p.CeilingPaintIndex:p.CurtainFinishIndex;
         }
         private static string PaintName(int surface,int index)=>surface==0?InteriorRules.WallPaintName(index):surface==1?
-            InteriorRules.DeskFinishName(index):surface==2?InteriorRules.FloorFinishName(index):InteriorRules.CeilingPaintName(index);
+            InteriorRules.DeskFinishName(index):surface==2?InteriorRules.FloorFinishName(index):surface==3?InteriorRules.CeilingPaintName(index):InteriorRules.CurtainFinishName(index);
         private void OpenInterior()
         {
             if(career.ActiveSession!=null){Hint("Отделку можно поменять между эфирами.");return;}
@@ -34,13 +35,13 @@ namespace StreamerLifeTrue
             Section(menu,"ПОВЕРХНОСТЬ",11,8,232);
             bool changed=false;
             for(int i=0;i<Surfaces.Length;i++){
-                int surface=i;float y=49+62*i;bool selected=i==surfaceTab;
-                var b=ui.Button(menu,"Категория "+Surfaces[i],10,y,234,52,"",()=>{
+                int surface=i;float y=43+51*i;bool selected=i==surfaceTab;
+                var b=ui.Button(menu,"Категория "+Surfaces[i],10,y,234,47,"",()=>{
                     if(surfaceTab!=surface){surfaceTab=surface;Cue("click");Show(Page.Interior);SelectPaintButton("Категория "+Surfaces[surface]);}
                 });
-                PaintChip(b.transform,9,10,31,31,i,draftPaint[i]);
-                ui.Label(b.transform,"Категория",51,0,173,52,Surfaces[i],17,true);
-                if(selected)ui.Fill(b.transform,"Текущая категория",0,0,3,52,DeskPalette.Iris);
+                PaintChip(b.transform,9,9,29,29,i,draftPaint[i]);
+                ui.Label(b.transform,"Категория",49,0,174,47,Surfaces[i],17,true);
+                if(selected)ui.Fill(b.transform,"Текущая категория",0,0,3,47,DeskPalette.Iris);
                 changed|=draftPaint[i]!=CurrentPaint(i);
             }
             var panel=DeskWidgets.Box(body,"Образцы",268,91,844,307);ui.Fill(panel,"Фон",0,0,844,307,DeskPalette.Panel);
@@ -65,7 +66,7 @@ namespace StreamerLifeTrue
             apply.interactable=changed;
             var inspect=ui.Button(body,"Осмотреть квартиру",832,423,280,58,changed?"Применить и встать":"Встать и осмотреть",()=>ApplyInterior(true));
             preferredFocus=changed?(Selectable)apply:inspect;
-            footerDefault="Четыре поверхности сохраняются вместе. Текстура стен и рисунок дерева остаются на месте.";
+            footerDefault="Все пять материалов сохраняются вместе. Окраска ткани не открывает шторы.";
         }
         private void PaintChip(Transform parent,float x,float y,float w,float h,int surface,int id)
         {
@@ -81,8 +82,8 @@ namespace StreamerLifeTrue
         private void ApplyInterior(bool inspect)
         {
             if(career.ActiveSession!=null){Fail();return;}
-            bool changed=false;for(int i=0;i<4;i++)changed|=draftPaint[i]!=CurrentPaint(i);
-            if(changed&&!career.SetInteriorPaint(draftPaint[0],draftPaint[1],draftPaint[2],draftPaint[3])){Fail();return;}
+            bool changed=false;for(int i=0;i<draftPaint.Length;i++)changed|=draftPaint[i]!=CurrentPaint(i);
+            if(changed&&!career.SetInteriorPaint(draftPaint[0],draftPaint[1],draftPaint[2],draftPaint[3],draftPaint[4])){Fail();return;}
             Cue("click");
             if(inspect){Show(Page.Studio);StandRequested?.Invoke();return;}
             Show(Page.Interior);Hint("Отделка всех поверхностей сохранена.");

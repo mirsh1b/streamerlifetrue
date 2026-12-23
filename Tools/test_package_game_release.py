@@ -53,6 +53,11 @@ class PackagingChecks(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.pack()
 
+    def test_development_manifest_marked(self):
+        info = make_release(self.source, self.root / "probe", "0.1.1-dev", "a" * 40, development=True)
+        self.assertEqual(info["buildKind"], "development")
+        self.assertEqual(self.pack()["buildKind"], "release")
+
     def test_omit_unity_nonship_backups(self):
         junk = self.source / "StreamerLifeTrue_BackUpThisFolder_ButDontShipItWithYourGame" / "debug.txt"
         junk.parent.mkdir(); junk.write_text("nonship fixture")

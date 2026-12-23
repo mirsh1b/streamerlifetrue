@@ -34,6 +34,28 @@ namespace StreamerLifeTrue.EditorAssets
                     refs[wood].GetTexture("_NormalMap")==normals,"shared HDRP scan was replaced or mutated");
                 rig.SetDeskFinish(-15);Require(rig.DeskFinishIndex==0,"invalid finish must return to natural ash");
 
+                var baseScreen=rig.ScreenCenter.localPosition;var note=rig.transform.Find("StationSketch");var baseNote=note.localPosition;
+                foreach(string shape in new[]{"small","desk"})foreach(string print in new[]{"ink","wave","grid","amber"})
+                {
+                    string sku="mat_"+shape+"_"+print;rig.SetMousepad(sku);
+                    Require(rig.EquippedDeskMatId==sku && Resources.Load<Material>("Workstation/Mats/"+sku),"physical SKU "+sku);
+                    var cloth=rig.transform.Find(shape=="desk" ? "MousePadDesk" : "MousePadSmall").GetComponent<MeshRenderer>();
+                    Require(cloth.gameObject.activeSelf && cloth.sharedMaterials[1]==Resources.Load<Material>("Workstation/Mats/"+sku),"actual installed cloth "+sku);
+                    if(print=="wave")
+                    {
+                        var box=rig.CreateDeliveryBox(fixture.transform,sku);
+                        var dims=Vector3.Scale(box.GetComponent<BoxCollider>().size,box.transform.localScale);
+                        Require(Mathf.Abs(dims.x-(shape=="desk" ? .49518f : .36666f))<.001f,"real parcel dimensions "+sku);
+                        var paper=Resources.Load<Material>("Workstation/Mats/Parcel_"+shape);
+                        Require(paper && Array.Exists(box.GetComponent<MeshRenderer>().sharedMaterials,m=>m==paper),"parcel contents label "+sku);
+                        UnityEngine.Object.DestroyImmediate(box);
+                    }
+                    float offset=rig.ScreenCenter.localPosition.y-baseScreen.y;
+                    Require(Mathf.Abs(note.localPosition.y-baseNote.y-offset)<.0001f,"paper disappeared under desk mat");
+                    Require(Mathf.Abs(offset-(shape=="desk" ? .00305f : 0f))<.0001f,"desk mat screen/support coupling");
+                }
+                rig.SetMousepad("mat_starter");Require(rig.ScreenCenter.localPosition==baseScreen,"remove tabletop support");
+                Require(rig.LampSwitch==null && rig.transform.Find("Lamp")==null,"desk lamp must not exist");
                 var budget=rig.OldMicrophone.localPosition;rig.SetMicrophoneInstalled(true);
                 var skin=rig.NewMicrophone.GetComponentInChildren<SkinnedMeshRenderer>();
                 Require(skin && skin.bones.Length==4 && skin.sharedMesh.isReadable,"registered studio skin");
@@ -56,7 +78,7 @@ namespace StreamerLifeTrue.EditorAssets
                 rig.SetMicrophoneInstalled(false);Require(rig.OldMicrophone.gameObject.activeSelf && !rig.NewMicrophone.gameObject.activeSelf,"hardware swap");
                 rig.SetStreamingMicPose(false);for(int i=0;i<180;i++)rig.AdvancePresentation(1/60f);
                 Require((rig.OldMicrophone.localPosition-budget).sqrMagnitude<1e-9f && rig.StreamingMicPose==0,"restoration of parked pose");
-                Debug.Log($"STL native presentation gate OK: six independent finishes; {fixedVertices} stationary and {movedVertices} moved studio vertices; both variants docked.");
+                Debug.Log($"STL native presentation gate OK: six independent finishes; eight real desk mat variants, two parcels, no desk lamp; {fixedVertices} stationary and {movedVertices} moved studio vertices; both variants docked.");
             }
             finally { UnityEngine.Object.DestroyImmediate(fixture); }
         }

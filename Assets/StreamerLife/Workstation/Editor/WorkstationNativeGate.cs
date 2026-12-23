@@ -12,7 +12,7 @@ namespace StreamerLifeTrue.EditorAssets
     {
         private const string DeskRoot="Assets/StreamerLife/Workstation/";
         private const string AudioRoot="Assets/StreamerLife/Audio/Resources/StreamerAudio/";
-        private static readonly string[] Near={"Desk","Lamp","Mug","Chair","Keyboard","Mouse","Monitor","Tower","Headphones","OldMic","StudioMic","Harness","BudgetLead","StudioLead","Parcel","StationSketch"};
+        private static readonly string[] Near={"Desk","MousePadStarter","MousePadSmall","MousePadDesk","Mug","Chair","Keyboard","Mouse","Monitor","Tower","Headphones","OldMic","StudioMic","Harness","BudgetLead","StudioLead","Parcel","StationSketch"};
         private static readonly string[] Far={"Chair","Keyboard","Mouse","Headphones"};
 
         [MenuItem("Streamer Life/Validate/Imported desk and audio assets")]
@@ -30,7 +30,7 @@ namespace StreamerLifeTrue.EditorAssets
             int textureCount=0;
             foreach(string path in AssetDatabase.GetAllAssetPaths())
             {
-                if(!path.StartsWith(DeskRoot+"Surfaces/",StringComparison.Ordinal) ||
+                if((!path.StartsWith(DeskRoot+"Surfaces/",StringComparison.Ordinal) && !path.StartsWith(DeskRoot+"Resources/Workstation/Mats/",StringComparison.Ordinal)) ||
                    !(path.EndsWith(".jpg",StringComparison.Ordinal)||path.EndsWith(".png",StringComparison.Ordinal))) continue;
                 var ti=AssetImporter.GetAtPath(path)as TextureImporter;var t=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
                 Require(ti!=null && t && t.width>0 && t.height>0,path);
