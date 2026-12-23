@@ -143,12 +143,15 @@ internal static partial class SimulationSmoke
         Check(!applied.PurchaseMicrophone(), "duplicate purchase rejected");
         var delivery = new CareerService(store);
         Check(delivery.Profile.OrderStatus == OrderStatus.AtDoor, "one box survives save/reload");
+        Check(string.Join(" ", OfflineWebCatalog.Get("lavka.local/order", delivery).Facts).Contains("коробка у входной двери"), "browser actual delivered state");
         Check(delivery.PickUpMicrophone(), "pickup works");
         var carried = new CareerService(store);
         Check(carried.Profile.OrderStatus == OrderStatus.Carried, "carried save persists");
+        Check(string.Join(" ", OfflineWebCatalog.Get("lavka.local/order", carried).Facts).Contains("Коробка в руках"), "browser actual carried state");
         Check(carried.InstallMicrophone(), "installation works");
         var installed = new CareerService(store);
         Check(installed.Profile.OrderStatus == OrderStatus.Installed && installed.Profile.UpgradedMicrophone, "new microphone persists");
+        Check(string.Join(" ", OfflineWebCatalog.Get("lavka.local/order", installed).Facts).Contains("Микрофон установлен"), "browser actual installation state");
         Check(!installed.InstallMicrophone(), "repeat installation rejected");
         Check(installed.StartStream(2237), "new microphone stream");
         installed.Advance(35);

@@ -20,6 +20,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 | `AudienceProgression.cs` | Long-term ranked requirements, earned reach capacity independent of current badge, organic baseline, post-stream reputation; tier can demote |
 | `AudienceModel.cs` | Actual simulated watchers, joins/leaves, returning followers, optional donations, unique follows / unsubscribes; separate deterministic RNG streams |
 | `ChatFeed.cs` | Local Russian questions and short causal messages from active watchers. No external API or repeated fake chat |
+| `OfflineWebCatalog.cs` / `.Pages.cs` | Explicit fictional local browser catalog, RU search, real profile facts and app routes read-only |
 | `ParcelGame.cs` | Dormant initial activity used by former prototype; not selected in current default FPS runtime; never expose both by accident |
 | `../Persistence/InteriorRules.cs` | Stable four independently selectable six-option palettes and Russian names |
 | `../Persistence/CareerProfile.cs` | Versioned immutable-to-consumers durable profile, ledger invariants, bounded history, physical order state |
@@ -42,4 +43,4 @@ dotnet build Assets/StreamerLife/Simulation/Tests~/Compatibility/DomainCompatibi
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release
 dotnet run --project Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj -c Release -- --long
 ```
-The tilde folder is ignored by Unity import. The small test entry delegates to StreamChecks.cs (timing, quality, career/stress), PersistenceChecks.cs (actual saves, wallets, retries, room finishes), and ArenaChecks.cs (upgrade and cosmetic bounds). Tests operate on temporary isolated profiles, not real saves. They exercise deterministic domain/ledger behavior, not a Unity render or actual Windows playthrough. Actual licensed Unity Editor and Windows visual/interaction tests remain required before release.
+The tilde folder is ignored by Unity import. The small test entry delegates to StreamChecks.cs (timing, quality, career/stress), PersistenceChecks.cs (actual saves, wallets, retries, room finishes), ArenaChecks.cs (upgrade and cosmetic bounds), and BrowserChecks.cs (all local addresses/actions, actual history/order, no mutation). Tests operate on temporary isolated profiles, not real saves. They exercise deterministic domain/ledger behavior, not a Unity render or actual Windows playthrough. Actual licensed Unity Editor and Windows visual/interaction tests remain required before release.

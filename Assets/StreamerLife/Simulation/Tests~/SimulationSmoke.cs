@@ -24,6 +24,7 @@ internal static partial class SimulationSmoke
             FailedSettlementRetry();
             WalletEdgeCases();
             CompatibilityAndIntegrity();
+            BrowserChecks();
             if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&
                 StreamRules.WithdrawalFee(150) == 23 && StreamRules.WithdrawalFee(149) == 0,
