@@ -186,6 +186,19 @@ namespace StreamerLifeTrue
             for(int i=1;i<=5;i++){presentation.Apply(5,2,false,false,4,1,i);presentation.Apply(5,2,false,false,4,1,i);}
             Assert(curtains.Count==6&&curtains[5]==5,"all six curtain fabrics apply exactly once, including black");
             Assert(walls.Count==2&&desks.Count==2&&floors.Count==2&&ceilings.Count==3&&microphone.Count==4,"curtain finish cannot alter other finishes or microphone");
+            // No camera or renderer can make a second physical delivery appear for a saved SKU.
+            foreach(string sku in new[]{"mic_mk02","mat_starter","mat_small_ink","mat_desk_grid"})
+            {
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,sku,ParcelPlace.Door)==ParcelChange.Create,"load/purchase spawns selected real package");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku,ParcelPlace.Door)==ParcelChange.None,"same order idempotent on every frame");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku,ParcelPlace.Hands)==ParcelChange.Move,"pickup moves existing object, never clones");
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,sku,ParcelPlace.Hands)==ParcelChange.Create,"restart while carrying recreates one product");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Hands,sku,ParcelPlace.Hands)==ParcelChange.None,"carried package stable");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Hands,null,ParcelPlace.Hidden)==ParcelChange.Remove,"installation removes box once");
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,null,ParcelPlace.Hidden)==ParcelChange.None,"finished no delivery");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku+"-different",ParcelPlace.Door)==ParcelChange.Create,"replacement SKU uses new package geometry");
+            }
+            Assert(ParcelProjection.Decide(true,"stale",ParcelPlace.Door,null,ParcelPlace.Hands)==ParcelChange.Remove,"invalid pending id never keeps stale parcel");
             Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
                 " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
             return 0;

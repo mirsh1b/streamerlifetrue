@@ -54,8 +54,9 @@ namespace StreamerLifeTrue
             string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
-            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp, setWallPaint, setFloorFinish, setCeilingPaint, setCurtainFinish);
-            WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
+            // The former desk-light arguments remain accepted while old composition calls migrate.
+            // Neither old preference nor a wall switch can restore the removed desk lamp.
+            app.world=new ApartmentPresentation(parcelAnchor,app.Player,rig,setEvening,setWallPaint,setFloorFinish,setCeilingPaint,setCurtainFinish);
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
             app.desktop.StandRequested += app.RequestStand;
@@ -126,9 +127,9 @@ namespace StreamerLifeTrue
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
                 }
             }
-            if (Career.Profile.OrderStatus == OrderStatus.Carried) goal = "Посылка в руках  ·  Отнеси её к столу";
+            if (Career.Profile.ActiveDeliveryStatus==OrderStatus.Carried) goal = Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat? "Коврик в руках  ·  Отнеси его к столу":"Микрофон в руках  ·  Отнеси его к столу";
             else if (!Career.Profile.HasSatAtDesk) goal = "Подойди к столу";
-            else if (Career.Profile.OrderStatus == OrderStatus.AtDoor) goal = "Доставка  ·  Посылка у входа";
+            else if (Career.Profile.ActiveDeliveryStatus==OrderStatus.AtDoor) goal = Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat?"Доставка коврика  ·  Посылка у входа":"Доставка микрофона  ·  Посылка у входа";
             overlay.SetHud(walking && !IsPaused && Mode == ApartmentMode.Walking, goal, hint,
                 Time.unscaledTime < noticeUntil ? notice : null);
         }
@@ -163,15 +164,16 @@ namespace StreamerLifeTrue
             switch (target.Action)
             {
                 case ApartmentAction.Workstation:
-                    if (Career.Profile.OrderStatus != OrderStatus.Carried)return RequestSit();
-                    if (!Saved(Career.InstallMicrophone()))return false;
-                    roomAudio?.PlayCue("install", rig.MicrophoneMount.position); Notify("Новый микрофон установлен.");return true;
+                    if(Career.Profile.ActiveDeliveryStatus!=OrderStatus.Carried)return RequestSit();
+                    var mat=Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat;
+                    if(!Saved(Career.InstallDelivery()))return false;
+                    roomAudio?.PlayCue("install",mat?rig.DeskSurface.position:rig.MicrophoneMount.position);
+                    Notify(mat?"Новый коврик на столе.":"Новый микрофон установлен.");return true;
                 case ApartmentAction.Delivery:
-                    if (!Saved(Career.PickUpMicrophone()))return false;
-                    roomAudio?.PlayCue("pickup",point); Notify("Посылка у тебя. Отнеси её к столу.");return true;
-                case ApartmentAction.Lamp:
-                    if (!Saved(Career.SetLampOn(!Career.Profile.LampOn)))return false;
-                    roomAudio?.PlayCue("switch",point);return true;
+                    if(!Saved(Career.PickUpDelivery()))return false;
+                    roomAudio?.PlayCue("pickup",point);
+                    Notify(Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat?
+                        "Коврик в посылке. Отнеси его к столу.":"Микрофон в посылке. Отнеси его к столу.");return true;
                 default:return false;
             }
         }
@@ -395,7 +397,7 @@ namespace StreamerLifeTrue
                 desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
                 desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
             }
-            overlay.Dispose();
+            world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }

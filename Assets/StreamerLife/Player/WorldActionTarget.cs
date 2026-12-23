@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace StreamerLifeTrue
 {
-    public enum ApartmentAction { Workstation, Delivery, Lamp }
+    public enum ApartmentAction { Workstation, Delivery }
 
     // Add this only to real interactable objects, not a room or parent containing unrelated props.
     public sealed class WorldActionTarget : MonoBehaviour
