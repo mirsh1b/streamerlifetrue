@@ -26,6 +26,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public bool HasSatAtDesk { get; internal set; }
         [DataMember(IsRequired = true)] public bool Evening { get; internal set; }
         [DataMember(IsRequired = true)] public bool LampOn { get; internal set; }
+        [DataMember] public int WallPaintIndex { get; internal set; }
+        [DataMember] public int DeskFinishIndex { get; internal set; }
         [DataMember(IsRequired = true)] public bool GoalComplete { get; internal set; }
         [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
 
@@ -172,6 +174,7 @@ namespace StreamerLifeTrue
                 TotalStreamTicks < 0 || TotalStreamTicks > (long)CompletedStreams * StreamRules.DurationSeconds * StreamRules.TickRate ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
                 !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
+                !InteriorRules.IsValidFinish(WallPaintIndex) || !InteriorRules.IsValidFinish(DeskFinishIndex) ||
                 !StreamRules.IsFinite(MicGain) || MicGain < 0 || MicGain > 1 ||
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||

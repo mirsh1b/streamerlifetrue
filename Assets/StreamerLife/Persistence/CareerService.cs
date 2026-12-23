@@ -24,6 +24,7 @@ namespace StreamerLifeTrue
         public bool HasSave => LoadStatus == CareerLoadStatus.Loaded || LoadStatus == CareerLoadStatus.Recovered;
         public string LastError { get; private set; }
         public bool HasPendingSettlement => ActiveSession != null && ActiveSession.IsComplete;
+        public bool IsBroadcastLive => ActiveSession != null && !ActiveSession.IsComplete;
 
         public bool StartNewCareer(bool confirmed)
         {
@@ -210,6 +211,22 @@ namespace StreamerLifeTrue
             candidate.LampOn = on;
             return Save(candidate);
         }
+
+        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex)
+        {
+            if (!CanChangeEquipment()) return false;
+            if (!InteriorRules.IsValidFinish(wallPaintIndex) || !InteriorRules.IsValidFinish(deskFinishIndex))
+                return Fail("Выбранная отделка недоступна.");
+            if (Profile.WallPaintIndex == wallPaintIndex && Profile.DeskFinishIndex == deskFinishIndex)
+                return Success();
+            var candidate = Profile.Copy();
+            candidate.WallPaintIndex = wallPaintIndex;
+            candidate.DeskFinishIndex = deskFinishIndex;
+            return Save(candidate);
+        }
+
+        public bool SetWallPaint(int index) => SetInteriorPaint(index, Profile.DeskFinishIndex);
+        public bool SetDeskFinish(int index) => SetInteriorPaint(Profile.WallPaintIndex, index);
 
         private bool CanChangeEquipment()
         {

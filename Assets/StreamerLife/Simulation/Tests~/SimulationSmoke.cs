@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Diagnostics;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -188,13 +189,28 @@ internal static class SimulationSmoke
         Check(!service.PurchaseMicrophone(), "starter budget below price");
         Check(!service.WithdrawDonations(), "withdraw minimum enforced");
         Check(service.MarkSatAtDesk(), "tutorial persisted");
-        Check(service.StartStream(19), "first stream begins");
+        Check(service.Profile.WallPaintIndex == 0 && service.Profile.DeskFinishIndex == 0,
+            "original wall/desk appearance defaults");
+        int paintCash = service.Profile.Balance;
+        Check(service.SetInteriorPaint(5, 5), "both matte dark finishes can be applied atomically");
+        long paintRevision = service.Profile.Revision;
+        Check(service.Profile.Balance == paintCash && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5,
+            "free visual customization changes no economy");
+        Check(!service.SetInteriorPaint(2, 6) && service.Profile.Revision == paintRevision &&
+            service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5, "invalid pair does not partially apply");
+        Check(service.SetInteriorPaint(5, 5) && service.Profile.Revision == paintRevision, "same finishes idempotent");
+        var paintReload = new CareerService(store);
+        Check(paintReload.Profile.WallPaintIndex == 5 && paintReload.Profile.DeskFinishIndex == 5, "dark pair reloads");
+        Check(service.SetWallPaint(1) && service.Profile.DeskFinishIndex == 5 &&
+            service.SetDeskFinish(4) && service.Profile.WallPaintIndex == 1, "individual controls preserve other finish");
+        Check(service.StartStream(19) && service.IsBroadcastLive, "first stream begins, actual microphone live pose");
+        Check(!service.SetInteriorPaint(0,0), "interior changes cannot interrupt a live stream");
         var session = service.ActiveSession;
         service.Advance(12.0);
         Check(!service.Sort((ParcelShape)42), "invalid lane rejected");
         service.Advance(0);
         Check(session.ElapsedSeconds == 12, "no advance during paused time");
-        Check(service.FinishStream(), "explicit early finish");
+        Check(service.FinishStream() && !service.IsBroadcastLive, "explicit early finish clears actual broadcast state");
         Check(service.Profile.History[0].PayoutRubles == 0 && service.Profile.History[0].NewSubscribers == 0, "early finish no phantom income");
         Check(!service.FinishStream() && service.Profile.CompletedStreams == 1, "duplicate finish blocked");
         Check(service.StartStream(), "new stream");
@@ -230,6 +246,8 @@ internal static class SimulationSmoke
         Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening &&
             applied.Profile.LampOn, "reload real persisted first evening with auto lamp");
         Check(applied.SetLampOn(false), "player can manually disable evening lamp");
+        Check(applied.Profile.WallPaintIndex == 1 && applied.Profile.DeskFinishIndex == 4,
+            "custom interior survives actual completed streams and reload");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
         Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
         int cashBeforeFinish = applied.Profile.Balance;
@@ -306,9 +324,45 @@ internal static class SimulationSmoke
         Check(invalid.LoadStatus == CareerLoadStatus.Invalid && !invalid.HasSave, "two corrupt saves not missing");
         Check(!invalid.StartNewCareer(false), "do not erase corruption without confirmation");
         Check(invalid.StartNewCareer(true), "confirmed new save");
-        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0,
+        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0 && new CareerService(store).Profile.WallPaintIndex == 0 && new CareerService(store).Profile.DeskFinishIndex == 0,
             "new career resets prior arena and streaming progress");
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
+    }
+
+    private static void MatureAudienceStress()
+    {
+        // Synthetic isolated late-career records, not a bypass in the real new-career flow.
+        // Verify finite bounds and active-time performance beyond the currently calibrated 30h horizon.
+        int[] followers = Enumerable.Range(0, 25000).ToArray();
+        var stopwatch = Stopwatch.StartNew();
+        int highestPeak = 0;
+        for (int seed = 0; seed < 12; seed++)
+        {
+            var stream = new StreamSession(1, 7700 + seed, followers.Length, seed % 2 == 0 ? 95 : 15,
+                100000L, true, seed % 2 == 0 ? 0.55 : 0.2, followers.Take(256), followers);
+            double integral = 0;
+            for (int step = 0; step < 3000; step++)
+            {
+                integral += stream.Viewers;
+                stream.Advance(0.05);
+                Check(stream.Viewers >= 0 && stream.Viewers <= StreamRules.MaxViewers,
+                    "mature audience cap and nonnegative count");
+                Check(stream.Chat.Count <= 22, "bounded chat buffer at mature scale");
+                if (step % 10 == 0 && !stream.IsComplete)
+                    stream.RecordFpsShot(true, step % 30 == 0, false);
+                if (stream.ActiveQuestion != null && seed % 2 == 0)
+                    stream.AnswerQuestion();
+            }
+            StreamResult r = stream.Freeze();
+            highestPeak = Math.Max(highestPeak, r.PeakViewers);
+            Check(r.IsValid() && r.AverageViewers == integral / 3000,
+                "mature viewer-seconds integral and valid summary");
+            Check(!stream.NewFollowerIds.Intersect(followers).Any() &&
+                stream.LostFollowerIds.All(i => Array.BinarySearch(followers, i) >= 0),
+                "unique new followers, genuine unfollows");
+        }
+        stopwatch.Stop();
+        Console.WriteLine($"Mature synthetic audience stress: 12 sessions, max current peak {highestPeak}, {stopwatch.Elapsed.TotalMilliseconds:F0} ms total pure CLR runtime (not Unity FPS).");
     }
 
     private static void FailedSettlementRetry()
@@ -322,7 +376,7 @@ internal static class SimulationSmoke
             FileAccess.ReadWrite, FileShare.None))
         {
             career.Advance(150);
-            Check(career.HasPendingSettlement && career.ActiveSession == active && active.IsComplete,
+            Check(career.HasPendingSettlement && !career.IsBroadcastLive && career.ActiveSession == active && active.IsComplete,
                 "failed automatic result is frozen for explicit retry");
             Check(career.Profile.CompletedStreams == 0 && career.Profile.PendingDonations == 0,
                 "failed result has no premature money or history");
@@ -375,6 +429,8 @@ internal static class SimulationSmoke
         body.Remove("ArenaWallet");
         body.Remove("LifetimeFollows");
         body.Remove("LifetimeUnfollows");
+        body.Remove("WallPaintIndex");
+        body.Remove("DeskFinishIndex");
         body["CurtainsClosed"] = true; // optional prototype field now intentionally ignored
         string previousBody = body.ToJsonString();
         envelope["Data"] = previousBody;
@@ -382,7 +438,7 @@ internal static class SimulationSmoke
         File.WriteAllText(store.SavePath, envelope.ToJsonString());
         var previous = new CareerService(store);
         Check(previous.LoadStatus == CareerLoadStatus.Loaded && previous.Profile.ArenaCredits == 0 &&
-            previous.Profile.ArenaFinish == 0, "legacy optional-field migration and removed field tolerance");
+            previous.Profile.ArenaFinish == 0 && previous.Profile.WallPaintIndex == 0 && previous.Profile.DeskFinishIndex == 0, "legacy optional-field migration and removed field tolerance");
         Check(previous.MarkSatAtDesk(), "migration saved in current schema");
         envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
         body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
@@ -404,7 +460,7 @@ internal static class SimulationSmoke
             FailedSettlementRetry();
             WalletEdgeCases();
             CompatibilityAndIntegrity();
-            if (args.Contains("--long")) RunCareerPacing();
+            if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&
                 StreamRules.WithdrawalFee(150) == 23 && StreamRules.WithdrawalFee(149) == 0,
                 "December 2026 integer settlement examples");
