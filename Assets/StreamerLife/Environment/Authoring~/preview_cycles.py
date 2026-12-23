@@ -19,27 +19,36 @@ def image_node(tree,path,linear):
 wall_choices=json.loads((assets/'WallPaintPalette.txt').read_text())['choices']
 wall_choice=int(os.environ.get('STL_WALL_PAINT','0'))
 if not 0<=wall_choice<len(wall_choices):raise ValueError('Wall paint must be in [0,5]')
-wall_nodes={}
+wall_nodes={};floor_node=None;ceiling_bs=None
+surfaces=json.loads((assets/'SurfaceFinishPalette.txt').read_text())
+fi=int(os.environ.get('STL_FLOOR_FINISH','0'));ci=int(os.environ.get('STL_CEILING_PAINT','0'))
+if not (0<=fi<6 and 0<=ci<6):raise ValueError('Surface indices must be in [0,5]')
 for key,(h,r,met) in PALETTE.items():
  if wall_choice and key in ('Plaster','Accent'):h=wall_choices[wall_choice]['tint']
  mat=bpy.data.materials.get(key)
  if not mat:continue
  tree=mat.node_tree;bs=tree.nodes.get('Principled BSDF')
  if not bs:continue
+ if key=='Ceiling':
+  ceiling_bs=bs;bs.inputs['Base Color'].default_value=color(surfaces['ceiling'][ci]['albedo'])
  if key=='GlobeGlass':
   bs.inputs['Emission Color'].default_value=(1,.76,.53,1) if phase=='evening' else (1,.86,.72,1);bs.inputs['Emission Strength'].default_value=1.6 if phase=='evening' else 2.8
  pattern={'Accent':'Plaster','Walnut':'Wood'}.get(key,key)
  if not pattern:continue
  for suffix in ['Color','Normal','Mask']:
-  files=list(assets.glob(pattern+'_'+suffix+'.*'));files=[p for p in files if p.suffix in ('.jpg','.png')]
+  local_pattern='Plaster' if key=='Ceiling' and suffix=='Normal' else pattern
+  if key=='OakFloor' and suffix=='Color' and fi:files=[assets/(surfaces['floor'][fi]['map']+'.jpg')]
+  else:files=list(assets.glob(local_pattern+'_'+suffix+'.*'))
+  files=[p for p in files if p.suffix in ('.jpg','.png')]
   if not files:continue
   node=image_node(tree,files[0],suffix!='Color')
+  if key=='OakFloor' and suffix=='Color':floor_node=node
   if suffix=='Color':
    mix=tree.nodes.new('ShaderNodeMixRGB');mix.blend_type='MULTIPLY';mix.inputs[0].default_value=1;mix.inputs[2].default_value=color(h)
    tree.links.new(node.outputs['Color'],mix.inputs[1]);tree.links.new(mix.outputs[0],bs.inputs['Base Color'])
    if key in ('Plaster','Accent'):wall_nodes[key]=mix
   elif suffix=='Normal':
-   bump=tree.nodes.new('ShaderNodeNormalMap');bump.inputs['Strength'].default_value={'Plaster':.36,'Accent':.36,'OakFloor':.67,'Sofa':.48}.get(key,1)
+   bump=tree.nodes.new('ShaderNodeNormalMap');bump.inputs['Strength'].default_value={'Plaster':.36,'Accent':.36,'OakFloor':.67,'Sofa':.48,'Ceiling':.13}.get(key,1)
    tree.links.new(node.outputs['Color'],bump.inputs['Color']);tree.links.new(bump.outputs['Normal'],bs.inputs['Normal'])
   else:
    sep=tree.nodes.new('ShaderNodeSeparateColor');tree.links.new(node.outputs['Color'],sep.inputs['Color']);tree.links.new(sep.outputs['Red'],bs.inputs['Metallic'])
@@ -79,6 +88,7 @@ if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25
 if view in ('game-seat','game-entry'):
  from game_cameras import preset
  eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y)
+elif view=='finishes':eye=(-1.05,1.53,-2.05);aim=(.35,1.24,1.90);lens=16
 elif view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
 elif view=='seat':eye=(.65,1.205,1.035);aim=(.65,1.0282,1.9135);lens=20
 elif view=='window':eye=(-1.51,1.5,-1.28);aim=(1.74,1.22,1.65);lens=22
@@ -86,7 +96,19 @@ else:eye=(-1.10,1.65,-2.05);aim=(.36,1.12,1.94);lens=19
 cam_data=bpy.data.cameras.new('Reference camera');cam=bpy.data.objects.new('Reference camera',cam_data);scene.collection.objects.link(cam);cam.location=bpos(eye)
 cam.rotation_euler=(bpos(aim)-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.sensor_fit='HORIZONTAL';cam.data.sensor_width=36;cam.data.lens=lens;cam.data.clip_start=.035;scene.camera=cam
 sweep=os.environ.get('STL_WALL_SWEEP')
-if sweep:
+surface_sweep=os.environ.get('STL_SURFACE_SWEEP')
+if sweep and surface_sweep:raise ValueError('Choose one comparison set per pass')
+if surface_sweep:
+ if floor_node is None or ceiling_bs is None:raise ValueError('Missing actual finish material')
+ dest=Path(surface_sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
+ for idx in range(6):
+  choice=surfaces['floor'][idx];col=surfaces['ceiling'][idx]
+  image_path=assets/((choice['map'] or 'OakFloor_Color')+'.jpg')
+  im=bpy.data.images.load(str(image_path),check_existing=True);im.colorspace_settings.name='sRGB'
+  floor_node.image=im;ceiling_bs.inputs['Base Color'].default_value=color(col['albedo'])
+  scene.render.filepath=str((dest/(str(idx)+'-'+choice['id']+'-'+col['id']+'.png')).resolve())
+  bpy.ops.render.render(write_still=True)
+elif sweep:
  if set(wall_nodes)!={'Plaster','Accent'}:raise ValueError('Missing actual plaster shader nodes')
  dest=Path(sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
  for idx,choice in enumerate(wall_choices):
