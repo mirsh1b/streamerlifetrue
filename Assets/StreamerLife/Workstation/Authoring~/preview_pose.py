@@ -26,7 +26,7 @@ class Registration:
   s=self.layout[key];return translate(s['p'])@rotate(np.array([0,1,0]),s['r'][1])@np.diag(s['s']+[1])
  def support_height(self,xz):
   wide=self.mousepad.startswith('mat_desk_');small=self.mousepad.startswith('mat_small_')
-  center=np.array([.008,-.005])if wide else np.array([.315,-.112])
+  center=np.array([-.097,.028])if wide else np.array([.315,-.112])
   half=np.array([.550,.230])if wide else (np.array([.170,.135]) if small else np.array([.1325,.102]))
   edge=(half-np.abs(xz-center)).min();f=np.clip((edge+.045)/.062,0.,1.);return .00305*f*f*(3-2*f)
  def matrices(self,t):

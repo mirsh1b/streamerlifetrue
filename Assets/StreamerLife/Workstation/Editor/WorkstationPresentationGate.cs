@@ -51,6 +51,7 @@ namespace StreamerLifeTrue.EditorAssets
                     Require(cloth.gameObject.activeSelf && cloth.sharedMaterials[1]==Resources.Load<Material>("Workstation/Mats/"+sku),"actual installed cloth "+sku);
                     if(print=="wave")
                     {
+                        if(shape=="desk")ValidateSupport(rig,cloth.transform);
                         var box=rig.CreateDeliveryBox(fixture.transform,sku);
                         var dims=Vector3.Scale(box.GetComponent<BoxCollider>().size,box.transform.localScale);
                         Require(Mathf.Abs(dims.x-(shape=="desk" ? .49518f : .36666f))<.001f,"real parcel dimensions "+sku);
@@ -90,6 +91,32 @@ namespace StreamerLifeTrue.EditorAssets
             }
             finally { UnityEngine.Object.DestroyImmediate(fixture); }
         }
+        // Native vertices transformed through a rotated fixture prove contact support, not just catalogue dimensions.
+        private static void ValidateSupport(WorkstationRig rig,Transform mat)
+        {
+            foreach(var name in new[]{"Keyboard","Headphones","Monitor","StationSketch","Mouse"})
+            {
+                var item=rig.transform.Find(name);var verts=item.GetComponent<MeshFilter>().sharedMesh.vertices;
+                var bottom=float.PositiveInfinity;int foot=0;
+                foreach(var p in verts)
+                {
+                    if(name=="Keyboard"&&p.z>=.07f)continue;
+                    if(name=="Mouse"&&p.z>=.037f)continue;
+                    bottom=Mathf.Min(bottom,item.TransformPoint(p).y);
+                }
+                foreach(var p in verts)
+                {
+                    if(name=="Keyboard"&&p.z>=.07f)continue;
+                    if(name=="Mouse"&&p.z>=.037f)continue;
+                    var world=item.TransformPoint(p);if(world.y>bottom+.0005f)continue;
+                    var q=mat.InverseTransformPoint(world);
+                    Require(.550f-Mathf.Abs(q.x)>.004f && .230f-Mathf.Abs(q.z)>.004f,"cloth support beneath "+name);
+                    foot++;
+                }
+                Require(foot>2,"real support vertices "+name);
+            }
+        }
+
         private static Vector3[] Baked(SkinnedMeshRenderer renderer)
         {
             var mesh=new Mesh();try{renderer.BakeMesh(mesh,false);return mesh.vertices;}

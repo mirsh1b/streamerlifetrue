@@ -10,7 +10,7 @@ namespace StreamerLifeTrue
         private readonly Vector3 keyboardHome,phonesHome,monitorHome,screenHome,sketchHome;
         private Transform small,desk;
         private static readonly Vector3 CompactAt=new Vector3(.315f,.74014f,-.112f);
-        private static readonly Vector3 WideAt=new Vector3(.008f,.74014f,-.005f);
+        private static readonly Vector3 WideAt=new Vector3(-.097f,.74014f,.028f);
         public string Current {get; private set;}
         public DeskMatRig(Transform root,Transform starter,Transform keyboard,Transform phones,Transform monitor,Transform screen,Transform sketch)
         {

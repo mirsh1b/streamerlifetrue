@@ -55,7 +55,7 @@ def import_workstation(anchor=(.65,1.8,0.),upgraded=False,mic_pose=0.,desk_finis
   if wide and name in ('Monitor','Keyboard','Headphones','StationSketch'):spec['p']=[spec['p'][0],spec['p'][1]+.00305,spec['p'][2]]
   if name=='MousePadStarter' and (wide or compact):
    name='MousePadDesk' if wide else 'MousePadSmall'
-   spec['p']=[.008,.74014,-.005] if wide else [.315,.74014,-.112]
+   spec['p']=[-.097,.74014,.028] if wide else [.315,.74014,-.112]
   if name in (('OldMic','BudgetLead') if upgraded else ('StudioMic','StudioLead')):continue
   obj=bpy.data.objects.new(name,loadmesh(name));bpy.context.scene.collection.objects.link(obj);obj.parent=base;x,y,z=spec['p'];obj.location=x,z,y
   x,y,z=spec['s'];obj.scale=x,z,y
