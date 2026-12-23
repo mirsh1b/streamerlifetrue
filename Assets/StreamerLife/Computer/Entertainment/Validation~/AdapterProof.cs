@@ -26,6 +26,11 @@ internal static class AdapterProof
                     Check(v.Choice==option.Id&&v.Stake==stake&&v.ExpectedId==seq&&v.WalletRubles==wallet&&v.CanCommit==service.CanPlayEntertainment(product.Id,option.Id,stake,out _),"authority quote "+product.Id+"/"+option.Id+"/"+stake);
                 }
             }
+            var stable=adapter.Read(service,0,"red",10);
+            long allocated=GC.GetAllocatedBytesForCurrentThread();bool same=true;
+            for(int i=0;i<5000;i++)same&=ReferenceEquals(stable,adapter.Read(service,0,"red",10));
+            long steadyBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+            Check(same&&steadyBytes<1024,"unchanged source refresh avoids history and odds allocations");
             Check(service.Profile.Revision==revision&&service.Profile.NextEntertainmentId==seq&&service.Profile.Balance==wallet,"viewing any rule doesn't spend or draw");
             Check(!adapter.Read(service,0,"unknown",7).CanCommit,"invalid choice and amount cannot resolve");
             Check(adapter.Commit(service,seq,0,"red",10,out _),"real wheel operation");
@@ -48,7 +53,16 @@ internal static class AdapterProof
             Check(live.DuringBroadcast&&view.Reels.SequenceEqual(new[]{live.SlotA,live.SlotB,live.SlotC})&&view.SummaryLine.Contains(loaded.ActiveSession.Viewers+" зр."),"true live receipt, symbols and actual viewer display");
             Check(loaded.ActiveSession.DiaryEvents.Count(x=>x.Kind==BroadcastEventKind.EntertainmentPlayed&&x.ReferenceId==liveId)==1,"one real broadcast diary activity");
             Check(adapter.Commit(loaded,liveId,1,"spin",10,out _)&&loaded.ActiveSession.DiaryEvents.Count(x=>x.Kind==BroadcastEventKind.EntertainmentPlayed)==1,"retry no duplicate stream event");
+            var stableLive=adapter.Read(loaded,1,"spin",10);
+            var liveLedger=stableLive.Journal;var copyBefore=stableLive.SummaryLine;
+            allocated=GC.GetAllocatedBytesForCurrentThread();same=true;
+            for(int i=0;i<5000;i++)same&=ReferenceEquals(stableLive,adapter.Read(loaded,1,"spin",10));
+            long liveBytes=GC.GetAllocatedBytesForCurrentThread()-allocated;
+            Check(same&&liveBytes<1024,"steady live refresh avoids new ledger allocations");
             loaded.Advance(10);
+            var advanced=adapter.Read(loaded,1,"spin",10);
+            Check(ReferenceEquals(stableLive,advanced)&&ReferenceEquals(liveLedger,advanced.Journal)&&advanced.SummaryLine!=copyBefore,"live whole second updates only the actual summary, not the ledger");
+            Console.WriteLine("Fixed-state reads: "+steadyBytes+" bytes /5000; live "+liveBytes+" bytes /5000.");
             Check(loaded.FinishStream()&&loaded.Profile.History[0].Recap.FormatId=="virtual_entertainment","real normal format settlement");
             Console.WriteLine("PASS: "+checks+" direct checks of exact playable entertainment UI adapter, game receipts, wallet, reload and live diary.");return 0;
         }

@@ -43,23 +43,52 @@ namespace StreamerLifeTrue
             var tiers=new List<string>();for(int i=0;i<weight.Length;i++)tiers.Add(EntertainmentCatalog.TierName(i)+" "+(weight[i]*100.0/sum).ToString("0.#",MoneyCulture)+"%");
             return string.Join("  ·  ",tiers)+".\nВозврат 0 ₽.";
         }
+        private CareerService lastCareer;
+        private CareerProfile lastProfile;
+        private StreamSession lastSession;
+        private EntertainmentViewData lastView;
+        private int lastTab,lastStake,lastSecond=-1,lastViewers=-1;
+        private string lastChoice;
+        private bool lastPending,lastHasSave;
+
         public EntertainmentViewData Read(CareerService career,int tab,string choice,int stake)
         {
             if(career==null||career.Profile==null)throw new ArgumentNullException(nameof(career));
+            var p=career.Profile;var session=career.ActiveSession;
+            bool pending=career.HasPendingSettlement,saved=career.HasSave;
+            // A committed career snapshot is immutable to this view. No catalogue/ledger/odds allocation
+            // on the frequent UI tick when the career, quote, and settlement authority have not changed.
+            if(lastView!=null&&ReferenceEquals(lastCareer,career)&&ReferenceEquals(lastProfile,p)&&
+                ReferenceEquals(lastSession,session)&&lastView.Revision==p.Revision&&
+                lastView.ExpectedId==p.NextEntertainmentId&&lastView.WalletRubles==p.Balance&&
+                lastTab==tab&&lastChoice==choice&&lastStake==stake&&lastPending==pending&&lastHasSave==saved)
+            {
+                UpdateLiveLine(lastView,session,p);return lastView;
+            }
+            var created=BuildData(career,tab,choice,stake);
+            lastCareer=career;lastProfile=p;lastSession=session;lastView=created;
+            lastTab=tab;lastChoice=created.Choice;lastStake=created.Stake;
+            lastPending=pending;lastHasSave=saved;lastSecond=lastViewers=-1;
+            UpdateLiveLine(created,session,p);return created;
+        }
+        private void UpdateLiveLine(EntertainmentViewData state,StreamSession session,CareerProfile p)
+        {
+            if(session==null){state.SummaryLine=state.TotalsLine;return;}
+            int sec=Math.Max(0,(int)session.ElapsedSeconds),viewers=session.Viewers;
+            if(sec==lastSecond&&viewers==lastViewers)return;
+            lastSecond=sec;lastViewers=viewers;
+            state.SummaryLine="Эфир: "+viewers+" зр.  /  "+(sec/60).ToString("00")+":"+(sec%60).ToString("00")+
+                "  /  Операций: "+p.EntertainmentTransactions+"\n"+state.TotalsLine;
+        }
+        private static EntertainmentViewData BuildData(CareerService career,int tab,string choice,int stake)
+        {
             var p=career.Profile;
             long spent=p.EntertainmentSpentRubles, returned=p.EntertainmentReturnedRubles, net=returned-spent;
             string totals="Списано "+Money(spent)+"  /  Возврат "+Money(returned)+"  /  Итог "+Signed(net);
-            var active=career.ActiveSession;
-            string tally=totals;
-            if(active!=null)
-            {
-                int sec=Math.Max(0,(int)active.ElapsedSeconds);
-                tally="Эфир: "+active.Viewers+" зр.  /  "+(sec/60).ToString("00")+":"+(sec%60).ToString("00")+"  /  Операций: "+p.EntertainmentTransactions+"\n"+totals;
-            }
             var state=new EntertainmentViewData {
                 Revision=p.Revision,ExpectedId=p.NextEntertainmentId,WalletRubles=p.Balance,
                 BalanceLine="Баланс: "+Money(p.Balance),
-                SummaryLine=tally,TotalsLine=totals
+                SummaryLine=totals,TotalsLine=totals
             };
             var owned=p.EntertainmentCollection;long itemCount=0,duplicates=0;
             var cards=new List<EntertainmentViewData.Cosmetic>(owned.Count);
