@@ -18,7 +18,13 @@ for shape,dims,pos in [('small',(.34,.27),(.315,-.112)),('desk',(1.10,.46),(.008
   signatures.add(tuple(np.mean(im,axis=(0,1)).round(1)))
   assert np.std(im.mean(2))>1.3 and abs((im.shape[1]/im.shape[0])/(dims[0]/dims[1])-1)<.022
  assert len(signatures)==4
-assert all((a/('Parcel_'+s+'.stmat')).exists()for s in ('small','desk'))
+# Compare the aspect of the printed slip to the actual packed, slanted 8x5 decal after each carton scale.
+pv,_,_=data(r/'Parcel.stmesh');decal=pv[-40:].reshape(5,8,3)
+for shape,scale in [('small',(.97,.38,.43)),('desk',(1.31,.44,.45))]:
+ material=json.loads((a/('Parcel_'+shape+'.stmat')).read_text());img=Image.open(a/material['albedo'])
+ u=((decal[2,-1]-decal[2,0])*scale)[[0,2]];v=((decal[-1,4]-decal[0,4])*scale)[[0,2]]
+ aspect=(u@u)/abs(u[0]*v[1]-u[1]*v[0]);assert abs((img.width/img.height)/aspect-1)<.012,'print would squash Russian lettering on '+shape
+
 colors=[json.loads((root/'Surfaces'/(k+'.stmat')).read_text())['baseColor'] for k in ('CaseSteel','CaseABS','CaseRubber','CaseIndicator')]
 assert len(set(tuple(x)for x in colors))==4 and max(colors[0][:3])<.05 and colors[-1][2]>.9
 print('Starter + 8 real SKU faces; 3 physical sizes; 2 packaging labels; 4 restored PC source colors; lamp absent.')

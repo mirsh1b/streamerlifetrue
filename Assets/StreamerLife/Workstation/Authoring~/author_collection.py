@@ -51,9 +51,7 @@ for form,w,h in [('small',544,432),('desk',1056,448)]:
  xx,yy=np.meshgrid(np.arange(mw),np.arange(mh));tx=(xx*.81).astype(int)%160;ty=(yy*.81).astype(int)%160;nr=tileN[ty,tx].astype(float);nr[:,:,:2]=127.5+(nr[:,:,:2]-127.5)*.64
  Image.fromarray(nr.astype('uint8')).save(src/f'{form}_cloth_normal.jpg',quality=92,optimize=True)
  M=tileM[ty,tx];mix=np.stack([np.zeros((mh,mw)),M[:,:,0],np.zeros((mh,mw)),np.clip(255-M[:,:,1],16,83)],axis=-1).astype('uint8');Image.fromarray(mix,'RGBA').save(src/f'{form}_cloth_mask.png',optimize=True)
- # Small and long realistic envelopes use the same sourced cartons and a correct own Russian contents slip.
- from PIL import ImageFont
- font=lambda n:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',n)
- img=Image.new('RGB',(480,260),(215,209,187));d=ImageDraw.Draw(img);d.rectangle((12,12,468,248),outline=(66,75,68),width=2);d.text((24,23),'ДОСТАВКА / СТУДИЯ',font=font(25),fill=(59,72,65));d.line((24,70,455,70),fill=(63,71,63),width=2)
- d.text((24,84),'КОВРИК ДЛЯ МЫШИ' if form=='small' else 'БОЛЬШОЙ КОВРИК',font=font(27),fill=(49,49,43));d.text((24,144),'34 × 27 см' if form=='small' else '110 × 46 см',font=font(24),fill=(56,65,58));d.text((24,202),'ТКАНЬ  /  НЕ СГИБАТЬ',font=font(17),fill=(76,74,60))
- al='parcel_'+form+'_albedo.jpg';img.save(src/al,quality=92,subsampling=0);surface('Parcel_'+form,[1,1,1],0,.19,src,al)
+
+# Correctly typeset labels are laid out in physical lid units, not before box nonuniform scale.
+from author_parcel_labels import write_labels
+write_labels(src)

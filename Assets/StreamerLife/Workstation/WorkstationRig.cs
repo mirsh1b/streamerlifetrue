@@ -105,7 +105,7 @@ namespace StreamerLifeTrue
             SeatEye=Anchor("SeatEye",new Vector3(0,1.205f,-.765f));
             ScreenCenter=Anchor("ScreenCenter",new Vector3(0,1.0282f,.1135f));
             ScreenCenter.localRotation=Quaternion.Euler(3f,0,0);
-            deskMat=new DeskMatRig(transform,items["MousePadStarter"],Keyboard,items["Headphones"],Monitor,ScreenCenter);
+            deskMat=new DeskMatRig(transform,items["MousePadStarter"],Keyboard,items["Headphones"],Monitor,ScreenCenter,items["StationSketch"]);
             mechanism.SetSupport(deskMat.ContactHeight);
             MicrophoneMount=Anchor("MicrophoneMount",new Vector3(.64f,.757f,.335f));
             DeskInteract=Anchor("DeskInteract",new Vector3(-.085f,.778f,-.180f));

@@ -47,12 +47,12 @@ def loadmesh(key):
 
 def import_workstation(anchor=(.65,1.8,0.),upgraded=False,mic_pose=0.,desk_finish=0,mousepad="mat_starter"):
  from preview_pose import Registration,preview_finish
- reg=Registration(D) if mic_pose else None
+ reg=Registration(D,mousepad) if mic_pose or mousepad!="mat_starter" else None
  styles=json.loads((D/'DeskFinishes.json').read_text())['styles'] if desk_finish else None
  base=bpy.data.objects.new('Workstation [game-source, metres]',None);bpy.context.scene.collection.objects.link(base);base.location=anchor
  for spec in json.loads((D/'Placement.json').read_text())['objects']:
   spec=dict(spec);name=spec['name'];wide=mousepad.startswith('mat_desk_');compact=mousepad.startswith('mat_small_')
-  if wide and name in ('Monitor','Keyboard','Headphones'):spec['p']=[spec['p'][0],spec['p'][1]+.00305,spec['p'][2]]
+  if wide and name in ('Monitor','Keyboard','Headphones','StationSketch'):spec['p']=[spec['p'][0],spec['p'][1]+.00305,spec['p'][2]]
   if name=='MousePadStarter' and (wide or compact):
    name='MousePadDesk' if wide else 'MousePadSmall'
    spec['p']=[.008,.74014,-.005] if wide else [.315,.74014,-.112]

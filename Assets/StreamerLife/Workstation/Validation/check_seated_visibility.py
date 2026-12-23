@@ -39,12 +39,16 @@ def mask(keys,t,eye):
     xy=np.stack([(uv@right/.578+.5)*W,(.5-uv@up/.325125)*H],axis=1)
     draw.polygon([tuple(z)for z in xy],fill=1)
  return np.asarray(im),minDist
-def run():
+def run(pad):
+ global center,reg
+ center=np.array([0,1.0282+(.00305 if pad.startswith('mat_desk_') else 0),.1135])-forward*.0015
+ reg=Registration(R/'Resources/Workstation',pad)
  for key,lead in [('OldMic','BudgetLead'),('StudioMic','StudioLead')]:
   data=[];margins=[]
   for t in np.linspace(0,1,phases):
    m,g=mask((key,lead),t,SA);data.append((m.sum(),m[H//8:7*H//8,W//8:7*W//8].sum()));margins.append(g)
   vals=np.array(data);pc=lambda x:round(float(100*x/(W*H)),6)
-  print(key,'parked',pc(vals[0,0]),'%, live',pc(vals[-1,0]),'%, max during transition',pc(vals[:,0].max()),'%, central px',vals[:,1].max(),'bounds gap',round(float(min(margins)),5))
+  print(pad,key,'parked',pc(vals[0,0]),'%, live',pc(vals[-1,0]),'%, max during transition',pc(vals[:,0].max()),'%, central px',vals[:,1].max(),'bounds gap',round(float(min(margins)),5))
   assert vals[:,0].max()==0,(key,'mic/cable masked physical display from actual SeatEye')
-if __name__=='__main__':run()
+if __name__=='__main__':
+ for pad in ('mat_starter','mat_small_ink','mat_desk_wave'):run(pad)
