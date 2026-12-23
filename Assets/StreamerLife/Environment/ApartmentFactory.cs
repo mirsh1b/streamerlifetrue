@@ -17,6 +17,9 @@ namespace StreamerLifeTrue
         public ApartmentLighting Lighting { get; internal set; }
         internal ApartmentWallPaint Paint { get; set; }
         internal ApartmentSurfaceFinishes Finishes { get; set; }
+        internal ApartmentCurtainFinish Curtain { get; set; }
+        public int CurtainFinishIndex => Curtain.Index;
+        public void SetCurtainFinish(int index) { if (Curtain.Apply(index) && Lighting) Lighting.RefreshSurfaces(); }
         public int FloorFinishIndex => Finishes.FloorIndex;
         public int CeilingPaintIndex => Finishes.CeilingIndex;
         public void SetFloorFinish(int index) { if (Finishes.ApplyFloor(index) && Lighting) Lighting.RefreshSurfaces(); }
@@ -50,6 +53,7 @@ namespace StreamerLifeTrue
                 };
                 a.Paint = new ApartmentWallPaint(root);
                 a.Finishes = new ApartmentSurfaceFinishes(root);
+                a.Curtain = new ApartmentCurtainFinish(root);
                 InstallCollision(a);
                 a.Lighting = Child(root,"LightRig", Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
                 a.Lighting.Configure(a.Lamp);

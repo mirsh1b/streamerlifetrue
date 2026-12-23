@@ -49,3 +49,6 @@ Storage detail: [Wicker Basket 02](https://polyhaven.com/a/wicker_basket_02), Ku
 
 ## Floor stains and ceiling paint
 ApartmentLayout.SetFloorFinish(0…5) and SetCeilingPaint(0…5) are independent from each other, wall paint and the workstation finish. They return their original per-renderer property block at zero. The floor uses five offline, luminance-preserving stain variants from the credited CC0 Poly Haven Wood Floor photograph, plus the original. Each keeps the same knots, board seams, original normal, roughness and UV scale. The fine ceiling surface reuses a low-intensity normal from the credited Beige Wall photograph; changing its paint does not replace ceiling geometry or the light fittings. No new shader/material instances are allocated on a switch. The new neutral physical art print is titled «ЗВУК / ФОРМА» (an in-world study, not game branding).
+
+## Closed curtain dyes
+ApartmentLayout.SetCurtainFinish(0…5) and CurtainFinishIndex refer only to the color, **never** an open/closed state. The original, warm white, linen grey, midnight blue, graphite and matte black share the opaque sewn mesh, measured coverage, roughness and normal map. For alternate colors, a single dye-ready version of the credited Rough Linen photograph retains its real weave; the modifier is scoped to the Blackout batch and does not change the kitchen dish towel.

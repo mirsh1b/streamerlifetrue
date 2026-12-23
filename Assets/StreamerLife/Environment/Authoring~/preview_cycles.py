@@ -53,6 +53,8 @@ for key,(h,r,met) in PALETTE.items():
   else:
    sep=tree.nodes.new('ShaderNodeSeparateColor');tree.links.new(node.outputs['Color'],sep.inputs['Color']);tree.links.new(sep.outputs['Red'],bs.inputs['Metallic'])
    inv=tree.nodes.new('ShaderNodeMath');inv.operation='SUBTRACT';inv.inputs[0].default_value=1;tree.links.new(node.outputs['Alpha'],inv.inputs[1]);tree.links.new(inv.outputs[0],bs.inputs['Roughness'])
+from curtain_dyes_preview import CurtainDyeView
+curtain_view=CurtainDyeView(assets);curtain_view.apply(int(os.environ.get('STL_CURTAIN_FINISH','0')))
 if len(args)>6:
  # The separately authored workstation imports actual meshes and textures, not stand-ins.
  import importlib.util
@@ -97,8 +99,14 @@ cam_data=bpy.data.cameras.new('Reference camera');cam=bpy.data.objects.new('Refe
 cam.rotation_euler=(bpos(aim)-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.sensor_fit='HORIZONTAL';cam.data.sensor_width=36;cam.data.lens=lens;cam.data.clip_start=.035;scene.camera=cam
 sweep=os.environ.get('STL_WALL_SWEEP')
 surface_sweep=os.environ.get('STL_SURFACE_SWEEP')
-if sweep and surface_sweep:raise ValueError('Choose one comparison set per pass')
-if surface_sweep:
+curtain_sweep=os.environ.get('STL_CURTAIN_SWEEP')
+if sum(bool(x) for x in (sweep,surface_sweep,curtain_sweep))>1:raise ValueError('Choose one comparison set per pass')
+if curtain_sweep:
+ dest=Path(curtain_sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
+ for idx,ch in enumerate(curtain_view.catalog['choices']):
+  curtain_view.apply(idx);scene.render.filepath=str((dest/(str(idx)+'-'+ch['id']+'.png')).resolve())
+  bpy.ops.render.render(write_still=True)
+elif surface_sweep:
  if floor_node is None or ceiling_bs is None:raise ValueError('Missing actual finish material')
  dest=Path(surface_sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
  for idx in range(6):

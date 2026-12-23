@@ -68,3 +68,6 @@ After generating OakFloor_Color.jpg from the original photographic source, run:
 
 The five 1024² floor albedos are physical stain/whitewash variants of the same photograph, not a change to the UV coordinates or to a screenshot. Use STL_FLOOR_FINISH and STL_CEILING_PAINT individually (0…5). STL_SURFACE_SWEEP renders six matched example pairings; this does not constrain the 36 independent in-game pairings. Game View check: set a dark floor with a bright ceiling, then reverse them, restore each independently and reload. Door/desk/other timber should never tint with the floor.
 The contact gate projects actual under-surface vertices onto real support triangles for the sofa, rug, basket, console, shelf plant, bowl and kettle.
+
+## Curtain finishes
+After refining Linen_Color.jpg, run dye_linen.py on the resource directory. Then run validate_curtain_dyes.py and validate_blackout.py on the environment directory. Use STL_CURTAIN_FINISH (0…5) or one STL_CURTAIN_SWEEP output directory for matched offline views. The default tint remains untouched; restore game index zero to recover it exactly. Dyes change only the Blackout renderer, not its mesh, opacity or the kitchen towel. A real licensed PlayMode test should inspect two renderers sharing the same Linen material before and after each dye's property-block change.
