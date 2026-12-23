@@ -27,7 +27,7 @@ From the repository root, with Blender 4.3.2, Python 3.9+, NumPy and Pillow:
     OPENBLAS_NUM_THREADS=1 python3 "$T/validate_blackout.py" "$A"
     python3 "$T/validate_surfaces.py" "$A"
 
-The optional 24,970,339-byte original source cache (56 files, SHA-256 pinned) lives **outside**
+The optional 28,034,848-byte original source cache (61 files, SHA-256 pinned) lives **outside**
 Assets. If an upstream file changes or disappears, the downloader stops rather than
 trusting a different asset. The poster and prep card reference DejaVu Sans by default;
 DEJAVU_FONT_DIR can point at an alternate local directory containing the same regular/bold font files.
@@ -41,9 +41,30 @@ DEJAVU_FONT_DIR can point at an alternate local directory containing the same re
 
       STL_RELOAD_PACKED=1 STL_CYCLES_DENOISE=1 blender -b --factory-startup --python-exit-code 1 -P "$T/preview_cycles.py" -- "$R" room-review.png entry evening 1152 32
 
-  Optional last argument: workstation author's compatible Blender importer. STL_STUDIO_MIC=1 selects its upgraded microphone. STL_MONITOR_LAYOUT may reference a raster export from the real computer UI for DCC proof only. The runtime monitor uses the live canvas and does not read that file.
+  Optional last argument: workstation author's compatible Blender importer. STL_STUDIO_MIC=1 selects its upgraded microphone. STL_MIC_POSE (0…1) and STL_DESK_FINISH (0…5) select the actual hero asset state. STL_MONITOR_LAYOUT may reference a raster export from the real computer UI for DCC proof only. The runtime monitor uses the live canvas and does not read that file.
 - A DCC preview is not a Unity Game View screenshot. A managed compile is not a Windows player build. Final visual QA requires running the project with its pinned Unity editor/HDRP, checking entry and seated exposures, flicker, normal map direction, raycast distances, curtain occlusion, and local cubemap update after the lighting changes.
 
 ## Optional decode microbenchmark
 
 Copy benchmark-decoder.cs.txt to Program.cs in an empty .NET 8 Console project and pass the resource directory as its argument. It decodes the exact 11 room packs with and without a 32 KiB buffer, considers all vertex floats and indexes, checks both sums match, then alternates strategies through eight measured iterations. It measures **managed data decoding**, not Unity scene construction, GPU upload, frames per second or Windows startup time. The runtime keeps only the buffered reader.
+
+## Optional wall finish and real Game View checks
+
+Run validate_paint.py on the environment folder to check that six indices are stable and distinct and that only the actual two painted wall batches use the tint. A single offline (not Unity) Cycles preview may set STL_WALL_PAINT to 0…5. Set STL_WALL_SWEEP to an output folder to render all six physical finishes from one unchanged camera with identical light and samples.
+
+In a licensed Unity Editor/Windows player, at the same camera and time, take actual game captures before/after choosing each paint with an independent desk finish. Verify:
+1. Index 0 returns the original two-tone wall, all five other finishes cover shell side and accent only. Ceiling, wall print, trim, desk, furniture and curtain color must remain unchanged except reflected light.
+2. Walk close enough to see the photographed plaster grain in charcoal and white; no pink shaders, blown ceiling disks, transparent cloth or missing texture. Look at the curtain near sill height and from both grazing side angles.
+3. At night, toggle the warm desk practical; the powered dark computer screen should produce a far weaker neutral glow. At day's start, the room remains lit despite fully opaque curtains. Wait for on-demand reflection before comparing.
+4. Save, relaunch, enter and leave the seat. Both the original selection and dark finish remain independent of the desk. A color change should not allocate new material instances; inspect actual player if measuring draw calls, performance and exposure.
+
+## Floor/ceiling and contact regression
+After generating OakFloor_Color.jpg from the original photographic source, run:
+
+    python3 "$T/stain_oak.py" "$R"
+    python3 "$T/write_meta.py" "$A"
+    OPENBLAS_NUM_THREADS=1 python3 "$T/validate_finishes.py" "$A"
+    OPENBLAS_NUM_THREADS=1 python3 "$T/validate_contacts.py" "$A"
+
+The five 1024² floor albedos are physical stain/whitewash variants of the same photograph, not a change to the UV coordinates or to a screenshot. Use STL_FLOOR_FINISH and STL_CEILING_PAINT individually (0…5). STL_SURFACE_SWEEP renders six matched example pairings; this does not constrain the 36 independent in-game pairings. Game View check: set a dark floor with a bright ceiling, then reverse them, restore each independently and reload. Door/desk/other timber should never tint with the floor.
+The contact gate projects actual under-surface vertices onto real support triangles for the sofa, rug, basket, console, shelf plant, bowl and kettle.

@@ -116,6 +116,29 @@ namespace StreamerLifeTrue
                     Assert(nx<.985f&&ny<.985f,"all physical corners and room margin visible");
                 }
             }
+            var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
+            var floors=new List<int>();var ceilings=new List<int>();
+            var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add);
+            presentation.Apply(3,5,false,true); // Restore real saved palette, installed device in idle pose.
+            Assert(walls.Count==1&&walls[0]==3&&desks.Count==1&&desks[0]==5,"restore two different saved finishes");
+            Assert(microphone.Count==1&&!microphone[0],"restore idle pose once");
+            for(int i=0;i<180;i++)presentation.Apply(3,5,false,false); // walking, seating, opening studio.
+            Assert(walls.Count==1&&desks.Count==1&&microphone.Count==1,"desktop/walking do not start a stream or repaint");
+            presentation.Apply(3,5,true,false);for(int i=0;i<240;i++)presentation.Apply(3,5,true,false);
+            Assert(microphone.Count==2&&microphone[1],"real start approaches only once; pause does not retract");
+            presentation.Apply(3,5,false,false);presentation.Apply(3,5,false,false);
+            Assert(microphone.Count==3&&!microphone[2],"stream end or frozen settlement retracts only once");
+            presentation.Apply(5,2,false,false);presentation.Apply(5,2,false,false);
+            Assert(walls.Count==2&&walls[1]==5&&desks.Count==2&&desks[1]==2,"atomic wall and desk transition on same snapshot");
+            Assert(microphone.Count==3,"repainting does not move microphone");
+            presentation.Apply(5,2,false,true);
+            Assert(microphone.Count==4&&!microphone[3]&&desks.Count==2,"newly installed mic gets pose without repaint");
+            Assert(floors.Count==1&&floors[0]==0&&ceilings.Count==1&&ceilings[0]==0,"legacy floor and ceiling restored only once");
+            presentation.Apply(5,2,false,false,4,3);
+            Assert(floors.Count==2&&floors[1]==4&&ceilings.Count==2&&ceilings[1]==3,"both independent new surface values applied");
+            presentation.Apply(5,2,false,false,4,1);presentation.Apply(5,2,false,false,4,1);
+            Assert(floors.Count==2&&ceilings.Count==3&&ceilings[2]==1,"ceiling-only change neither repaints floor nor repeats");
+            Assert(walls.Count==2&&desks.Count==2&&microphone.Count==4,"floor and ceiling don't disturb other scene state");
             Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
                 " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
             return 0;

@@ -5,9 +5,9 @@
     "materials": 1
   },
   "Cabinet": {
-    "vertices": 22115,
-    "triangles": 26396,
-    "materials": 1
+    "vertices": 32294,
+    "triangles": 44246,
+    "materials": 2
   },
   "CeilingLight": {
     "vertices": 7345,
@@ -30,8 +30,8 @@
     "materials": 14
   },
   "Living": {
-    "vertices": 9772,
-    "triangles": 4988,
+    "vertices": 10554,
+    "triangles": 5436,
     "materials": 14
   },
   "ShelfPlant": {

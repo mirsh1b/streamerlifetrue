@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+
+namespace StreamerLifeTrue
+{
+    public static partial class OfflineWebCatalog
+    {
+        private static OfflineWebPage Home(Definition d, CareerProfile p, List<string> f)
+        {
+            if (p != null)
+            {
+                f.Add("Кошелёк: " + Money(p.Balance) + ".");
+                f.Add("Канал: " + p.Subscribers + " подписчиков; " + Tier(p.Tier) + ".");
+                f.Add("Статус техники: " + OrderLabel(p.OrderStatus));
+            }
+            else f.Add("Создайте или загрузите карьеру, чтобы увидеть свои данные.");
+            return Page(d, f, new[] {
+                Link("Тихая волна — студия", "volna.local"), Link("Мой канал", "volna.local/channel"),
+                Link("У стола — магазин техники", "lavka.local"), Link("Справка для новичка", "spravka.local"),
+                Link("Контур — арена", "kontur.local") });
+        }
+
+        private static OfflineWebPage Platform(Definition d, CareerService career, CareerProfile p, List<string> f)
+        {
+            if (p == null) f.Add("Карьера не загружена.");
+            else
+            {
+                f.Add(Tier(p.Tier) + " • Подписчиков: " + p.Subscribers + " • Репутация: " + Avg(p.Reputation) + " из 100.");
+                f.Add("Проведено выпусков: " + p.CompletedStreams + "; активный эфир: " + Hours(p.TotalStreamSeconds) + ".");
+                if (career.IsBroadcastLive)
+                    f.Add("В эфире: " + career.ActiveSession.Viewers + " зрителей; прошло " + Timecode(career.ActiveSession.ElapsedSeconds) + ".");
+                else if (career.HasPendingSettlement) f.Add("Эфир завершён, итог ожидает повторного сохранения.");
+                else f.Add("Сейчас канал не в эфире.");
+                f.Add("Счёт платформы: " + Money(p.PendingDonations) + " после комиссий с записанных донатов.");
+            }
+            return Page(d, f, new[] { Link("Статистика канала", "volna.local/channel"),
+                Link("Последние события", "volna.local/updates"), Link("Донаты и комиссии", "spravka.local/money") },
+                "studio", "Открыть студию");
+        }
+
+        private static OfflineWebPage Channel(Definition d, CareerProfile p, List<string> f)
+        {
+            if (p == null || p.History.Count == 0) f.Add("Пока нет записанных эфиров. Первый настоящий итог появится после завершения выпуска.");
+            else
+            {
+                f.Add("Подписчиков всего: " + p.Subscribers + "; репутация: " + Avg(p.Reputation) + "/100.");
+                f.Add("Последние " + p.History.Count + " записанных выпусков:");
+                foreach (StreamResult r in p.History)
+                {
+                    f.Add("№" + r.Id + " • " + Timecode(r.ElapsedSeconds) + " • пик " + r.PeakViewers +
+                        ", среднее " + Avg(r.AverageViewers) + " • подписчики " + Signed(r.SubscriberDelta) +
+                        " • донаты после комиссии " + Money(r.PayoutRubles));
+                }
+            }
+            return Page(d, f, new[] { Link("Сводка и следующий ранг", "volna.local/updates"),
+                Link("Правила дохода", "spravka.local/money"), Link("Студия", "volna.local") },
+                "journal", "Открыть журнал эфиров");
+        }
+
+        private static OfflineWebPage Updates(Definition d, CareerProfile p, List<string> f)
+        {
+            if (p == null || p.History.Count == 0)
+                f.Add("Новостей вашего канала ещё нет: проведите первый эфир.");
+            else
+            {
+                StreamResult r = p.History[0];
+                f.Add("Последний эфир №" + r.Id + ": " + r.Summary);
+                f.Add("Подписалось: " + r.NewSubscribers + "; отписалось: " + r.LostSubscribers +
+                    "; чистый результат " + Money(r.PayoutRubles) + ".");
+                f.Add("Текущий ранг: " + Tier(p.Tier) + ", репутация " + Avg(p.Reputation) + "/100.");
+            }
+            if (p != null)
+            {
+                CareerTierRequirement? target = AudienceProgression.NextRequirement(p.Tier);
+                if (target.HasValue)
+                {
+                    var r = target.Value;
+                    f.Add("Следующий ранг — " + Tier(r.Tier) + ": эфиры " + Hours(p.TotalStreamSeconds) + " / " +
+                        Hours(r.MinStreamSeconds) + ", подписчики " + p.Subscribers + " / " + r.MinSubscribers +
+                        ", репутация " + Avg(p.Reputation) + " / " + Avg(r.MinReputation) + ".");
+                    f.Add("Слабые эфиры могут снизить репутацию и ранг. Время само по себе повышения не гарантирует.");
+                }
+                else f.Add("Вы достигли ранга «Легенда». Его нужно поддерживать настоящими результатами.");
+            }
+            return Page(d, f, new[] { Link("История выпусков", "volna.local/channel"), Link("Настройка звука", "spravka.local/sound"),
+                Link("Правила арены", "kontur.local") }, "journal", "Открыть журнал");
+        }
+
+        private static OfflineWebPage Storefront(Definition d, CareerProfile p, List<string> f)
+        {
+            f.Add("МК-02, один доступный настольный микрофон: " + Money(StreamRules.MicrophonePrice) + ".");
+            if (p != null)
+            {
+                f.Add("Кошелёк: " + Money(p.Balance) + ".");
+                f.Add(OrderLabel(p.OrderStatus));
+                if (p.OrderStatus == OrderStatus.Available && p.Balance < StreamRules.MicrophonePrice)
+                    f.Add("До покупки не хватает " + Money(StreamRules.MicrophonePrice - p.Balance) + ".");
+            }
+            else f.Add("Нужно загрузить карьеру для заказа.");
+            return Page(d, f, new[] { Link("Карточка МК-02", "lavka.local/mic"), Link("Мой заказ", "lavka.local/order"),
+                Link("Как накопить и вывести донаты", "spravka.local/money") }, "shop", "Открыть магазин");
+        }
+
+        private static OfflineWebPage Microphone(Definition d, CareerProfile p, List<string> f)
+        {
+            f.Add("Цена: " + Money(StreamRules.MicrophonePrice) + "; доставка в квартиру включена.");
+            f.Add("Рабочий диапазон усиления МК-02: " + GainPercent(StreamRules.MicLow(true)) + "–" +
+                GainPercent(StreamRules.MicHigh(true)) + " %; у старой модели " +
+                GainPercent(StreamRules.MicLow(false)) + "–" + GainPercent(StreamRules.MicHigh(false)) + " %.");
+            f.Add("Меньше фонового шума в локальной симуляции. Даже хороший микрофон требует настройки; он не создаёт гарантированный доход.");
+            if (p != null)
+            {
+                f.Add(OrderLabel(p.OrderStatus));
+                if (p.OrderStatus == OrderStatus.Available)
+                {
+                    f.Add("Сейчас в кошельке: " + Money(p.Balance) + ".");
+                    int target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
+                    if (target > 0) f.Add("Для одной операции вывода с учётом комиссии нужен счёт платформы " + Money(target) +
+                        "; накоплено " + Money(p.PendingDonations) + ".");
+                }
+            }
+            return Page(d, f, new[] { Link("Статус заказа", "lavka.local/order"), Link("Настройка микрофона", "spravka.local/sound"),
+                Link("Комиссии и вывод", "spravka.local/money") }, "shop", "Открыть товар в магазине");
+        }
+
+        private static OfflineWebPage Order(Definition d, CareerProfile p, List<string> f)
+        {
+            if (p == null) f.Add("Карьера не загружена.");
+            else
+            {
+                f.Add(OrderLabel(p.OrderStatus));
+                if (p.OrderStatus != OrderStatus.Available)
+                {
+                    f.Add("Списано за МК-02: " + Money(StreamRules.MicrophonePrice) + ". Повторная оплата не нужна.");
+                    if (p.OrderStatus == OrderStatus.AtDoor) f.Add("Встаньте из-за компьютера и заберите коробку у входа.");
+                    if (p.OrderStatus == OrderStatus.Carried) f.Add("Подойдите к рабочему столу и установите микрофон.");
+                    if (p.OrderStatus == OrderStatus.Installed) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
+                }
+                else f.Add("Товар доступен в каталоге, но деньги ещё не списывались.");
+            }
+            return Page(d, f, new[] { Link("Карточка товара", "lavka.local/mic"), Link("Весь магазин", "lavka.local") },
+                "shop", "Открыть магазин");
+        }
+
+        private static OfflineWebPage Guide(Definition d, CareerProfile p, List<string> f)
+        {
+            f.Add("Подойдите к рабочему столу, Е — взаимодействовать; в студии проверьте усиление по тестовому сигналу.");
+            f.Add("Один полный эфир идёт " + Timecode(StreamRules.DurationSeconds) + " активного игрового времени (" +
+                StreamRules.SimulatedMinutesPerFullStream + " условных минут трансляции). Пауза не ускоряет время.");
+            f.Add("Играйте настоящие раунды «Контура», отвечайте на вопросы чата и исправляйте плохой звук.");
+            f.Add("Зрители могут уходить, доход может быть нулевым; после завершения смотрите конкретные результаты.");
+            if (p != null && !p.HasSatAtDesk) f.Add("Первый шаг в вашей карьере ещё не сделан: подойдите к столу и сядьте.");
+            else if (p != null && p.CompletedStreams == 0) f.Add("Следующая цель — закончить первый выпуск.");
+            else if (p != null && p.OrderStatus != OrderStatus.Installed) f.Add("Следующая цель — накопить на МК-02 и установить его.");
+            else if (p != null && !p.GoalComplete) f.Add("Следующая цель — полный первый эфир с новым микрофоном.");
+            else if (p != null) f.Add("Первый этап завершён. Развивайте канал и открывайте новые лобби.");
+            return Page(d, f, new[] { Link("Настройка звука", "spravka.local/sound"), Link("Экономика", "spravka.local/money"),
+                Link("Контур", "kontur.local") }, "studio", "Открыть студию");
+        }
+
+        private static OfflineWebPage SoundGuide(Definition d, CareerService career, CareerProfile p, List<string> f)
+        {
+            bool upgraded = p != null && p.UpgradedMicrophone;
+            f.Add("Для " + (upgraded ? "МК-02" : "стартового микрофона") + " рабочий диапазон: " +
+                GainPercent(StreamRules.MicLow(upgraded)) + "–" + GainPercent(StreamRules.MicHigh(upgraded)) + " %.");
+            if (p != null)
+            {
+                double gain = career.IsBroadcastLive ? career.ActiveSession.MicGain : p.MicGain;
+                MicQuality quality = StreamRules.EvaluateMic(gain, upgraded);
+                string advice = quality == MicQuality.Quiet ? "Звук тихий: повысьте усиление в пределах зелёной зоны." :
+                    quality == MicQuality.Clipping ? "Перегруз: снизьте усиление." :
+                    "Усиление в рабочем диапазоне. Проверьте тестовый сигнал перед эфиром.";
+                f.Add("Текущая настройка: " + GainPercent(gain) + " %. " + advice);
+            }
+            f.Add("Некачественный звук может снизить удержание. Если зритель жалуется на звук, исправьте реальный уровень.");
+            return Page(d, f, new[] { Link("Карточка МК-02", "lavka.local/mic"), Link("Первый выпуск", "spravka.local") },
+                "studio", "Открыть проверку звука");
+        }
+
+        private static OfflineWebPage MoneyGuide(Definition d, CareerProfile p, List<string> f)
+        {
+            f.Add("Рекламной зарплаты за просмотры, выстрелы, ответы и победы нет. Доход дают редкие добровольные донаты.");
+            // Display values come from the same formulas as the actual integer ledger.
+            f.Add("Комиссия со 100 ₽ доната: " + Money(StreamRules.PlatformFee(100)) + ".");
+            f.Add("Минимум счёта платформы для перевода: " + Money(StreamRules.MinimumWithdrawalRubles) + ".");
+            f.Add("Пример: при счёте " + Money(150) + " комиссия перевода " +
+                Money(StreamRules.WithdrawalFee(150)) + ", в кошелёк поступает " + Money(150 - StreamRules.WithdrawalFee(150)) + ".");
+            if (p != null)
+            {
+                f.Add("Ваш счёт платформы: " + Money(p.PendingDonations) + "; кошелёк: " + Money(p.Balance) + ".");
+                if (p.PendingDonations >= StreamRules.MinimumWithdrawalRubles)
+                    f.Add("При переводе текущей суммы в кошелёк поступит " +
+                        Money(p.PendingDonations - StreamRules.WithdrawalFee(p.PendingDonations)) + ".");
+                if (p.OrderStatus == OrderStatus.Available && p.Balance < StreamRules.MicrophonePrice)
+                {
+                    int target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
+                    if (target > 0) f.Add("Чтобы одного вывода хватило на МК-02, целевой остаток счёта " +
+                        Money(target) + "; до него " + Money(Math.Max(0, target - p.PendingDonations)) + ".");
+                }
+            }
+            return Page(d, f, new[] { Link("Журнал и канал", "volna.local/channel"), Link("Микрофон", "lavka.local/mic"),
+                Link("Справка", "spravka.local") }, "journal", "Открыть журнал и вывод");
+        }
+
+        private static OfflineWebPage ArenaGuide(Definition d, CareerService career, CareerProfile p, List<string> f)
+        {
+            f.Add("Раунд: " + ArenaRules.RoundSeconds + " с. Победа по числу цифровых выбиваний; поражение и ничья не оплачиваются кредитами.");
+            f.Add("Первое лобби приносит " + ArenaRules.RoundReward(0) + " кредитов за действительную победу.");
+            if (p != null)
+            {
+                f.Add("Ваши кредиты арены: " + career.ArenaCredits + "; победы: " + career.ArenaWins +
+                    "; открыто лобби: " + (ArenaRules.MaxLobby(career.ArenaWins) + 1) + " из " + (ArenaRules.HighestLobby + 1) + ".");
+                for (int i = 0; i < ArenaRules.UpgradeCount; i++)
+                {
+                    var upgrade = (ArenaUpgrade)i; int level = career.ArenaLevel(upgrade);
+                    int cost = ArenaRules.UpgradeCost(upgrade, level);
+                    f.Add(ArenaRules.UpgradeName(upgrade) + ": " + level + "/" + ArenaRules.MaxUpgradeLevel +
+                        (cost > 0 ? ", следующий уровень " + cost + " кр." : ", максимум"));
+                }
+            }
+            return Page(d, f, new[] { Link("Студия", "volna.local"), Link("Результаты эфиров", "volna.local/channel"),
+                Link("Что важно в первом эфире", "spravka.local") }, "studio", "Открыть студию");
+        }
+    }
+}

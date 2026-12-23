@@ -1,0 +1,18 @@
+{
+  "floor": [
+    { "id": "natural","label":"Натуральный дуб","map":"","albedo":"#816043","contrast":1 },
+    { "id": "washed","label":"Выбеленный дуб","map":"FloorWashed_Color","albedo":"#CDC0A4","contrast":0.55 },
+    { "id": "honey","label":"Медовый дуб","map":"FloorHoney_Color","albedo":"#B78242","contrast":0.85 },
+    { "id": "smoked","label":"Дымчатый дуб","map":"FloorSmoked_Color","albedo":"#857B6B","contrast":0.81 },
+    { "id": "walnut","label":"Ореховая морилка","map":"FloorWalnut_Color","albedo":"#684932","contrast":0.87 },
+    { "id": "charcoal","label":"Угольная морилка","map":"FloorCharcoal_Color","albedo":"#3F4140","contrast":0.79 }
+  ],
+  "ceiling": [
+    { "id":"original","label":"Исходный","albedo":"#EEEAE0" },
+    { "id":"white","label":"Чистый белый","albedo":"#F6F6F1" },
+    { "id":"ivory","label":"Тёплая слоновая кость","albedo":"#E9DAB9" },
+    { "id":"light-grey","label":"Светлый серый","albedo":"#C4C9CA" },
+    { "id":"blue-grey","label":"Серо-голубой","albedo":"#A6BAC7" },
+    { "id":"graphite","label":"Графит","albedo":"#515456" }
+  ]
+}

@@ -7,7 +7,7 @@ s=2;w,h=512*s,740*s;im=Image.new('RGB',(w,h),(222,215,191));d=ImageDraw.Draw(im)
 def f(sz,b=False):return ImageFont.truetype(str(Path(os.environ.get('DEJAVU_FONT_DIR','/usr/share/fonts/truetype/dejavu'))/('DejaVuSans'+('-Bold' if b else '')+'.ttf')),sz*s)
 def text(x,y,t,z,col,b=False):d.text((x*s,y*s),t,font=f(z,b),fill=col,stroke_width=0)
 ink=(40,66,65);red=(158,71,55);spar=(198,177,142)
-text(37,34,'ПОСЛЕ',47,ink,True);text(36,86,'ШЕСТИ',47,ink,True)
+text(37,34,'ЗВУК',47,ink,True);text(36,86,'ФОРМА',47,ink,True)
 text(337,48,'СТУДИЯ',15,ink);text(337,73,'№ 06',23,red,True)
 d.line((38*s,162*s,473*s,162*s),fill=ink,width=2*s)
 # Hand-authored overlapping pulse loops in a 3 ink screenprint vocabulary.
@@ -19,7 +19,7 @@ for j in range(49):
   pts.append((int(x*s),int(y*s)))
  d.line(pts,fill=red if j in range(8,29) else ink,width=3*s)
 d.line((38*s,591*s,473*s,591*s),fill=ink,width=2*s)
-text(38,615,'ДОМАШНИЙ ЭФИР',22,ink,True);text(39,655,'СИГНАЛ   /   СЕРИЯ 01',14,ink)
+text(38,615,'ЭТЮД ЧАСТОТ',22,ink,True);text(39,655,'СИГНАЛ   /   СЕРИЯ 01',14,ink)
 text(367,619,'18:00',27,red,True)
 random.seed(206);px=im.load()
 for _ in range(35001):

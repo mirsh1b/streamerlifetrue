@@ -12,7 +12,7 @@ from kitchen_detail import detail
 detail(CACHE)
 def choose_sofa(s):
  s=s.lower();return 'SofaLeg' if 'leg' in s else 'SofaFeet' if 'feet' in s else 'Sofa'
-scanned(CACHE/'sofa.glb','Sofa','Velvet two-seater',(-1.842,.016,.28),90,1,choose_sofa)
+scanned(CACHE/'sofa.glb','Sofa','Velvet two-seater',(-1.842,.0124,.28),90,1,choose_sofa)
 scanned(CACHE/'plant/plant.gltf','ShelfPlant','Haworthia',(-.924,1.193,2.652),32,1,'Plant',lambda k:'ground' in k.lower())
 scanned(CACHE/'electric_stove/model.gltf','Cooking','Electric hotplate & oven',(1.817,.002,-2.445),180,1,lambda s:'StoveGlass' if 'glass' in s else 'Stove')
 scanned(CACHE/'pot_enamel_01/model.gltf','Cooking','Enamel pot',(1.695,.861,-2.549),13,.93,'Pot')

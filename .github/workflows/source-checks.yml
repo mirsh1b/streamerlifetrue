@@ -53,6 +53,10 @@ jobs:
           else
             dotnet run --project "$project" --configuration Release
           fi
+      - name: Run pure arena and actual asset geometry checks
+        run: dotnet run --project 'Assets/StreamerLife/Computer/Tests~/ArenaBehaviorTests.csproj' --configuration Release -- Assets/StreamerLife/Computer/Resources/Volna/ContourMeshes.bytes
+      - name: Run pure player path/input geometry checks
+        run: dotnet run --project 'Assets/StreamerLife/Player/Tests~/PlayerChecks.csproj' --configuration Release
       - name: Run launcher updater safety checks
         if: ${{ hashFiles('Launcher/Tests/LauncherChecks.csproj') != '' }}
         run: dotnet run --project Launcher/Tests/LauncherChecks.csproj --configuration Release

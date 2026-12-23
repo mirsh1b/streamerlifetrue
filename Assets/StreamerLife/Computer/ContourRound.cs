@@ -52,6 +52,7 @@ namespace StreamerLifeTrue
             Player=new ContourPoint(0,0,-Map.HalfZ+1.4);Cells=Capacity();sincePulse=5;invulnerability=1.6;
             for(int i=0;i<Map.BotCount;i++)Bots.Add(new ContourBot { Position=Map.Spawn(i,0),Phase=rand.NextDouble()*4,
                 TagCharge=-rand.NextDouble()*1.7,Integrity=2 });
+            foreach(var bot in Bots){var d=Eye-bot.Center;bot.Heading=Math.Atan2(d.X,d.Z)*180/Math.PI;}
         }
         internal void ApplyMods(Func<ArenaUpgrade,int> read)
         {

@@ -5,7 +5,7 @@ namespace StreamerLifeTrue
 {
     // One deterministic, low-cost colored mesh for the architecture of each signal court.
     // No collision lives here: all solid playing volumes are constructed from ContourMap.Blocks.
-    internal sealed class ContourArchitecture
+    internal sealed partial class ContourArchitecture
     {
         internal readonly struct Quad
         {
@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
             int[] bands={0xd8af74,0x82c9bd,0xb5b0d7,0xd1ae92,0xb5a6d4,0x8dbdcd};
             Sky=skies[t];tile=tiles[t];stone=stones[t];band=bands[t];
             ink=Shade(tile,.49);trim=Shade(tile,.72);light=Shade(stone,1.10);landmark=Shade(stone,.71);
-            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);
+            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);Relay(t);
         }
         private void Shell()
         {
@@ -76,13 +76,18 @@ namespace StreamerLifeTrue
         private void Covers(ContourMap map)
         {
             foreach(var b in map.Blocks){
-                Box(b.X,b.H/2,b.Z,b.W,b.H,b.D,trim);
-                Box(b.X,b.H-.067,b.Z,b.W+.032,.1,b.D+.032,band);
-                Box(b.X,b.H-.008,b.Z,b.W+.02,.034,b.D+.02,light);
+                Bevel(b.X,b.H/2,b.Z,b.W,b.H,b.D,.15,trim);
+                Bevel(b.X,b.H-.077,b.Z,b.W+.032,.11,b.D+.032,.13,band);
+                Bevel(b.X,b.H-.014,b.Z,b.W-.04,.044,b.D-.04,.10,light);
                 // Face-mounted equipment plates: no silhouette or hitbox change.
                 for(int sign=-1;sign<=1;sign+=2){
                     double depth=b.Z+sign*(b.D/2+.009);
                     Box(b.X,b.H*.53,depth,b.W*.77,b.H*.39,.018,Shade(tile,.88));
+                    for(int dir=-1;dir<=1;dir+=2){
+                        double endX=b.X+dir*b.W*.43;
+                        Beam(P(endX-dir*.03,b.H*.18,depth+sign*.012),P(endX-dir*b.W*.15,b.H*.78,depth+sign*.012),.062,.042,landmark);
+                        Box(endX,b.H*.20,depth+sign*.009,.078,.12,.021,band);
+                    }
                     for(int i=0;i<3;i++)Box(b.X+b.W*.25,b.H*(.45+i*.08),depth+sign*.012,b.W*.14,.021,.014,ink);
                 }
             }

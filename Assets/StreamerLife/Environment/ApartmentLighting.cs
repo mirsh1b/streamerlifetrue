@@ -48,6 +48,14 @@ namespace StreamerLifeTrue
             desk=Make("Warm desk practical",LightType.Spot,bulb,new Vector3(.56f,.752f,1.65f)-bulb,
                 LightUnit.Candela,true,3.1f);
             desk.spotAngle=92f;desk.innerSpotAngle=54f;desk.shadowNearPlane=.035f;
+            // The real idle desktop stays on in both time states. Realtime HDRP emissive UI
+            // does not spill onto neighbouring opaque geometry without ray-traced GI.
+            // Approximate just that indirect 16:9 panel contribution: 23 nits across 0.18m².
+            var screen = Make("Monitor spill • powered screen",LightType.Rectangle,
+                new Vector3(.65f,1.0284f,1.9088f),new Vector3(0,.05234f,-.99863f),
+                LightUnit.Nits,false,1.45f);
+            screen.areaSize=new Vector2(.558f,.310f);
+            screen.colorTemperature=6400f;screen.intensity=23f;
             // Small low-energy room return is an interior approximation of bounced lamplight,
             // not a hidden window light. It illuminates neither outdoors nor through a curtain.
             bounce=Make("Interior diffuse wall return",LightType.Rectangle,
@@ -69,6 +77,8 @@ namespace StreamerLifeTrue
             if(reflections)reflections.Request(immediate ? 0.12f : TransitionSeconds + 0.10f);
             if(immediate){timeBlend=target;practical=practicalGoal;Apply();}
         }
+
+        internal void RefreshSurfaces() { if (reflections) reflections.Request(.28f); }
 
         public void SetLampOn(bool on){practicalGoal=on ? 1f : 0f; if(reflections)reflections.Request(.5f);}
 
@@ -102,8 +112,8 @@ namespace StreamerLifeTrue
             taskStrip.intensity=Mathf.Lerp(1320f,760f,t);taskStrip.colorTemperature=Mathf.Lerp(4000f,3250f,t);
             bounce.intensity=Mathf.Lerp(9.3f,3.5f,t);bounce.colorTemperature=Mathf.Lerp(4000f,3300f,t);
             desk.intensity=92f*practical;desk.colorTemperature=2920f;desk.enabled=practical>.005f;
-            if(ceilingDiffuser){block.Clear();block.SetColor(Emissive,Color.Lerp(new Color(36,31,24),new Color(15,10.6f,6.8f),t));ceilingDiffuser.SetPropertyBlock(block);}
-            if(taskDiffuser){block.Clear();block.SetColor(Emissive,Color.Lerp(new Color(27,25,21),new Color(16,12,8),t));taskDiffuser.SetPropertyBlock(block);}
+            if(ceilingDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(36,31,24),new Color(15,10.6f,6.8f),t));ceilingDiffuser.SetPropertyBlock(block);}
+            if(taskDiffuser){block.Clear();block.SetVector(Emissive,Color.Lerp(new Color(27,25,21),new Color(16,12,8),t));taskDiffuser.SetPropertyBlock(block);}
             exposure.fixedExposure.Override(Mathf.Lerp(5.35f,4.55f,t));
         }
 

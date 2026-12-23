@@ -119,7 +119,7 @@ internal static class ArenaBehaviorTests
         using var unzip=new GZipStream(file,CompressionMode.Decompress);
         using var bin=new BinaryReader(unzip);
         Check(Encoding.ASCII.GetString(bin.ReadBytes(4))=="CNTR","asset header");Check(bin.ReadUInt16()==1,"asset version");
-        int count=bin.ReadUInt16(),verts=0,tris=0;Check(count==6,"six author models");
+        int count=bin.ReadUInt16(),verts=0,tris=0;Check(count==11,"eleven author models");
         for(int m=0;m<count;m++){
             var name=Encoding.ASCII.GetString(bin.ReadBytes(bin.ReadByte()));int n=bin.ReadInt32(),ix=bin.ReadInt32();Check(n>0&&ix%3==0,name+" valid counts");
             for(int i=0;i<n*8;i++)Check(!float.IsNaN(bin.ReadSingle()),name+" finite vertex");

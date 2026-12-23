@@ -45,7 +45,10 @@ def loadmesh(key):
  m.polygons.foreach_set('material_index',mids);m.polygons.foreach_set('use_smooth',[True]*len(m.polygons));m.normals_split_custom_set_from_vertices(N.tolist())
  uvl=m.uv_layers.new(name='SourceUV');loopid=np.empty(len(m.loops),dtype=np.int32);m.loops.foreach_get('vertex_index',loopid);uvl.data.foreach_set('uv',np.asarray(uv[loopid],dtype=np.float32).reshape(-1));m.update();return m
 
-def import_workstation(anchor=(.65,1.8,0.),upgraded=False):
+def import_workstation(anchor=(.65,1.8,0.),upgraded=False,mic_pose=0.,desk_finish=0):
+ from preview_pose import Registration,preview_finish
+ reg=Registration(D) if mic_pose else None
+ styles=json.loads((D/'DeskFinishes.json').read_text())['styles'] if desk_finish else None
  base=bpy.data.objects.new('Workstation [game-source, metres]',None);bpy.context.scene.collection.objects.link(base);base.location=anchor
  for spec in json.loads((D/'Placement.json').read_text())['objects']:
   name=spec['name']
@@ -54,4 +57,11 @@ def import_workstation(anchor=(.65,1.8,0.),upgraded=False):
   x,y,z=spec['s'];obj.scale=x,z,y
   # layout stores Unity yaw in degrees. Rotation around +Unity Y has opposite sign around Blender +Z.
   assert spec['r'][0]==0 and spec['r'][2]==0;obj.rotation_euler.z=-math.radians(spec['r'][1])
+  if reg and name in ('StudioMic','StudioLead','OldMic','BudgetLead'):
+   from preview_pose import apply,vec
+   V,N,T=reg.world(name,mic_pose);inverse=np.linalg.inv(reg.rest(name));v=apply(inverse,V)[:,[0,2,1]];n=vec(inverse,N)[:,[0,2,1]]
+   obj.data.vertices.foreach_set('co',np.asarray(v,dtype=np.float32).reshape(-1));obj.data.normals_split_custom_set_from_vertices(n.tolist());obj.data.update()
+  if styles and name=='Desk':
+   for i,mat in enumerate(obj.data.materials):
+    if mat.name=='STL/AshDesktop':obj.data.materials[i]=preview_finish(mat,styles,desk_finish)
  return base

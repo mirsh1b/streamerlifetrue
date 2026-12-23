@@ -9,8 +9,8 @@ def read(p):
 def rms(x):return np.sqrt(np.mean(x*x))
 def run():
  cues={p.stem:read(p) for p in P.iterdir() if p.suffix in ('.wav','.ogg')}
- assert len(cues)==39
- for family,count in {'step_room':4,'step_hall':4,'click':3,'chair':2,'switch':2,'pickup':2,'install':2,'sort':2,'miss':2,'answer':2,'pulse':3,'tag':2,'round-win':1,'round-loss':1,'upgrade':1,'start':1,'end':1}.items():
+ assert len(cues)==43
+ for family,count in {'mic_arm':2,'mic_slide':2,'step_room':4,'step_hall':4,'click':3,'chair':2,'switch':2,'pickup':2,'install':2,'sort':2,'miss':2,'answer':2,'pulse':3,'tag':2,'round-win':1,'round-loss':1,'upgrade':1,'start':1,'end':1}.items():
   selected=[cues[f'{family}_{i}']for i in range(count)];assert len({hashlib.sha256(a.tobytes()).digest()for a in selected})==count,family
  for k,a in cues.items():
   assert len(a)>40 and np.isfinite(a).all() and rms(a)>.0005 and np.abs(a).max()<.96,(k,len(a),rms(a))

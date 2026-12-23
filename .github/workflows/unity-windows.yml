@@ -1,6 +1,6 @@
 name: Unity Windows x64 (licensed)
 on:
-  # A trusted main integration or deliberate retry (including native assembly fixes) starts a
+  # A trusted main integration or deliberate retry (native import dependency fix) starts a
   # build; ordinary source pushes do not consume additional license seats.
   push:
     branches:
@@ -72,6 +72,22 @@ jobs:
           versioning: None
         # CLI v0.1.85 Personal mode acquires a real seat with the owner-provided account
         # and returns it at job end; no machine-bound .ulf or unsupported manual activation.
+      - name: Save actual generated Unity configuration for source audit
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: generated-unity-config-for-review
+          path: |
+            Packages/packages-lock.json
+            ProjectSettings/GraphicsSettings.asset
+            ProjectSettings/QualitySettings.asset
+            ProjectSettings/ProjectSettings.asset
+            Assets/StreamerLife/Settings/
+            Assets/StreamerLife/Settings.meta
+            Assets/HDRPDefaultResources/
+            Assets/HDRPDefaultResources.meta
+          if-no-files-found: warn
+          retention-days: 1
       - name: Validate and package candidate build (not a release)
         env:
           BUILD_VERSION: ${{ inputs.version || '0.1.0' }}
