@@ -7,7 +7,7 @@ namespace StreamerLifeTrue
     [DataContract]
     public sealed partial class CareerProfile
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
         [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
         [DataMember(IsRequired = true)] public long Revision { get; internal set; }
@@ -57,6 +57,7 @@ namespace StreamerLifeTrue
             if (LifetimeFollows == 0 && LifetimeUnfollows == 0 && _followers != null && _followers.Count > 0)
                 LifetimeFollows = _followers.Count;
             RestoreDiary();
+            RestoreEntertainment();
         }
 
         public int ArenaCredits => _arenaWallet.Credits;
@@ -84,7 +85,7 @@ namespace StreamerLifeTrue
                 OrderStatus = OrderStatus.Available, MicGain = StreamRules.DefaultMicGain,
                 _history = new List<StreamResult>(), _known = new List<int>(), _followers = new List<int>()
             };
-            profile.NewDiary();return profile;
+            profile.NewDiary();profile.NewEntertainment();return profile;
         }
 
         internal CareerProfile Copy()
@@ -97,6 +98,7 @@ namespace StreamerLifeTrue
             candidate._arenaWallet = _arenaWallet.Copy();
             CopyDeskMatState(candidate);
             CopyDiaryState(candidate);
+            CopyEntertainmentState(candidate);
             return candidate;
         }
 
@@ -201,9 +203,9 @@ namespace StreamerLifeTrue
                 _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
-            if (!ValidateDeskMatState(out long paidMats) || !ValidDiary()) return false;
+            if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState()) return false;
             long spend = MicrophonePaidRubles + paidMats;
-            if (Balance != InitialSavingsRubles + TotalCashTransferred - spend ||
+            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
                 PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 

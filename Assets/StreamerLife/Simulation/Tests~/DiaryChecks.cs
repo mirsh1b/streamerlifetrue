@@ -127,7 +127,7 @@ internal static partial class SimulationSmoke
         envelope["Checksum"]=Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
         File.WriteAllText(store.SavePath,envelope.ToJsonString());
         var migrated=new CareerService(store);
-        Check(migrated.HasSave&&migrated.Profile.Version==2&&migrated.Profile.CompletedStreams==25&&
+        Check(migrated.HasSave&&migrated.Profile.Version==CareerProfile.CurrentVersion&&migrated.Profile.CompletedStreams==25&&
             migrated.Profile.History.Count==5&&migrated.Profile.History.All(x=>x.Recap==null)&&
             migrated.Profile.DiaryIntroducedAfterStream==25&&migrated.Profile.BroadcastWeeks.Count==0&&
             !migrated.Profile.ViewerHistoryComplete&&migrated.Profile.BroadcastDraft.GoalId=="none",

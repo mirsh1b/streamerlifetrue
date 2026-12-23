@@ -41,6 +41,37 @@ namespace StreamerLifeTrue
             return true;
         }
 
+        // Monetary effects use the same local career profile and atomic commit. This does not
+        // access a real gambling account or a real currency service.
+        public bool CanPlayEntertainment(string productId,string selectionId,int stakeRubles,out string reason)
+        {
+            if(!HasSave){reason="Карьера не загружена.";return false;}
+            if(HasPendingSettlement){reason="Сначала сохраните результаты текущего эфира.";return false;}
+            return Profile.CanPlayEntertainment(EntertainmentCatalog.Get(productId),selectionId,stakeRubles,out reason);
+        }
+
+        public EntertainmentReceipt PlayEntertainment(long expectedId,string productId,string selectionId,int stakeRubles)
+        {
+            if(!HasSave){Fail("Карьера не загружена.");return null;}
+            // The confirm control captures NextEntertainmentId once. A repeated request returns
+            // the already saved receipt, not another wager, debit, audience event or RNG draw.
+            if(expectedId<Profile.NextEntertainmentId)
+            {
+                var old=Profile.FindEntertainmentReceipt(expectedId);
+                if(old!=null&&old.SameRequest(productId,selectionId,stakeRubles)){Success();return old;}
+                Fail("Этот запрос уже устарел. Откройте свежий экран подтверждения.");return null;
+            }
+            if(expectedId!=Profile.NextEntertainmentId){Fail("Номер операции не подтверждён.");return null;}
+            if(!CanPlayEntertainment(productId,selectionId,stakeRubles,out string reason)){Fail(reason);return null;}
+            bool live=IsBroadcastLive;
+            var candidate=Profile.Copy();
+            var receipt=candidate.ApplyEntertainment(expectedId,EntertainmentCatalog.Get(productId),selectionId,stakeRubles,live);
+            if(receipt==null){Fail("Не удалось провести виртуальную операцию.");return null;}
+            if(!Save(candidate))return null;
+            if(live)ActiveSession?.RecordEntertainmentOutcome(receipt);
+            return receipt;
+        }
+
         public bool SetBroadcastDraft(string title,string formatId,string goalId)
         {
             if(!CanChangeEquipment())return false;

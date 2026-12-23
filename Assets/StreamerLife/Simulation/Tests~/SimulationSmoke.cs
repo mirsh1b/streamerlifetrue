@@ -25,6 +25,7 @@ internal static partial class SimulationSmoke
             WalletEdgeCases();
             CompatibilityAndIntegrity();
             BroadcastDiaryChecks();
+            EntertainmentChecks();
             BrowserChecks();
             DeskMatDeliveryChecks();
             VerifiedPurchaseFixture();

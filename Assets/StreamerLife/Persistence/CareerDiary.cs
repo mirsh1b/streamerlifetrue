@@ -43,7 +43,7 @@ namespace StreamerLifeTrue
             _viewerHistoryComplete=CompletedStreams==0;
             if(_known!=null)foreach(int id in _known)MarkViewer(id);
             if(_followers!=null)foreach(int id in _followers)MarkViewer(id);
-            Version=CurrentVersion;
+            Version=2; // chained migration before any newer optional systems
         }
         private void CopyDiaryState(CareerProfile candidate)
         {

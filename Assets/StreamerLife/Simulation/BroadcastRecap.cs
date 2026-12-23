@@ -70,6 +70,11 @@ namespace StreamerLifeTrue
                 Insight="Ответы на вопросы зрителей: "+result.Answers+".";
                 InsightEventId=answer.Id;
             }
+            else if(TryEvent(BroadcastEventKind.EntertainmentPlayed,out var entertainment))
+            {
+                Insight="В эфире зарегистрирована операция виртуального развлечения; это не донат и не доход канала.";
+                InsightEventId=entertainment.Id;
+            }
             else if(result.GrossDonationsRubles==0)
                 Insight="В этот раз донатов не было. Доход от эфира не гарантирован.";
             else Insight="Зафиксировано "+DistinctViewers+" разных зрителей за эфир; поддержка учтена в выписке.";
@@ -83,7 +88,7 @@ namespace StreamerLifeTrue
         internal bool IsValid(StreamResult result)
         {
             if(result==null||!BroadcastRules.ValidTitle(Title)||!BroadcastRules.IsFormatKnown(FormatId)||
-                !BroadcastRules.IsGoalKnown(GoalId)||GoalAchieved!=BroadcastRules.GoalAchieved(GoalId,result)||
+                !BroadcastRules.IsGoalAvailable(FormatId,GoalId)||GoalAchieved!=BroadcastRules.GoalAchieved(GoalId,result)||
                 StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>(long)int.MaxValue*StreamRules.DurationSeconds*StreamRules.TickRate||
                 EndCareerTick-StartCareerTick!=(long)Math.Round(result.ElapsedSeconds*StreamRules.TickRate)||
                 DistinctViewers<result.PeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||

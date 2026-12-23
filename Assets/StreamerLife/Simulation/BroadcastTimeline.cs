@@ -7,7 +7,7 @@ namespace StreamerLifeTrue
     public enum BroadcastEventKind
     {
         Started=0,CleanMinute=1,FirstTag=2,RoundCompleted=3,RoundWon=4,
-        ViewerAnswered=5,ClippingStarted=6,Ended=7
+        ViewerAnswered=5,ClippingStarted=6,Ended=7,EntertainmentPlayed=8
     }
 
     [DataContract]
@@ -17,6 +17,7 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired=true)] public BroadcastEventKind Kind { get; private set; }
         [DataMember(IsRequired=true)] public int Tick { get; private set; }
         [DataMember] public int Value { get; private set; }
+        [DataMember(EmitDefaultValue=false)] public long ReferenceId { get; private set; }
         public double Seconds=>Tick/(double)StreamRules.TickRate;
         public string Text
         {
@@ -32,14 +33,17 @@ namespace StreamerLifeTrue
                     case BroadcastEventKind.ViewerAnswered:return "Ответ зрителю №"+Value+".";
                     case BroadcastEventKind.ClippingStarted:return "Зафиксирован перегруз микрофона.";
                     case BroadcastEventKind.Ended:return "Эфир завершён.";
+                    case BroadcastEventKind.EntertainmentPlayed:
+                        return "Виртуальное развлечение: "+(Value==1?"рулетка":Value==2?"автомат":"коллекция")+"; операция №"+ReferenceId+" сохранена.";
                     default:return "Событие эфира.";
                 }
             }
         }
-        internal BroadcastEvent(int id,BroadcastEventKind kind,int tick,int value)
-        {Id=id;Kind=kind;Tick=tick;Value=value;}
+        internal BroadcastEvent(int id,BroadcastEventKind kind,int tick,int value,long referenceId=0)
+        {Id=id;Kind=kind;Tick=tick;Value=value;ReferenceId=referenceId;}
         internal bool IsValid(int id,int finalTick) => Id==id&&Tick>=0&&Tick<=finalTick&&
-            Enum.IsDefined(typeof(BroadcastEventKind),Kind)&&Value>=0&&Value<=2000;
+            Enum.IsDefined(typeof(BroadcastEventKind),Kind)&&Value>=0&&Value<=2000&&
+            (Kind==BroadcastEventKind.EntertainmentPlayed?ReferenceId>0&&Value>=1&&Value<=3:ReferenceId==0);
     }
 
     // Capture only real accepted gameplay transitions. No per-shot log bloat or extra RNG.
@@ -64,16 +68,16 @@ namespace StreamerLifeTrue
             }
             else _cleanTicks=0;
         }
-        internal void Add(BroadcastEventKind kind,int tick,int value=0)
+        internal void Add(BroadcastEventKind kind,int tick,int value=0,long referenceId=0)
         {
             if(_ended)return;
-            if(kind==BroadcastEventKind.Ended){_ended=true;_events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value));return;}
+            if(kind==BroadcastEventKind.Ended){_ended=true;_events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value,referenceId));return;}
             if(_events.Count>=BroadcastRules.EventsLimit-1)return; // reserve completion
             int limit=kind==BroadcastEventKind.RoundCompleted||kind==BroadcastEventKind.RoundWon||
-                kind==BroadcastEventKind.ViewerAnswered||kind==BroadcastEventKind.ClippingStarted?2:1;
+                kind==BroadcastEventKind.ViewerAnswered||kind==BroadcastEventKind.ClippingStarted||kind==BroadcastEventKind.EntertainmentPlayed?2:1;
             int count=0;foreach(var e in _events)if(e.Kind==kind)count++;
             if(count>=limit)return;
-            _events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value));
+            _events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value,referenceId));
         }
         internal List<BroadcastEvent> Finish(int elapsedTick)
         {

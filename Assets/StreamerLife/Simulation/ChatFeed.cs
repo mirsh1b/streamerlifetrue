@@ -51,8 +51,20 @@ namespace StreamerLifeTrue
             { "Кредиты можно вывести?", "Нет, они только для этой игры." },
             { "В чате тихо сегодня?", "Канал пока небольшой, осваиваюсь." }
         };
+        private static readonly string[] EntertainmentHello={"привет","вечер добрый","всем тихого вечера","зашёл на минутку"};
+        private static readonly string[] EntertainmentReturning={"снова заглянул","узнал заставку","привет знакомому каналу"};
+        private static readonly string[] EntertainmentTalk={"смотрю и чай мешаю","что там в коллекции?","сегодня свободный эфир","условия на экране видны"};
+        private static readonly string[,] EntertainmentQuestions={
+            {"Это настоящие деньги?","Нет, только вымышленные рубли карьеры."},
+            {"Можно вывести приз?","Нет, коллекция не продаётся."},
+            {"Где посмотреть условия?","Таблица открыта до подтверждения."},
+            {"Что с повторным значком?","Он увеличивает счётчик коллекции."},
+            {"Обязательно продолжать?","Нет, эфир можно завершить."},
+            {"Это онлайн-сервис?","Нет, всё работает локально."}
+        };
         private readonly StreamRandom _rng;
         private readonly bool _fps;
+        private readonly bool _entertainment;
         private readonly List<ChatMessage> _messages = new List<ChatMessage>();
         private readonly ReadOnlyCollection<ChatMessage> _view;
         private readonly HashSet<string> _used = new HashSet<string>();
@@ -67,9 +79,9 @@ namespace StreamerLifeTrue
         public int AudioComplaints { get; private set; }
         public int AudioRecoveries { get; private set; }
 
-        public ChatFeed(int seed, bool fps)
+        public ChatFeed(int seed, bool fps, bool entertainment=false)
         {
-            _fps = fps;
+            _fps = fps;_entertainment=entertainment;
             _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
             _view = _messages.AsReadOnly();
         }
@@ -108,7 +120,7 @@ namespace StreamerLifeTrue
                 }
                 if (text == null)
                 {
-                    string[,] pool = _fps ? FpsQuestions : Questions;
+                    string[,] pool = _entertainment?EntertainmentQuestions:_fps ? FpsQuestions : Questions;
                     int offset = _rng.Next(pool.GetLength(0));
                     for (int i = 0; i < pool.GetLength(0); i++)
                     {
@@ -131,7 +143,7 @@ namespace StreamerLifeTrue
                 else _nextQuestionTick = tick + 200;
             }
             else if (tick % 150 == 0 && tick - _lastLineTick >= 130 && _rng.Unit() < 0.52)
-                Comment(tick, audience, _fps ? FpsTalk : Talk);
+                Comment(tick, audience, _entertainment?EntertainmentTalk:_fps ? FpsTalk : Talk);
         }
 
         public bool Answer(int tick, AudienceModel audience)
@@ -149,7 +161,7 @@ namespace StreamerLifeTrue
         {
             if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
             string line = ChooseUnused(audience.IsReturning(viewer) ?
-                (_fps ? FpsReturning : Returning) : (_fps ? FpsHello : Hello));
+                (_entertainment?EntertainmentReturning:_fps ? FpsReturning : Returning) : (_entertainment?EntertainmentHello:_fps ? FpsHello : Hello));
             if (line != null) Add(tick, AudienceModel.Nick(viewer), line);
         }
 
@@ -179,6 +191,17 @@ namespace StreamerLifeTrue
                 string message = "Посмотрим, как работает «" + ArenaRules.UpgradeName(upgrade) + "».";
                 if (!_used.Contains(message)) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), message);
             }
+        }
+
+        public void Entertainment(int tick,AudienceModel audience,EntertainmentReceipt receipt)
+        {
+            if(audience.Count==0||tick-_lastLineTick<90)return;
+            string line=receipt.Kind==EntertainmentKind.Cases?
+                (receipt.CosmeticCountAfter>1?"Этот значок уже был в коллекции.":"Новый значок в коллекции."):
+                receipt.ReturnRubles==0?"По таблице возврата нет.":
+                receipt.ReturnRubles==receipt.StakeRubles?"В этот раз просто вернулась игровая сумма.":
+                    "Результат по таблице учтён в игровом кошельке.";
+            if(!_used.Contains(line))Add(tick,AudienceModel.Nick(audience.SelectActive(_rng)),line);
         }
 
         public void OnAudioChanged(int tick, AudienceModel audience, MicQuality old, MicQuality current)

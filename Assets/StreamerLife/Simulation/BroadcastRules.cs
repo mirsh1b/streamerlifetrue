@@ -23,7 +23,7 @@ namespace StreamerLifeTrue
         internal BroadcastDraft(string title, string formatId, string goalId)
         { Title=title; FormatId=formatId; GoalId=goalId; }
         internal bool IsValid() => BroadcastRules.ValidTitle(Title) &&
-            BroadcastRules.IsFormatKnown(FormatId) && BroadcastRules.IsGoalKnown(GoalId);
+            BroadcastRules.IsFormatKnown(FormatId) && BroadcastRules.IsGoalAvailable(FormatId,GoalId);
     }
 
     // Labels and observed criteria are shared by studio, recap, browser and analytics.
@@ -38,7 +38,8 @@ namespace StreamerLifeTrue
 
         public static IReadOnlyList<BroadcastOption> Formats { get; }=Array.AsReadOnly(new[]
         {
-            new BroadcastOption("contour", "Контур", "Игровой эфир на арене. Результаты поступают из настоящих раундов.")
+            new BroadcastOption("contour", "Контур", "Игровой эфир на арене. Результаты поступают из настоящих раундов."),
+            new BroadcastOption("virtual_entertainment", "Виртуальные развлечения", "Свободный эфир с локальными вымышленными играми и коллекцией. Только игровые рубли.")
         });
         public static IReadOnlyList<BroadcastOption> Goals { get; }=Array.AsReadOnly(new[]
         {
@@ -52,6 +53,14 @@ namespace StreamerLifeTrue
         internal static BroadcastDraft DefaultDraft() => new BroadcastDraft("Контур — тренировка","contour","none");
         public static bool IsFormatKnown(string id) => Find(Formats,id)!=null;
         public static bool IsGoalKnown(string id) => Find(Goals,id)!=null;
+        public static bool IsGoalAvailable(string formatId,string goalId)=>
+            IsFormatKnown(formatId)&&IsGoalKnown(goalId)&&(goalId!="win_round"||formatId=="contour");
+        public static IReadOnlyList<BroadcastOption> GoalsForFormat(string formatId)
+        {
+            var result=new List<BroadcastOption>();
+            foreach(var goal in Goals)if(IsGoalAvailable(formatId,goal.Id))result.Add(goal);
+            return result.AsReadOnly();
+        }
         public static BroadcastOption Format(string id) => Find(Formats,id);
         public static BroadcastOption Goal(string id) => Find(Goals,id);
         private static BroadcastOption Find(IReadOnlyList<BroadcastOption> options,string id)
@@ -76,7 +85,7 @@ namespace StreamerLifeTrue
             if(title==null)return false;
             foreach(char c in title) if(char.IsControl(c))return false;
             title=title.Trim();
-            if(!ValidTitle(title)||!IsFormatKnown(format)||!IsGoalKnown(goal))return false;
+            if(!ValidTitle(title)||!IsFormatKnown(format)||!IsGoalAvailable(format,goal))return false;
             draft=new BroadcastDraft(title,format,goal);return true;
         }
 
