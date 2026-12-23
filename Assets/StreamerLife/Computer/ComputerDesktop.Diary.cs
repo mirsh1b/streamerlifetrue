@@ -86,9 +86,11 @@ namespace StreamerLifeTrue
             string note=recap?.Insight??result.Summary;
             var noteView=new DeskScrollableNote(ui,left,16,280,616,66,note);
             scrollPage=noteView.Page;
-            preferredFocus=ui.Button(left,"Подробности эфира",16,353,616,43,"Подробности записи",()=>{
+            bool hasFormat=recap!=null&&BroadcastRules.IsPracticeFormat(recap.FormatId);
+            preferredFocus=ui.Button(left,"Подробности эфира",16,353,hasFormat?301:616,43,"Подробности записи",()=>{
                 eventPageIndex=0;Cue("click");Show(Page.ResultDetail);
             },true);
+            if(hasFormat)ui.Button(left,"Итоги формата",331,353,301,43,"Результаты формата",()=>{Cue("click");Show(Page.FormatReview);});
             var right=DeskWidgets.Box(body,"Выписка",666,88,446,410);
             ui.Fill(right,"Фон",0,0,446,410,DeskPalette.Base);
             Section(right,"СРЕДСТВА ПЛАТФОРМЫ  /  ПОСЛЕ ЭФИРА",14,8,416);

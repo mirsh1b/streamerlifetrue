@@ -32,7 +32,7 @@ namespace StreamerLifeTrue
             }else{
                 Section(program,"СОХРАНЁННЫЙ ФОРМАТ",18,51,625);
                 ui.Label(program,"Формат",18,91,625,72,OptionName(BroadcastRules.Formats,p.BroadcastDraft.FormatId),28,true);
-                ui.Label(program,"Назначение",18,169,625,111,OptionDescription(BroadcastRules.Formats,p.BroadcastDraft.FormatId),19,false,DeskPalette.Soft);
+                ui.Label(program,"Назначение",18,169,625,111,CanUseFormat(p.BroadcastDraft.FormatId,out string unavailable)?OptionDescription(BroadcastRules.Formats,p.BroadcastDraft.FormatId):unavailable,19,false,DeskPalette.Soft);
             }
             ui.Fill(program,"Таймлайн",0,309,668,1,DeskPalette.Rim);
             ui.Label(program,"Выпуск",12,316,260,72,"Эфир "+Timecode(StreamRules.DurationSeconds)+"   /   "+(contour?ContourMap.Name(lobby):"другой формат"),18,true);

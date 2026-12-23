@@ -27,7 +27,7 @@ namespace StreamerLifeTrue
             if(!live) {
                 studioTab=Nav("Студия",15,129,Page.Studio,next==Page.Studio||next==Page.Career||next==Page.Draft);
                 shopTab=Nav("Лавка",149,119,Page.Shop,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview);
-                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview||next==Page.DiaryWeek||((next==Page.Result||next==Page.ResultDetail)&&(returnPage==Page.Journal||returnPage==Page.DiaryWeek)));
+                journalTab=Nav("Журнал",273,133,Page.Journal,next==Page.Journal||next==Page.TransferReview||next==Page.DiaryWeek||((next==Page.Result||next==Page.ResultDetail||next==Page.FormatReview)&&(returnPage==Page.Journal||returnPage==Page.DiaryWeek)));
                 Nav("Интерьер",411,148,Page.Interior,next==Page.Interior);
                 if(DeskBrowserBridge.Create!=null)Nav("Браузер",564,139,Page.Browser,next==Page.Browser);
             } else {
@@ -61,6 +61,7 @@ namespace StreamerLifeTrue
                 case Page.Draft:BuildDraft();break;
                 case Page.ResultDetail:BuildRecapDetail();break;
                 case Page.DiaryWeek:BuildDiaryWeek();break;
+                case Page.FormatReview:BuildFormatReview();break;
                 case Page.Entertainment:BuildEntertainment();break;
             }
             Refresh();
