@@ -20,7 +20,7 @@ namespace StreamerLifeTrue
             Section(right,review?"ПОДТВЕРЖДЕНИЕ":"ОБОРУДОВАНИЕ СТУДИИ",20,11,561);
             ui.Label(right,"Цена",19,48,564,67,StreamRules.Rubles(price),37,true);
             ui.Label(right,"Описание",20,124,564,78,
-                "Меньше фонового шума. Сохраняет нормальный звук в более широком диапазоне усиления.",19,false,DeskPalette.Soft);
+                "Меньше шума. Более широкий рабочий диапазон усиления.",19,false,DeskPalette.Soft);
             bool purchasable=p.OrderStatus==OrderStatus.Available && p.Balance>=price;
             string state,action;
             switch(p.OrderStatus){
@@ -40,7 +40,7 @@ namespace StreamerLifeTrue
                 if(!career.PurchaseMicrophone()){Fail();return;}
                 Cue("click");Show(Page.Shop);Hint("Оплачено. Забери доставку у входной двери.",5);
             },purchasable);
-            buy.interactable=purchasable;
+            buy.interactable=purchasable;preferredFocus=purchasable?(Selectable)buy:back;
             if(review)ui.Button(right,"Отмена заказа",356,328,226,54,"Отмена",()=>{Cue("click");Show(Page.Shop);});
         }
 
@@ -76,7 +76,7 @@ namespace StreamerLifeTrue
             Section(right,"СЧЁТ ПЛАТФОРМЫ",18,11,410);
             ui.Label(right,"Резерв",18,57,410,62,StreamRules.Rubles(p.PendingDonations),34,true);
             ui.Label(right,"Условия",18,135,411,109,
-                "Здесь копятся добровольные донаты после комиссии платформы. На технику можно тратить только деньги из кошелька.",17,false,DeskPalette.Soft);
+                "Здесь донаты после комиссии. Чтобы оплатить технику, переведи деньги в кошелёк.",17,false,DeskPalette.Soft);
             bool ready=p.PendingDonations>=StreamRules.MinimumWithdrawalRubles;
             ui.Label(right,"Лимит",18,246,410,61,"Минимум для перевода: "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles),17,true);
             var transfer=ui.Button(right,"Перевод средств",18,328,410,54,"Перевести в кошелёк",()=>{Cue("click");Show(Page.TransferReview);},ready);
@@ -90,10 +90,10 @@ namespace StreamerLifeTrue
             MoneyRow(body,"На счёте платформы",StreamRules.Rubles(pending),154,24,826);
             MoneyRow(body,"Комиссия за перевод",StreamRules.Rubles(fee),212,24,826);
             MoneyRow(body,"В кошелёк поступит",StreamRules.Rubles(Math.Max(0,pending-fee)),270,24,826,true);
-            ui.Button(body,"Принять перевод",24,362,363,56,"Подтвердить перевод",()=>{
+            var accept=ui.Button(body,"Принять перевод",24,362,363,56,"Подтвердить перевод",()=>{
                 if(!career.WithdrawDonations()){Fail();return;}
                 Cue("click");Show(Page.Journal);Hint("Перевод выполнен. Деньги доступны в кошельке.");
-            },true).interactable=pending>=StreamRules.MinimumWithdrawalRubles;
+            },true);accept.interactable=pending>=StreamRules.MinimumWithdrawalRubles;preferredFocus=accept;
             ui.Button(body,"Отмена перевода",404,362,239,56,"Отмена",()=>{Cue("click");Show(Page.Journal);});
         }
 

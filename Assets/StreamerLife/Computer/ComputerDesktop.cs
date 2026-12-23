@@ -25,6 +25,8 @@ namespace StreamerLifeTrue
         private StreamResult selectedResult;
         private string footerDefault;
         private Action updatePage;
+        private Selectable preferredFocus;
+        private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
         public bool StreamPaused => seated && (suspended || page==Page.Pause);
@@ -37,7 +39,10 @@ namespace StreamerLifeTrue
             career=service; ui=new DeskWidgets();
             ui.HighContrast=largeContrast;
             BuildMonitor(screenCenter,worldCamera);
-            overlay=NewCanvas(transform,"Экран компьютера",RenderMode.ScreenSpaceOverlay);
+            // Unity Overlay canvases must be scene roots; the separate world canvas stays on the glass.
+            overlay=NewCanvas(null,"Экран компьютера",RenderMode.ScreenSpaceOverlay);
+            if(gameObject.scene.IsValid() && overlay.gameObject.scene!=gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(overlay.gameObject,gameObject.scene);
             overlay.sortingOrder=30;
             overlay.gameObject.AddComponent<GraphicRaycaster>();
             input=overlay.gameObject.AddComponent<CanvasGroup>();
@@ -110,6 +115,8 @@ namespace StreamerLifeTrue
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
             if(suspended)return;
             if(Input.GetKeyDown(KeyCode.Tab))ui.Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            if(Input.GetKeyDown(KeyCode.PageUp))scrollPage?.Invoke(-1);
+            if(Input.GetKeyDown(KeyCode.PageDown))scrollPage?.Invoke(1);
             if(page==Page.Live&&live) {
                 if(Input.GetKeyDown(KeyCode.Alpha1)||Input.GetKeyDown(KeyCode.Keypad1))TrySort(ParcelShape.Circle);
                 else if(Input.GetKeyDown(KeyCode.Alpha2)||Input.GetKeyDown(KeyCode.Keypad2))TrySort(ParcelShape.Triangle);

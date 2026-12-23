@@ -10,20 +10,20 @@ namespace StreamerLifeTrue
         internal bool ReducedMotion;
         private float clock;
         private float feedback, throwFrom;
-        private ParcelShape throwShape;
+        private ParcelShape throwShape, destination;
         private bool throwSuccess;
         private float lastDraw;
 
-        internal void MarkSort(float at, ParcelShape shape, bool success)
+        internal void MarkSort(float at, ParcelShape shape, ParcelShape lane, bool success)
         {
-            feedback = 1; throwFrom = Mathf.Clamp01(at); throwShape = shape; throwSuccess = success;
+            feedback = 1; throwFrom = Mathf.Clamp01(at); throwShape = shape; destination=lane; throwSuccess = success;
             SetVerticesDirty();
         }
         private void Update()
         {
             if (!isActiveAndEnabled) return;
             float dt = Time.unscaledDeltaTime;
-            if (feedback > 0) feedback = Mathf.Max(0,feedback - dt * 2.8f);
+            if (feedback > 0) feedback = Mathf.Max(0,feedback - dt * 2.1f);
             if (Session == null) return;
             clock = (float)Session.ElapsedSeconds;
             if (Mathf.Abs(lastDraw - clock) > (ReducedMotion ? .10f : .033f) || feedback > 0)
@@ -46,7 +46,15 @@ namespace StreamerLifeTrue
                 g.Quad(x+w*.037f,h*.11f,2,h*.32f,DeskPalette.Hex(0x262b35));
             }
             float start=w*.07f, end=w*.91f, begin=Mathf.Lerp(start,end,(float)StreamRules.WorkZoneStart);
-            float deck=h*.69f, thick=Mathf.Max(6,h*.13f);
+            float deck=h*.56f, thick=Mathf.Max(4,h*.065f);
+            // Three permanently labelled receiving hoppers. Shape + position remain readable without colour.
+            for(int i=0;i<3;i++){
+                float mid=(i+.5f)*w/3,ww=w*.254f,top=h*.79f;
+                Color rim=feedback>0&&(int)destination==i?(throwSuccess?DeskPalette.Mint:DeskPalette.Salmon):DeskPalette.Hex(0x596370);
+                g.Face(new Vector2(mid-ww*.54f,top),new Vector2(mid+ww*.54f,top),new Vector2(mid+ww*.43f,h*.975f),new Vector2(mid-ww*.43f,h*.975f),DeskPalette.Ink);
+                g.Quad(mid-ww*.51f,top,ww*1.02f,3,rim);
+                g.Mark(mid,h*.886f,Mathf.Max(3,h*.045f),(ParcelShape)i);
+            }
             g.Quad(0,deck-6,w,thick+12,DeskPalette.Ink);
             g.Quad(0,deck,w,thick,DeskPalette.Hex(0x46505c));
             float step=w/16, offset=ReducedMotion?0:(clock*14)%step;
@@ -57,7 +65,7 @@ namespace StreamerLifeTrue
             g.Quad(begin,deck-5,end-begin,3,DeskPalette.Mint);
             g.Quad(begin,deck-20,2,16,DeskPalette.Mint);
             g.Quad(end-2,deck-20,2,16,DeskPalette.Mint);
-            float sz=Mathf.Min(h*.36f,60);
+            float sz=Mathf.Min(h*.34f,60);
             if (Session==null)
             {
                 DrawParcel(g,start+w*.08f,deck-6,sz*.78f,ParcelShape.Triangle);
@@ -75,8 +83,10 @@ namespace StreamerLifeTrue
             }
             if (feedback>0 && !ReducedMotion)
             {
-                float t=1-feedback, x=Mathf.Lerp(start,end,throwFrom)+t*w*.055f;
-                DrawParcel(g,x,deck-6-t*(1-t)*h*.9f+t*t*h*.18f,sz*(.7f+.3f*feedback),throwShape);
+                float t=1-feedback;
+                float px=Mathf.Lerp(Mathf.Lerp(start,end,throwFrom),((int)destination+.5f)*w/3,Mathf.SmoothStep(0,1,t));
+                float py=Mathf.Lerp(deck-6,h*.91f,t)-Mathf.Sin(t*Mathf.PI)*h*.18f;
+                DrawParcel(g,px,py,sz*(.36f+.64f*feedback),throwShape);
             }
             if (feedback>0) g.Quad(0,h-4,w,4,throwSuccess?DeskPalette.Mint:DeskPalette.Salmon);
         }

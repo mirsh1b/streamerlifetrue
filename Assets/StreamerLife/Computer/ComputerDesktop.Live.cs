@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
             var chat=DeskWidgets.Box(body,"Чат",655,54,457,447);
             ui.Fill(chat,"Фон",0,0,457,447,DeskPalette.Base);
             Section(chat,"ЧАТ ЭФИРА",15,8,414);
-            var feed=new StreamChatView(ui,chat,15,48,427,181);
+            var feed=new StreamChatView(ui,chat,15,48,427,181);scrollPage=feed.Page;
             ui.Fill(chat,"Разделитель",15,238,427,1,DeskPalette.Rim);
             var qheader=ui.Label(chat,"Запрос",16,246,425,32,"",16,true,DeskPalette.Iris);
             var qtext=ui.Label(chat,"Вопрос",16,283,425,87,"",18,false,DeskPalette.White,TextAnchor.UpperLeft);
@@ -65,7 +65,7 @@ namespace StreamerLifeTrue
             var item=s.Parcels[0];float at=(float)item.Progress;var actual=item.Shape;int before=s.Score;
             if(!career.Sort(shape)){Hint("Это пробная посылка. Выбери такую же метку: "+ShapeName(actual)+".");return;}
             bool good=s.Score>before;
-            lastMisses=s.Misses;belt?.MarkSort(at,actual,good);
+            lastMisses=s.Misses;belt?.MarkSort(at,actual,shape,good);
             Cue(good?"sort":"miss");
             Hint(good?"Верно: "+ShapeName(shape)+(s.Streak>1?"  ·  серия "+s.Streak:""):"Не тот жёлоб. Попробуй на следующей посылке.",1.6f);
             Refresh();

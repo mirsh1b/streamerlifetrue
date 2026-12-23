@@ -11,7 +11,9 @@ namespace StreamerLifeTrue
         {
             Section(body,"ЭФИРНАЯ СТУДИЯ",12,0,500);Title(body,"Сегодня в эфире",12,25,640);
             var p=career.Profile;
-            ui.Label(body,"Подписчики",758,11,340,50,"Подписчики: "+p.Subscribers,18,true,DeskPalette.Soft,TextAnchor.MiddleRight);
+            ui.Label(body,"Карьера",522,0,574,36,TierName(p.Tier)+"   /   Подписчики: "+p.Subscribers,18,true,DeskPalette.White,TextAnchor.MiddleRight);
+            long minutes=p.TotalStreamSeconds/60;
+            ui.Label(body,"Опыт",516,41,580,34,"Репутация: "+Mathf.RoundToInt((float)p.Reputation)+" из 100   /   В эфире: "+(minutes/60)+" ч "+(minutes%60)+" мин",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             ui.Fill(body,"Обложка",0,91,648,406,DeskPalette.Panel);
             ui.Label(body,"Игра",20,101,605,55,"Ночная сортировка",29,true);
             ui.Label(body,"Правило",21,157,602,61,"Дождись передней посылки под скобой и направь её в жёлоб с такой же меткой.",18,false,DeskPalette.Soft);
@@ -23,10 +25,10 @@ namespace StreamerLifeTrue
                 var icon=DeskWidgets.Box(body,"Метка "+i,x+1,346,26,26).gameObject.AddComponent<DeskSymbol>();
                 icon.Set(shapes[i]);ui.Label(body,"Жёлоб "+i,x+35,342,164,34,(i+1)+"  "+ShapeName(shapes[i]),16,true);
             }
-            ui.Button(body,"Начать эфир",20,421,268,56,"Начать эфир",()=>{
+            preferredFocus=ui.Button(body,"Начать эфир",20,421,268,56,"Начать эфир",()=>{
                 FlushGain();
                 if(!career.StartStream()){Fail();return;}
-                Cue("start");wasLive=true;Show(Page.Live);
+                Cue("start");wasLive=true;lastQuestion=-1;Show(Page.Live);
             },true);
             ui.Label(body,"Длительность",302,421,321,57,"Выпуск: "+Timecode(StreamRules.DurationSeconds),18,false,DeskPalette.Soft);
             var mic=DeskWidgets.Box(body,"Звуковая карта",665,91,447,406);
@@ -36,7 +38,7 @@ namespace StreamerLifeTrue
             ui.Label(mic,"Модель",18,47,410,73,upgraded?"Студийный микрофон":"Настольный микрофон",23,true);
             var mix=BuildMixer(mic,18,135,409,true);
             ui.Label(mic,"Источник",19,327,410,68,
-                "Тестовый сигнал воспроизводится в игре. Настоящий микрофон не используется.",16,false,DeskPalette.Soft);
+                "Проверка играет в студии. Настоящий микрофон выключен.",16,false,DeskPalette.Soft);
             updatePage=mix;
         }
 
@@ -88,6 +90,7 @@ namespace StreamerLifeTrue
                 slider.SetValueWithoutNotify(Mathf.RoundToInt((float)gain*100));
                 DeskWidgets.Set(percent,Mathf.RoundToInt((float)gain*100)+"%");
                 DeskWidgets.Set(status,q==MicQuality.Quiet?"Усиление: тихо":q==MicQuality.Clipping?"Усиление: перегруз":"Усиление: норма");
+                if(tall&&ApartmentAudio.Instance!=null&&ApartmentAudio.Instance.IsMicTestPlaying) level=ApartmentAudio.Instance.MicTestMeter;
                 var tone=q==MicQuality.Normal?DeskPalette.Mint:q==MicQuality.Clipping?DeskPalette.Salmon:DeskPalette.Peach;
                 status.color=tone;signal.color=tone;
                 signal.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,Mathf.Max(1f,(float)level*width));
@@ -100,13 +103,20 @@ namespace StreamerLifeTrue
             ui.Label(body,"Пауза",31,79,1008,100,"Эфир на паузе",44,true);
             ui.Label(body,"Пояснение",34,198,1000,90,
                 "Лента, чат и таймер остановлены. Можно продолжить с этого момента или записать итоги уже сыгранной части.",22,false,DeskPalette.Soft);
-            ui.Button(body,"Продолжить эфир",34,337,330,58,"Вернуться в эфир",()=>{Cue("click");Show(Page.Live);},true);
+            preferredFocus=ui.Button(body,"Продолжить эфир",34,337,330,58,"Вернуться в эфир",()=>{Cue("click");Show(Page.Live);},true);
             ui.Button(body,"Закончить эфир",382,337,330,58,"Завершить эфир",()=>{
                 if(!career.FinishStream()){Fail();return;}
                 int newest=NewestId();
                 OnEnded(newest!=lastResultId);lastResultId=newest;
             });
             footerDefault="Время на паузе не входит в итоги эфира.";
+        }
+        private static string TierName(CareerTier tier)
+        {
+            switch(tier){
+                case CareerTier.Regular:return "Постоянный автор";case CareerTier.Recognized:return "Узнаваемый";
+                case CareerTier.Established:return "Известный";case CareerTier.Legend:return "Легенда";default:return "Новичок";
+            }
         }
         private static string ShapeName(ParcelShape shape)=>shape==ParcelShape.Circle?"Круг":shape==ParcelShape.Triangle?"Треугольник":"Квадрат";
     }

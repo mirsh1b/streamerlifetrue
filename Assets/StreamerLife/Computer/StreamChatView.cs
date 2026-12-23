@@ -30,6 +30,9 @@ namespace StreamerLifeTrue
             scroll.viewport=viewport.rectTransform;scroll.content=content;
         }
 
+        internal void Page(int direction)
+        { content.anchoredPosition=new Vector2(0,Mathf.Clamp(content.anchoredPosition.y+direction*height*.8f,0,Mathf.Max(0,content.sizeDelta.y-height))); }
+
         internal void Sync(IReadOnlyList<ChatMessage> chat)
         {
             int id=chat.Count==0?-1:chat[chat.Count-1].Id;

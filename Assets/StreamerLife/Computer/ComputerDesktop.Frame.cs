@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
         private RectTransform body;
         private void Show(Page next)
         {
-            FlushGain();page=next;updatePage=null;timingFeedback=null;footerUntil=0;belt=null;ui.TextScale=typeScale;
+            FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;belt=null;ui.TextScale=typeScale;
             Deselect();
             if(pageRoot!=null){pageRoot.gameObject.SetActive(false);Destroy(pageRoot.gameObject);}
             ui.FocusOrder.Clear();
@@ -44,13 +44,18 @@ namespace StreamerLifeTrue
                 case Page.Result:BuildResult();break;
             }
             Refresh();
+            if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(preferredFocus.gameObject);
         }
 
         private Button Nav(string text,float x,float width,Page to,bool current)
         {
-            var b=ui.Button(pageRoot,text,x,18,width,37,text,()=>{if(page!=to){Cue("click");Show(to);}});
-            if(current)ui.Fill(pageRoot,text+" · выбран",x,65,width,3,DeskPalette.Iris);
-            return b;
+            if(current) {
+                ui.Label(pageRoot,text+" · текущий раздел",x,18,width,37,text,17,true,DeskPalette.White,TextAnchor.MiddleCenter);
+                ui.Fill(pageRoot,text+" · выбран",x,65,width,3,DeskPalette.Iris);
+                return null;
+            }
+            return ui.Button(pageRoot,text,x,18,width,37,text,()=>{Cue("click");Show(to);});
         }
         private void WaveLogo(Transform p,float x,float y)
         {
