@@ -10,6 +10,7 @@ namespace StreamerLifeTrue
         private RectTransform apps;
         private Selectable[] priorControls;
         private GameObject priorSelected;
+        private CanvasGroup behindApps;
         public bool HasSystemPopup=>apps!=null && apps.gameObject.activeSelf;
 
         private void OpenApplications()
@@ -19,7 +20,11 @@ namespace StreamerLifeTrue
             priorControls=ui.FocusOrder.ToArray();
             priorSelected=EventSystem.current!=null?EventSystem.current.currentSelectedGameObject:null;
             ui.FocusOrder.Clear();Deselect();
-            apps=DeskWidgets.Box(pageRoot,"Меню приложений",0,0,1152,648);
+            // A sibling surface, not a child of the disabled page. Selectable automatic arrow
+            // navigation must not reach a purchase/start button hidden under this popup.
+            behindApps=pageRoot.GetComponent<CanvasGroup>()??pageRoot.gameObject.AddComponent<CanvasGroup>();
+            behindApps.interactable=false;behindApps.blocksRaycasts=false;
+            apps=DeskWidgets.Box(viewport,"Меню приложений",0,0,1152,648);
             var backdrop=ui.Fill(apps,"Закрыть вне меню",0,0,1152,648,new Color(0,0,0,.62f));
             backdrop.raycastTarget=true;backdrop.gameObject.AddComponent<DeskMenuBackdrop>().Press=()=>DismissApplications();
             ui.Fill(apps,"Падающая тень",13,35,469,466,new Color(0,0,0,.52f));
@@ -63,6 +68,7 @@ namespace StreamerLifeTrue
         {
             if(apps==null)return;
             apps.gameObject.SetActive(false);Destroy(apps.gameObject);apps=null;
+            if(behindApps!=null){behindApps.interactable=true;behindApps.blocksRaycasts=true;behindApps=null;}
             ui.FocusOrder.Clear();if(priorControls!=null)foreach(var old in priorControls)if(old!=null)ui.FocusOrder.Add(old);
             priorControls=null;
             if(restore && priorSelected!=null && priorSelected.activeInHierarchy && EventSystem.current!=null)

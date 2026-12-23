@@ -92,6 +92,7 @@ namespace StreamerLifeTrue
             Click("Вид монитора");Check("physical mouse can select same buttons",!desktop.IsDirectMonitor && desktop.ProbeCanvas.worldCamera==view&&heldButton==ButtonNamed("Начать эфир"));
             Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
             Click("Приложения");Check("system menu owns focus not standing",desktop.HasSystemPopup&&!desktop.MayStandFromKeyboard);
+            Check("covered start button cannot submit via automated arrow navigation",!ButtonNamed("Начать эфир").IsInteractable());
             Check("dismiss app drawer without losing current page",desktop.DismissApplications()&&!desktop.HasSystemPopup&&desktop.MayStandFromKeyboard);
             Click("Приложения");Click("Открыть из меню Журнал");Page("Journal");Click("Студия");Page("Studio");
             if(DeskBrowserBridge.Create!=null){
@@ -111,6 +112,10 @@ namespace StreamerLifeTrue
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
             Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
+            Check("actual live gain control exists",actualFader!=null);
+            actualFader.value=67;
+            Check("live fader changes active gain in same frame",Math.Abs(service.ActiveSession.MicGain-.67)<1e-5&&service.Profile.MicGain==savedGain);
             desktop.SetSuspended(true);Check("suspend blocks desktop raycasts",!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts&&desktop.StreamPaused);
             desktop.SetSuspended(false);yield return null;yield return null;yield return null;
             if(!skipped){
@@ -132,8 +137,10 @@ namespace StreamerLifeTrue
             Check("pause via same Esc action as gameflow",desktop.HandleEscape());Page("Pause");
             Check("cursor restored and loop frozen",!desktop.WantsPointerLock&&desktop.StreamPaused);
             Click("Продолжить эфир");Page("Live");Check("return to dashboard, not accidental fire",!desktop.WantsPointerLock);
+            Check("gain slider still reflects live setting after pause and view switch",Math.Abs(desktop.ProbeCanvas.GetComponentInChildren<Slider>().value-67)<.001f&&TextContains("67%"));
             Check("pause again",desktop.HandleEscape());Click("Закончить эфир");Page("Result");
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
+            Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
             int balance=service.Profile.Balance;Click("Журнал");Page("Journal");Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);

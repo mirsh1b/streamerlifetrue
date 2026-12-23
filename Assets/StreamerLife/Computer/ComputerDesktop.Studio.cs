@@ -50,8 +50,14 @@ namespace StreamerLifeTrue
         private double? pendingGain;
         private void SetGain(float normalized)
         {
-            pendingGain=Mathf.Clamp01(normalized);
-            // Do not write a save for every mouse movement. Flush on release/idle, navigation and exit.
+            normalized=Mathf.Clamp01(normalized);
+            // Live gain is transactional in the active session, not a disk write. Apply it in
+            // this input frame so a stream settling while the slider moves cannot miss the setting.
+            if(career?.ActiveSession!=null){
+                pendingGain=null;if(!career.SetMicGain(normalized))Fail();return;
+            }
+            pendingGain=normalized;
+            // Idle gain writes the actual profile; coalesce mouse motion and flush on navigation.
             gainDue=Time.unscaledTime+.15f;
         }
         private void FlushGain()
@@ -86,7 +92,7 @@ namespace StreamerLifeTrue
             }
             return () => {
                 if(pendingGain.HasValue&&Time.unscaledTime>=gainDue)FlushGain();
-                double gain=pendingGain??career.Profile.MicGain;
+                double gain=DeskSignalProjection.Gain(career,pendingGain);
                 var q=StreamRules.EvaluateMic(gain,upgraded);
                 double level=StreamRules.SignalLevel(gain,upgraded);
                 if(career.ActiveSession!=null&&!pendingGain.HasValue) {

@@ -106,6 +106,20 @@ internal static class ArenaBehaviorTests
             Console.WriteLine("Real stream: three wins, "+rec.FpsKills+" tags, "+rec.FpsShots+" pulses; credits/finish/receipt survived reload.");
         } finally {Directory.Delete(dir,true);}
     }
+    static void SignalProjectionChecks()
+    {
+        string dir=Path.Combine(Path.GetTempPath(),"volna-gain-"+Guid.NewGuid().ToString("N"));
+        try{
+            var c=new CareerService(new CareerStore(dir));Check(c.StartNewCareer(false),"new isolated gain career");
+            Check(c.SetMicGain(.39)&&DeskSignalProjection.Gain(c,null)==.39,"idle gain comes from saved profile");
+            Check(DeskSignalProjection.Gain(c,.22)==.22,"unsaved idle preview while dragging");
+            Check(c.StartStream(403)&&c.SetMicGain(.67),"initial active gain change accepted");
+            Check(Math.Abs(c.Profile.MicGain-.39)<1e-8,"career profile is intentionally unchanged mid-stream");
+            Check(Math.Abs(DeskSignalProjection.Gain(c,null)-.67)<1e-8,"active gain not stale profile projection");
+            c.Advance(.4);
+            Check(c.FinishStream()&&Math.Abs(DeskSignalProjection.Gain(new CareerService(new CareerStore(dir)),null)-.67)<1e-8,"settled fader reloads actual final live gain");
+        }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+    }
     static void ShopOfferChecks()
     {
         string dir=Path.Combine(Path.GetTempPath(),"contour-shop-"+Guid.NewGuid().ToString("N"));
@@ -193,6 +207,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }
