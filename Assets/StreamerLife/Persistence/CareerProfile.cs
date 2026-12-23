@@ -30,6 +30,7 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
 
         [DataMember(IsRequired = true, Name = "History")] private List<StreamResult> _history;
+        [IgnoreDataMember] private IReadOnlyList<StreamResult> _historyView;
         [DataMember(IsRequired = true, Name = "KnownViewerIds")] private List<int> _known;
         [DataMember(IsRequired = true, Name = "FollowerIds")] private List<int> _followers;
 
@@ -46,11 +47,13 @@ namespace StreamerLifeTrue
 
         public int ArenaCredits => _arenaWallet.Credits;
         public int ArenaWins => _arenaWallet.Wins;
+        public int ArenaFinish => _arenaWallet.Finish;
+        internal bool EquipArenaFinish(int finish) => _arenaWallet.EquipFinish(finish);
         public int ArenaLevel(ArenaUpgrade upgrade) => _arenaWallet.Level(upgrade);
         internal ArenaWallet ArenaSnapshot() => _arenaWallet.Copy();
         internal bool PurchaseArenaUpgrade(ArenaUpgrade upgrade) => _arenaWallet.Purchase(upgrade);
 
-        public IReadOnlyList<StreamResult> History => _history.AsReadOnly();
+        public IReadOnlyList<StreamResult> History => _historyView ?? (_historyView = _history.AsReadOnly());
         public int Subscribers => _followers.Count;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
@@ -73,6 +76,7 @@ namespace StreamerLifeTrue
         {
             var candidate = (CareerProfile)MemberwiseClone();
             candidate._history = new List<StreamResult>(_history);
+            candidate._historyView = null;
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();

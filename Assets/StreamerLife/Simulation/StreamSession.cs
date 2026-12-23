@@ -62,6 +62,8 @@ namespace StreamerLifeTrue
         public double FpsAccuracy => _fps.Accuracy;
         public int ArenaCredits => _fps.Wallet.Credits;
         public int ArenaWins => _fps.Wallet.Wins;
+        public int ArenaFinish => _fps.Wallet.Finish;
+        internal bool EquipArenaFinish(int finish) => _useFps && !IsComplete && _fps.Wallet.EquipFinish(finish);
         public int ArenaLevel(ArenaUpgrade upgrade) => _fps.Wallet.Level(upgrade);
         internal ArenaWallet ArenaSnapshot() => _fps.Wallet.Copy();
         public double MicGain { get; private set; }
@@ -174,7 +176,7 @@ namespace StreamerLifeTrue
             if (_chat.Answers > 0 || _chat.MissedQuestions > 0)
                 sound += $" Ответов в чате: {_chat.Answers}; пропущено: {_chat.MissedQuestions}.";
             if (_useFps && _fps.Shots > 0)
-                sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy:P0}, побед {_fps.Wins}/{_fps.Rounds}.";
+                sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy.ToString("P0", CultureInfo.GetCultureInfo("ru-RU"))}, побед {_fps.Wins}/{_fps.Rounds}.";
             if (LostSubscribers > 0) sound += $" Отписалось зрителей: {LostSubscribers}.";
             sound += gross == 0 ? " Донатов в этот раз не было." : $" Поддержка от {_audience.DonorCount} зрителей.";
             return sound;

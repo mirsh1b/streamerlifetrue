@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
 using StreamerLifeTrue;
 
 internal static class SimulationSmoke
@@ -141,6 +144,15 @@ internal static class SimulationSmoke
         var service = new CareerService(store);
         Check(service.LoadStatus == CareerLoadStatus.Missing && !service.HasSave, "missing profile");
         Check(service.StartNewCareer(false), "new profile without overwrite approval");
+        Check(ReferenceEquals(service.Profile.History, service.Profile.History), "history view reused rather than allocated each frame");
+        using (var held = new FileStream(Path.Combine(directory, "career.lock"), FileMode.Open,
+            FileAccess.ReadWrite, FileShare.None))
+        {
+            long before = service.Profile.Revision;
+            Check(!service.SetLampOn(true) && service.Profile.Revision == before && !service.Profile.LampOn,
+                "failed lock acquisition leaves in-memory profile unchanged");
+        }
+        Check(service.SetLampOn(true), "retry after lock released succeeds");
         Check(service.HasSave && service.Profile.Balance == StreamRules.InitialBalance, "new career saved");
         Check(!service.StartNewCareer(false), "reject unconfirmed overwrite");
         Check(!service.PurchaseMicrophone(), "starter budget below price");
@@ -187,13 +199,18 @@ internal static class SimulationSmoke
         var applied = new CareerService(store);
         Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening, "reload real persisted result");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
+        Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
+        int cashBeforeFinish = applied.Profile.Balance;
+        Check(applied.EquipArenaFinish(1) && applied.Profile.ArenaFinish == 1 &&
+            applied.Profile.ArenaCredits == 400 && applied.Profile.Balance == cashBeforeFinish,
+            "earned cosmetic is free and does not change either currency");
         int cashBeforeUpgrade = applied.Profile.Balance;
         Check(applied.PurchaseArenaUpgrade(ArenaUpgrade.Scanner) && applied.Profile.ArenaCredits == 310,
             "authoritative upgrade cost, no arena-credit inflation");
         Check(applied.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && applied.Profile.Balance == cashBeforeUpgrade,
             "arena purchase does not debit rubles");
         var arenaReload = new CareerService(store);
-        Check(arenaReload.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && arenaReload.Profile.ArenaCredits == 310,
+        Check(arenaReload.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && arenaReload.Profile.ArenaCredits == 310 && arenaReload.Profile.ArenaFinish == 1,
             "arena upgrade persists");
         Check(applied.Profile.History[0].PayoutRubles == applied.Profile.PendingDonations &&
             applied.Profile.History[0].Id == 2, "wallet one settlement not double paid");
@@ -246,17 +263,71 @@ internal static class SimulationSmoke
         File.WriteAllText(store.SavePath, "corruption");
         var recovered = new CareerService(store);
         Check(recovered.LoadStatus == CareerLoadStatus.Recovered && recovered.HasSave, "checksum/corruption backup recovery");
-        Check(recovered.SetLampOn(true), "can save recovered data");
-        Check(new CareerService(store).Profile.LampOn, "repaired primary valid");
+        Check(recovered.SetLampOn(false), "can save recovered data");
+        Check(!new CareerService(store).Profile.LampOn, "repaired primary valid");
         File.WriteAllText(store.SavePath, "broken");
         File.WriteAllText(store.BackupPath, "broken too");
         var invalid = new CareerService(store);
         Check(invalid.LoadStatus == CareerLoadStatus.Invalid && !invalid.HasSave, "two corrupt saves not missing");
         Check(!invalid.StartNewCareer(false), "do not erase corruption without confirmation");
         Check(invalid.StartNewCareer(true), "confirmed new save");
-        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0,
+        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0,
             "new career resets prior arena and streaming progress");
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
+    }
+
+    private static void WalletEdgeCases()
+    {
+        var wallet = new ArenaWallet();
+        Check(!wallet.WinRound(1) && !wallet.Purchase(ArenaUpgrade.Scanner), "locked lobby and unaffordable upgrade rejected");
+        Check(!wallet.EquipFinish(1), "initial cosmetic locked");
+        for (int i = 0; i < 80; i++)
+            Check(wallet.WinRound(ArenaRules.MaxLobby(wallet.Wins)), "valid unlocked lobby win");
+        Check(wallet.IsValid() && ArenaRules.MaxLobby(wallet.Wins) == ArenaRules.HighestLobby, "lobby milestones reached");
+        Check(wallet.EquipFinish(3) && wallet.Finish == 3 && !wallet.EquipFinish(4),
+            "cosmetic milestone and invalid option guarded");
+        foreach (ArenaUpgrade upgrade in Enum.GetValues(typeof(ArenaUpgrade)))
+        {
+            for (int level = 0; level < ArenaRules.MaxUpgradeLevel; level++)
+            {
+                int before = wallet.Credits;
+                int price = ArenaRules.UpgradeCost(upgrade, level);
+                Check(wallet.Purchase(upgrade) && wallet.Level(upgrade) == level + 1 &&
+                    wallet.Credits == before - price, "actual upgrade level/cost");
+            }
+            Check(!wallet.Purchase(upgrade), "upgrade max respected");
+        }
+        Check(wallet.IsValid() && wallet.TotalEarned - wallet.TotalSpent == wallet.Credits,
+            "arena ledger exact after all upgrades");
+    }
+
+    private static void CompatibilityAndIntegrity()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "streamer-compat-" + Guid.NewGuid().ToString("N"));
+        var store = new CareerStore(path);
+        var service = new CareerService(store);
+        Check(service.StartNewCareer(false), "fixture generated by current serializer");
+        var envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
+        var body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
+        body.Remove("ArenaWallet");
+        body.Remove("LifetimeFollows");
+        body.Remove("LifetimeUnfollows");
+        body["CurtainsClosed"] = true; // optional prototype field now intentionally ignored
+        string previousBody = body.ToJsonString();
+        envelope["Data"] = previousBody;
+        envelope["Checksum"] = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(previousBody)));
+        File.WriteAllText(store.SavePath, envelope.ToJsonString());
+        var previous = new CareerService(store);
+        Check(previous.LoadStatus == CareerLoadStatus.Loaded && previous.Profile.ArenaCredits == 0 &&
+            previous.Profile.ArenaFinish == 0, "legacy optional-field migration and removed field tolerance");
+        Check(previous.MarkSatAtDesk(), "migration saved in current schema");
+        envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
+        body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
+        body["Balance"] = 9999;
+        envelope["Data"] = body.ToJsonString(); // valid JSON but checksum deliberately not updated
+        File.WriteAllText(store.SavePath, envelope.ToJsonString());
+        Check(new CareerService(store).LoadStatus == CareerLoadStatus.Recovered,
+            "syntactically valid but altered payload fails checksum and recovers backup");
     }
 
     public static int Main(string[] args)
@@ -266,10 +337,13 @@ internal static class SimulationSmoke
             CompareFramerates();
             CompareQuality();
             CheckService();
+            WalletEdgeCases();
+            CompatibilityAndIntegrity();
             if (args.Contains("--long")) RunCareerPacing();
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&
                 StreamRules.WithdrawalFee(150) == 23 && StreamRules.WithdrawalFee(149) == 0,
                 "December 2026 integer settlement examples");
+            Check(StreamRules.MinimumPendingForPrice(1850, 1999) == 172 && StreamRules.MinimumPendingForPrice(1999, 1999) == 0 && StreamRules.MinimumPendingForPrice(1980, 1999) == 150, "fee-aware purchase threshold");
             Console.WriteLine($"PASS: {_checks} checks");
             return 0;
         }

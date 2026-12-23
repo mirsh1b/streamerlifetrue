@@ -37,3 +37,5 @@ Long-run scripted inputs, six careers of 720 × 150 simulated active seconds:
 Latest owner correction: curtains are permanently closed, no outside gameplay. The temporary curtain field/action was removed; DataContract ignores the previously optional field when loading a prior prototype save. It is not a gameplay system.
 
 After removal: .NET Standard2.1 C#9 compile 0 warnings/errors; focused FPS, wallet, crash, recovery and 180-seed tests repeated in 57,987 passing assertions. Pacing code unchanged.
+
+Next QA: 1,152,789 passing long-run assertions including free cosmetic finish unlock/equip, all six module costs & levels, old-save optional-field migration, altered-but-valid JSON checksum recovery, lock-failure atomicity, and history view caching. Fee-aware purchase target added and verified in a separate focused run, 58,090 checks PASS. Cosmetic choices affect only the miniature arena instrument material, never stats or currency.

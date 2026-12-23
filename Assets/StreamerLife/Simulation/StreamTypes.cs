@@ -64,6 +64,23 @@ namespace StreamerLifeTrue
             return pending < MinimumWithdrawalRubles ? 0 : 20 + (int)(((long)pending * 19 + 500) / 1000);
         }
 
+        // Fee-aware target for planned purchase; showing it is advice, never an automatic transfer.
+        public static int MinimumPendingForPrice(int cash, int price)
+        {
+            if (cash < 0 || price < 0 || cash > WealthLimit || price > WealthLimit) return -1;
+            if (cash >= price) return 0;
+            long needed = (long)price - cash;
+            if (WealthLimit - WithdrawalFee(WealthLimit) < needed) return -1;
+            int lo = MinimumWithdrawalRubles, hi = WealthLimit;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (mid - WithdrawalFee(mid) >= needed) hi = mid;
+                else lo = mid + 1;
+            }
+            return lo;
+        }
+
         internal static int RoundRubles(double value)
         {
             return Math.Max(0, (int)Math.Round(value, MidpointRounding.AwayFromZero));

@@ -15,6 +15,14 @@ namespace StreamerLifeTrue
         public const int HighestLobby = 5;
         public const double MinimumShotInterval = 0.075;
 
+        public static int UnlockedFinish(int wins)
+        {
+            if (wins >= 15) return 3;
+            if (wins >= 7) return 2;
+            if (wins >= 3) return 1;
+            return 0;
+        }
+
         public static int MaxLobby(int wins)
         {
             if (wins >= 60) return 5;
@@ -67,6 +75,7 @@ namespace StreamerLifeTrue
     {
         [DataMember(IsRequired = true)] public int Credits { get; private set; }
         [DataMember(IsRequired = true)] public int Wins { get; private set; }
+        [DataMember] public int Finish { get; private set; }
         [DataMember(IsRequired = true)] public long TotalEarned { get; private set; }
         [DataMember(IsRequired = true)] public long TotalSpent { get; private set; }
         [DataMember(IsRequired = true)] private int[] _levels = new int[ArenaRules.UpgradeCount];
@@ -95,6 +104,13 @@ namespace StreamerLifeTrue
             return true;
         }
 
+        public bool EquipFinish(int finish)
+        {
+            if (finish < 0 || finish > ArenaRules.UnlockedFinish(Wins)) return false;
+            Finish = finish;
+            return true;
+        }
+
         public bool Purchase(ArenaUpgrade upgrade)
         {
             if (!Enum.IsDefined(typeof(ArenaUpgrade), upgrade)) return false;
@@ -109,7 +125,7 @@ namespace StreamerLifeTrue
 
         public bool IsValid()
         {
-            if (Credits < 0 || Credits > StreamRules.WealthLimit || Wins < 0 ||
+            if (Credits < 0 || Credits > StreamRules.WealthLimit || Wins < 0 || Finish < 0 || Finish > ArenaRules.UnlockedFinish(Wins) ||
                 TotalEarned < (long)Wins * ArenaRules.RoundReward(0) ||
                 TotalEarned > (long)Wins * ArenaRules.RoundReward(ArenaRules.HighestLobby) ||
                 TotalSpent < 0 || TotalEarned - TotalSpent != Credits ||

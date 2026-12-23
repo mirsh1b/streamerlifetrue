@@ -70,12 +70,26 @@ namespace StreamerLifeTrue
 
         public int ArenaCredits => ActiveSession?.ArenaCredits ?? Profile.ArenaCredits;
         public int ArenaWins => ActiveSession?.ArenaWins ?? Profile.ArenaWins;
+        public int ArenaFinish => ActiveSession?.ArenaFinish ?? Profile.ArenaFinish;
         public int ArenaLevel(ArenaUpgrade upgrade) => ActiveSession?.ArenaLevel(upgrade) ?? Profile.ArenaLevel(upgrade);
 
         public bool RecordFpsShot(bool hit, bool killed, bool headshot = false) =>
             ActiveSession != null && ActiveSession.RecordFpsShot(hit, killed, headshot);
         public bool RecordFpsRound(bool won, int lobbyTier = 0) =>
             ActiveSession != null && ActiveSession.RecordFpsRound(won, lobbyTier);
+
+        public bool EquipArenaFinish(int finish)
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (finish < 0 || finish > ArenaRules.UnlockedFinish(ArenaWins))
+                return Fail("Эта расцветка ещё не открыта.");
+            if (ArenaFinish == finish) return Success();
+            if (ActiveSession != null)
+                return ActiveSession.EquipArenaFinish(finish) ? Success() : Fail("Расцветка сейчас недоступна.");
+            var candidate = Profile.Copy();
+            if (!candidate.EquipArenaFinish(finish)) return Fail("Расцветка сейчас недоступна.");
+            return Save(candidate);
+        }
 
         public bool PurchaseArenaUpgrade(ArenaUpgrade upgrade)
         {

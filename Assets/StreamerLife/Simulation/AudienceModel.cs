@@ -38,6 +38,7 @@ namespace StreamerLifeTrue
         private readonly HashSet<int> _newFollowers = new HashSet<int>();
         private readonly HashSet<int> _lostFollowers = new HashSet<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
+        private readonly List<int> _seenOrder = new List<int>();
         private readonly HashSet<int> _donors = new HashSet<int>();
         private readonly int _cap;
         private readonly int _poolSize;
@@ -53,7 +54,7 @@ namespace StreamerLifeTrue
         public int LostSubscribers => _lostFollowers.Count;
         public IEnumerable<int> LostFollowerIds => _lostFollowers;
         public IEnumerable<int> NewFollowerIds => _newFollowers;
-        public IEnumerable<int> SeenIds => _seen;
+        public IEnumerable<int> SeenIds => _seenOrder;
         internal AudienceModel(int seed, int subscribers, double reputation, long careerTime,
             IEnumerable<int> known, IEnumerable<int> followers)
         {
@@ -181,7 +182,7 @@ namespace StreamerLifeTrue
                 else if (_cap == 24 && choice > 0.80) id = _rng.Next(Names.Length);
                 else id = _rng.Next(_poolSize);
                 if (!_activeIds.Add(id)) continue;
-                _seen.Add(id);
+                if (_seen.Add(id)) _seenOrder.Add(id);
                 _active.Add(new AudienceMember(id, tick));
                 Peak = Math.Max(Peak, Count);
                 return id;
