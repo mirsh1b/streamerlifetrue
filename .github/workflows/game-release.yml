@@ -181,14 +181,38 @@ jobs:
             *) exit 1 ;;
           esac
           TAG="game-$VERSION"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Game version already exists; choose a fresh version for a new build."
-            exit 1
+          # The owner may have created the exact tag/published ordinary shell release.
+          # Never move a tag, overwrite an asset, or pretend a historical workflow token can create one.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json 2>/dev/null; then
+            type="$(jq -er .object.type tag.json)"
+            commit="$(jq -er .object.sha tag.json)"
+            if [[ "$type" == tag ]]; then
+              gh api "repos/$GITHUB_REPOSITORY/git/tags/$commit" > annotated-tag.json
+              type="$(jq -er .object.type annotated-tag.json)"
+              commit="$(jq -er .object.sha annotated-tag.json)"
+            fi
+            [[ "$type" == commit && "$commit" == "$SOURCE" ]] || { echo "::error::Existing release tag does not point to exact actual build source."; exit 1; }
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json 2>/dev/null; then
+              # This also resumes an interrupted first upload, but never replaces a different asset.
+              python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
+              mapfile -t missing < <(jq -r '.[]' missing.json)
+              if (( ${#missing[@]} )); then
+                paths=()
+                for name in "${missing[@]}"; do paths+=("GameReleasePair/$name"); done
+                gh release upload "$TAG" "${paths[@]}" --repo "$GITHUB_REPOSITORY"
+              fi
+            else
+              gh release create "$TAG" GameReleasePair/StreamerLifeTrue-Windows-x64.zip GameReleasePair/streamerlifetrue-win-x64.json \
+                --repo "$GITHUB_REPOSITORY" --verify-tag \
+                --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
+            fi
+          else
+            # This is allowed only if GitHub's documented workflow-scope rules permit tag creation.
+            gh release create "$TAG" GameReleasePair/StreamerLifeTrue-Windows-x64.zip GameReleasePair/streamerlifetrue-win-x64.json \
+              --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
+              --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
-            echo "::error::Existing tag; refusing to reuse it."
-            exit 1
-          fi
-          gh release create "$TAG" GameReleasePair/StreamerLifeTrue-Windows-x64.zip GameReleasePair/streamerlifetrue-win-x64.json \
-            --repo "$GITHUB_REPOSITORY" --target "$SOURCE" \
-            --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
+          python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
+          [[ "$(jq length missing.json)" == 0 ]]
+          echo "Exact verified release pair is now available to the launcher."
