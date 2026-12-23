@@ -139,6 +139,15 @@ namespace StreamerLifeTrue
                 if(Math.Abs(aspect-16f/9)<.001f&&height==720)Assert(sy>.69f,"readable physical view at 720p");
                 if(Math.Abs(aspect-16f/9)<.001f&&height==1080)Assert(sy>.57f&&sy<.61f,"room context at 1080p");
             }
+            // The whole-desk cloth raises keyboard, monitor and its real screen by 3.05 mm.
+            foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
+            {
+                var lifted=centre+new V3(0,.00305f,0);
+                var a=MonitorViewport.CalculatePhysical(centre,V3.UnitX,panelUp,aspect,1080);
+                var b=MonitorViewport.CalculatePhysical(lifted,V3.UnitX,panelUp,aspect,1080);
+                Assert(V3.Distance(a.Gaze,b.Gaze)>.001f&&V3.Distance(a.Gaze,b.Gaze)<.005f,"retarget slightly to real raised monitor- not position");
+                Assert(Math.Abs(b.Fov-a.Fov)<.2f,"small height difference preserves physical legibility");
+            }
             var zoom=new SeatedViewMotion();
             foreach(int hz in new[]{30,60,144,240})
             {

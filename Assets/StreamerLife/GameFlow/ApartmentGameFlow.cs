@@ -26,6 +26,8 @@ namespace StreamerLifeTrue
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, exitPitch, transitionFov, framedAspect=-1;
         int framedPixels=-1;
+        Vector3 framedScreenPoint;
+        Quaternion framedScreenRotation, seatedAim;
         readonly SeatedViewMotion monitorMotion=new SeatedViewMotion();
         public ComputerViewMode ComputerView => desktop!=null?desktop.ViewMode:ComputerViewMode.Physical;
         Quaternion beforeSeatFacing;
@@ -139,8 +141,17 @@ namespace StreamerLifeTrue
             if (!initialized) return;
             if(Mode==ApartmentMode.Computer)
             {
-                if(!Mathf.Approximately(framedAspect,Player.Eyes.aspect)||framedPixels!=Screen.height)FrameComputer();
-                if(focused&&!IsPaused)Player.Eyes.fieldOfView=monitorMotion.Advance(Time.unscaledDeltaTime,prefs.ReducedMotion);
+                // Wide desk mats raise the real monitor a few millimetres. Track the physical
+                // anchor, not a stale screen rectangle, without translating the seated camera.
+                if(!Mathf.Approximately(framedAspect,Player.Eyes.aspect)||framedPixels!=Screen.height||
+                    Vector3.SqrMagnitude(framedScreenPoint-rig.ScreenCenter.position)>1e-8f||
+                    Quaternion.Angle(framedScreenRotation,rig.ScreenCenter.rotation)>.025f)FrameComputer();
+                if(focused&&!IsPaused)
+                {
+                    Player.Eyes.fieldOfView=monitorMotion.Advance(Time.unscaledDeltaTime,prefs.ReducedMotion);
+                    Player.Eyes.transform.rotation=prefs.ReducedMotion?seatedAim:
+                        Quaternion.RotateTowards(Player.Eyes.transform.rotation,seatedAim,30f*Mathf.Min(.1f,Time.unscaledDeltaTime));
+                }
             }
             SyncAudio();
             // All button/purchase input has already run. Snapshot the real service *after* its sole tick
@@ -271,9 +282,13 @@ namespace StreamerLifeTrue
         void FrameComputer(bool immediate=false)
         {
             framedAspect=Player.Eyes.aspect;framedPixels=Screen.height;
+            framedScreenPoint=rig.ScreenCenter.position;framedScreenRotation=rig.ScreenCenter.rotation;
+            Vector3 gaze=ComputerFraming.LookDirection(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect);
+            seatedAim=Quaternion.LookRotation(gaze,Vector3.up);
+            if(immediate||prefs.ReducedMotion)Player.Eyes.transform.rotation=seatedAim;
             float next=ComputerView==ComputerViewMode.Focus?
-                ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect):
-                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect,framedPixels);
+                ComputerFraming.VerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect):
+                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect,framedPixels);
             monitorMotion.Aim(Player.Eyes.fieldOfView,next,immediate||prefs.ReducedMotion);
             Player.Eyes.fieldOfView=monitorMotion.Current;
         }
