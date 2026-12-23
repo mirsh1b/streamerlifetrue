@@ -80,12 +80,13 @@
     "triangles": 36580
   },
   {
-    "asset": "tower",
-    "creator": "Innerscene",
+    "asset": "desktop-tower",
+    "creator": "KernelCAD",
     "license": "CC0-1.0",
     "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-    "source": "https://www.innerscene.com/tools/library/3d-parts/work-tower-desktop-pc-1e7897c7",
-    "download": "https://www.innerscene.com/api/library/work-tower-desktop-pc-1e7897c7/download",
-    "sha256": "c8ac85845f5e0b1585652c18e350bb71587b6d493819a11d2074afd949c703c2"
+    "source": "https://kernelcad.com/catalog/electronics/desktop-tower/",
+    "download": "https://mesh.kernelcad.com/catalog-downloads/7347a51cab0645fed60eb3a6a828c08fce5ef3e885cfb47920d3f2b2c0795e99/electronics/desktop-tower/desktop-tower.glb",
+    "sha256": "7347a51cab0645fed60eb3a6a828c08fce5ef3e885cfb47920d3f2b2c0795e99",
+    "triangles": 208
   }
 ]
