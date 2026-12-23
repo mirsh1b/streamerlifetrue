@@ -41,6 +41,16 @@ namespace StreamerLifeTrue
             return true;
         }
 
+        public bool SetBroadcastDraft(string title,string formatId,string goalId)
+        {
+            if(!CanChangeEquipment())return false;
+            if(!BroadcastRules.TryDraft(title,formatId,goalId,out var draft))
+                return Fail("Проверьте название, формат и необязательную цель эфира.");
+            var old=Profile.BroadcastDraft;
+            if(old.Title==draft.Title&&old.FormatId==draft.FormatId&&old.GoalId==draft.GoalId)return Success();
+            var candidate=Profile.Copy();candidate.ChangeBroadcastDraft(draft);return Save(candidate);
+        }
+
         public bool StartStream(int? seed = null)
         {
             if (!HasSave) return Fail("Сначала создайте или загрузите карьеру.");
@@ -50,7 +60,7 @@ namespace StreamerLifeTrue
             ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
-                Profile.ArenaSnapshot());
+                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft);
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;

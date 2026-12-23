@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.Serialization;
+
+namespace StreamerLifeTrue
+{
+    public enum BroadcastEventKind
+    {
+        Started=0,CleanMinute=1,FirstTag=2,RoundCompleted=3,RoundWon=4,
+        ViewerAnswered=5,ClippingStarted=6,Ended=7
+    }
+
+    [DataContract]
+    public sealed class BroadcastEvent
+    {
+        [DataMember(IsRequired=true)] public int Id { get; private set; }
+        [DataMember(IsRequired=true)] public BroadcastEventKind Kind { get; private set; }
+        [DataMember(IsRequired=true)] public int Tick { get; private set; }
+        [DataMember] public int Value { get; private set; }
+        public double Seconds=>Tick/(double)StreamRules.TickRate;
+        public string Text
+        {
+            get
+            {
+                switch(Kind)
+                {
+                    case BroadcastEventKind.Started:return "Эфир начался.";
+                    case BroadcastEventKind.CleanMinute:return "Минута подряд с нормальным уровнем звука.";
+                    case BroadcastEventKind.FirstTag:return "Первое подтверждённое выбивание на арене.";
+                    case BroadcastEventKind.RoundCompleted:return "Завершён раунд №"+Value+".";
+                    case BroadcastEventKind.RoundWon:return "Победа на арене №"+Value+".";
+                    case BroadcastEventKind.ViewerAnswered:return "Ответ зрителю №"+Value+".";
+                    case BroadcastEventKind.ClippingStarted:return "Зафиксирован перегруз микрофона.";
+                    case BroadcastEventKind.Ended:return "Эфир завершён.";
+                    default:return "Событие эфира.";
+                }
+            }
+        }
+        internal BroadcastEvent(int id,BroadcastEventKind kind,int tick,int value)
+        {Id=id;Kind=kind;Tick=tick;Value=value;}
+        internal bool IsValid(int id,int finalTick) => Id==id&&Tick>=0&&Tick<=finalTick&&
+            Enum.IsDefined(typeof(BroadcastEventKind),Kind)&&Value>=0&&Value<=2000;
+    }
+
+    // Capture only real accepted gameplay transitions. No per-shot log bloat or extra RNG.
+    internal sealed class BroadcastTimeline
+    {
+        private readonly List<BroadcastEvent> _events=new List<BroadcastEvent>();
+        private IReadOnlyList<BroadcastEvent> _view;
+        private int _cleanTicks;
+        private bool _ended;
+        internal BroadcastTimeline(bool startsClipping)
+        {
+            Add(BroadcastEventKind.Started,0);
+            if(startsClipping)Add(BroadcastEventKind.ClippingStarted,0);
+        }
+        internal IReadOnlyList<BroadcastEvent> Events=>_view??(_view=_events.AsReadOnly());
+        internal void AudioTick(int tick,MicQuality quality)
+        {
+            if(quality==MicQuality.Normal)
+            {
+                _cleanTicks++;
+                if(_cleanTicks==60*StreamRules.TickRate)Add(BroadcastEventKind.CleanMinute,tick);
+            }
+            else _cleanTicks=0;
+        }
+        internal void Add(BroadcastEventKind kind,int tick,int value=0)
+        {
+            if(_ended)return;
+            if(kind==BroadcastEventKind.Ended){_ended=true;_events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value));return;}
+            if(_events.Count>=BroadcastRules.EventsLimit-1)return; // reserve completion
+            int limit=kind==BroadcastEventKind.RoundCompleted||kind==BroadcastEventKind.RoundWon||
+                kind==BroadcastEventKind.ViewerAnswered||kind==BroadcastEventKind.ClippingStarted?2:1;
+            int count=0;foreach(var e in _events)if(e.Kind==kind)count++;
+            if(count>=limit)return;
+            _events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value));
+        }
+        internal List<BroadcastEvent> Finish(int elapsedTick)
+        {
+            Add(BroadcastEventKind.Ended,elapsedTick);
+            return new List<BroadcastEvent>(_events);
+        }
+    }
+}

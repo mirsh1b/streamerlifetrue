@@ -24,9 +24,11 @@ internal static partial class SimulationSmoke
             FailedSettlementRetry();
             WalletEdgeCases();
             CompatibilityAndIntegrity();
+            BroadcastDiaryChecks();
             BrowserChecks();
             DeskMatDeliveryChecks();
             VerifiedPurchaseFixture();
+            VerifiedDualPurchaseFixture();
             if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
             if (args.Contains("--cohorts")) RunBroadCohorts();
             if (args.Contains("--mat-cohort")) RunMatCohort();
