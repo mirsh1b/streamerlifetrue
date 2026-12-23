@@ -96,8 +96,28 @@ namespace StreamerLifeTrue
                 if(!focus)Assert(policy.PauseAudio,"OS focus loss silences world");
                 combinations++;
             }
+            // The actual 26-inch display is tilted by 3° and above the keyboard. An ideal 2D screen
+            // drawn over it must not cover the bezel or extend past the viewport at either corner.
+            var centre=new V3(0,1.0282f-1.205f,.1135f+.765f);
+            float tilt=3f*(float)Math.PI/180f;
+            var panelUp=new V3(0,(float)Math.Cos(tilt),(float)Math.Sin(tilt));
+            foreach(float aspect in new[]{16f/9f,4f/3f,21f/9f})
+            {
+                var fit=MonitorViewport.Calculate(centre,V3.UnitX,panelUp,aspect);
+                float tan=(float)Math.Tan(fit.Fov*Math.PI/360);
+                var r=V3.Normalize(V3.Cross(V3.UnitY,fit.Gaze));var u=V3.Normalize(V3.Cross(fit.Gaze,r));
+                float coverX=Math.Min(MonitorViewport.MaxWidth,MonitorViewport.MaxHeight*MonitorViewport.Aspect/aspect);
+                float coverY=Math.Min(MonitorViewport.MaxHeight,MonitorViewport.MaxWidth*aspect/MonitorViewport.Aspect);
+                for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)
+                {
+                    var corner=centre+x*.289f*V3.UnitX+y*(.289f/MonitorViewport.Aspect)*panelUp;
+                    float z=V3.Dot(corner,fit.Gaze), nx=Math.Abs(V3.Dot(corner,r)/(z*tan*aspect)),ny=Math.Abs(V3.Dot(corner,u)/(z*tan));
+                    Assert(nx>coverX&&ny>coverY,"overlay entirely inside physical display");
+                    Assert(nx<.985f&&ny<.985f,"all physical corners and room margin visible");
+                }
+            }
             Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
-                " focus/cursor combinations, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
+                " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
             return 0;
         }
     }

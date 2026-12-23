@@ -173,7 +173,7 @@ namespace StreamerLifeTrue
         {
             if (Mode != ApartmentMode.Walking || IsPaused) return false;
             var seat = rig.SeatEye;
-            var aim = rig.ScreenCenter.position - seat.position;
+            var aim = ComputerFraming.LookDirection(rig.ScreenCenter,seat.position,Player.Eyes.aspect);
             if (aim.sqrMagnitude < .01f || !SeatTrajectory.TryPlan(Player.Eyes.transform, seat.position,
                 Quaternion.LookRotation(aim, Vector3.up), seat, prefs.ReducedMotion, out trajectory))
             { Notify("Не подойти к креслу с этой стороны. Обойди его сбоку."); return false; }
