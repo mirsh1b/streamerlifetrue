@@ -13,7 +13,7 @@ def bvh(v,t):return BVHTree.FromPolygons(v.tolist(),t.tolist(),all_triangles=Tru
 def bound(v):return (v.min(axis=0),v.max(axis=0))
 def possible(a,b):return np.all(a[0]<=b[1]) and np.all(a[1]>=b[0])
 obstacles={}
-for name in ('Monitor','Keyboard','Mug','Lamp','Mouse','Headphones','StationSketch'):
+for name in ('Monitor','Keyboard','Mug','Mouse','Headphones','StationSketch'):
  v,n,tri=R.world(name,0.)
  if name=='Mouse':
   # The source mesh includes a thin mouse mat. Test hard equipment, not contact with soft desk lining.

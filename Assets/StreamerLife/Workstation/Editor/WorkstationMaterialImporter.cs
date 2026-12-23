@@ -55,7 +55,8 @@ namespace StreamerLifeTrue.EditorAssets
             if(!shader || shader.name!="HDRP/Lit")
                 throw new InvalidDataException("Required HDRP package shader did not import: "+LitPath);
             var material = new Material(shader) {name = Path.GetFileNameWithoutExtension(ctx.assetPath)};
-            material.SetColor("_BaseColor", new Color(s.baseColor[0], s.baseColor[1], s.baseColor[2], 1f));
+            // Source glTF base-color factors are already linear; do not apply another sRGB transfer.
+            material.SetVector("_BaseColor",new Vector4(s.baseColor[0],s.baseColor[1],s.baseColor[2],1f));
             material.SetFloat("_Metallic", s.metal);
             material.SetFloat("_Smoothness", s.smooth);
             if (s.twoSided) material.SetFloat("_DoubleSidedEnable", 1f);
@@ -82,7 +83,8 @@ namespace StreamerLifeTrue.EditorAssets
     {
         private void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith("Assets/StreamerLife/Workstation/Surfaces/", StringComparison.Ordinal)) return;
+            if(!assetPath.StartsWith("Assets/StreamerLife/Workstation/Surfaces/",StringComparison.Ordinal) &&
+               !assetPath.StartsWith("Assets/StreamerLife/Workstation/Resources/Workstation/Mats/",StringComparison.Ordinal))return;
             var importer = (TextureImporter)assetImporter;
             bool normal = assetPath.EndsWith("_normal.jpg", StringComparison.Ordinal);
             bool mask = assetPath.EndsWith("_mask.png", StringComparison.Ordinal);

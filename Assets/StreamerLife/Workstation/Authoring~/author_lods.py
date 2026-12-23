@@ -15,6 +15,7 @@ for slug,outname in [('office-chair','Chair'),('mechanical-keyboard','Keyboard')
  groups=[];nt=0
  for n,mi,v,norm,uv,t in low.parts:
   if slug=='over-ear-headphones' and n=='cable':continue
+  if slug=='gaming-mouse' and n=='mouse_pad':continue
   if slug=='office-chair':v,norm=b.tr(yaw=180)(0,v,norm)
   assert len(v)<=65535
   groups.append((b.matname(slug,mi),(v,norm,uv,t)));nt+=len(t)
