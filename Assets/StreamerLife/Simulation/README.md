@@ -8,7 +8,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 - Desktop `ContourRound` simulates the fictional first-person arena; it consumes the session's active-time change (don't advance the entire career a second time). Record each real pulse with `RecordFpsShot(hit, killed, headshot)`, and a completed 35-second match with `RecordFpsRound(won, lobbyTier)`. Invalid, same-tick duplicate shots, too-short rounds, wins without actual tag and locked tiers are rejected. Leave a small finish-time safety margin when starting a match.
 - `CareerService.FinishStream()` or automatic time expiration freezes exactly one result, applies it to a candidate profile, then atomically saves. If the file cannot be saved, keep the same frozen result and retry; never manually credit the UI.
 - `Profile.History[0]` is the newest settled result. All data shown in UI should be derived from this snapshot, current session or current arena wallet. `LastError` is localized for failed commands. Do not retain references to an old profile after a successful command.
-- Pickup/install/withdrawal and lamp actions are committed transactions outside an active stream. The closed curtains are fixed art, not an interactable or persisted state. Six wall/desk finish selections are free off-stream choices; `SetInteriorPaint` commits both atomically, individual setters preserve the other. Gameflow applies the model's `WallPaintIndex` and `DeskFinishIndex` to actual materials. Use the read-only `IsBroadcastLive` transition (including frozen save failure) to drive the physical microphone pose once per state change.
+- Pickup/install/withdrawal and lamp actions are committed transactions outside an active stream. The closed curtains are fixed art, not an interactable or persisted state. Six alternatives per wall/desk/floor/ceiling surface are free off-stream choices; `SetInteriorPaint` commits all four atomically, individual/legacy two-argument setters preserve other surfaces. Gameflow applies the model's `WallPaintIndex`, `DeskFinishIndex`, `FloorFinishIndex` and `CeilingPaintIndex` to actual materials. Use the read-only `IsBroadcastLive` transition (including frozen save failure) to drive the physical microphone pose once per state change.
 
 ## Where to change what
 | File | Responsibility |
@@ -21,7 +21,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 | `AudienceModel.cs` | Actual simulated watchers, joins/leaves, returning followers, optional donations, unique follows / unsubscribes; separate deterministic RNG streams |
 | `ChatFeed.cs` | Local Russian questions and short causal messages from active watchers. No external API or repeated fake chat |
 | `ParcelGame.cs` | Dormant initial activity used by former prototype; not selected in current default FPS runtime; never expose both by accident |
-| `../Persistence/InteriorRules.cs` | Stable six wall and desk palette indexes, one set of Russian names |
+| `../Persistence/InteriorRules.cs` | Stable four independently selectable six-option palettes and Russian names |
 | `../Persistence/CareerProfile.cs` | Versioned immutable-to-consumers durable profile, ledger invariants, bounded history, physical order state |
 | `../Persistence/CareerStore.cs` | DataContract JSON envelope + SHA256, atomic file replace, file lock, stale revision, backup recovery |
 | `../Persistence/CareerService.cs` | Command entry points, save-before-publish, idempotency, exact localized failures |

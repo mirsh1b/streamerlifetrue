@@ -1,6 +1,6 @@
 namespace StreamerLifeTrue
 {
-    // Stable indexes shared by the authored wall/desk palettes and their Russian UI labels.
+    // Stable indexes shared by the authored four surface palettes and their Russian UI labels.
     // These are free appearance choices, not a fictional economic transaction.
     public static class InteriorRules
     {
@@ -12,8 +12,17 @@ namespace StreamerLifeTrue
             "Ясень", "Орех", "Дуб медовый", "Серый дуб", "Шалфей", "Матовый чёрный"
         };
 
+        private static readonly string[] FloorNames = {
+            "Натуральный дуб", "Выбеленный дуб", "Медовый дуб", "Дымчатый дуб", "Ореховая морилка", "Угольная морилка"
+        };
+        private static readonly string[] CeilingNames = {
+            "Исходный", "Чистый белый", "Тёплая слоновая кость", "Светлый серый", "Серо-голубой", "Графит"
+        };
+
         public static bool IsValidFinish(int index) => index >= 0 && index < FinishCount;
         public static string WallPaintName(int index) => IsValidFinish(index) ? WallNames[index] : "Недоступно";
         public static string DeskFinishName(int index) => IsValidFinish(index) ? DeskNames[index] : "Недоступно";
+        public static string FloorFinishName(int index) => IsValidFinish(index) ? FloorNames[index] : "Недоступно";
+        public static string CeilingPaintName(int index) => IsValidFinish(index) ? CeilingNames[index] : "Недоступно";
     }
 }

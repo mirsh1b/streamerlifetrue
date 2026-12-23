@@ -28,6 +28,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public bool LampOn { get; internal set; }
         [DataMember] public int WallPaintIndex { get; internal set; }
         [DataMember] public int DeskFinishIndex { get; internal set; }
+        [DataMember] public int FloorFinishIndex { get; internal set; }
+        [DataMember] public int CeilingPaintIndex { get; internal set; }
         [DataMember(IsRequired = true)] public bool GoalComplete { get; internal set; }
         [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
 
@@ -175,6 +177,7 @@ namespace StreamerLifeTrue
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
                 !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
                 !InteriorRules.IsValidFinish(WallPaintIndex) || !InteriorRules.IsValidFinish(DeskFinishIndex) ||
+                !InteriorRules.IsValidFinish(FloorFinishIndex) || !InteriorRules.IsValidFinish(CeilingPaintIndex) ||
                 !StreamRules.IsFinite(MicGain) || MicGain < 0 || MicGain > 1 ||
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||

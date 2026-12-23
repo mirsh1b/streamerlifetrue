@@ -212,21 +212,32 @@ namespace StreamerLifeTrue
             return Save(candidate);
         }
 
-        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex)
+        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex, int floorFinishIndex, int ceilingPaintIndex)
         {
             if (!CanChangeEquipment()) return false;
-            if (!InteriorRules.IsValidFinish(wallPaintIndex) || !InteriorRules.IsValidFinish(deskFinishIndex))
+            if (!InteriorRules.IsValidFinish(wallPaintIndex) || !InteriorRules.IsValidFinish(deskFinishIndex) ||
+                !InteriorRules.IsValidFinish(floorFinishIndex) || !InteriorRules.IsValidFinish(ceilingPaintIndex))
                 return Fail("Выбранная отделка недоступна.");
-            if (Profile.WallPaintIndex == wallPaintIndex && Profile.DeskFinishIndex == deskFinishIndex)
+            if (Profile.WallPaintIndex == wallPaintIndex && Profile.DeskFinishIndex == deskFinishIndex &&
+                Profile.FloorFinishIndex == floorFinishIndex && Profile.CeilingPaintIndex == ceilingPaintIndex)
                 return Success();
             var candidate = Profile.Copy();
             candidate.WallPaintIndex = wallPaintIndex;
             candidate.DeskFinishIndex = deskFinishIndex;
+            candidate.FloorFinishIndex = floorFinishIndex;
+            candidate.CeilingPaintIndex = ceilingPaintIndex;
             return Save(candidate);
         }
 
+        // Compatibility with wall/desk-only controls: do not silently reset newer surfaces.
+        public bool SetInteriorPaint(int wallPaintIndex, int deskFinishIndex) =>
+            SetInteriorPaint(wallPaintIndex, deskFinishIndex, Profile.FloorFinishIndex, Profile.CeilingPaintIndex);
         public bool SetWallPaint(int index) => SetInteriorPaint(index, Profile.DeskFinishIndex);
         public bool SetDeskFinish(int index) => SetInteriorPaint(Profile.WallPaintIndex, index);
+        public bool SetFloorFinish(int index) =>
+            SetInteriorPaint(Profile.WallPaintIndex, Profile.DeskFinishIndex, index, Profile.CeilingPaintIndex);
+        public bool SetCeilingPaint(int index) =>
+            SetInteriorPaint(Profile.WallPaintIndex, Profile.DeskFinishIndex, Profile.FloorFinishIndex, index);
 
         private bool CanChangeEquipment()
         {

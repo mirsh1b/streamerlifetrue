@@ -29,20 +29,28 @@ internal static partial class SimulationSmoke
         Check(!service.PurchaseMicrophone(), "starter budget below price");
         Check(!service.WithdrawDonations(), "withdraw minimum enforced");
         Check(service.MarkSatAtDesk(), "tutorial persisted");
-        Check(service.Profile.WallPaintIndex == 0 && service.Profile.DeskFinishIndex == 0,
-            "original wall/desk appearance defaults");
+        Check(service.Profile.WallPaintIndex == 0 && service.Profile.DeskFinishIndex == 0 &&
+            service.Profile.FloorFinishIndex == 0 && service.Profile.CeilingPaintIndex == 0,
+            "original four-surface appearance defaults");
         int paintCash = service.Profile.Balance;
-        Check(service.SetInteriorPaint(5, 5), "both matte dark finishes can be applied atomically");
+        Check(service.SetInteriorPaint(5, 5, 5, 5), "four matte dark finishes can be applied atomically");
         long paintRevision = service.Profile.Revision;
-        Check(service.Profile.Balance == paintCash && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5,
+        Check(service.Profile.Balance == paintCash && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5 &&
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5,
             "free visual customization changes no economy");
-        Check(!service.SetInteriorPaint(2, 6) && service.Profile.Revision == paintRevision &&
-            service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5, "invalid pair does not partially apply");
-        Check(service.SetInteriorPaint(5, 5) && service.Profile.Revision == paintRevision, "same finishes idempotent");
+        Check(!service.SetInteriorPaint(2, 0, 6, 1) && !service.SetInteriorPaint(2, 0, 1, -1) &&
+            service.Profile.Revision == paintRevision && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5 &&
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5, "invalid floor/ceiling prevents any partial update");
+        Check(service.SetInteriorPaint(5, 5, 5, 5) && service.Profile.Revision == paintRevision, "same finishes idempotent");
         var paintReload = new CareerService(store);
-        Check(paintReload.Profile.WallPaintIndex == 5 && paintReload.Profile.DeskFinishIndex == 5, "dark pair reloads");
+        Check(paintReload.Profile.WallPaintIndex == 5 && paintReload.Profile.DeskFinishIndex == 5 &&
+            paintReload.Profile.FloorFinishIndex == 5 && paintReload.Profile.CeilingPaintIndex == 5, "dark four-surface combination reloads");
         Check(service.SetWallPaint(1) && service.Profile.DeskFinishIndex == 5 &&
-            service.SetDeskFinish(4) && service.Profile.WallPaintIndex == 1, "individual controls preserve other finish");
+            service.SetDeskFinish(4) && service.Profile.WallPaintIndex == 1 &&
+            service.Profile.FloorFinishIndex == 5 && service.Profile.CeilingPaintIndex == 5, "legacy controls preserve newer surfaces");
+        Check(service.SetFloorFinish(2) && service.SetCeilingPaint(3) && service.Profile.FloorFinishIndex == 2 &&
+            service.Profile.CeilingPaintIndex == 3 && service.Profile.WallPaintIndex == 1 && service.Profile.DeskFinishIndex == 4,
+            "new individual controls preserve both other surfaces");
         Check(service.StartStream(19) && service.IsBroadcastLive, "first stream begins, actual microphone live pose");
         Check(!service.SetInteriorPaint(0,0), "interior changes cannot interrupt a live stream");
         var session = service.ActiveSession;
@@ -86,7 +94,8 @@ internal static partial class SimulationSmoke
         Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening &&
             applied.Profile.LampOn, "reload real persisted first evening with auto lamp");
         Check(applied.SetLampOn(false), "player can manually disable evening lamp");
-        Check(applied.Profile.WallPaintIndex == 1 && applied.Profile.DeskFinishIndex == 4,
+        Check(applied.Profile.WallPaintIndex == 1 && applied.Profile.DeskFinishIndex == 4 &&
+            applied.Profile.FloorFinishIndex == 2 && applied.Profile.CeilingPaintIndex == 3,
             "custom interior survives actual completed streams and reload");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
         Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
@@ -164,7 +173,8 @@ internal static partial class SimulationSmoke
         Check(invalid.LoadStatus == CareerLoadStatus.Invalid && !invalid.HasSave, "two corrupt saves not missing");
         Check(!invalid.StartNewCareer(false), "do not erase corruption without confirmation");
         Check(invalid.StartNewCareer(true), "confirmed new save");
-        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0 && new CareerService(store).Profile.WallPaintIndex == 0 && new CareerService(store).Profile.DeskFinishIndex == 0,
+        Check(new CareerService(store).Profile.CompletedStreams == 0 && new CareerService(store).Profile.ArenaCredits == 0 && new CareerService(store).Profile.ArenaFinish == 0 && new CareerService(store).Profile.WallPaintIndex == 0 && new CareerService(store).Profile.DeskFinishIndex == 0 &&
+            new CareerService(store).Profile.FloorFinishIndex == 0 && new CareerService(store).Profile.CeilingPaintIndex == 0,
             "new career resets prior arena and streaming progress");
         Console.WriteLine($"Actual legacy-free service workflow: {played} additional streams before purchase; all test files isolated in temporary folder.");
     }
@@ -212,6 +222,8 @@ internal static partial class SimulationSmoke
         body.Remove("LifetimeUnfollows");
         body.Remove("WallPaintIndex");
         body.Remove("DeskFinishIndex");
+        body.Remove("FloorFinishIndex");
+        body.Remove("CeilingPaintIndex");
         body["CurtainsClosed"] = true; // optional prototype field now intentionally ignored
         string previousBody = body.ToJsonString();
         envelope["Data"] = previousBody;
@@ -219,7 +231,8 @@ internal static partial class SimulationSmoke
         File.WriteAllText(store.SavePath, envelope.ToJsonString());
         var previous = new CareerService(store);
         Check(previous.LoadStatus == CareerLoadStatus.Loaded && previous.Profile.ArenaCredits == 0 &&
-            previous.Profile.ArenaFinish == 0 && previous.Profile.WallPaintIndex == 0 && previous.Profile.DeskFinishIndex == 0, "legacy optional-field migration and removed field tolerance");
+            previous.Profile.ArenaFinish == 0 && previous.Profile.WallPaintIndex == 0 && previous.Profile.DeskFinishIndex == 0 &&
+            previous.Profile.FloorFinishIndex == 0 && previous.Profile.CeilingPaintIndex == 0, "legacy optional-field migration and removed field tolerance");
         Check(previous.MarkSatAtDesk(), "migration saved in current schema");
         envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
         body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
