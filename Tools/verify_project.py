@@ -49,9 +49,11 @@ def verify(require_startup: bool = False) -> list[str]:
     guids: dict[str, Path] = {}
     for meta in sorted(metas):
         target = Path(str(meta)[:-len(".meta")])
-        if target not in objects and target not in folders:
-            errors.append(f"Orphan Unity meta: {meta}")
         source = (ROOT / meta).read_text(encoding="utf-8")
+        # A tracked empty-folder .meta can be recreated by Unity, since Git omits empty folders.
+        # All non-folder orphan metas are still an error.
+        if target not in objects and target not in folders and "folderAsset: yes" not in source:
+            errors.append(f"Orphan Unity meta: {meta}")
         match = GUID.search(source)
         if not match:
             errors.append(f"Invalid GUID format: {meta}")
@@ -73,6 +75,7 @@ def verify(require_startup: bool = False) -> list[str]:
         for package, version in {
             "com.unity.render-pipelines.high-definition": "17.7.0",
             "com.unity.ugui": "2.7.0",
+            "com.unity.test-framework": "1.9.0",
         }.items():
             if deps.get(package) != version:
                 errors.append(f"Missing pinned dependency: {package} {version}")
