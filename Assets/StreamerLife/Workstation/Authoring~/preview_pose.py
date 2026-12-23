@@ -20,10 +20,15 @@ def data(path):
   V.append(v);N.append(n);tris.append(t);base+=nv
  assert off==len(raw);return np.vstack(V),np.vstack(N),np.vstack(tris)
 class Registration:
- def __init__(self,src):
-  self.src=src;self.plan=json.loads((src/'MicrophoneMechanism.json').read_text());self.layout={s['name']:s for s in json.loads((src/'Placement.json').read_text())['objects']};self.rigs={};self.guide={}
+ def __init__(self,src,mousepad='mat_starter'):
+  self.mousepad=mousepad;self.src=src;self.plan=json.loads((src/'MicrophoneMechanism.json').read_text());self.layout={s['name']:s for s in json.loads((src/'Placement.json').read_text())['objects']};self.rigs={};self.guide={}
  def rest(self,key):
   s=self.layout[key];return translate(s['p'])@rotate(np.array([0,1,0]),s['r'][1])@np.diag(s['s']+[1])
+ def support_height(self,xz):
+  wide=self.mousepad.startswith('mat_desk_');small=self.mousepad.startswith('mat_small_')
+  center=np.array([.008,-.005])if wide else np.array([.315,-.112])
+  half=np.array([.550,.230])if wide else (np.array([.170,.135]) if small else np.array([.1325,.102]))
+  edge=(half-np.abs(xz-center)).min();f=np.clip((edge+.045)/.062,0.,1.);return .00305*f*f*(3-2*f)
  def matrices(self,t):
   a=self.plan['angles'];p0,p1,p2=(v3(x) for x in self.plan['pivots']);axis=v3(self.plan['axis']);up=np.array([0,1,0]);high=self.rest('StudioMic');old=self.rest('OldMic')
   swivel=rotate(up,a[0]*t);lift=rotate(axis,a[1]*t);reach=rotate(axis,(a[2]-a[1])*t)
@@ -33,7 +38,7 @@ class Registration:
   sk=[unit,B@np.linalg.inv(high@translate(p0)),C@np.linalg.inv(high@translate(p1)),D@np.linalg.inv(high@translate(p2))]
   bez=np.asarray([(p['x'],p['y']) for p in self.plan['budgetPath']]);f=max(0,min(1,t))*3;k=min(2,int(f));f-=k;h=1-f;j=3*k
   xz=h**3*bez[j]+3*h*h*f*bez[j+1]+3*h*f*f*bez[j+2]+f**3*bez[j+3]
-  current=translate([xz[0],old[1,3]+.009*math.sin(math.pi*t),xz[1]])@rotate(up,self.layout['OldMic']['r'][1]+20*t)
+  current=translate([xz[0],old[1,3]+self.support_height(xz)+.009*math.sin(math.pi*t),xz[1]])@rotate(up,self.layout['OldMic']['r'][1]+20*t)
   low=[unit,current@np.linalg.inv(old)]+[translate(v3(a)*t)for a in self.plan['budgetGuideTravel']]
   return sk,low
  def weights(self,key,V):
@@ -43,7 +48,7 @@ class Registration:
   if key not in self.rigs:
    v,n,tri=source if source is not None else data(self.src/(key+'.stmesh'));r=self.rest(key);self.rigs[key]=(apply(r,v),vec(r,n),tri)
   v,n,tri=self.rigs[key]
-  if not t or key not in ('StudioMic','StudioLead','OldMic','BudgetLead'):return v,n,tri
+  if key not in ('StudioMic','StudioLead','OldMic','BudgetLead') or (not t and key in ('StudioMic','StudioLead')):return v,n,tri
   sk,low=self.matrices(t);bones=sk if key in ('StudioMic','StudioLead') else low
   if key=='OldMic':return apply(low[1],v),vec(low[1],n),tri
   if key not in self.guide:self.guide[key]=self.weights(key,v)

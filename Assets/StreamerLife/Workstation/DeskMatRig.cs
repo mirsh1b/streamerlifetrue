@@ -6,16 +6,16 @@ namespace StreamerLifeTrue
     // Finite catalog of physical, reusable surfaces. Changing ink swaps only the cloth slot, never mouse/keyboard materials.
     internal sealed class DeskMatRig
     {
-        private readonly Transform root,starter,keyboard,phones,monitor,screen;
-        private readonly Vector3 keyboardHome,phonesHome,monitorHome,screenHome;
+        private readonly Transform root,starter,keyboard,phones,monitor,screen,sketch;
+        private readonly Vector3 keyboardHome,phonesHome,monitorHome,screenHome,sketchHome;
         private Transform small,desk;
         private static readonly Vector3 CompactAt=new Vector3(.315f,.74014f,-.112f);
         private static readonly Vector3 WideAt=new Vector3(.008f,.74014f,-.005f);
         public string Current {get; private set;}
-        public DeskMatRig(Transform root,Transform starter,Transform keyboard,Transform phones,Transform monitor,Transform screen)
+        public DeskMatRig(Transform root,Transform starter,Transform keyboard,Transform phones,Transform monitor,Transform screen,Transform sketch)
         {
-            this.root=root;this.starter=starter;this.keyboard=keyboard;this.phones=phones;this.monitor=monitor;this.screen=screen;
-            keyboardHome=keyboard.localPosition;phonesHome=phones.localPosition;monitorHome=monitor.localPosition;screenHome=screen.localPosition;
+            this.root=root;this.starter=starter;this.keyboard=keyboard;this.phones=phones;this.monitor=monitor;this.screen=screen;this.sketch=sketch;
+            keyboardHome=keyboard.localPosition;phonesHome=phones.localPosition;monitorHome=monitor.localPosition;screenHome=screen.localPosition;sketchHome=sketch.localPosition;
             Current="mat_starter";
         }
         public void Set(string sku)
@@ -40,7 +40,7 @@ namespace StreamerLifeTrue
             if(small)small.gameObject.SetActive(compact);if(desk)desk.gameObject.SetActive(wide);
             var raised=wide ? Vector3.up*.00305f : Vector3.zero;
             keyboard.localPosition=keyboardHome+raised;phones.localPosition=phonesHome+raised;
-            monitor.localPosition=monitorHome+raised;screen.localPosition=screenHome+raised;
+            monitor.localPosition=monitorHome+raised;screen.localPosition=screenHome+raised;sketch.localPosition=sketchHome+raised;
             Current=sku;
         }
         private Transform Build(string key,Vector3 position)

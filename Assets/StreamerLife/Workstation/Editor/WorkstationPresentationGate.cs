@@ -34,7 +34,7 @@ namespace StreamerLifeTrue.EditorAssets
                     refs[wood].GetTexture("_NormalMap")==normals,"shared HDRP scan was replaced or mutated");
                 rig.SetDeskFinish(-15);Require(rig.DeskFinishIndex==0,"invalid finish must return to natural ash");
 
-                var baseScreen=rig.ScreenCenter.localPosition;
+                var baseScreen=rig.ScreenCenter.localPosition;var note=rig.transform.Find("StationSketch");var baseNote=note.localPosition;
                 foreach(string shape in new[]{"small","desk"})foreach(string print in new[]{"ink","wave","grid","amber"})
                 {
                     string sku="mat_"+shape+"_"+print;rig.SetMousepad(sku);
@@ -51,6 +51,7 @@ namespace StreamerLifeTrue.EditorAssets
                         UnityEngine.Object.DestroyImmediate(box);
                     }
                     float offset=rig.ScreenCenter.localPosition.y-baseScreen.y;
+                    Require(Mathf.Abs(note.localPosition.y-baseNote.y-offset)<.0001f,"paper disappeared under desk mat");
                     Require(Mathf.Abs(offset-(shape=="desk" ? .00305f : 0f))<.0001f,"desk mat screen/support coupling");
                 }
                 rig.SetMousepad("mat_starter");Require(rig.ScreenCenter.localPosition==baseScreen,"remove tabletop support");
