@@ -1,0 +1,3 @@
+# Isolated Unity license preflight
+
+This intentionally minimal nested project is a CI fixture, **not the game**. The pinned GameCI CLI requests a legitimate Unity Personal seat using secrets that the account owner configured in GitHub, starts Unity 6000.7.1f1 and executes `UnityLicenseProbe.Check`, then returns its seat. No Player build, data export or artifact upload occurs. A successful editor-entry marker confirms activation and editor startup only, not the game's import, rendering or performance. The trigger runs once when its own workflow file is updated in trusted main; manual dispatch is available if needed.
