@@ -37,6 +37,16 @@ namespace StreamerLifeTrue
     {
         private IDeskFormatView formatView;
         private static bool HasFormat(string id)=>id=="contour"||DeskFormatBridge.Has(id);
+        // GameFlow may call this before switching a direct monitor back to the physical one.
+        // A local confirmation or modal must consume Escape before a lower projection layer.
+        public bool TryDismissTopLayer()
+        {
+            if(!seated||suspended)return false;
+            if(DismissApplications())return true;
+            if(page==Page.Live&&formatView!=null&&formatView.HandleEscape())return true;
+            if(page==Page.Entertainment&&entertainment!=null&&entertainment.Back())return true;
+            return false;
+        }
         private void DropFormatView(){formatView?.Unmount();formatView=null;}
         private void BuildFormatSource(string id)
         {

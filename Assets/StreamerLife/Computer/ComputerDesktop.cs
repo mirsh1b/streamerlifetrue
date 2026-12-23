@@ -104,15 +104,15 @@ namespace StreamerLifeTrue
         public bool HandleEscape()
         {
             if(!seated||suspended)return false;
-            if(DismissApplications())return true;
-            if(page==Page.Entertainment){if(entertainment==null||!entertainment.Back())Show(Page.Studio);return true;}
+            if(TryDismissTopLayer())return true;
+            if(page==Page.Entertainment){Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(Page.Studio);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio)return false;
             if(page==Page.RetrySave)return true;
             if(page==Page.Finishes){Show(Page.Modules);return true;}
             if(page==Page.Modules){Show(showModsFromLive&&career.ActiveSession!=null?Page.Live:Page.Studio);return true;}
-            if(page==Page.Live){if(formatView!=null&&formatView.HandleEscape())return true;Show(Page.Pause);return true;}
+            if(page==Page.Live){Show(Page.Pause);return true;}
             if(page==Page.Pause){Show(Page.Live);return true;}
             if(page==Page.OrderReview){Show(Page.Shop);return true;}
             if(page==Page.MatReview){Show(Page.Mats);return true;}
