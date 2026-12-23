@@ -57,3 +57,14 @@ In a licensed Unity Editor/Windows player, at the same camera and time, take act
 2. Walk close enough to see the photographed plaster grain in charcoal and white; no pink shaders, blown ceiling disks, transparent cloth or missing texture. Look at the curtain near sill height and from both grazing side angles.
 3. At night, toggle the warm desk practical; the powered dark computer screen should produce a far weaker neutral glow. At day's start, the room remains lit despite fully opaque curtains. Wait for on-demand reflection before comparing.
 4. Save, relaunch, enter and leave the seat. Both the original selection and dark finish remain independent of the desk. A color change should not allocate new material instances; inspect actual player if measuring draw calls, performance and exposure.
+
+## Floor/ceiling and contact regression
+After generating OakFloor_Color.jpg from the original photographic source, run:
+
+    python3 "$T/stain_oak.py" "$R"
+    python3 "$T/write_meta.py" "$A"
+    OPENBLAS_NUM_THREADS=1 python3 "$T/validate_finishes.py" "$A"
+    OPENBLAS_NUM_THREADS=1 python3 "$T/validate_contacts.py" "$A"
+
+The five 1024² floor albedos are physical stain/whitewash variants of the same photograph, not a change to the UV coordinates or to a screenshot. Use STL_FLOOR_FINISH and STL_CEILING_PAINT individually (0…5). STL_SURFACE_SWEEP renders six matched example pairings; this does not constrain the 36 independent in-game pairings. Game View check: set a dark floor with a bright ceiling, then reverse them, restore each independently and reload. Door/desk/other timber should never tint with the floor.
+The contact gate projects actual under-surface vertices onto real support triangles for the sofa, rug, basket, console, shelf plant, bowl and kettle.
