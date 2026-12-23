@@ -35,6 +35,9 @@ internal static partial class SimulationSmoke
         Check(OfflineWebCatalog.Search("МИКРОФОН").Contains("lavka.local/mic") &&
             OfflineWebCatalog.Search("Микрофон").Contains("spravka.local/sound") &&
             OfflineWebCatalog.Search("донаты").Contains("spravka.local/money") &&
+            OfflineWebCatalog.Search("где купить микрофоны").Contains("lavka.local/mic") &&
+            OfflineWebCatalog.Search("как вывести донаты").Contains("spravka.local/money") &&
+            OfflineWebCatalog.Search("как заработать деньги").Contains("spravka.local/money") &&
             OfflineWebCatalog.Search("VOLNA.LOCAL/channel").Single() == "volna.local/channel",
             "Russian and canonical-address search");
         var history = OfflineWebCatalog.Get("volna.local/channel", career);

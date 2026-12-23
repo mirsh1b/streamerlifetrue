@@ -59,10 +59,10 @@ namespace StreamerLifeTrue
                 "новости лента сводка обновления прогресс уровень ранг легенда репутация"),
             new Definition("lavka.local", "У стола", "Магазин техники", "ОБОРУДОВАНИЕ",
                 "Для первого обновления доступен один настольный USB-микрофон. Заказы отображаются в квартире.",
-                "магазин оборудование интернет магазин микрофон техника покупка цена рубли доставка деньги"),
+                "магазин оборудование интернет магазин микрофон техника покупка купить цена рубли доставка деньги"),
             new Definition("lavka.local/mic", "У стола", "МК-02 — настольный микрофон", "КАТАЛОГ",
                 "Бюджетный USB-модуль для речи, с более широким диапазоном настройки и меньшим шумом. Игровая модель вымышленная.",
-                "микрофон купить usb мк-02 новый бюджетный звук цена заказ апгрейд"),
+                "микрофон купить покупка usb мк-02 новый бюджетный звук цена заказ апгрейд"),
             new Definition("lavka.local/order", "У стола", "Мой заказ", "ДОСТАВКА",
                 "Статус берётся из фактически проведённой игровой покупки. Один оплаченный микрофон — одна коробка.",
                 "заказ доставка посылка коробка оплачено установить забрать"),
@@ -117,9 +117,15 @@ namespace StreamerLifeTrue
             if (q.Length > 120) return Array.AsReadOnly(new string[0]);
             foreach (Definition known in Pages)
                 if (Normalize(known.Route) == q.TrimEnd('/')) return Array.AsReadOnly(new[] { known.Route });
-            string[] tokens = q.Split(new[] { ' ', '\t', '\r', '\n', '.', '/', ',', ':', ';', '-', '—', '?', '!' },
+            string[] rawTokens = q.Split(new[] { ' ', '\t', '\r', '\n', '.', '/', ',', ':', ';', '-', '—', '?', '!' },
                 StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length == 0) return Array.AsReadOnly(new string[0]);
+            var tokens = new List<string>();
+            foreach (string token in rawTokens)
+            {
+                string key = SearchTerm(token);
+                if (key != null && !tokens.Contains(key)) tokens.Add(key);
+            }
+            if (tokens.Count == 0) return Array.AsReadOnly(new[] { "start.home", "spravka.local" });
             var matches = new List<KeyValuePair<int, int>>();
             for (int i = 0; i < Pages.Length; i++)
             {
@@ -139,6 +145,26 @@ namespace StreamerLifeTrue
             var routes = new List<string>(matches.Count);
             foreach (var match in matches) routes.Add(Pages[match.Key].Route);
             return routes.AsReadOnly();
+        }
+
+        // Small deliberate Russian search synonyms; no probabilistic or external search service.
+        private static string SearchTerm(string token)
+        {
+            switch (token)
+            {
+                case "как": case "где": case "что": case "какие": case "какой": case "почему":
+                case "можно": case "ли": case "мне": case "и": case "в": case "на": case "с": case "для":
+                case "мой": case "моя": case "мои": return null;
+                case "микрофоны": case "микрофона": case "микрофоном": return "микрофон";
+                case "донаты": case "донатов": case "донатить": case "донатами": return "донат";
+                case "заработать": case "зарабатывать": case "доходы": return "доход";
+                case "вывести": case "выводить": case "вывода": return "вывод";
+                case "купил": case "покупки": case "покупать": return "покуп";
+                case "стримить": case "стримы": case "стрима": return "стрим";
+                case "подписчики": case "подписчиков": case "подписаться": return "подпис";
+                case "кредиты": case "кредитов": return "кредит";
+                default: return token;
+            }
         }
 
         private static string Normalize(string value) => value.ToLowerInvariant().Replace('ё', 'е');
