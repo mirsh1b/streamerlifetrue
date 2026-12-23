@@ -19,7 +19,9 @@ namespace StreamerLifeTrue
         private readonly Dictionary<string,AudioClip> clips=new Dictionary<string,AudioClip>(StringComparer.Ordinal);
         private readonly Dictionary<string,int> variants=new Dictionary<string,int>(StringComparer.Ordinal);
         private readonly float[] meterBuffer=new float[128];
-        private AudioSource fan,windowBed,mic;
+        private AudioSource fan,windowBed,mic; private Transform sourcePc;
+        private float encoderHeat;
+        private bool encoderActive;
         private AudioSource[] roomVoices,uiVoices;
         private AudioMixer mixer;
         private AudioMixerGroup roomGroup,uiGroup;
@@ -42,7 +44,7 @@ namespace StreamerLifeTrue
 
         private void Init(Transform pc,Transform window)
         {
-            Instance=this;
+            Instance=this; sourcePc=pc;
             mixer=Resources.Load<AudioMixer>(Root+"ApartmentMix");
             if(mixer)
             {
@@ -98,9 +100,28 @@ namespace StreamerLifeTrue
                 && mixer.SetFloat("MasterDb",Db(MasterVolume)) && mixer.SetFloat("RoomDb",Db(RoomVolume))
                 && mixer.SetFloat("UiDb",Db(UiVolume));
             float room=busesReady?1:MasterVolume*RoomVolume;float ui=busesReady?1:MasterVolume*UiVolume;
-            if(fan)fan.volume=.30f*room;if(windowBed)windowBed.volume=.36f*room;if(mic)mic.volume=micGain*ui;
+            if(fan)fan.volume=(.30f+.075f*encoderHeat)*room;if(windowBed)windowBed.volume=.36f*room;if(mic)mic.volume=micGain*ui;
             if(roomVoices!=null)foreach(var voice in roomVoices)voice.volume=room;
             if(uiVoices!=null)foreach(var voice in uiVoices)voice.volume=ui;
+        }
+
+        // A test fixture/second desk must never drive the sound of some other room.
+        internal void SetEncoderActive(Transform owner,bool live,bool audibleMove,bool studio,Vector3 position)
+        {
+            if(!owner || owner!=sourcePc)return;
+            encoderActive=live;
+            if(audibleMove)OneShot(studio?"mic_arm":"mic_slide",2,position,true,studio ? 0.46f : 0.48f);
+        }
+        private void CoolCase(float dt)
+        {
+            if(!fan)return;float wanted=encoderActive?1:0;
+            if(wanted==encoderHeat)return;
+            // Deliberately slower cooling than spin-up; neither the motor nor mixer snaps when the stream stops.
+            float step=1-Mathf.Exp(-Mathf.Max(0,dt)/(encoderActive?4.7f:9.5f));
+            encoderHeat=Mathf.LerpUnclamped(encoderHeat,wanted,step);
+            if(Mathf.Abs(encoderHeat-wanted)<.0008f)encoderHeat=wanted;
+            fan.pitch=1+.095f*encoderHeat;
+            fan.volume=(.30f+.075f*encoderHeat)*(busesReady?1:MasterVolume*RoomVolume);
         }
 
         public void PlayStep(Vector3 worldPosition,bool hall)
@@ -149,6 +170,7 @@ namespace StreamerLifeTrue
         private void Update()
         {
             if(settingsDirty && Time.unscaledTime>=saveAfter)Flush();
+            CoolCase(Time.unscaledDeltaTime);
             if(!IsMicTestPlaying){MicTestMeter=0;return;}
             float target=0;
             if(IsMicTestPlaying)

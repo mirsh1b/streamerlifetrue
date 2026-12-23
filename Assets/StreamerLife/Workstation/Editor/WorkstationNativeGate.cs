@@ -40,7 +40,7 @@ namespace StreamerLifeTrue.EditorAssets
                 Require(!mask || ti.alphaSource==TextureImporterAlphaSource.FromInput,path+" packed smoothness alpha");
                 textureCount++;
             }
-            var clips=Resources.LoadAll<AudioClip>("StreamerAudio");Require(clips.Length==39,"expected localized 39-clip cue library");
+            var clips=Resources.LoadAll<AudioClip>("StreamerAudio");Require(clips.Length==43,"expected localized 43-clip cue library");
             foreach(var clip in clips)Require(clip.channels==1 && clip.samples>32 && clip.frequency>=22050,clip.name+" native audio");
             var mixer=AssetDatabase.LoadAssetAtPath<AudioMixer>(AudioRoot+"ApartmentMix.mixer");Require(mixer,"Native ApartmentMix import failed");
             foreach(var group in new[]{"Master/Room","Master/UI"})

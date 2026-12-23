@@ -29,12 +29,23 @@ namespace StreamerLifeTrue
 
 #pragma warning restore CS0649
         private Transform budgetLead, studioLead;
+        private bool broadcastKnown,lastBroadcast;
         private DeskFinish finish;
         private BroadcastMicMechanism mechanism;
         public int DeskFinishIndex => finish?.Current ?? 0;
         public float StreamingMicPose => mechanism?.Pose ?? 0f;
         public void SetDeskFinish(int index) => finish?.Apply(index);
-        public void SetStreamingMicPose(bool active) => mechanism?.SetStreaming(active);
+        public void SetStreamingMicPose(bool active)
+        {
+            mechanism?.SetStreaming(active);
+            if(Application.isPlaying && ApartmentAudio.Instance)
+            {
+                bool studio=NewMicrophone && NewMicrophone.gameObject.activeSelf;
+                Vector3 where=studio && mechanism!=null?mechanism.Capsule.position:OldMicrophone.position;
+                ApartmentAudio.Instance.SetEncoderActive(Pc,active,broadcastKnown && lastBroadcast!=active,studio,where);
+            }
+            broadcastKnown=true;lastBroadcast=active;
+        }
         // Shared clock step for this component and deterministic native presentation tests.
         // GameFlow only sets targets; it must not drive a second clock.
         public void AdvancePresentation(float deltaSeconds) => mechanism?.Tick(deltaSeconds);
