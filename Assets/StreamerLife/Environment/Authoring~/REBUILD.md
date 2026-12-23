@@ -71,3 +71,6 @@ The contact gate projects actual under-surface vertices onto real support triang
 
 ## Curtain finishes
 After refining Linen_Color.jpg, run dye_linen.py on the resource directory. Then run validate_curtain_dyes.py and validate_blackout.py on the environment directory. Use STL_CURTAIN_FINISH (0…5) or one STL_CURTAIN_SWEEP output directory for matched offline views. The default tint remains untouched; restore game index zero to recover it exactly. Dyes change only the Blackout renderer, not its mesh, opacity or the kitchen towel. A real licensed PlayMode test should inspect two renderers sharing the same Linen material before and after each dye's property-block change.
+
+## Reviewing native player evidence without touching it
+After the explicit Development Player apartment probe returns two real PNGs, use `python3 "$T/inspect_player_capture.py" <fresh-capture-folder> --player-log <Player.log>`. Requires Pillow. The tool only reads the native receipt/PNGs/log; it rejects a stale or repeated backbuffer, missing/mostly-black render or substantial magenta areas. Explicitly skipped configurations exit 2, not success. Do not feed a Blender preview to this procedure or claim the metrics certify fidelity. Always inspect the original unaltered frames and report the graphics device (including software WARP).
