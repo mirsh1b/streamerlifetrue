@@ -43,7 +43,7 @@ namespace StreamerLifeTrue
             if(Version!=2)return;
             NewEntertainment();
             EntertainmentTransactions=EntertainmentSpentRubles=EntertainmentReturnedRubles=EntertainmentCasesOpened=0;
-            Version=CurrentVersion;
+            Version=3; // chain into the current format schema
         }
         private void CopyEntertainmentState(CareerProfile candidate)
         {

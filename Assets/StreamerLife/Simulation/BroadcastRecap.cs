@@ -24,6 +24,10 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired=true)] public int WithdrawableAfterSettlementRubles { get; private set; }
         [DataMember(IsRequired=true)] public string Insight { get; private set; }
         [DataMember(IsRequired=true)] public int InsightEventId { get; private set; }
+        [DataMember(EmitDefaultValue=false)] public bool VarietyBonusApplied { get; private set; }
+        [DataMember(Name="FormatOutcomes",EmitDefaultValue=false)] private List<BroadcastFormatOutcome> _formatOutcomes;
+        [IgnoreDataMember] private IReadOnlyList<BroadcastFormatOutcome> _formatView;
+        public IReadOnlyList<BroadcastFormatOutcome> FormatOutcomes=>_formatOutcomes==null?Array.Empty<BroadcastFormatOutcome>():_formatView??(_formatView=_formatOutcomes.AsReadOnly());
         [DataMember(Name="Events",IsRequired=true)] private List<BroadcastEvent> _events;
         [IgnoreDataMember] private IReadOnlyList<BroadcastEvent> _view;
         public IReadOnlyList<BroadcastEvent> Events=>_view??(_view=_events.AsReadOnly());
@@ -32,7 +36,7 @@ namespace StreamerLifeTrue
         public int WeekIndex=>BroadcastRules.WeekAtTick(EndCareerTick);
 
         internal BroadcastRecap(BroadcastDraft draft,StreamResult result,long startCareerTick,int distinct,int returning,
-            bool historyComplete,int pending,List<BroadcastEvent> events)
+            bool historyComplete,int pending,List<BroadcastEvent> events,List<BroadcastFormatOutcome> formatOutcomes)
         {
             Title=draft.Title;FormatId=draft.FormatId;GoalId=draft.GoalId;
             GoalAchieved=BroadcastRules.GoalAchieved(GoalId,result);
@@ -42,7 +46,7 @@ namespace StreamerLifeTrue
             WithdrawalThresholdAtSettlementRubles=StreamRules.MinimumWithdrawalRubles;
             WithdrawalFeeAtSettlementRubles=StreamRules.WithdrawalFee(pending);
             WithdrawableAfterSettlementRubles=pending>=WithdrawalThresholdAtSettlementRubles?pending-WithdrawalFeeAtSettlementRubles:0;
-            _events=events;
+            _events=events;_formatOutcomes=formatOutcomes;VarietyBonusApplied=result.FormatVarietyApplied;
             InsightEventId=-1;
             // Each observation is from recorded data, not a guessed reason for audience fluctuations.
             if(result.ElapsedSeconds<StreamRules.MinimumFollowerSeconds)
@@ -69,6 +73,16 @@ namespace StreamerLifeTrue
             {
                 Insight="Ответы на вопросы зрителей: "+result.Answers+".";
                 InsightEventId=answer.Id;
+            }
+            else if(TryEvent(BroadcastEventKind.FormatTaskCorrect,out var formatCorrect))
+            {
+                Insight="Верно выполнено заданий: "+result.FormatCorrect+" из "+result.FormatAnswered+" отвеченных.";
+                InsightEventId=formatCorrect.Id;
+            }
+            else if(TryEvent(BroadcastEventKind.FormatTaskMissed,out var formatMissed))
+            {
+                Insight="Заданий без ответа: "+result.FormatMissed+". Это фактические неотвеченные окна.";
+                InsightEventId=formatMissed.Id;
             }
             else if(TryEvent(BroadcastEventKind.EntertainmentPlayed,out var entertainment))
             {
@@ -102,6 +116,23 @@ namespace StreamerLifeTrue
                 string.IsNullOrEmpty(Insight)||Insight.Length>320||_events==null||_events.Count<2||
                 _events.Count>BroadcastRules.EventsLimit||InsightEventId<-1||InsightEventId==0||InsightEventId>_events.Count)
                 return false;
+            if(VarietyBonusApplied!=result.FormatVarietyApplied)return false;
+            if(BroadcastRules.IsPracticeFormat(FormatId))
+            {
+                if(_formatOutcomes==null||_formatOutcomes.Count!=result.FormatAnswered+result.FormatMissed||
+                    result.FormatQuestionAnswers!=(FormatId=="channel_questions"?result.FormatAnswered:0))return false;
+                int answered=0,correct=0,missed=0,lastTask=0;double previousSecond=-1;
+                foreach(var outcome in _formatOutcomes)
+                {
+                    if(outcome==null||!outcome.IsValid(result)||outcome.TaskId<=lastTask||
+                        outcome.AtSeconds<previousSecond)return false;
+                    if(outcome.Option<0)missed++;else{answered++;if(outcome.Correct)correct++;}
+                    lastTask=outcome.TaskId;previousSecond=outcome.AtSeconds;
+                }
+                if(answered!=result.FormatAnswered||correct!=result.FormatCorrect||missed!=result.FormatMissed)return false;
+            }
+            else if(result.FormatAnswered!=0||result.FormatCorrect!=0||result.FormatMissed!=0||
+                result.FormatQuestionAnswers!=0||(_formatOutcomes!=null&&_formatOutcomes.Count!=0))return false;
             int finalTick=(int)Math.Round(result.ElapsedSeconds*StreamRules.TickRate);
             int previous=-1,expected=1;
             foreach(var e in _events)
@@ -112,7 +143,10 @@ namespace StreamerLifeTrue
                     e.Kind==BroadcastEventKind.FirstTag&&result.FpsKills<1||
                     e.Kind==BroadcastEventKind.RoundCompleted&&(e.Value<1||e.Value>result.FpsRounds)||
                     e.Kind==BroadcastEventKind.RoundWon&&(e.Value<1||e.Value>result.FpsWins)||
-                    e.Kind==BroadcastEventKind.ViewerAnswered&&(e.Value<1||e.Value>result.Answers))return false;
+                    e.Kind==BroadcastEventKind.ViewerAnswered&&(e.Value<1||e.Value>result.Answers)||
+                    e.Kind==BroadcastEventKind.VarietyObserved&&!VarietyBonusApplied||
+                    (e.Kind==BroadcastEventKind.FormatTaskAnswered||e.Kind==BroadcastEventKind.FormatTaskCorrect||e.Kind==BroadcastEventKind.FormatTaskMissed)&&
+                    (!BroadcastRules.IsPracticeFormat(FormatId)||e.Value<1||e.Value>4))return false;
                 previous=e.Tick;
             }
             return _events[0].Kind==BroadcastEventKind.Started&&_events[0].Tick==0&&

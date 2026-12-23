@@ -169,7 +169,7 @@ internal static partial class SimulationSmoke
         envelope["Checksum"]=Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(data)));
         File.WriteAllText(oldStore.SavePath,envelope.ToJsonString());
         var upgraded=new CareerService(oldStore);
-        Check(upgraded.HasSave&&upgraded.Profile.Version==3&&upgraded.Profile.EntertainmentTransactions==0&&
+        Check(upgraded.HasSave&&upgraded.Profile.Version==CareerProfile.CurrentVersion&&upgraded.Profile.EntertainmentTransactions==0&&
             upgraded.Profile.CompletedStreams==1&&upgraded.Profile.History[0].Recap!=null&&
             upgraded.Profile.BroadcastWeeks[0].CompletedStreams==1,
             "v2→v3 retains real diary and starts empty virtual ledger");

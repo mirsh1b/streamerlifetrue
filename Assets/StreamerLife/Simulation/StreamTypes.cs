@@ -213,6 +213,11 @@ namespace StreamerLifeTrue
         public double FpsAccuracy => FpsShots == 0 ? 0 : FpsHits / (double)FpsShots;
         [DataMember(IsRequired = true)] public string Summary { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public BroadcastRecap Recap { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public int FormatAnswered { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public int FormatCorrect { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public int FormatMissed { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public int FormatQuestionAnswers { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public bool FormatVarietyApplied { get; internal set; }
 
         internal bool IsValid()
         {
@@ -240,6 +245,9 @@ namespace StreamerLifeTrue
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
+                FormatAnswered >= 0 && FormatCorrect >= 0 && FormatMissed >= 0 &&
+                FormatAnswered + FormatMissed <= 4 && FormatCorrect <= FormatAnswered &&
+                FormatQuestionAnswers >= 0 && FormatQuestionAnswers <= FormatAnswered &&
                 Summary != null && Summary.Length <= 600 && (Recap==null || Recap.IsValid(this)) &&
                 (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || (NewSubscribers == 0 && LostSubscribers == 0));
         }

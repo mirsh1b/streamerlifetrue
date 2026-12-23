@@ -71,7 +71,7 @@ namespace StreamerLifeTrue
                 if(HasObservedViewer(id))returning++;
             }
             var recap=new BroadcastRecap(session.Draft,entry,TotalStreamTicks,distinct,returning,
-                _viewerHistoryComplete,pendingAfter,session.FinalDiaryEvents());
+                _viewerHistoryComplete,pendingAfter,session.FinalDiaryEvents(),session.FinalFormatOutcomes());
             if(!recap.IsValid(entry))return false;
             entry.Recap=recap;
             foreach(int id in session.SeenIds)MarkViewer(id);

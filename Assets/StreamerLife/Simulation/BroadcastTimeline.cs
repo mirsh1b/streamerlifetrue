@@ -7,7 +7,8 @@ namespace StreamerLifeTrue
     public enum BroadcastEventKind
     {
         Started=0,CleanMinute=1,FirstTag=2,RoundCompleted=3,RoundWon=4,
-        ViewerAnswered=5,ClippingStarted=6,Ended=7,EntertainmentPlayed=8
+        ViewerAnswered=5,ClippingStarted=6,Ended=7,EntertainmentPlayed=8,
+        FormatTaskAnswered=9,FormatTaskCorrect=10,FormatTaskMissed=11,VarietyObserved=12
     }
 
     [DataContract]
@@ -33,6 +34,10 @@ namespace StreamerLifeTrue
                     case BroadcastEventKind.ViewerAnswered:return "Ответ зрителю №"+Value+".";
                     case BroadcastEventKind.ClippingStarted:return "Зафиксирован перегруз микрофона.";
                     case BroadcastEventKind.Ended:return "Эфир завершён.";
+                    case BroadcastEventKind.FormatTaskAnswered:return "Ответ на задание формата №"+Value+".";
+                    case BroadcastEventKind.FormatTaskCorrect:return "Верно выполнено задание формата №"+Value+".";
+                    case BroadcastEventKind.FormatTaskMissed:return "Задание формата №"+Value+" осталось без ответа.";
+                    case BroadcastEventKind.VarietyObserved:return "Зафиксирован реальный переход к другому содержанию эфира.";
                     case BroadcastEventKind.EntertainmentPlayed:
                         return "Виртуальное развлечение: "+(Value==1?"рулетка":Value==2?"автомат":"коллекция")+"; операция №"+ReferenceId+" сохранена.";
                     default:return "Событие эфира.";
@@ -74,7 +79,8 @@ namespace StreamerLifeTrue
             if(kind==BroadcastEventKind.Ended){_ended=true;_events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value,referenceId));return;}
             if(_events.Count>=BroadcastRules.EventsLimit-1)return; // reserve completion
             int limit=kind==BroadcastEventKind.RoundCompleted||kind==BroadcastEventKind.RoundWon||
-                kind==BroadcastEventKind.ViewerAnswered||kind==BroadcastEventKind.ClippingStarted||kind==BroadcastEventKind.EntertainmentPlayed?2:1;
+                kind==BroadcastEventKind.ViewerAnswered||kind==BroadcastEventKind.ClippingStarted||kind==BroadcastEventKind.EntertainmentPlayed||
+                kind==BroadcastEventKind.FormatTaskAnswered||kind==BroadcastEventKind.FormatTaskCorrect||kind==BroadcastEventKind.FormatTaskMissed?2:1;
             int count=0;foreach(var e in _events)if(e.Kind==kind)count++;
             if(count>=limit)return;
             _events.Add(new BroadcastEvent(_events.Count+1,kind,tick,value,referenceId));

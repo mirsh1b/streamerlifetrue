@@ -9,5 +9,10 @@
     <Compile Include="../*.cs" />
     <Compile Include="../../Persistence/*.cs" />
     <Compile Include="*.cs" />
+    <Compile Include="../../Computer/Formats/FormatActivity.cs" />
+    <Compile Include="../../Computer/Formats/TimedFormatActivity.cs" />
+    <Compile Include="../../Computer/Formats/SoundWorkshopRun.cs" />
+    <Compile Include="../../Computer/Formats/ResultReviewRun.cs" />
+    <Compile Include="../../Computer/Formats/ChannelQuestionsRun.cs" />
   </ItemGroup>
 </Project>
