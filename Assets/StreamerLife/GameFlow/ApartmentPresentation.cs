@@ -11,6 +11,9 @@ namespace StreamerLifeTrue
         readonly WorkstationRig rig;
         readonly GameObject parcel;
         readonly Collider[] boxColliders;
+        readonly Renderer[] boxRenderers;
+        readonly Vector3 boxCenter, boxHalf;
+        bool rendered = true;
         readonly Action<bool> evening, lamp;
         OrderStatus? shownOrder;
         bool? shownEvening, shownLamp;
@@ -32,14 +35,21 @@ namespace StreamerLifeTrue
             parcel = rig.CreateDeliveryBox(parcelAnchor);
             WorldActionTarget.Bind(parcel.transform, ApartmentAction.Delivery);
             boxColliders = parcel.GetComponentsInChildren<Collider>(true);
+            boxRenderers = parcel.GetComponentsInChildren<Renderer>(true);
+            var shape = parcel.GetComponent<BoxCollider>();
+            // Source parcel origin is the bottom of its packaging; casts must use the centre and full size.
+            boxCenter = shape != null ? shape.center : new Vector3(0,.125f,0);
+            boxHalf = (shape != null ? shape.size * .5f : new Vector3(.189f,.124f,.128f)) + Vector3.one * .006f;
             parcel.SetActive(false);
         }
 
         public void Sync(CareerProfile profile)
         {
             if (profile == null) return;
-            if (shownEvening != profile.Evening) { shownEvening = profile.Evening; evening?.Invoke(profile.Evening); }
-            if (shownLamp != profile.LampOn) { shownLamp = profile.LampOn; lamp?.Invoke(profile.LampOn); }
+            bool lightingChanged=shownEvening != profile.Evening;
+            if (lightingChanged) { shownEvening = profile.Evening; evening?.Invoke(profile.Evening); }
+            // The authored day/evening look sets a practical-light default. The save is authoritative.
+            if (lightingChanged || shownLamp != profile.LampOn) { shownLamp = profile.LampOn; lamp?.Invoke(profile.LampOn); }
             var order = profile.OrderStatus;
             if (shownOrder == order) return;
             shownOrder = order;
@@ -50,7 +60,7 @@ namespace StreamerLifeTrue
             parcel.transform.SetParent(carried ? walker.Eyes.transform : parcelLocation, false);
             parcel.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             foreach (var collider in boxColliders) collider.enabled = !carried;
-            if (carried) MoveParcel();
+            if (carried) MoveParcel(); else ShowBox(true);
             parcel.SetActive(carried || order == OrderStatus.AtDoor);
             Physics.SyncTransforms();
         }
@@ -59,14 +69,29 @@ namespace StreamerLifeTrue
         {
             if (shownOrder != OrderStatus.Carried) return;
             var eye = walker.Eyes.transform;
-            // Lower right corner, no floating parcel across the entire field of view.
-            Vector3 offset = new Vector3(.20f, -.34f, .52f);
-            var delta = eye.TransformVector(offset); float length = delta.magnitude;
-            if (Physics.SphereCast(eye.position, .155f, delta.normalized, out var hit, length,
-                ApartmentWalker.SolidMask, QueryTriggerInteraction.Ignore))
-                length = Mathf.Max(.12f, hit.distance - .025f);
-            parcel.transform.SetPositionAndRotation(eye.position + delta.normalized * length,
-                eye.rotation * Quaternion.Euler(4f, -13f, -3f));
+            // Start the whole physical box near the player's chest and sweep its real oriented dimensions
+            // to the comfortable lower-right holding pose. A tiny sphere from the eye clips wide corners.
+            var rotation=eye.rotation*Quaternion.Euler(4f,-13f,-3f);
+            Vector3 start=eye.position-walker.transform.up*.40f;
+            Vector3 desired=eye.TransformPoint(new Vector3(.20f,-.34f,.52f))+rotation*boxCenter;
+            const int mask=ApartmentWalker.SolidMask;
+            if(Physics.CheckBox(start,boxHalf,rotation,mask,QueryTriggerInteraction.Ignore))
+            {
+                // Be conservative in a very tight corner; never render a parcel through a wall.
+                rotation=walker.transform.rotation;
+                if(Physics.CheckBox(start,boxHalf,rotation,mask,QueryTriggerInteraction.Ignore)){ShowBox(false);return;}
+            }
+            var travel=desired-start;float length=travel.magnitude;
+            if(length>.001f&&Physics.BoxCast(start,boxHalf,travel/length,out var hit,rotation,length,mask,QueryTriggerInteraction.Ignore))
+                desired=start+travel/length*Mathf.Max(0,hit.distance-.008f);
+            if(Physics.CheckBox(desired,boxHalf,rotation,mask,QueryTriggerInteraction.Ignore))desired=start;
+            parcel.transform.SetPositionAndRotation(desired-rotation*boxCenter,rotation);
+            ShowBox(true);
+        }
+        void ShowBox(bool value)
+        {
+            if(rendered==value)return;rendered=value;
+            foreach(var renderer in boxRenderers)renderer.enabled=value;
         }
 
         public static string Hint(ApartmentAction action, CareerProfile p)

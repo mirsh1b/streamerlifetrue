@@ -24,7 +24,8 @@ namespace StreamerLifeTrue
         Transform spawn;
         SeatTrajectory trajectory;
         Vector3 exitFloor, beforeSeatFloor;
-        float exitYaw, transitionFov, framedAspect=-1;
+        float exitYaw, exitPitch, transitionFov, framedAspect=-1;
+        Quaternion beforeSeatFacing;
         int skipUntilFrame;
         bool focused, initialized, exitApproved, detached, syncingInput;
         bool? desktopSuspended;
@@ -33,7 +34,7 @@ namespace StreamerLifeTrue
 
         public static ApartmentGameFlow Build(Transform root, Transform spawn, Transform parcelAnchor,
             Transform lampSwitch, WorkstationRig rig, ApartmentAudio audio, ComputerDesktop desktop,
-            Action<bool> setEvening, Action<bool> setLamp)
+            Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null)
         {
             if (root == null || spawn == null || parcelAnchor == null || rig == null || desktop == null)
                 throw new ArgumentException("Квартире нужны точка входа, полка для посылки, стол и интерфейс компьютера.");
@@ -43,8 +44,11 @@ namespace StreamerLifeTrue
             host.transform.SetParent(root, false);
             var app = host.AddComponent<ApartmentGameFlow>();
             app.spawn = spawn; app.rig = rig; app.roomAudio = audio; app.desktop = desktop;
-            app.prefs = ApartmentPreferences.Read();
-            app.Career = new CareerService(new CareerStore(Path.Combine(Application.persistentDataPath, "career")));
+            // Integration harnesses can supply their own career directory. In that case do not even read
+            // the normal PlayerPrefs, let alone overwrite the owner's screen/audio/access preferences.
+            app.prefs = isolatedSaveDirectory == null ? ApartmentPreferences.Read() : ApartmentPreferences.Isolated();
+            string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
+            app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
             app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp);
             WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
@@ -85,7 +89,14 @@ namespace StreamerLifeTrue
             bool walking = focused && !IsPaused && Mode == ApartmentMode.Walking;
             if (focused && Time.frameCount > skipUntilFrame)
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) OnEscape();
+                if (!IsPaused && Time.unscaledDeltaTime > 1f && Career.ActiveSession != null)
+                {
+                    // A suspended PC or a blocked window is not a second, unseen streaming session.
+                    PausePlay(); SuppressThisFrame(); Notify("Эфир на паузе после перерыва.");
+                }
+                else if (Input.GetKeyDown(KeyCode.Escape)) OnEscape();
+                else if (IsPaused && Input.GetKeyDown(KeyCode.Tab))
+                    overlay.CycleFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
                 else if (!IsPaused)
                 {
                     if (Mode == ApartmentMode.Walking)
@@ -95,7 +106,7 @@ namespace StreamerLifeTrue
                         if (target != null)
                         {
                             hint = ApartmentPresentation.Hint(target.Action, Career.Profile);
-                            if (hint != null && Input.GetKeyDown(KeyCode.E)) Interact(target.Action);
+                            if (hint != null && Input.GetKeyDown(KeyCode.E)) Interact(target);
                         }
                     }
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
@@ -124,9 +135,10 @@ namespace StreamerLifeTrue
             Career.Advance(Time.unscaledDeltaTime);
         }
 
-        void Interact(ApartmentAction kind)
+        void Interact(WorldActionTarget target)
         {
-            switch (kind)
+            var point=target.transform.position;
+            switch (target.Action)
             {
                 case ApartmentAction.Workstation:
                     if (Career.Profile.OrderStatus == OrderStatus.Carried)
@@ -138,10 +150,10 @@ namespace StreamerLifeTrue
                     break;
                 case ApartmentAction.Delivery:
                     if (Saved(Career.PickUpMicrophone()))
-                    { roomAudio?.PlayCue("pickup", Player.Eyes.transform.position); Notify("Посылка у тебя. Отнеси её к столу."); }
+                    { roomAudio?.PlayCue("pickup",point); Notify("Посылка у тебя. Отнеси её к столу."); }
                     break;
                 case ApartmentAction.Lamp:
-                    if (Saved(Career.SetLampOn(!Career.Profile.LampOn))) roomAudio?.PlayCue("switch", Player.Eyes.transform.position);
+                    if (Saved(Career.SetLampOn(!Career.Profile.LampOn))) roomAudio?.PlayCue("switch",point);
                     break;
             }
         }
@@ -160,7 +172,7 @@ namespace StreamerLifeTrue
             if (aim.sqrMagnitude < .01f || !SeatTrajectory.TryPlan(Player.Eyes.transform, seat.position,
                 Quaternion.LookRotation(aim, Vector3.up), seat, prefs.ReducedMotion, out trajectory))
             { Notify("Не подойти к креслу с этой стороны. Обойди его сбоку."); return; }
-            beforeSeatFloor = Player.transform.position;
+            beforeSeatFloor = Player.transform.position; beforeSeatFacing=Player.Eyes.transform.rotation;
             transitionFov = Player.Eyes.fieldOfView;
             Player.FreezeBody(); Mode = ApartmentMode.Seating;
             roomAudio?.PlayCue("chair", seat.position); SyncInput();
@@ -170,15 +182,16 @@ namespace StreamerLifeTrue
         {
             if (Mode != ApartmentMode.Computer || IsPaused || Career.ActiveSession != null) return;
             var seat = rig.SeatEye;
-            exitYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(seat.forward, Vector3.up),Vector3.up).eulerAngles.y;
+            exitYaw = beforeSeatFacing.eulerAngles.y;
+            exitPitch = Mathf.Clamp(Mathf.DeltaAngle(0f,beforeSeatFacing.eulerAngles.x),-85f,85f);
             var floor = seat.position - Vector3.up * 1.21f;
-            Vector3[] exits = { rig.StandExit.position, beforeSeatFloor, floor - seat.right * .7f,
+            Vector3[] exits = { beforeSeatFloor, rig.StandExit.position, floor - seat.right * .7f,
                 floor + seat.right * .7f, floor - seat.forward * .9f, spawn.position };
             foreach (var target in exits)
             {
                 if (!ApartmentWalker.TryFreeFloor(target, out var clear)) continue;
                 if (!SeatTrajectory.TryPlan(Player.Eyes.transform, clear + Vector3.up * ApartmentWalker.EyeHeight,
-                    Quaternion.Euler(0, exitYaw, 0), seat, prefs.ReducedMotion, out trajectory)) continue;
+                    Quaternion.Euler(exitPitch, exitYaw, 0), seat, prefs.ReducedMotion, out trajectory)) continue;
                 exitFloor = clear; transitionFov = Player.Eyes.fieldOfView; Mode = ApartmentMode.Standing;
                 desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput(); return;
             }
@@ -199,7 +212,7 @@ namespace StreamerLifeTrue
                 Mode = ApartmentMode.Computer; framedAspect=-1; desktop.SetSeated(true);
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
-            else { Player.Place(exitFloor, exitYaw); Mode = ApartmentMode.Walking; }
+            else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
             SuppressThisFrame(); SyncInput();
         }
 
@@ -303,6 +316,12 @@ namespace StreamerLifeTrue
             SuppressThisFrame(); Player.Stop();
             if (!value) { prefs.Save(); if (!IsPaused) menus.Pause(); }
             SyncInput();
+        }
+        void OnApplicationPause(bool paused)
+        {
+            if (!initialized) return;
+            if (paused) OnApplicationFocus(false);
+            else { focused=Application.isFocused; SuppressThisFrame(); SyncInput(); }
         }
         bool OnWantsToQuit()
         {

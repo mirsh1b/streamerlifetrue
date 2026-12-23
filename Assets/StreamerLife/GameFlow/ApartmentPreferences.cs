@@ -10,9 +10,12 @@ namespace StreamerLifeTrue
         public float TextScale = 1f;
         public bool ReducedMotion, HighContrast;
         public int ScreenMode, Resolution, FrameLimit = 1;
+        readonly bool persist;
+        ApartmentPreferences(bool persist) { this.persist=persist; }
+        public static ApartmentPreferences Isolated() => new ApartmentPreferences(false);
         public static ApartmentPreferences Read()
         {
-            var p = new ApartmentPreferences();
+            var p = new ApartmentPreferences(true);
             p.Sensitivity = ReadFloat("look", p.Sensitivity, .3f, 4f);
             p.TextScale = ReadFloat("type", 1f, 1f, 1.3f);
             p.ReducedMotion = PlayerPrefs.GetInt(Key + "calm", 0) > 0;
@@ -29,6 +32,7 @@ namespace StreamerLifeTrue
         }
         public void Save()
         {
+            if(!persist)return;
             PlayerPrefs.SetFloat(Key + "look", Sensitivity);
             PlayerPrefs.SetFloat(Key + "type", TextScale);
             PlayerPrefs.SetInt(Key + "calm", ReducedMotion ? 1 : 0);
@@ -40,12 +44,14 @@ namespace StreamerLifeTrue
         }
         public void ApplyFrameBudget()
         {
+            if(!persist)return;
             // With VSync disabled an explicit 30 or 60 fps limit works on 75/144 Hz displays too.
             QualitySettings.vSyncCount = FrameLimit == 2 ? 1 : 0;
             Application.targetFrameRate = FrameLimit == 0 ? 30 : FrameLimit == 1 ? 60 : -1;
         }
         public void ApplyDisplay()
         {
+            if(!persist)return;
             int maxWidth = Display.main.systemWidth, maxHeight = Display.main.systemHeight;
             if (maxWidth < 320 || maxHeight < 240) return;
             int width = Resolution == 0 ? maxWidth : Mathf.Min(maxWidth, Resolution == 1 ? 1280 : 1920);

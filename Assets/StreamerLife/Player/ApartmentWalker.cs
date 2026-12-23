@@ -45,12 +45,12 @@ namespace StreamerLifeTrue
             return walker;
         }
 
-        public void Place(Vector3 feet, float newYaw)
+        public void Place(Vector3 feet, float newYaw, float newPitch = 0f)
         {
             capsule.enabled = false;
             transform.SetPositionAndRotation(feet, Quaternion.Euler(0, newYaw, 0));
-            yaw = newYaw; pitch = 0;
-            Eyes.transform.SetLocalPositionAndRotation(Vector3.up * EyeHeight, Quaternion.identity);
+            yaw = newYaw; pitch = Mathf.Clamp(newPitch, -85f, 85f);
+            Eyes.transform.SetLocalPositionAndRotation(Vector3.up * EyeHeight, Quaternion.Euler(pitch,0,0));
             capsule.enabled = true;
             Stop();
         }

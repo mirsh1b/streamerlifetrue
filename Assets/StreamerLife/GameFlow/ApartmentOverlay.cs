@@ -106,6 +106,21 @@ namespace StreamerLifeTrue
         {
             if (shade.gameObject.activeSelf && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == null) FinishLayout();
         }
+        public void CycleFocus(bool backward)
+        {
+            if (!shade.gameObject.activeSelf || EventSystem.current == null) return;
+            var choices=card.GetComponentsInChildren<Selectable>();
+            if (choices.Length==0) return;
+            var selected=EventSystem.current.currentSelectedGameObject;
+            int at=backward?0:-1;
+            for(int i=0;i<choices.Length;++i)if(choices[i].gameObject==selected){at=i;break;}
+            for(int i=0;i<choices.Length;++i)
+            {
+                at=(at+(backward?-1:1)+choices.Length)%choices.Length;
+                if(!choices[at].IsInteractable())continue;
+                EventSystem.current.SetSelectedGameObject(choices[at].gameObject);break;
+            }
+        }
         public void Close()
         {
             shade.gameObject.SetActive(false); first = null;
