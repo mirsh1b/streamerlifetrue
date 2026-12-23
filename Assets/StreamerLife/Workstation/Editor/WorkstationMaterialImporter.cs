@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace StreamerLifeTrue.EditorAssets
 {
     // One persistent, shared HDRP material per source surface. No Shader.Find in the player.
-    [ScriptedImporter(2, "stmat", 200)]
+    [ScriptedImporter(3, "stmat", 200)]
     public sealed class WorkstationMaterialImporter : ScriptedImporter
     {
         // The serialized surface is populated by Unity JsonUtility.

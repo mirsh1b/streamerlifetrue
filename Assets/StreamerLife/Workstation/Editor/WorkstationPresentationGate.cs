@@ -34,6 +34,14 @@ namespace StreamerLifeTrue.EditorAssets
                     refs[wood].GetTexture("_NormalMap")==normals,"shared HDRP scan was replaced or mutated");
                 rig.SetDeskFinish(-15);Require(rig.DeskFinishIndex==0,"invalid finish must return to natural ash");
 
+                var caseRenderer=rig.Pc.GetComponent<MeshRenderer>();
+                var abs=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseABS");
+                var steel=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseSteel");
+                var led=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseIndicator");
+                var feet=Array.Find(caseRenderer.sharedMaterials,m=>m.name=="CaseRubber");
+                Require(abs && steel && led && feet,"all original office-PC swatches are bound to physical geometry");
+                var expected=new Vector4(.0451862f,.04970657f,.05951124f,1);
+                Require((abs.GetVector("_BaseColor")-expected).sqrMagnitude<1e-8f,"office PC front panel must retain original linear material values");
                 var baseScreen=rig.ScreenCenter.localPosition;var note=rig.transform.Find("StationSketch");var baseNote=note.localPosition;
                 foreach(string shape in new[]{"small","desk"})foreach(string print in new[]{"ink","wave","grid","amber"})
                 {
