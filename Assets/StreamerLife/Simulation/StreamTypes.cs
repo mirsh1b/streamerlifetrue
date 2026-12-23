@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.Serialization;
+
+namespace StreamerLifeTrue
+{
+    public enum ParcelShape { Circle = 0, Triangle = 1, Square = 2 }
+    public enum MicQuality { Quiet = 0, Normal = 1, Clipping = 2 }
+    public enum OrderStatus { Available = 0, AtDoor = 1, Carried = 2, Installed = 3 }
+
+    // One authoritative, editable location for early-career tuning.
+    public static class StreamRules
+    {
+        public const int TickRate = 20;
+        public const int DurationSeconds = 150;
+        public const int MinimumPayableSeconds = 30;
+        public const int InitialBalance = 2200;
+        public const int MicrophonePrice = 1999;
+        public const int MinimumWithdrawalRubles = 150;
+        public const int SimulatedMinutesPerFullStream = 90;
+        public const int MaxDonationPerViewer = 150;
+        public const int MaxViewers = 24;
+        public const int HistoryLimit = 5;
+        public const int WealthLimit = 1000000000;
+        public const int SubscribersLimit = 1000000;
+        public const double DefaultMicGain = 0.39;
+
+        public static string Rubles(int amount)
+        {
+            return amount.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", "\u00A0") + "\u00A0₽";
+        }
+
+        public static bool IsFinite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
+
+        public static double Clamp(double value, double minimum, double maximum)
+        {
+            return Math.Min(maximum, Math.Max(minimum, value));
+        }
+
+        public static double MicLow(bool upgraded) => upgraded ? 0.31 : 0.46;
+        public static double MicHigh(bool upgraded) => upgraded ? 0.80 : 0.66;
+
+        public static MicQuality EvaluateMic(double gain, bool upgraded)
+        {
+            double low = MicLow(upgraded);
+            double high = MicHigh(upgraded);
+            if (gain < low) return MicQuality.Quiet;
+            return gain > high ? MicQuality.Clipping : MicQuality.Normal;
+        }
+
+        public static double SignalLevel(double gain, bool upgraded)
+        {
+            // The gauge represents only the simulated test tone, not actual microphone input.
+            return Clamp(gain * (upgraded ? 1.1 : 1.28), 0, 1);
+        }
+
+        // December 2026 small-creator donation/withdrawal reference. Integer rubles, midpoint away from zero.
+        public static int PlatformFee(int gross) => RoundRubles(Math.Max(0, gross) * 0.12);
+        public static int WithdrawalFee(int pending)
+        {
+            return pending < MinimumWithdrawalRubles ? 0 : 20 + RoundRubles(pending * 0.019);
+        }
+
+        internal static int RoundRubles(double value)
+        {
+            return Math.Max(0, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+        }
+    }
+
+    // Explicit PRNG keeps a recorded seed reproducible across Unity and CLR versions.
+    internal sealed class StreamRandom
+    {
+        private uint _state;
+        public StreamRandom(int seed)
+        {
+            _state = unchecked((uint)seed) ^ 0x9E3779B9u;
+            if (_state == 0) _state = 0xA341316Cu;
+        }
+
+        public uint NextUInt()
+        {
+            _state ^= _state << 13;
+            _state ^= _state >> 17;
+            _state ^= _state << 5;
+            return _state;
+        }
+
+        public int Next(int maximum) => (int)(NextUInt() % (uint)maximum);
+        public double Unit() => NextUInt() / 4294967296.0;
+    }
+
+    public sealed class Parcel
+    {
+        internal Parcel(int id, ParcelShape shape, int arrivalTick)
+        {
+            Id = id;
+            Shape = shape;
+            ArrivalTick = arrivalTick;
+        }
+
+        internal int ArrivalTick { get; }
+        public int Id { get; }
+        public ParcelShape Shape { get; }
+        public double Progress { get; internal set; }
+        public bool InWorkZone { get; internal set; }
+        public double SecondsLeft { get; internal set; }
+        public bool IsPractice => Id <= 3;
+    }
+
+    public sealed class ChatMessage
+    {
+        internal ChatMessage(int id, string nick, string text, double seconds)
+        {
+            Id = id;
+            Nick = nick;
+            Text = text;
+            Seconds = seconds;
+        }
+        public int Id { get; }
+        public string Nick { get; }
+        public string Text { get; }
+        public double Seconds { get; }
+    }
+
+    public sealed class StreamQuestion
+    {
+        internal StreamQuestion(int id, int viewer, string nick, string text,
+            string reply, bool audioQuestion, int deadline)
+        {
+            Id = id;
+            Viewer = viewer;
+            Nick = nick;
+            Text = text;
+            Reply = reply;
+            IsAudioQuestion = audioQuestion;
+            Deadline = deadline;
+        }
+        internal int Viewer { get; }
+        internal int Deadline { get; }
+        public int Id { get; }
+        public string Nick { get; }
+        public string Text { get; }
+        public string Reply { get; }
+        public bool IsAudioQuestion { get; }
+        public double SecondsLeft { get; internal set; }
+    }
+
+    [DataContract]
+    public sealed class StreamResult
+    {
+        [DataMember(IsRequired = true)] public int Id { get; internal set; }
+        [DataMember(IsRequired = true)] public int Seed { get; internal set; }
+        [DataMember(IsRequired = true)] public double ElapsedSeconds { get; internal set; }
+        [DataMember(IsRequired = true)] public int PeakViewers { get; internal set; }
+        [DataMember(IsRequired = true)] public double AverageViewers { get; internal set; }
+        [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
+        [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
+        [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
+        [DataMember(IsRequired = true)] public int DonorCount { get; internal set; }
+        // Compatibility reads for UI integrations; beginner advertising income and skill-based pay are zero.
+        public int SupportRubles => 0;
+        public int ViewerRubles => PayoutRubles;
+        public int AnswerRubles => 0;
+        public int StreakRubles => 0;
+        [DataMember(IsRequired = true)] public int PayoutRubles { get; internal set; }
+        [DataMember(IsRequired = true)] public int CorrectSorts { get; internal set; }
+        [DataMember(IsRequired = true)] public int Misses { get; internal set; }
+        [DataMember(IsRequired = true)] public int Answers { get; internal set; }
+        [DataMember(IsRequired = true)] public int BestStreak { get; internal set; }
+        [DataMember(IsRequired = true)] public int MissedQuestions { get; internal set; }
+        [DataMember(IsRequired = true)] public double NormalSoundFraction { get; internal set; }
+        [DataMember(IsRequired = true)] public int AudioComplaints { get; internal set; }
+        [DataMember(IsRequired = true)] public int AudioRecoveries { get; internal set; }
+        [DataMember(IsRequired = true)] public bool UpgradedMicrophone { get; internal set; }
+        [DataMember(IsRequired = true)] public string Summary { get; internal set; }
+
+        internal bool IsValid()
+        {
+            return Id > 0 && StreamRules.IsFinite(ElapsedSeconds) &&
+                ElapsedSeconds >= 0 && ElapsedSeconds <= StreamRules.DurationSeconds &&
+                PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
+                StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
+                AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
+                NewSubscribers <= StreamRules.MaxViewers &&
+                DonorCount >= 0 && DonorCount <= 40 &&
+                GrossDonationsRubles >= 0 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
+                PlatformFeeRubles == StreamRules.PlatformFee(GrossDonationsRubles) &&
+                PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
+                CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&
+                BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= 30 &&
+                MissedQuestions >= 0 && MissedQuestions <= 30 &&
+                StreamRules.IsFinite(NormalSoundFraction) && NormalSoundFraction >= 0 &&
+                NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= 30 &&
+                AudioRecoveries >= 0 && AudioRecoveries <= AudioComplaints &&
+                Summary != null && Summary.Length <= 600 &&
+                (ElapsedSeconds >= StreamRules.MinimumPayableSeconds || NewSubscribers == 0);
+        }
+
+    }
+}
