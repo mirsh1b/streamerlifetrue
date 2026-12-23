@@ -1,0 +1,6 @@
+# Apartment audio
+39 offline mono clips. Kenney CC0 source clips are pinned with SHA-256, license declarations and author links in SOURCES.json. Recorded steps are sliced into four individual contacts, with a tighter treatment for the room and short early reflections in the hall. The window track is a crosslapped, band-limited passage from city ambience. Fan, chair layer, musical interface motifs and the virtual microphone calibration signal are original synthesis. There are no voices, music tracks, microphone permissions or real capture.
+
+Master → Room: window, case fan, footfalls and near-field prop foley. Master → UI: desktop, game confirmations, virtual arena cues and mic audition. All exposed levels use dB; sliders accept 0–1. Both microphone versions hear the same synthetic source and are RMS-matched after their simulated pickup bandwidth, mains hum and noise are applied. Calibration never touches microphone input. External gameflow should emit steps only after real horizontal character displacement. Assets load locally in both Editor and Player.
+
+Optional re-authoring scripts are in Authoring~; cache source files as sfx-{asset}.ogg per SOURCES.json, set STL_ASSET_CACHE, install ffmpeg, Python/NumPy/SciPy and run make_audio.py. make_mixer.py emits the three groups with deterministic internal references.

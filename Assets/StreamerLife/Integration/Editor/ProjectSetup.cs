@@ -13,6 +13,31 @@ namespace StreamerLifeTrue
         private const string SettingsPath = "Assets/StreamerLife/Settings";
         private const string PipelinePath = SettingsPath + "/ApartmentHDRP.asset";
 
+        [InitializeOnLoadMethod]
+        private static void ScheduleFreshCheckoutSetup()
+        {
+            // A fresh editor session can author the proper HDRP asset. Never mutate another
+            // authored pipeline or repeatedly run settings changes during Play/import.
+            if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
+            EditorApplication.delayCall += ConfigureFreshProject;
+        }
+
+        private static void ConfigureFreshProject()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += ConfigureFreshProject;
+                return;
+            }
+            if (EditorApplication.isPlayingOrWillChangePlaymode || GraphicsSettings.defaultRenderPipeline != null)
+                return;
+            const string attempt = "StreamerLifeTrue.HDRPSetupAttempted";
+            if (SessionState.GetBool(attempt, false)) return;
+            SessionState.SetBool(attempt, true);
+            try { Configure(); }
+            catch (Exception ex) { Debug.LogException(ex); }
+        }
+
         [MenuItem("Tools/Streamer Life True/Configure HDRP project")]
         public static void Configure()
         {

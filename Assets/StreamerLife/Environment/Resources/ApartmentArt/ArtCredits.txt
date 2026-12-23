@@ -6,7 +6,7 @@ One furnished 4.80 × 5.60 m studio. Interior coordinates are in metres, +Y up, 
 - **Glam Velvet Sofa**, Eric Chadwick; © 2021 Wayfair, LLC. [Original and author credit](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptation: geometry and UVs for Unity coordinates; remove product presentation and optional light; convert velvet, feet and leg materials to HDRP. Attribution applies to the model and baked texture derivatives; no endorsement implied.
 - **Wood Floor**, Dimitrios Savva ([Poly Haven](https://polyhaven.com/a/wood_floor)); CC0 1.0.
 - **Beige Wall 001**, photographed by Dimitrios Savva, processed by Rico Cilliers ([Poly Haven](https://polyhaven.com/a/beige_wall_001)); CC0 1.0.
-- **Potted Plant 04**, James Ray Cock ([Poly Haven](https://polyhaven.com/a/potted_plant_04)); CC0 1.0. Scan of a small zebra haworthia in a ceramic pot. Keep its silhouette and silhouette gaps at sill distance; do not make a billboard of it.
+- **Potted Plant 04**, James Ray Cock ([Poly Haven](https://polyhaven.com/a/potted_plant_04)); CC0 1.0. Scan of a small zebra haworthia in a ceramic pot. Retained as true cut-out leaf geometry at full silhouette on the wall shelf.
 
 The Poly Haven material and model files are [CC0](https://polyhaven.com/license), not just free to download. Derivatives use channel-packed mask maps; input maps are from the artist, not generated substitutes. Assets marked CC BY retain their attribution when this content is redistributed. Keep this file and the credits shipped with the game together.
 
@@ -39,3 +39,5 @@ All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptatio
 
 ## Window decision
 Opaque blackout drapes are sewn shut across the opening in this vertical slice. No toggle, no save field, no exterior geometry or outdoor photograph. Natural-looking daytime and evening light is provided by the apartment fixtures.
+
+Kitchen still life: [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) and [Food Apple 01](https://polyhaven.com/a/food_apple_01), both by Oliver Harries, CC0. Rescaled at true tabletop size with HDRP surface conversion. Prep card and studio print are original art.

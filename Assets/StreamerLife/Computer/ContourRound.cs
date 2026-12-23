@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+
+namespace StreamerLifeTrue
+{
+    internal sealed class ContourBot
+    {
+        internal ContourPoint Position;
+        internal double Phase, TagCharge, Respawn, Flash, Heading;
+        internal int Lives,Integrity;
+        internal bool Active=>Respawn<=0;
+        internal ContourPoint Center => Position+new ContourPoint(0,1.15,0);
+    }
+
+    internal readonly struct ContourPulse
+    {
+        internal readonly bool Fired,Hit,Tagged,Precision;
+        internal readonly int Target;
+        internal ContourPulse(bool fired,bool hit=false,bool tagged=false,bool precision=false,int target=-1)
+        {Fired=fired;Hit=hit;Tagged=tagged;Precision=precision;Target=target;}
+    }
+
+    /// <summary>Pure local game rules. Movement, charge telegraphs, collisions and shots only operate
+    /// on in-memory fictional geometry. This is not a real-world or external-game system.</summary>
+    internal sealed class ContourRound
+    {
+        internal readonly ContourMap Map;
+        internal readonly List<ContourBot> Bots=new List<ContourBot>();
+        private readonly int[] ranks=new int[6];
+        private readonly Random rand;
+        private double sincePulse, invulnerability, reload, simBucket, jumpVelocity, jumpOffset;
+        internal double Elapsed {get;private set;}
+        internal double Remaining=>Math.Max(0,ArenaRules.RoundSeconds-Elapsed);
+        internal double Reload=>reload;
+        internal bool Done =>Remaining<=.00001;
+        internal bool Won=>Done&&Tags>RivalTags;
+        internal double Yaw,Pitch;
+        internal ContourPoint Player{get;private set;}
+        internal ContourPoint Eye=>Player+new ContourPoint(0,1.52+jumpOffset,0);
+        internal int Tags{get;private set;} internal int RivalTags{get;private set;}
+        internal int Shield{get;private set;}=100;
+        internal int Cells{get;private set;}=7;
+        internal int Shots{get;private set;} internal int Hits{get;private set;}
+        internal double PulseFlash=>Math.Max(0,1-sincePulse/.12);
+        internal double HurtFlash{get;private set;}
+        internal int RivalPulses{get;private set;}
+        internal int Level(ArenaUpgrade upgrade)=>ranks[(int)upgrade];
+
+        internal ContourRound(int seed,int tier,Func<ArenaUpgrade,int> read)
+        {
+            rand=new Random(seed);Map=new ContourMap(tier);ApplyMods(read);
+            Player=new ContourPoint(0,0,-Map.HalfZ+1.4);Cells=Capacity();sincePulse=5;invulnerability=1.6;
+            for(int i=0;i<Map.BotCount;i++)Bots.Add(new ContourBot { Position=Map.Spawn(i,0),Phase=rand.NextDouble()*4,
+                TagCharge=-rand.NextDouble()*1.7,Integrity=2 });
+        }
+        internal void ApplyMods(Func<ArenaUpgrade,int> read)
+        {
+            for(int i=0;i<ranks.Length;i++)ranks[i]=Math.Max(0,Math.Min(ArenaRules.MaxUpgradeLevel,read((ArenaUpgrade)i)));
+        }
+        internal void Look(double x,double y)
+        {
+            if(Done)return;
+            Yaw=(Yaw+x)%360;Pitch=Math.Max(-65,Math.Min(65,Pitch+y));
+        }
+        internal void Jump(){if(!Done&&jumpOffset<=0.00001)jumpVelocity=4.5;}
+        private int Capacity()=>7+Level(ArenaUpgrade.AutoPulse)*4;
+        internal void ReloadNow(){if(!Done&&reload<=0&&Cells<Capacity())reload=.83-Level(ArenaUpgrade.AutoPulse)*.10;}
+        internal ContourPoint Forward
+        {
+            get {
+                double y=Yaw*Math.PI/180,p=Pitch*Math.PI/180,c=Math.Cos(p);
+                return new ContourPoint(Math.Sin(y)*c,Math.Sin(p),Math.Cos(y)*c);
+            }
+        }
+
+        // Fixed steps make strafes and bot exposure independent of frame rate. A paused or hidden
+        // PC receives no active delta. Mouse look is an input delta, not multiplied by frame time.
+        internal void Advance(double active,double side,double forward)
+        {
+            if(Done||double.IsNaN(active)||double.IsInfinity(active)||active<=0)return;
+            simBucket+=Math.Min(active,ArenaRules.RoundSeconds-Elapsed);
+            const double step=1.0/60;
+            while(simBucket+1e-8>=step&&!Done){Tick(step,side,forward);simBucket-=step;}
+        }
+        private void Tick(double dt,double side,double ahead)
+        {
+            Elapsed=Math.Min(ArenaRules.RoundSeconds,Elapsed+dt);
+            sincePulse+=dt;invulnerability=Math.Max(0,invulnerability-dt);
+            HurtFlash=Math.Max(0,HurtFlash-dt*3);
+            if(reload>0){reload=Math.Max(0,reload-dt);if(reload<=0)Cells=Capacity();}
+            jumpOffset=Math.Max(0,jumpOffset+jumpVelocity*dt);
+            jumpVelocity=jumpOffset>0?jumpVelocity-12*dt:0;
+            double length=Math.Sqrt(side*side+ahead*ahead);if(length>1){side/=length;ahead/=length;}
+            double speed=3.45*(1+.15*Level(ArenaUpgrade.Turbo)),y=Yaw*Math.PI/180;
+            double dx=(Math.Cos(y)*side+Math.Sin(y)*ahead)*dt*speed;
+            double dz=(Math.Cos(y)*ahead-Math.Sin(y)*side)*dt*speed;
+            var oldPlayer=Player;Player=Map.Slide(Player,dx,dz,.29);
+            bool actuallyMoving=(Player-oldPlayer).Length>dt*1.6;
+            for(int i=0;i<Bots.Count;i++){
+                var b=Bots[i];b.Flash=Math.Max(0,b.Flash-dt*4);
+                if(!b.Active){
+                    b.Respawn-=dt;
+                    if(b.Active){b.Position=Map.Spawn(i,++b.Lives);b.Integrity=2;b.TagCharge=-1.05;}
+                    else continue;
+                }
+                // Gracefully turn around instead of walking through pillars or exiting the playfield.
+                double turn=Math.Sin(Elapsed*.64+b.Phase)*.5+b.Phase+b.Lives*.29;
+                var m=Map.Slide(b.Position,Math.Cos(turn)*dt*(1.02+i*.03),Math.Sin(turn)*dt*.64,.30);
+                if((m-Player).Length<.64)m=b.Position;
+                for(int j=0;j<Bots.Count;j++)if(j!=i&&Bots[j].Active&&(m-Bots[j].Position).Length<.62){m=b.Position;break;}
+                if((m-b.Position).Length<.004)b.Phase+=.86;
+                b.Position=m;
+                var toward=Eye-b.Center;b.Heading=Math.Atan2(toward.X,toward.Z)*180/Math.PI;
+                bool sight=Map.Visible(b.Center,Eye);
+                if(sight&&invulnerability<=0)
+                    b.TagCharge+=dt*(actuallyMoving?.33:.64)*(1+Map.Tier*.035);
+                else b.TagCharge=Math.Max(-1.3,b.TagCharge-dt*.72);
+                if(b.TagCharge<1)continue;
+                b.TagCharge=-.5-rand.NextDouble()*.65;
+                Shield-=30;HurtFlash=1;RivalPulses++;
+                if(Shield>0)continue;
+                RivalTags++;Shield=100;invulnerability=2.2;Player=new ContourPoint(0,0,-Map.HalfZ+1.4);
+                jumpOffset=jumpVelocity=0;
+            }
+        }
+
+        internal void AssistFocus(double dt)
+        {
+            int rank=Level(ArenaUpgrade.AimAssist);if(rank==0||dt<=0||Done)return;
+            double best=1e6,targetYaw=Yaw,targetPitch=Pitch;
+            foreach(var b in Bots){
+                if(!b.Active||!Map.Visible(Eye,b.Center))continue;
+                var d=b.Center-Eye;
+                double yaw=Math.Atan2(d.X,d.Z)*180/Math.PI;
+                double pitch=Math.Atan2(d.Y,Math.Sqrt(d.X*d.X+d.Z*d.Z))*180/Math.PI;
+                double dx=(yaw-Yaw+540)%360-180,dy=pitch-Pitch;
+                double e=dx*dx+dy*dy,cone=2.8+rank*2.7;
+                if(e>cone*cone||e>=best)continue;
+                best=e;targetYaw=Yaw+dx;targetPitch=pitch;
+            }
+            if(best<1e6){double k=1-Math.Exp(-dt*(2.5+rank*1.65));Look((targetYaw-Yaw)*k,(targetPitch-Pitch)*k);}
+        }
+
+        internal ContourPulse Fire()
+        {
+            if(Done||reload>0||sincePulse<.25-Level(ArenaUpgrade.AutoPulse)*.035)return default;
+            if(Cells<=0){ReloadNow();return default;}
+            Cells--;Shots++;sincePulse=0;
+            var ray=Forward;int target=-1;double nearest=double.MaxValue,selectedVertical=0;
+            for(int i=0;i<Bots.Count;i++){
+                var b=Bots[i];if(!b.Active)continue;
+                var c=b.Center-Eye;double distance=c.Dot(ray);if(distance<=0||distance>=nearest)continue;
+                var rejection=c-ray*distance;
+                double lateral=Math.Sqrt(rejection.X*rejection.X+rejection.Z*rejection.Z);
+                double extra=distance*.009*Level(ArenaUpgrade.AimAssist);
+                double radius=.39+.09*Level(ArenaUpgrade.WidePulse)+extra;
+                if(lateral>radius||Math.Abs(rejection.Y)>.72+extra)continue;
+                bool visible=Map.Visible(Eye,b.Center);
+                if(!visible && (Level(ArenaUpgrade.Rebound)==0||distance>5+3*Level(ArenaUpgrade.Rebound)))continue;
+                target=i;nearest=distance;selectedVertical=-rejection.Y;
+            }
+            if(target<0)return new ContourPulse(true);
+            var bot=Bots[target];bool precise=selectedVertical>.28;
+            Hits++;bot.Flash=1;bot.TagCharge-=.35;
+            bot.Integrity-=precise?2:1;
+            if(bot.Integrity>0)return new ContourPulse(true,true,false,precise,target);
+            Tags++;bot.Respawn=1.1;bot.TagCharge=-1;
+            return new ContourPulse(true,true,true,precise,target);
+        }
+    }
+}

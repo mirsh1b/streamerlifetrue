@@ -18,3 +18,8 @@
 
 Принципы зависимости: симуляция не зависит от Unity MonoBehaviour; UI и мир читают модель и отправляют действия; сборка связей находится в Integration. Не дублировать баланс, статус заказа, время или правила выплат в презентационных компонентах.
 
+
+## Вход и сборка
+- `Assets/StreamerLife/Scenes/Apartment.unity` → `ApartmentBootstrap.Awake` → ApartmentFactory / WorkstationRig / ApartmentAudio / ComputerDesktop / ApartmentGameFlow. Единственная главная камера; мини-игра FPS рисуется отдельной камерой в RenderTexture (слой 30).
+- `Integration/Editor/ProjectSetup.cs` создаёт HDRP asset и настраивает Windows Mono/D3D11/Legacy Input; `PlayerBuild.BuildWindows()` вызывает нативную проверку импортированных ассетов и strict build. `ThirdPartyNoticeWriter` включает обязательную атрибуцию.
+- `Tests/EditMode` / `Tests/PlayMode` используют отдельную карьеру. Их компиляция не означает запуск. `Simulation/Tests~` и `Launcher/Tests` — автономные .NET harness; `Tools/verify_project.py` / `Tools/package_game_release.py` — источник и упаковка.

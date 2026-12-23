@@ -17,6 +17,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public long TotalPlatformFees { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalTransferFees { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalCashTransferred { get; internal set; }
+        [DataMember] public long LifetimeFollows { get; internal set; }
+        [DataMember] public long LifetimeUnfollows { get; internal set; }
         [DataMember(IsRequired = true)] public int CompletedStreams { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalStreamTicks { get; internal set; }
         [DataMember(IsRequired = true)] public double Reputation { get; internal set; }
@@ -28,6 +30,7 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public double MicGain { get; internal set; }
 
         [DataMember(IsRequired = true, Name = "History")] private List<StreamResult> _history;
+        [IgnoreDataMember] private IReadOnlyList<StreamResult> _historyView;
         [DataMember(IsRequired = true, Name = "KnownViewerIds")] private List<int> _known;
         [DataMember(IsRequired = true, Name = "FollowerIds")] private List<int> _followers;
 
@@ -38,15 +41,19 @@ namespace StreamerLifeTrue
         {
             // Previous v1 prototype slots did not have an arena.
             if (_arenaWallet == null) _arenaWallet = new ArenaWallet();
+            if (LifetimeFollows == 0 && LifetimeUnfollows == 0 && _followers != null && _followers.Count > 0)
+                LifetimeFollows = _followers.Count;
         }
 
         public int ArenaCredits => _arenaWallet.Credits;
         public int ArenaWins => _arenaWallet.Wins;
+        public int ArenaFinish => _arenaWallet.Finish;
+        internal bool EquipArenaFinish(int finish) => _arenaWallet.EquipFinish(finish);
         public int ArenaLevel(ArenaUpgrade upgrade) => _arenaWallet.Level(upgrade);
         internal ArenaWallet ArenaSnapshot() => _arenaWallet.Copy();
         internal bool PurchaseArenaUpgrade(ArenaUpgrade upgrade) => _arenaWallet.Purchase(upgrade);
 
-        public IReadOnlyList<StreamResult> History => _history.AsReadOnly();
+        public IReadOnlyList<StreamResult> History => _historyView ?? (_historyView = _history.AsReadOnly());
         public int Subscribers => _followers.Count;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
@@ -69,6 +76,7 @@ namespace StreamerLifeTrue
         {
             var candidate = (CareerProfile)MemberwiseClone();
             candidate._history = new List<StreamResult>(_history);
+            candidate._historyView = null;
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();
@@ -85,12 +93,17 @@ namespace StreamerLifeTrue
             if (pending > StreamRules.WealthLimit) return false;
             var existing = new HashSet<int>(_followers);
             int added = 0;
+            int lost = 0;
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
+                foreach (int id in stream.LostFollowerIds)
+                    if (existing.Remove(id)) { _followers.Remove(id); lost++; }
                 foreach (int id in stream.NewFollowerIds)
                     if (existing.Add(id)) { _followers.Add(id); added++; }
             }
-            if (result.NewSubscribers != added) return false;
+            if (result.NewSubscribers != added || result.LostSubscribers != lost) return false;
+            LifetimeFollows += added;
+            LifetimeUnfollows += lost;
             var known = new HashSet<int>(_known);
             foreach (int id in stream.SeenIds)
                 if (known.Add(id)) _known.Add(id);
@@ -113,8 +126,12 @@ namespace StreamerLifeTrue
 
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
-                Evening = true;
-                if (UpgradedMicrophone) GoalComplete = true;
+                if (!Evening)
+                {
+                    Evening = true;
+                    LampOn = true;
+                }
+                if (UpgradedMicrophone && result.ElapsedSeconds >= StreamRules.DurationSeconds) GoalComplete = true;
             }
             return true;
         }
@@ -151,6 +168,7 @@ namespace StreamerLifeTrue
                 TotalTransferFees < 0 || TotalCashTransferred < 0 ||
                 TotalCashTransferred > StreamRules.WealthLimit * 100L ||
                 TotalTransferFees > TotalGrossDonations - TotalPlatformFees ||
+                LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
                 TotalStreamTicks < 0 || TotalStreamTicks > (long)CompletedStreams * StreamRules.DurationSeconds * StreamRules.TickRate ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
                 !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
@@ -158,6 +176,7 @@ namespace StreamerLifeTrue
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||
                 _history.Count != Math.Min(CompletedStreams, StreamRules.HistoryLimit) ||
+                LifetimeFollows - LifetimeUnfollows != _followers.Count ||
                 _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
@@ -170,15 +189,17 @@ namespace StreamerLifeTrue
             long recentGross = 0;
             long recentFees = 0;
             int recentSubscribers = 0;
+            int recentUnfollows = 0;
             foreach (StreamResult entry in _history)
             {
                 if (entry == null || !entry.IsValid() || entry.Id != expected--) return false;
                 recentGross += entry.GrossDonationsRubles;
                 recentFees += entry.PlatformFeeRubles;
                 recentSubscribers += entry.NewSubscribers;
+                recentUnfollows += entry.LostSubscribers;
             }
             return recentGross <= TotalGrossDonations && recentFees <= TotalPlatformFees &&
-                recentSubscribers <= Subscribers;
+                recentSubscribers <= LifetimeFollows && recentUnfollows <= LifetimeUnfollows;
         }
 
         private static bool ValidIds(List<int> ids, int max)

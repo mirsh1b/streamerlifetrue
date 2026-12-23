@@ -1,0 +1,58 @@
+[
+  {
+    "author": "Kenney",
+    "asset": "walking",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-FPS/blob/185fd2326d74a5cf858cffc616f87cf9696f9cc0/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-FPS/185fd2326d74a5cf858cffc616f87cf9696f9cc0/sounds/walking.ogg",
+    "sourceSha256": "51d44e4ce2e06607f7be1bb7fe60d7630c78fdbcd608e7c65d5a8910cc88680c"
+  },
+  {
+    "author": "Kenney",
+    "asset": "placement-a",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/placement-a.ogg",
+    "sourceSha256": "55e3bad35a443c0a7cc3e0079ae2d2aaae89277495e5b7f8a9c29ca312c0585f"
+  },
+  {
+    "author": "Kenney",
+    "asset": "placement-b",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/placement-b.ogg",
+    "sourceSha256": "5313810e1bb9705634da0a4f07524a7abbe65015cbad8dc630d32947cf3ecc87"
+  },
+  {
+    "author": "Kenney",
+    "asset": "placement-c",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/placement-c.ogg",
+    "sourceSha256": "afff7bb2fdb634c91acb90b6848e752de7eccaaecb3e5dfc5720980ac8608c52"
+  },
+  {
+    "author": "Kenney",
+    "asset": "rotate",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/rotate.ogg",
+    "sourceSha256": "a155b5c3300477e5a515d795328e8737cd09b2acf887ecd460c32f292cd49f95"
+  },
+  {
+    "author": "Kenney",
+    "asset": "toggle",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/toggle.ogg",
+    "sourceSha256": "5acba303b9adfb15fc3445801ad2501dd2b7ba57917ec797184b98e4b1c6797f"
+  },
+  {
+    "author": "Kenney",
+    "asset": "ambience",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://github.com/KenneyNL/Starter-Kit-City-Builder/blob/4535092b740b378b700efd9df9e27a631815b84a/README.md#license",
+    "source": "https://raw.githubusercontent.com/KenneyNL/Starter-Kit-City-Builder/4535092b740b378b700efd9df9e27a631815b84a/sounds/ambience.ogg",
+    "sourceSha256": "35697cbfde073f92df06e828fe2c8676a1f98c07404193e6477ca9202213f80a"
+  }
+]

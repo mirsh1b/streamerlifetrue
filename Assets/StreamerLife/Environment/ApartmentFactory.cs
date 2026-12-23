@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace StreamerLifeTrue
+{
+    public sealed class ApartmentLayout
+    {
+        public Transform Root { get; internal set; }
+        public Transform Spawn { get; internal set; }
+        public Transform Seat { get; internal set; }
+        public Transform Stand { get; internal set; }
+        public Transform Desk { get; internal set; }
+        public Transform DeliverySpot { get; internal set; }
+        public Transform Door { get; internal set; }
+        public Transform Lamp { get; internal set; }
+        public Transform LightSwitch { get; internal set; }
+        public Transform Window { get; internal set; }
+        public ApartmentLighting Lighting { get; internal set; }
+    }
+
+    public static class ApartmentFactory
+    {
+        public static ApartmentLayout Build(Transform parent)
+        {
+            var root = Child(parent, "Квартира • 26,88 м²", Vector3.zero);
+            try
+            {
+                root.gameObject.AddComponent<ApartmentPackedScene>().Populate();
+                var a = new ApartmentLayout {
+                    Root = root, Spawn = Child(root, "EntrySpawn", new Vector3(-1.10f,0,-2.05f),24),
+                    Seat = Child(root, "SeatFloor", new Vector3(.65f,0,1.00f)),
+                    Stand = Child(root, "SafeDismount", new Vector3(0,0,.65f)),
+                    Desk = Child(root, "WorkstationAnchor", new Vector3(.65f,0,1.80f)),
+                    Door = Child(root, "EntranceDoor", new Vector3(-1.10f,0,-2.80f)),
+                    DeliverySpot = Child(root, "DeliveryShelf", new Vector3(-2.00f,.76f,-1.85f)),
+                    Lamp = Child(root, "PracticalDeskBulb", new Vector3(.25f,1.08f,1.66f)),
+                    Window = Child(root, "WindowInterior", new Vector3(2.40f,1.60f,1.50f)),
+                    LightSwitch = Child(root, "PhysicalWallRocker", new Vector3(-.403f,1.03f,-2.753f))
+                };
+                InstallCollision(a);
+                a.Lighting = Child(root,"LightRig", Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
+                a.Lighting.Configure(a.Lamp);
+                return a;
+            }
+            catch { Object.Destroy(root.gameObject); throw; }
+        }
+
+        private static Transform Child(Transform parent, string name, Vector3 position, float yaw = 0)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent,false); t.localPosition = position; t.localRotation = Quaternion.Euler(0,yaw,0);
+            return t;
+        }
+
+        private static void Box(Transform root, string name, Vector3 center, Vector3 size)
+        {
+            var shape = Child(root, name, center).gameObject.AddComponent<BoxCollider>(); shape.size = size;
+        }
+
+        private static void InstallCollision(ApartmentLayout a)
+        {
+            var t = Child(a.Root, "Simple collision (no scan mesh cooking)", Vector3.zero);
+            Box(t, "Floor", new Vector3(0,-.045f,0), new Vector3(5,.09f,5.8f));
+            Box(t, "Ceiling", new Vector3(0,2.733f,0), new Vector3(5,.106f,5.8f));
+            Box(t, "North", new Vector3(0,1.34f,2.885f), new Vector3(5,2.68f,.17f));
+            Box(t, "West", new Vector3(-2.482f,1.34f,0), new Vector3(.164f,2.68f,5.8f));
+            // East wall/window: one simple volume includes closed glazing. Never draw artificial glass fog.
+            Box(t, "East and closed casement", new Vector3(2.495f,1.34f,0), new Vector3(.19f,2.68f,5.8f));
+            Box(t, "South west", new Vector3(-2.05f,1.34f,-2.886f), new Vector3(.9f,2.68f,.172f));
+            Box(t, "South east", new Vector3(.95f,1.34f,-2.886f), new Vector3(3.1f,2.68f,.172f));
+            Box(a.Door, "Solid entry panel", new Vector3(0,1.07f,-.027f), new Vector3(.965f,2.14f,.075f));
+            a.LightSwitch.gameObject.AddComponent<BoxCollider>().size = new Vector3(.08f,.08f,.038f);
+            Box(t, "Parcel console", new Vector3(-2.085f,.38f,-1.85f), new Vector3(.53f,.76f,.91f));
+            Box(t, "Sofa", new Vector3(-1.842f,.37f,.28f), new Vector3(.99f,.74f,2.18f));
+            Box(t, "Cupboard", new Vector3(-1.934f,.808f,2.253f), new Vector3(.42f,1.616f,.981f));
+            Box(t, "Kitchen and oven", new Vector3(.874f,.435f,-2.50f), new Vector3(2.406f,.87f,.595f));
+            Box(t, "Closed blackout drapes", new Vector3(2.188f,1.29f,1.50f),new Vector3(.087f,2.49f,2.32f));
+            Box(t, "Radiator", new Vector3(2.30f,.49f,1.49f), new Vector3(.16f,.50f,1.32f));
+        }
+    }
+}

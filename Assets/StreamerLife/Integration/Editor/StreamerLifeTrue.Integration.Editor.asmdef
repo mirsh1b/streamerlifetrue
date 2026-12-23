@@ -1,0 +1,21 @@
+{
+  "name": "StreamerLifeTrue.Integration.Editor",
+  "rootNamespace": "StreamerLifeTrue",
+  "references": [
+    "StreamerLifeTrue.Runtime",
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "StreamerLifeTrue.Workstation.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

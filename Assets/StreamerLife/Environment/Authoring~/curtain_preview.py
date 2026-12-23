@@ -24,3 +24,8 @@ def append_panels():
   ob=mesh_obj('Closed blackout / '+('left' if side==0 else 'right'),verts,faces);tag(ob,'Blackout','Linen',0);uv=ob.data.uv_layers.new()
   for l in ob.data.loops:uv.data[l.index].uv=uvlist[l.vertex_index]
   for face in ob.data.polygons:face.use_smooth=True
+ # Hotel-style side returns and concealed pelmet close sight lines from narrow approach angles.
+ # The jamb returns are actual opaque thickness, not a sky overlay.
+ for z in [.352,2.651]:
+  box('Blackout','Blackout side return',(2.285,1.291,z),(.277,2.488,.009),'Linen',.002,.271)
+ box('Blackout','Blackout pelmet',(2.284,2.534,1.500),(.276,.013,2.319),'Linen',.003,.271)

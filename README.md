@@ -8,7 +8,7 @@
 - Целевой выпуск: Windows x64, мышь/клавиатура.
 - Никаких реальных трансляций, регистраций, платежей, камеры, микрофона пользователя или внешних AI API.
 
-Репозиторий в активной разработке. Пакеты и исходники можно импортировать в указанную версию Unity. Настройки рендера, вступительная сцена и инструкция запуска будут добавлены по мере интеграции. Редактор/импорт/Windows-сборка пока **не проверены** в рабочем окружении.
+Репозиторий в активной разработке. Пакеты и исходники можно импортировать в указанную версию Unity. Начальная сцена: `Assets/StreamerLife/Scenes/Apartment.unity`. Откройте корень проекта в Unity 6000.7.1f1, дождитесь импорта и выполните Tools → Streamer Life True → Open startup scene. Конфигурация создаёт настоящий HDRP Asset средствами Editor API. Лицензия Personal проверена отдельным реальным Editor probe; полный импорт/Windows-сборка и Game View пока **не проверены**. Подробности и следующий шаг: [Docs/PROGRESS.md](Docs/PROGRESS.md), [Docs/CI.md](Docs/CI.md).
 
 Версии: [Unity 6000.7.1f1](https://unity.com/releases/editor/whats-new/6000.7.1f1), [HDRP 17.7.0](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@17.7/manual/index.html), [uGUI 2.7.0](https://docs.unity3d.com/Packages/com.unity.ugui@2.7/index.html).
 

@@ -42,6 +42,8 @@ namespace StreamerLifeTrue
 
         public static double MicLow(bool upgraded) => upgraded ? 0.31 : 0.46;
         public static double MicHigh(bool upgraded) => upgraded ? 0.80 : 0.66;
+        // Both models can sound decent when adjusted; the new microphone has less noise at identical level.
+        public static double MicClarity(bool upgraded) => upgraded ? 1.0 : 0.90;
 
         public static MicQuality EvaluateMic(double gain, bool upgraded)
         {
@@ -64,10 +66,23 @@ namespace StreamerLifeTrue
             return pending < MinimumWithdrawalRubles ? 0 : 20 + (int)(((long)pending * 19 + 500) / 1000);
         }
 
-        internal static int RoundRubles(double value)
+        // Fee-aware target for planned purchase; showing it is advice, never an automatic transfer.
+        public static int MinimumPendingForPrice(int cash, int price)
         {
-            return Math.Max(0, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+            if (cash < 0 || price < 0 || cash > WealthLimit || price > WealthLimit) return -1;
+            if (cash >= price) return 0;
+            long needed = (long)price - cash;
+            if (WealthLimit - WithdrawalFee(WealthLimit) < needed) return -1;
+            int lo = MinimumWithdrawalRubles, hi = WealthLimit;
+            while (lo < hi)
+            {
+                int mid = lo + (hi - lo) / 2;
+                if (mid - WithdrawalFee(mid) >= needed) hi = mid;
+                else lo = mid + 1;
+            }
+            return lo;
         }
+
     }
 
     // Explicit PRNG keeps a recorded seed reproducible across Unity and CLR versions.
@@ -157,14 +172,11 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int PeakViewers { get; internal set; }
         [DataMember(IsRequired = true)] public double AverageViewers { get; internal set; }
         [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
+        [DataMember] public int LostSubscribers { get; internal set; }
+        public int SubscriberDelta => NewSubscribers - LostSubscribers;
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int DonorCount { get; internal set; }
-        // Compatibility reads for UI integrations; beginner advertising income and skill-based pay are zero.
-        public int SupportRubles => 0;
-        public int ViewerRubles => PayoutRubles;
-        public int AnswerRubles => 0;
-        public int StreakRubles => 0;
         [DataMember(IsRequired = true)] public int PayoutRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int CorrectSorts { get; internal set; }
         [DataMember(IsRequired = true)] public int Misses { get; internal set; }
@@ -194,7 +206,7 @@ namespace StreamerLifeTrue
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
-                NewSubscribers <= StreamRules.MaxViewerIdentity &&
+                NewSubscribers <= StreamRules.MaxViewerIdentity && LostSubscribers >= 0 && LostSubscribers <= StreamRules.MaxViewerIdentity &&
                 DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
                 PlatformFeeRubles == StreamRules.PlatformFee(GrossDonationsRubles) &&
@@ -208,12 +220,12 @@ namespace StreamerLifeTrue
                 FpsShots >= 0 && FpsShots <= 2000 &&
                 FpsHits >= 0 && FpsHits <= FpsShots && FpsKills >= 0 && FpsKills <= FpsHits &&
                 FpsHeadshots >= 0 && FpsHeadshots <= FpsHits &&
-                FpsRounds >= 0 && FpsRounds <= 5 && FpsWins >= 0 && FpsWins <= FpsRounds &&
+                FpsRounds >= 0 && FpsRounds <= ElapsedSeconds / ArenaRules.MinimumValidRoundSeconds && FpsWins >= 0 && FpsWins <= FpsRounds &&
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
                 Summary != null && Summary.Length <= 600 &&
-                (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || NewSubscribers == 0);
+                (ElapsedSeconds >= StreamRules.MinimumFollowerSeconds || (NewSubscribers == 0 && LostSubscribers == 0));
         }
 
     }

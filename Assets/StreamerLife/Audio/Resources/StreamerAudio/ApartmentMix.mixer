@@ -1,0 +1,150 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!241 &24100000
+AudioMixerController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: ApartmentMix
+  m_OutputGroup: {fileID: 0}
+  m_MasterGroup: {fileID: 24300000}
+  m_Snapshots:
+  - {fileID: 24500000}
+  m_StartSnapshot: {fileID: 24500000}
+  m_SuspendThreshold: -80
+  m_EnableSuspend: 1
+  m_UpdateMode: 0
+  m_ExposedParameters:
+  - guid: 2e3df272421e54158aacd2d45c3406c7
+    name: MasterDb
+  - guid: 17af748c3ed2592a8e8cf47637c1b788
+    name: RoomDb
+  - guid: 291cd6cb5a04511abdd2a931101f5e7d
+    name: UiDb
+  m_AudioMixerGroupViews:
+  - guids:
+    - 2d18c2e266bf577d97f83bccbb9147d9
+    - 2468dad2095055b6a044ddba9e7959cb
+    - a8c318c7019354ce880e87d6fe859560
+    name: Apartment
+  m_CurrentViewIndex: 0
+  m_TargetSnapshot: {fileID: 24500000}
+--- !u!243 &24300000
+AudioMixerGroupController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Master
+  m_AudioMixer: {fileID: 24100000}
+  m_GroupID: 2d18c2e266bf577d97f83bccbb9147d9
+  m_Children:
+  - {fileID: 24300001}
+  - {fileID: 24300002}
+  m_Volume: 2e3df272421e54158aacd2d45c3406c7
+  m_Pitch: f8704614da0d5107a8fcf9fc204ed79d
+  m_Send: 2dfec1118d9c55ecb880e1af1ab984a2
+  m_Effects:
+  - {fileID: 24400000}
+  m_UserColorIndex: 0
+  m_Mute: 0
+  m_Solo: 0
+  m_BypassEffects: 0
+--- !u!244 &24400000
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 6b0db934b4e750ec936a1ecdd47fb28e
+  m_EffectName: Attenuation
+  m_MixLevel: d7f7a12065675f56a02ba36ed5233e26
+  m_Parameters: []
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!243 &24300001
+AudioMixerGroupController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Room
+  m_AudioMixer: {fileID: 24100000}
+  m_GroupID: 2468dad2095055b6a044ddba9e7959cb
+  m_Children: []
+  m_Volume: 17af748c3ed2592a8e8cf47637c1b788
+  m_Pitch: 0e724a92057555da9a285a163297d9e4
+  m_Send: 3655e9f6f5805572ab259cbecd680fc2
+  m_Effects:
+  - {fileID: 24400001}
+  m_UserColorIndex: 1
+  m_Mute: 0
+  m_Solo: 0
+  m_BypassEffects: 0
+--- !u!244 &24400001
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 825c5ee1a82d5660ae6fa46205779f46
+  m_EffectName: Attenuation
+  m_MixLevel: aeacfff7f8525949a34df09ccd937891
+  m_Parameters: []
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!243 &24300002
+AudioMixerGroupController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: UI
+  m_AudioMixer: {fileID: 24100000}
+  m_GroupID: a8c318c7019354ce880e87d6fe859560
+  m_Children: []
+  m_Volume: 291cd6cb5a04511abdd2a931101f5e7d
+  m_Pitch: 8384bfa59cd15ff999cac08bb42af4f4
+  m_Send: ab3424d2a6c25accacbd6e658020339f
+  m_Effects:
+  - {fileID: 24400002}
+  m_UserColorIndex: 2
+  m_Mute: 0
+  m_Solo: 0
+  m_BypassEffects: 0
+--- !u!244 &24400002
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 99e83e2d3485540495d1143d6408cc04
+  m_EffectName: Attenuation
+  m_MixLevel: b23955294edd56a0b37d0873c085507c
+  m_Parameters: []
+  m_SendTarget: {fileID: 0}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!245 &24500000
+AudioMixerSnapshotController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Apartment
+  m_AudioMixer: {fileID: 24100000}
+  m_SnapshotID: 9d087bbe6a7b5ccba8cb7f126e7bbd5f
+  m_FloatValues:
+    2e3df272421e54158aacd2d45c3406c7: 0
+    f8704614da0d5107a8fcf9fc204ed79d: 1
+    17af748c3ed2592a8e8cf47637c1b788: 0
+    0e724a92057555da9a285a163297d9e4: 1
+    291cd6cb5a04511abdd2a931101f5e7d: 0
+    8384bfa59cd15ff999cac08bb42af4f4: 1
+  m_TransitionOverrides: {}

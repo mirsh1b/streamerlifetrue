@@ -1,0 +1,42 @@
+[
+  {
+    "asset": "office-chair-l1",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/office-chair",
+    "download": "https://tevy.dev/models/office-chair/v1/lod1.glb",
+    "sha256": "5942d66ce042f81b503f76a1436a29c3a107e3e53b1ae88a61d305d4ec7d31e1",
+    "triangles": 5189
+  },
+  {
+    "asset": "mechanical-keyboard-l1",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/mechanical-keyboard",
+    "download": "https://tevy.dev/models/mechanical-keyboard/v1/lod1.glb",
+    "sha256": "3a28e5320a83d2b4ff4760f10a819c02a3edde54cc4c97b4746092ee062a75e7",
+    "triangles": 12022
+  },
+  {
+    "asset": "gaming-mouse-l1",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/gaming-mouse",
+    "download": "https://tevy.dev/models/gaming-mouse/v1/lod1.glb",
+    "sha256": "21565321d5457d002d6193e29326e7dc583832592576274278bdd7f981f6b268",
+    "triangles": 8274
+  },
+  {
+    "asset": "over-ear-headphones-l1",
+    "creator": "tevy",
+    "license": "CC0-1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://tevy.dev/models/over-ear-headphones",
+    "download": "https://tevy.dev/models/over-ear-headphones/v1/lod1.glb",
+    "sha256": "34d7cf5a78efb0cbfce78c303cdb393ca4d5b45d47effd09daab44f6fc7ed762",
+    "triangles": 12176
+  }
+]

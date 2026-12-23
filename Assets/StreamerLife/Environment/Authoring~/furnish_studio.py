@@ -45,7 +45,7 @@ def window():
  for l,r in [(.616,1.582),(1.652,2.383)]:
   for y in [.979,2.289]:box(z,'Glazing bead',(2.438,y,(l+r)/2),(.026,.013,r-l),'Ink',.002)
   for zz in [l,r]:box(z,'Glazing bead',(2.438,1.634,zz),(.026,1.32,.014),'Ink',.002)
- box(z,'Deep bullnose sill',(2.321,.903,1.5),(.339,.042,2.036),'Ivory',.009)
+ box(z,'Deep bullnose sill',(2.352,.903,1.5),(.270,.042,2.036),'Ivory',.009)
  box(z,'Window handle rose',(2.355,1.55,1.622),(.020,.070,.027),'Ivory',.003)
  tube(z,'Window handle',[(2.35,1.56,1.622),(2.313,1.56,1.622),(2.305,1.553,1.622),(2.305,1.474,1.622)],.009,'Ivory',12)
  # Standard pressed panel radiator with rolled flutes and an open convection grille.

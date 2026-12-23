@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using V3 = System.Numerics.Vector3;
+
+namespace StreamerLifeTrue
+{
+    // Tests the exact production solver/policy, not UnityEngine or PhysX. The analytical blocker
+    // expands boxes by a 95 mm eye envelope (conservative around corners). Unity play mode is still required.
+    internal static class PlayerChecks
+    {
+        readonly struct Box
+        {
+            readonly V3 min,max;
+            public Box(V3 center,V3 half) { min=center-half;max=center+half; }
+            public bool Blocks(V3 a,V3 b)
+            {
+                const float guard=.095f;
+                V3 d=b-a; float t0=0,t1=1;
+                return Axis(a.X,d.X,min.X-guard,max.X+guard,ref t0,ref t1)&&
+                    Axis(a.Y,d.Y,min.Y-guard,max.Y+guard,ref t0,ref t1)&&
+                    Axis(a.Z,d.Z,min.Z-guard,max.Z+guard,ref t0,ref t1);
+            }
+            static bool Axis(float o,float delta,float low,float high,ref float t0,ref float t1)
+            {
+                if(Math.Abs(delta)<.00001f)return o>=low&&o<=high;
+                float first=(low-o)/delta,second=(high-o)/delta;
+                t0=Math.Max(t0,Math.Min(first,second));t1=Math.Min(t1,Math.Max(first,second));
+                return t0<=t1;
+            }
+        }
+        static readonly V3 Seat=new V3(0,1.205f,-.765f),Right=V3.UnitX,Forward=V3.UnitZ;
+        static readonly List<Box> Desk=new List<Box> {
+            // Scale and coordinates correspond to the workstation's actual BoxColliders in desk-local space.
+            new Box(new V3(0,.728f,0),new V3(.700f,.0125f,.350f)),
+            new Box(new V3(0,.456f,-.77f),new V3(.25f,.0425f,.235f)),
+            new Box(new V3(0,.819f,-1.013f),new V3(.2325f,.30f,.05f)),
+            new Box(new V3(0,1.0221f,.139f),new V3(.295f,.176f,.0365f)),
+            new Box(new V3(.466f,.234f,.055f),new V3(.107f,.234f,.221f))
+        };
+        static int tests;
+        static void Assert(bool ok,string label) { if(!ok)throw new Exception(label);tests++; }
+        static bool Clear(V3 a,V3 b,List<Box> set)
+        {foreach(var box in set)if(box.Blocks(a,b))return false;return true;}
+        static bool Inspect(V3 a,V3 b,List<Box> blockers,out int points)
+        {
+            points=0;bool planned=SeatPathSolver.Plan(a,b,Seat,Right,Forward,(x,y)=>Clear(x,y,blockers),out var route,out var length);
+            if(!planned)return false;points=route.Count;
+            Assert(V3.Distance(route[0],a)<.00001f&&V3.Distance(route[route.Count-1],b)<.00001f,"endpoints preserved");
+            float sum=0;
+            for(int i=1;i<route.Count;++i)
+            {
+                Assert(Clear(route[i-1],route[i],blockers),"every emitted arc segment is clear");
+                sum+=V3.Distance(route[i-1],route[i]);
+            }
+            Assert(Math.Abs(sum-length)<.00001f,"distance follows actual emitted path");return true;
+        }
+
+        static int Main()
+        {
+            V3[] approaches = {new V3(-.72f,1.675f,-1.2f),new V3(.72f,1.675f,-1.2f),
+                new V3(0,1.675f,-1.55f),new V3(-.92f,1.675f,-.65f),new V3(.92f,1.675f,-.65f)};
+            int rounds=0;
+            foreach(var approach in approaches)
+            {
+                Assert(Inspect(approach,Seat,Desk,out _),"enter from proposed approach");
+                Assert(Inspect(Seat,approach,Desk,out _),"return from chair to free approach");rounds++;
+            }
+            var pivot=new V3(0,1.42f,-1.20f);
+            var barrier=new List<Box>(Desk){new Box(pivot,new V3(.15f,.12f,.092f))};
+            var start=new V3(0,1.65f,-1.63f);
+            Assert(!Clear(start,Seat,barrier),"direct path intentionally blocked");
+            Assert(Inspect(start,Seat,barrier,out var points)&&points>2,"a genuinely clear multi-point detour");
+            var wall=new List<Box>{new Box(new V3(0,1.4f,-1.28f),new V3(20,4,.10f))};
+            Assert(!Inspect(start,Seat,wall,out _),"no route through an unbroken wall");
+            var occupied=new List<Box>{new Box(Seat,new V3(.2f,.2f,.2f))};
+            Assert(!Inspect(start,Seat,occupied,out _),"do not land inside an object");
+
+            int combinations=0;
+            foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
+            foreach(bool focus in new[]{false,true})
+            foreach(bool menu in new[]{false,true})
+            foreach(bool title in new[]{false,true})
+            foreach(bool capture in new[]{false,true})
+            foreach(bool livePause in new[]{false,true})
+            {
+                var policy=new ApartmentInputPolicy(m,focus,menu,title,capture,livePause);
+                if(!focus||menu)Assert(!policy.LockPointer&&!policy.AllowStreamTime&&!policy.DesktopEnabled,"modal/OS focus wins");
+                if(m!=ApartmentMode.Computer)Assert(!policy.DesktopEnabled&&!policy.AllowStreamTime,"walking/seating/exiting never tick stream");
+                if(m==ApartmentMode.Computer&&focus&&!menu)
+                {
+                    Assert(policy.DesktopEnabled,"computer can accept UI or game input");
+                    Assert(policy.LockPointer==(capture&&!livePause),"only live match takes mouse");
+                    Assert(policy.AllowStreamTime==!livePause,"pause freezes stream clock");
+                }
+                if(!focus)Assert(policy.PauseAudio,"OS focus loss silences world");
+                combinations++;
+            }
+            // The actual 26-inch display is tilted by 3° and above the keyboard. An ideal 2D screen
+            // drawn over it must not cover the bezel or extend past the viewport at either corner.
+            var centre=new V3(0,1.0282f-1.205f,.1135f+.765f);
+            float tilt=3f*(float)Math.PI/180f;
+            var panelUp=new V3(0,(float)Math.Cos(tilt),(float)Math.Sin(tilt));
+            foreach(float aspect in new[]{16f/9f,4f/3f,21f/9f})
+            {
+                var fit=MonitorViewport.Calculate(centre,V3.UnitX,panelUp,aspect);
+                float tan=(float)Math.Tan(fit.Fov*Math.PI/360);
+                var r=V3.Normalize(V3.Cross(V3.UnitY,fit.Gaze));var u=V3.Normalize(V3.Cross(fit.Gaze,r));
+                float coverX=Math.Min(MonitorViewport.MaxWidth,MonitorViewport.MaxHeight*MonitorViewport.Aspect/aspect);
+                float coverY=Math.Min(MonitorViewport.MaxHeight,MonitorViewport.MaxWidth*aspect/MonitorViewport.Aspect);
+                for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)
+                {
+                    var corner=centre+x*.289f*V3.UnitX+y*(.289f/MonitorViewport.Aspect)*panelUp;
+                    float z=V3.Dot(corner,fit.Gaze), nx=Math.Abs(V3.Dot(corner,r)/(z*tan*aspect)),ny=Math.Abs(V3.Dot(corner,u)/(z*tan));
+                    Assert(nx>coverX&&ny>coverY,"overlay entirely inside physical display");
+                    Assert(nx<.985f&&ny<.985f,"all physical corners and room margin visible");
+                }
+            }
+            Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
+                " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
+            return 0;
+        }
+    }
+}

@@ -17,3 +17,37 @@ New offline arena domain implements actual shot/hit/kill/headshot/round events a
 
 23 Dec 2026: 1,152,662 checks passed, build .NET Standard2.1 / C#9 0 warnings/errors. 180 first-stream seeds: good 2.75 vs poor 0.85 average viewers; good zero donation 173/180 vs poor 180/180. Four valid 35s FPS wins credited 400 arena credits, scanner cost debited 90 (310 left), ruble wallet unaffected; save/reload preserved arena purchase; new career resets arena. Invalid kill-without-hit, instant round, same-tick duplicate shot rejected. Actual service purchase after 30 additional earned-donation streams.
 Good long-career cases bought mic after 12–42 streams and Legend at 600, but follower totals still ~20k, while a middling 48%-accuracy player stagnated in several scenarios. This is a balancing issue and requires another calibrated pass; not a claim of final 30-hour difficulty. Unreleased Pure Skill reference is its public [Steam page](https://store.steampowered.com/app/5501560/Pure_Skill/) (checked 23 Dec 2026, announced 22 Jan 2027). No source files, content or real cheat software used.
+
+## Rebalanced hardcore FPS and persistent room interaction
+
+23 Dec 2026: 1,152,721 checks passed after retuning, adding actual unique follower churn and curtain persistence, guarding duplicate arena rounds, abandoning in-flight arena purchases with unfinished streams, and requiring a complete upgraded-microphone stream for the tutorial goal. .NET Standard2.1 / C#9 build 0 warnings/errors. Final first-session 180-seed sample: good 2.76 vs idle/poor 0.85 average concurrent viewers; 173/180 good and 180/180 poor sessions received no donations. Actual save/withdraw/purchase path completed after 52 additional scripted-input sessions in the latest isolated save.
+
+Long-run scripted inputs, six careers of 720 × 150 simulated active seconds:
+| Scenario | Microphone purchase (sessions) | Legend (sessions) | Final followers | Final rep |
+|---|---:|---:|---:|---:|
+| skilled #0 | 44 | 615 | 3403 | 100 |
+| skilled #1 | 12 | 660 | 2657 | 100 |
+| skilled #2 + 35 poor streams | 40 | not in 720 | 1409 | 100 |
+| middling #3 | 277 | not in 720 | 179 | 64.5 |
+| middling #4 + 35 poor streams | 157 | not in 720 | 144 | 67.7 |
+| inactive #5 | none | none | 1 | 0 |
+
+615–660 sessions are 25.6–27.5 active streaming hours, leaving room for setup/breaks in the ~30-hour overall design target. Poor block reduced skilled reputation to 11, caused genuine unsubscribes (3) and delayed Legend beyond 720 sessions. Middling players' early upgrade path is intentionally much slower, ~6.5–11.5 active hours in these two seeds; poor gameplay cannot farm a timed Legend. These are **automated gameplay-input simulations, not observed human play or 30 hours of polished rendered game**. Human balance testing remains needed once Unity is runnable.
+
+Latest owner correction: curtains are permanently closed, no outside gameplay. The temporary curtain field/action was removed; DataContract ignores the previously optional field when loading a prior prototype save. It is not a gameplay system.
+
+After removal: .NET Standard2.1 C#9 compile 0 warnings/errors; focused FPS, wallet, crash, recovery and 180-seed tests repeated in 57,987 passing assertions. Pacing code unchanged.
+
+Next QA: 1,152,789 passing long-run assertions including free cosmetic finish unlock/equip, all six module costs & levels, old-save optional-field migration, altered-but-valid JSON checksum recovery, lock-failure atomicity, and history view caching. Fee-aware purchase target added and verified in a separate focused run, 58,090 checks PASS. Cosmetic choices affect only the miniature arena instrument material, never stats or currency.
+
+Following integrated art review: first evening transition now persists LampOn=true exactly once, subsequent broadcasts preserve manual lamp setting, next tier requirements centralized and tested. 58,095 focused assertions PASS, Std2.1 C#9 0 warnings/errors. No guaranteed-viewer-money compatibility properties remain.
+
+## Microphone actual gameplay difference
+
+Same calibrated gain 0.55 and identical scripted FPS inputs across 180 seed pairs: old microphone average 3.393 concurrent viewers, new 3.564 (+5.0%). The new mic has broader gain range and modestly better clarity even in old mic's normal range; not a magical donation reward. 1,152,796 long-run assertions PASS, Std2.1 C#9 0 warnings/errors.
+
+Updated strong first session: 2.63 concurrent viewers vs poor 0.83; 175/180 strong first sessions paid zero. Updated 720-session pacing: strong #0 Legend after 632 sessions (26.3 active hours), strong #1 after 623 (26.0h), strong with 35 poor streams not by 720 (1,507 followers, three churn events); middling no Legend, poor no progress. Strong mic after 40–61 sessions (~100–153 min); fixed middling input after 259/310 sessions. These difficulty samples deliberately hold input style constant, not an actual human improving with unlocked arena aids. Latest actual file-backed service pathway earned mic in 30 additional sessions. Human-facing balance still subject to actual playable Unity review.
+
+Failed automatic settlement retry regression: process holds save lock during actual 150-second finish; result remains frozen and no money/history appears, gameplay changes cannot overwrite the save error, no background retry spam. Release lock, explicitly retry, one committed result on reload. 58,103 focused assertions PASS, Std2.1 C#9 0 warnings/errors. Exposed HasPendingSettlement for the desktop error/retry screen.
+
+Audience realism adjustment keeps earned reach capacity separate from current badge; actual reputation and viewer retention still fall. 1,152,848 long-run assertions PASS, same strong Legend 623/632, setback 1547 followers by 720 sessions and still no Legend; actual loss remained three. Repo-contained `Tests~/Compatibility/DomainCompatibility.csproj` built against .NET Standard2.1 C#9 0 warnings/errors, reproducible alongside smoke harness.

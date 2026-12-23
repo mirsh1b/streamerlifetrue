@@ -1,0 +1,57 @@
+{
+  "Blackout": {
+    "vertices": 9356,
+    "triangles": 16852,
+    "materials": 1
+  },
+  "Cabinet": {
+    "vertices": 22115,
+    "triangles": 26396,
+    "materials": 1
+  },
+  "CeilingLight": {
+    "vertices": 7345,
+    "triangles": 11204,
+    "materials": 2
+  },
+  "Cooking": {
+    "vertices": 31824,
+    "triangles": 40168,
+    "materials": 4
+  },
+  "Entry": {
+    "vertices": 8653,
+    "triangles": 4184,
+    "materials": 7
+  },
+  "Kitchen": {
+    "vertices": 51024,
+    "triangles": 46374,
+    "materials": 14
+  },
+  "Living": {
+    "vertices": 9772,
+    "triangles": 4988,
+    "materials": 14
+  },
+  "ShelfPlant": {
+    "vertices": 5244,
+    "triangles": 7549,
+    "materials": 1
+  },
+  "Shell": {
+    "vertices": 3080,
+    "triangles": 1424,
+    "materials": 5
+  },
+  "Sofa": {
+    "vertices": 3152,
+    "triangles": 4196,
+    "materials": 3
+  },
+  "Window": {
+    "vertices": 33716,
+    "triangles": 15660,
+    "materials": 3
+  }
+}

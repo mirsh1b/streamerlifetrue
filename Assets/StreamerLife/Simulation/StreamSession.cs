@@ -62,6 +62,8 @@ namespace StreamerLifeTrue
         public double FpsAccuracy => _fps.Accuracy;
         public int ArenaCredits => _fps.Wallet.Credits;
         public int ArenaWins => _fps.Wallet.Wins;
+        public int ArenaFinish => _fps.Wallet.Finish;
+        internal bool EquipArenaFinish(int finish) => _useFps && !IsComplete && _fps.Wallet.EquipFinish(finish);
         public int ArenaLevel(ArenaUpgrade upgrade) => _fps.Wallet.Level(upgrade);
         internal ArenaWallet ArenaSnapshot() => _fps.Wallet.Copy();
         public double MicGain { get; private set; }
@@ -71,6 +73,8 @@ namespace StreamerLifeTrue
         public int GrossDonationsRubles => _audience.GrossDonations;
         public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers : 0;
         public bool IsComplete => _result != null || _tick >= StreamRules.DurationSeconds * StreamRules.TickRate;
+        public int LostSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.LostSubscribers : 0;
+        internal IEnumerable<int> LostFollowerIds => _audience.LostFollowerIds;
         internal IEnumerable<int> SeenIds => _audience.SeenIds;
         internal IEnumerable<int> NewFollowerIds => _audience.NewFollowerIds;
 
@@ -88,7 +92,7 @@ namespace StreamerLifeTrue
                 if (MicQuality == MicQuality.Normal) _normalSoundTicks++;
                 if (_useFps) _fps.Tick();
                 else if (_game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, _useFps ? _fps.Momentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(UpgradedMicrophone), _useFps ? _fps.Momentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow);
                 _chat.Tick(_tick, _audience, MicQuality);
             }
@@ -146,7 +150,7 @@ namespace StreamerLifeTrue
             {
                 Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
-                AverageViewers = AverageViewers, NewSubscribers = NewSubscribers,
+                AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, PayoutRubles = gross - fee,
                 DonorCount = _audience.DonorCount,
                 CorrectSorts = _useFps ? 0 : _game.Score, Misses = _useFps ? 0 : _game.Misses,
@@ -172,7 +176,8 @@ namespace StreamerLifeTrue
             if (_chat.Answers > 0 || _chat.MissedQuestions > 0)
                 sound += $" Ответов в чате: {_chat.Answers}; пропущено: {_chat.MissedQuestions}.";
             if (_useFps && _fps.Shots > 0)
-                sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy:P0}, побед {_fps.Wins}/{_fps.Rounds}.";
+                sound += $" Арена: {_fps.Kills} выбиваний, точность {_fps.Accuracy.ToString("P0", CultureInfo.GetCultureInfo("ru-RU"))}, побед {_fps.Wins}/{_fps.Rounds}.";
+            if (LostSubscribers > 0) sound += $" Отписалось зрителей: {LostSubscribers}.";
             sound += gross == 0 ? " Донатов в этот раз не было." : $" Поддержка от {_audience.DonorCount} зрителей.";
             return sound;
         }

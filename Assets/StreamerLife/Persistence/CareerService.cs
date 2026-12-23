@@ -23,6 +23,7 @@ namespace StreamerLifeTrue
         public CareerLoadStatus LoadStatus { get; private set; }
         public bool HasSave => LoadStatus == CareerLoadStatus.Loaded || LoadStatus == CareerLoadStatus.Recovered;
         public string LastError { get; private set; }
+        public bool HasPendingSettlement => ActiveSession != null && ActiveSession.IsComplete;
 
         public bool StartNewCareer(bool confirmed)
         {
@@ -66,16 +67,36 @@ namespace StreamerLifeTrue
         }
 
         public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);
-        public bool AnswerQuestion() => ActiveSession != null && ActiveSession.AnswerQuestion();
+        public bool AnswerQuestion()
+        {
+            if (HasPendingSettlement) return false; // keep the actual save error for the retry screen
+            if (ActiveSession == null || !ActiveSession.AnswerQuestion())
+                return Fail("Вопрос уже неактуален.");
+            return Success();
+        }
 
         public int ArenaCredits => ActiveSession?.ArenaCredits ?? Profile.ArenaCredits;
         public int ArenaWins => ActiveSession?.ArenaWins ?? Profile.ArenaWins;
+        public int ArenaFinish => ActiveSession?.ArenaFinish ?? Profile.ArenaFinish;
         public int ArenaLevel(ArenaUpgrade upgrade) => ActiveSession?.ArenaLevel(upgrade) ?? Profile.ArenaLevel(upgrade);
 
         public bool RecordFpsShot(bool hit, bool killed, bool headshot = false) =>
             ActiveSession != null && ActiveSession.RecordFpsShot(hit, killed, headshot);
         public bool RecordFpsRound(bool won, int lobbyTier = 0) =>
             ActiveSession != null && ActiveSession.RecordFpsRound(won, lobbyTier);
+
+        public bool EquipArenaFinish(int finish)
+        {
+            if (!HasSave) return Fail("Карьера не загружена.");
+            if (finish < 0 || finish > ArenaRules.UnlockedFinish(ArenaWins))
+                return Fail("Эта расцветка ещё не открыта.");
+            if (ArenaFinish == finish) return Success();
+            if (ActiveSession != null)
+                return ActiveSession.EquipArenaFinish(finish) ? Success() : Fail("Расцветка сейчас недоступна.");
+            var candidate = Profile.Copy();
+            if (!candidate.EquipArenaFinish(finish)) return Fail("Расцветка сейчас недоступна.");
+            return Save(candidate);
+        }
 
         public bool PurchaseArenaUpgrade(ArenaUpgrade upgrade)
         {
@@ -95,7 +116,9 @@ namespace StreamerLifeTrue
         {
             if (!StreamRules.IsFinite(normalized) || normalized < 0 || normalized > 1)
                 return Fail("Недопустимый уровень микрофона.");
-            if (ActiveSession != null) return ActiveSession.SetMicGain(normalized);
+            if (HasPendingSettlement) return false;
+            if (ActiveSession != null)
+                return ActiveSession.SetMicGain(normalized) ? Success() : Fail("Не удалось изменить уровень.");
             if (!HasSave) return Fail("Карьера не загружена.");
             // Quantize only the idle setting to avoid repeatedly saving invisible sub-percent slider changes.
             normalized = Math.Round(normalized * 100) / 100;
@@ -174,6 +197,7 @@ namespace StreamerLifeTrue
             if (Profile.Evening == evening) return Success();
             var candidate = Profile.Copy();
             candidate.Evening = evening;
+            if (evening) candidate.LampOn = true;
             return Save(candidate);
         }
 

@@ -144,3 +144,9 @@ crashlytics-build.properties
 /Launcher/**/[Oo]bj/
 /Assets/**/Tests~/[Bb]in/
 /Assets/**/Tests~/[Oo]bj/
+
+/Artifacts/
+/Tools/UnityLicenseProbe/Library/
+/Tools/UnityLicenseProbe/Temp/
+/Tools/UnityLicenseProbe/Logs/
+/Tools/UnityLicenseProbe/UserSettings/

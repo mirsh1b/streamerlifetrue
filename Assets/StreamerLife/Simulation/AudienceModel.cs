@@ -36,7 +36,9 @@ namespace StreamerLifeTrue
         private readonly int[] _returningFollowers;
         private readonly int[] _returningKnown;
         private readonly HashSet<int> _newFollowers = new HashSet<int>();
+        private readonly HashSet<int> _lostFollowers = new HashSet<int>();
         private readonly HashSet<int> _seen = new HashSet<int>();
+        private readonly List<int> _seenOrder = new List<int>();
         private readonly HashSet<int> _donors = new HashSet<int>();
         private readonly int _cap;
         private readonly int _poolSize;
@@ -49,8 +51,10 @@ namespace StreamerLifeTrue
         public int GrossDonations { get; private set; }
         public int DonorCount => _donors.Count;
         public int NewSubscribers => _newFollowers.Count;
+        public int LostSubscribers => _lostFollowers.Count;
+        public IEnumerable<int> LostFollowerIds => _lostFollowers;
         public IEnumerable<int> NewFollowerIds => _newFollowers;
-        public IEnumerable<int> SeenIds => _seen;
+        public IEnumerable<int> SeenIds => _seenOrder;
         internal AudienceModel(int seed, int subscribers, double reputation, long careerTime,
             IEnumerable<int> known, IEnumerable<int> followers)
         {
@@ -63,8 +67,7 @@ namespace StreamerLifeTrue
             _returningKnown = new List<int>(_known).ToArray();
             Array.Sort(_returningFollowers);
             Array.Sort(_returningKnown);
-            CareerTier tier = AudienceProgression.Tier(careerTime, subscribers, reputation);
-            _cap = AudienceProgression.ViewerCap(tier);
+            _cap = AudienceProgression.ViewerCapForCareer(careerTime, subscribers);
             _poolSize = Math.Max(40, _cap * 16);
             _organicTarget = AudienceProgression.OrganicTarget(subscribers, reputation, _cap);
             _wave = 0.75 + 0.5 * _rng.Unit();
@@ -91,7 +94,7 @@ namespace StreamerLifeTrue
             _engagement = StreamRules.Clamp(_engagement + value, -1.0, 1.0);
         }
 
-        public void Tick(int tick, MicQuality audio, double skill, int protectedViewer,
+        public void Tick(int tick, MicQuality audio, double microphoneClarity, double skill, int protectedViewer,
             Action<int> joined, Action<int, int> donated, Action<int> followed)
         {
             if (tick % 50 != 0) return; // arrivals/departures every 2.5 real seconds
@@ -99,7 +102,7 @@ namespace StreamerLifeTrue
             if (tick % 300 == 0)
                 _wave = StreamRules.Clamp(_wave + (_rng.Unit() - 0.5) * 0.23, 0.55, 1.45);
 
-            double audioFactor = audio == MicQuality.Normal ? 1.0 : audio == MicQuality.Quiet ? 0.48 : 0.35;
+            double audioFactor = (audio == MicQuality.Normal ? 1.0 : audio == MicQuality.Quiet ? 0.48 : 0.35) * microphoneClarity;
             double quality = StreamRules.Clamp(0.52 + skill * 0.38 + _engagement * 0.25, 0.05, 1.0);
             _discovery = StreamRules.Clamp(_discovery * 0.95 + (quality - 0.50) * 0.12, -0.5, 0.5);
             double target = StreamRules.Clamp(_organicTarget * _wave * (0.50 + quality * 1.15) *
@@ -132,12 +135,20 @@ namespace StreamerLifeTrue
                     if (tick >= 600 && age >= 400 && !_followers.Contains(person.Id) &&
                         !_newFollowers.Contains(person.Id))
                     {
-                        double followProbability = (0.002 + quality * quality * 0.012) * audioFactor;
+                        double followProbability = (0.0015 + quality * quality * 0.0065) * audioFactor;
                         if (_followRng.Unit() < followProbability)
                         {
                             _newFollowers.Add(person.Id);
                             followed?.Invoke(person.Id);
                         }
+                    }
+                    if (tick >= 600 && age >= 400 && _followers.Contains(person.Id) &&
+                        !_lostFollowers.Contains(person.Id))
+                    {
+                        // Unsatisfied actual returning followers can leave; not an arbitrary time decay.
+                        double departureRisk = (1 - quality) * (1 - quality) *
+                            (audioFactor < 0.60 ? 0.009 : 0.0018);
+                        if (_followRng.Unit() < departureRisk) _lostFollowers.Add(person.Id);
                     }
                     if (tick < 500 || age < 400 || _donors.Contains(person.Id)) continue;
                     // Some watchers almost never donate. Even great streams can pay exactly zero.
@@ -170,7 +181,7 @@ namespace StreamerLifeTrue
                 else if (_cap == 24 && choice > 0.80) id = _rng.Next(Names.Length);
                 else id = _rng.Next(_poolSize);
                 if (!_activeIds.Add(id)) continue;
-                _seen.Add(id);
+                if (_seen.Add(id)) _seenOrder.Add(id);
                 _active.Add(new AudienceMember(id, tick));
                 Peak = Math.Max(Peak, Count);
                 return id;

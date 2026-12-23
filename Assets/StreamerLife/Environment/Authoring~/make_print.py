@@ -1,9 +1,10 @@
 """Original fictional screen-print for a rented studio; no copied brand or UI."""
+import os
 from pathlib import Path
 import math,sys,random
 from PIL import Image,ImageFont,ImageDraw
 s=2;w,h=512*s,740*s;im=Image.new('RGB',(w,h),(222,215,191));d=ImageDraw.Draw(im)
-def f(sz,b=False):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans'+('-Bold' if b else '')+'.ttf',sz*s)
+def f(sz,b=False):return ImageFont.truetype(str(Path(os.environ.get('DEJAVU_FONT_DIR','/usr/share/fonts/truetype/dejavu'))/('DejaVuSans'+('-Bold' if b else '')+'.ttf')),sz*s)
 def text(x,y,t,z,col,b=False):d.text((x*s,y*s),t,font=f(z,b),fill=col,stroke_width=0)
 ink=(40,66,65);red=(158,71,55);spar=(198,177,142)
 text(37,34,'ПОСЛЕ',47,ink,True);text(36,86,'ШЕСТИ',47,ink,True)
