@@ -6,7 +6,6 @@ namespace StreamerLifeTrue
 {
     public sealed partial class ComputerDesktop
     {
-        private ParcelConveyorGraphic belt;
         private void BuildStudio()
         {
             Section(body,"ЭФИРНАЯ СТУДИЯ",12,0,500);Title(body,"Сегодня в эфире",12,25,640);
@@ -15,20 +14,16 @@ namespace StreamerLifeTrue
             long minutes=p.TotalStreamSeconds/60;
             ui.Label(body,"Опыт",516,41,580,34,"Репутация: "+Mathf.RoundToInt((float)p.Reputation)+" из 100   /   В эфире: "+(minutes/60)+" ч "+(minutes%60)+" мин",15,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             ui.Fill(body,"Обложка",0,91,648,406,DeskPalette.Panel);
-            ui.Label(body,"Игра",20,101,605,55,"Ночная сортировка",29,true);
-            ui.Label(body,"Правило",21,157,602,61,"Дождись передней посылки под скобой и направь её в жёлоб с такой же меткой.",18,false,DeskPalette.Soft);
-            var preview=DeskWidgets.Box(body,"Демонстрация ленты",20,225,607,108).gameObject.AddComponent<ParcelConveyorGraphic>();
-            preview.raycastTarget=false;preview.ReducedMotion=true;
-            var shapes=new[]{ParcelShape.Circle,ParcelShape.Triangle,ParcelShape.Square};
-            for(int i=0;i<3;i++) {
-                float x=20+i*203;
-                var icon=DeskWidgets.Box(body,"Метка "+i,x+1,346,26,26).gameObject.AddComponent<DeskSymbol>();
-                icon.Set(shapes[i]);ui.Label(body,"Жёлоб "+i,x+35,342,164,34,(i+1)+"  "+ShapeName(shapes[i]),16,true);
-            }
+            ui.Label(body,"Игра",20,101,605,55,"КОНТУР",31,true);
+            ui.Label(body,"Правило",21,157,602,61,"Дуэль от первого лица против локального бота. Победы открывают новые лобби и дают кредиты на модули.",18,false,DeskPalette.Soft);
+            Display(body,"Предпросмотр КОНТУРА",20,218,360,182,false,false);
+            var mode=ui.Label(body,"Матч",394,219,232,69,"Карта: "+ContourMap.Name(lobby),18,true);
+            ui.Label(body,"Правила",394,288,232,55,"Раунд: "+ArenaRules.RoundSeconds+" с",16,false,DeskPalette.Soft);
+            ui.Button(body,"Модули арены",394,349,233,46,"Модули арены",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
             preferredFocus=ui.Button(body,"Начать эфир",20,421,268,56,"Начать эфир",()=>{
                 FlushGain();
                 if(!career.StartStream()){Fail();return;}
-                Cue("start");wasLive=true;lastQuestion=-1;Show(Page.Live);
+                Cue("start");wasLive=true;lastQuestion=-1;ResetArena();Show(Page.Live);
             },true);
             ui.Label(body,"Длительность",302,421,321,57,"Выпуск: "+Timecode(StreamRules.DurationSeconds),18,false,DeskPalette.Soft);
             var mic=DeskWidgets.Box(body,"Звуковая карта",665,91,447,406);
@@ -102,7 +97,7 @@ namespace StreamerLifeTrue
             Section(body,"УПРАВЛЕНИЕ ЭФИРОМ",33,33,820);
             ui.Label(body,"Пауза",31,79,1008,100,"Эфир на паузе",44,true);
             ui.Label(body,"Пояснение",34,198,1000,90,
-                "Лента, чат и таймер остановлены. Можно продолжить с этого момента или записать итоги уже сыгранной части.",22,false,DeskPalette.Soft);
+                "Матч, чат и таймер остановлены. Можно продолжить с этого момента или записать итоги уже сыгранной части.",22,false,DeskPalette.Soft);
             preferredFocus=ui.Button(body,"Продолжить эфир",34,337,330,58,"Вернуться в эфир",()=>{Cue("click");Show(Page.Live);},true);
             ui.Button(body,"Закончить эфир",382,337,330,58,"Завершить эфир",()=>{
                 if(!career.FinishStream()){Fail();return;}
@@ -117,18 +112,6 @@ namespace StreamerLifeTrue
                 case CareerTier.Regular:return "Постоянный автор";case CareerTier.Recognized:return "Узнаваемый";
                 case CareerTier.Established:return "Известный";case CareerTier.Legend:return "Легенда";default:return "Новичок";
             }
-        }
-        private static string ShapeName(ParcelShape shape)=>shape==ParcelShape.Circle?"Круг":shape==ParcelShape.Triangle?"Треугольник":"Квадрат";
-    }
-
-    internal sealed class DeskSymbol : MaskableGraphic
-    {
-        private ParcelShape shape;
-        internal void Set(ParcelShape value){shape=value;raycastTarget=false;SetVerticesDirty();}
-        protected override void OnPopulateMesh(VertexHelper v)
-        {
-            v.Clear();Rect r=GetPixelAdjustedRect();
-            var g=new DeskMesh(v,r);g.Mark(r.width*.5f,r.height*.5f,Mathf.Min(r.width,r.height)*.40f,shape);
         }
     }
 }

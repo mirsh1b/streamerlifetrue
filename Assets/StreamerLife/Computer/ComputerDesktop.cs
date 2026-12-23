@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -35,7 +35,7 @@ namespace StreamerLifeTrue
         {
             if(service==null) throw new ArgumentNullException(nameof(service));
             if(screenCenter==null) throw new ArgumentNullException(nameof(screenCenter));
-            TearDown();pendingGain=null;lastQuestion=-1;
+            TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;
             career=service; ui=new DeskWidgets();
             ui.HighContrast=largeContrast;
             BuildMonitor(screenCenter,worldCamera);
@@ -65,14 +65,14 @@ namespace StreamerLifeTrue
         public void SetSeated(bool value)
         {
             if(career==null||seated==value)return;
-            FlushGain();seated=value;overlay.gameObject.SetActive(value);
+            FlushGain();seated=value;if(!value){Capture(false);arenaStage?.Sleep();}overlay.gameObject.SetActive(value);
             if(value) { Fit();Show(career.ActiveSession!=null?Page.Live:Page.Studio); }
             else { Deselect(); RefreshMonitor(); }
         }
 
         public void SetSuspended(bool value)
         {
-            if(value)FlushGain();suspended=value;
+            if(value)FlushGain();suspended=value;if(value){Capture(false);arenaStage?.Sleep();}else if(seated&&page==Page.Live)RefreshArena();else if(seated&&page==Page.Studio&&arenaStage!=null)arenaStage.Present(CurrentMap(),true,reduced);
             if(input!=null){input.interactable=!value;input.blocksRaycasts=!value;}
             if(value) Deselect();
         }
@@ -97,6 +97,7 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(page==Page.Studio)return false;
+            if(page==Page.Modules){Show(showModsFromLive&&career.ActiveSession!=null?Page.Live:Page.Studio);return true;}
             if(page==Page.Live){Show(Page.Pause);return true;}
             if(page==Page.Pause){Show(Page.Live);return true;}
             if(page==Page.OrderReview){Show(Page.Shop);return true;}
@@ -114,15 +115,10 @@ namespace StreamerLifeTrue
             if(!seated){if(Time.unscaledTime>=refreshAt){RefreshMonitor();refreshAt=Time.unscaledTime+.5f;}return;}
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
             if(suspended)return;
-            if(Input.GetKeyDown(KeyCode.Tab))ui.Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            if(!captured&&Input.GetKeyDown(KeyCode.Tab))ui.Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown))scrollPage?.Invoke(1);
-            if(page==Page.Live&&live) {
-                if(Input.GetKeyDown(KeyCode.Alpha1)||Input.GetKeyDown(KeyCode.Keypad1))TrySort(ParcelShape.Circle);
-                else if(Input.GetKeyDown(KeyCode.Alpha2)||Input.GetKeyDown(KeyCode.Keypad2))TrySort(ParcelShape.Triangle);
-                else if(Input.GetKeyDown(KeyCode.Alpha3)||Input.GetKeyDown(KeyCode.Keypad3))TrySort(ParcelShape.Square);
-                if(Input.GetKeyDown(KeyCode.R))TryAnswer();
-            }
+            if(page==Page.Live&&live)TickArena();
             if(Time.unscaledTime<refreshAt)return;
             refreshAt=Time.unscaledTime+.1f;
             Refresh();
@@ -163,8 +159,8 @@ namespace StreamerLifeTrue
             monitorClock=ui.Label(r,"Часы",889,68,205,44,"",30,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             monitorTitle=ui.Label(r,"Состояние",64,177,1024,110,"",64,true);
             monitorDetail=ui.Label(r,"Журнал",68,300,1000,92,"",32,false,DeskPalette.Soft);
-            var art=DeskWidgets.Box(r,"Лента",64,428,1024,151).gameObject.AddComponent<ParcelConveyorGraphic>();
-            art.raycastTarget=false;art.ReducedMotion=true;
+            var art=DeskWidgets.Box(r,"КОНТУР • заставка",64,428,1024,151).gameObject.AddComponent<ContourPoster>();
+            art.raycastTarget=false;
         }
         private void RefreshMonitor()
         {
@@ -173,11 +169,12 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(monitorClock,p.Evening?"19:10":"18:20");
             DeskWidgets.Set(monitorTitle,s!=null?"В ЭФИРЕ":p.History.Count>0?"Эфир завершён":"Студия готова");
             DeskWidgets.Set(monitorDetail,s!=null?"Зрители: "+s.Viewers+"    /    "+Timecode(s.ElapsedSeconds)
-                :p.History.Count==0?"Ночная сортировка    /    Первый выход в эфир":"Последний эфир: "+Timecode(p.History[0].ElapsedSeconds)+"    /    Пик: "+p.History[0].PeakViewers);
+                :p.History.Count==0?"КОНТУР    /    Первый выход в эфир":"Последний эфир: "+Timecode(p.History[0].ElapsedSeconds)+"    /    Пик: "+p.History[0].PeakViewers);
         }
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
+            Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             if(monitor!=null){monitor.gameObject.SetActive(false);Destroy(monitor.gameObject);}
             overlay=null;monitor=null;pageRoot=null;

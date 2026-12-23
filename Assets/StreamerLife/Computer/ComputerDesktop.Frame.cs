@@ -8,7 +8,8 @@ namespace StreamerLifeTrue
         private RectTransform body;
         private void Show(Page next)
         {
-            FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;belt=null;ui.TextScale=typeScale;
+            if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
+            FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
             if(pageRoot!=null){pageRoot.gameObject.SetActive(false);Destroy(pageRoot.gameObject);}
             ui.FocusOrder.Clear();
@@ -18,7 +19,7 @@ namespace StreamerLifeTrue
             ui.Fill(pageRoot,"Нижняя линия",0,598,1152,1,DeskPalette.Rim);
             WaveLogo(pageRoot,21,24);
             ui.Label(pageRoot,"Бренд",73,9,175,54,"Тихая волна",22,true);
-            bool live=next==Page.Live||next==Page.Pause;
+            bool live=next==Page.Live||next==Page.Pause||(next==Page.Modules&&career.ActiveSession!=null);
             if(!live) {
                 studioTab=Nav("Студия",245,110,Page.Studio,next==Page.Studio);
                 shopTab=Nav("Лавка",361,95,Page.Shop,next==Page.Shop||next==Page.OrderReview);
@@ -42,6 +43,7 @@ namespace StreamerLifeTrue
                 case Page.Journal:BuildJournal(false);break;
                 case Page.TransferReview:BuildJournal(true);break;
                 case Page.Result:BuildResult();break;
+                case Page.Modules:BuildModules();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
@@ -69,7 +71,7 @@ namespace StreamerLifeTrue
         {ui.Label(p,"Заголовок",x,y,width,60,text,31,true);}
         private void OnEnded(bool hasResult)
         {
-            wasLive=false;
+            wasLive=false;ResetArena();
             if(!seated)return;
             Cue("end");
             if(hasResult){

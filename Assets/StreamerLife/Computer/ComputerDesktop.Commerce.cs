@@ -118,7 +118,7 @@ namespace StreamerLifeTrue
             Metric(left,205,48,190,"В среднем",r.AverageViewers.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU")));
             Metric(left,407,48,195,"Подписались","+"+r.NewSubscribers);
             ui.Fill(left,"Линия",17,148,587,1,DeskPalette.Rim);
-            ui.Label(left,"Результат игры",17,159,586,53,"Точно: "+r.CorrectSorts+"   /   Промахи: "+r.Misses+"   /   Ответы: "+r.Answers,17,true);
+            ui.Label(left,"Результат игры",17,159,586,53,"Попадания: "+r.FpsHits+"/"+r.FpsShots+"   /   Победы: "+r.FpsWins+"/"+r.FpsRounds+"   /   Ответы: "+r.Answers,17,true);
             ui.Label(left,"Разбор",17,224,586,162,r.Summary,18,false,DeskPalette.Soft,TextAnchor.UpperLeft);
             var right=DeskWidgets.Box(body,"Доход выпуска",640,91,472,406);
             ui.Fill(right,"Фон",0,0,472,406,DeskPalette.Base);
