@@ -146,6 +146,7 @@ namespace StreamerLifeTrue
         {
             if (!CanChangeEquipment()) return false;
             if (Profile.OrderStatus != OrderStatus.Available) return Fail("Микрофон уже куплен.");
+            if (Profile.PendingDeliveryKind != DeliveryKind.None) return Fail("Сначала заберите и установите текущую доставку.");
             if (Profile.Balance < StreamRules.MicrophonePrice)
                 return Fail("Не хватает " + StreamRules.Rubles(StreamRules.MicrophonePrice - Profile.Balance) + ".");
             var candidate = Profile.Copy();
@@ -153,23 +154,59 @@ namespace StreamerLifeTrue
             return Save(candidate);
         }
 
-        public bool PickUpMicrophone()
+        public bool PurchaseDeskMat(string id)
         {
             if (!CanChangeEquipment()) return false;
-            if (Profile.OrderStatus != OrderStatus.AtDoor) return Fail("У двери нет вашей коробки.");
+            DeskMatProduct product = DeskMatCatalog.Get(id);
+            if (product == null || !product.IsPurchasable) return Fail("Такого коврика в продаже нет.");
+            if (Profile.IsDeskMatPurchased(id)) return Fail("Этот коврик уже куплен.");
+            if (Profile.PendingDeliveryKind != DeliveryKind.None)
+                return Fail("Сначала заберите и установите текущую доставку.");
+            if (Profile.Balance < product.PriceRubles)
+                return Fail("Не хватает " + StreamRules.Rubles(product.PriceRubles - Profile.Balance) + ".");
             var candidate = Profile.Copy();
-            candidate.OrderStatus = OrderStatus.Carried;
+            if (!candidate.PurchaseDeskMat(id)) return Fail("Покупка сейчас недоступна.");
             return Save(candidate);
+        }
+
+        public bool EquipDeskMat(string id)
+        {
+            if (!CanChangeEquipment()) return false;
+            if (!Profile.IsDeskMatOwned(id)) return Fail("Сначала купите и установите этот коврик.");
+            if (Profile.EquippedDeskMatId == id) return Success();
+            var candidate = Profile.Copy();
+            return candidate.EquipDeskMat(id) ? Save(candidate) : Fail("Коврик сейчас недоступен.");
+        }
+
+        public bool PickUpDelivery()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.ActiveDeliveryStatus != OrderStatus.AtDoor) return Fail("У двери нет вашей коробки.");
+            var candidate = Profile.Copy();
+            if (!candidate.PickUpDelivery()) return Fail("Не удалось забрать доставку.");
+            return Save(candidate);
+        }
+
+        public bool InstallDelivery()
+        {
+            if (!CanChangeEquipment()) return false;
+            if (Profile.ActiveDeliveryStatus != OrderStatus.Carried) return Fail("Сначала заберите коробку у двери.");
+            var candidate = Profile.Copy();
+            if (!candidate.InstallDelivery()) return Fail("Не удалось установить доставку.");
+            return Save(candidate);
+        }
+
+        // Compatibility wrappers remain microphone-specific; generic room actions use the real delivery kind.
+        public bool PickUpMicrophone()
+        {
+            if (Profile.PendingDeliveryKind != DeliveryKind.Microphone) return Fail("Микрофон сейчас не ожидает доставки.");
+            return PickUpDelivery();
         }
 
         public bool InstallMicrophone()
         {
-            if (!CanChangeEquipment()) return false;
-            if (Profile.OrderStatus != OrderStatus.Carried) return Fail("Сначала заберите коробку у двери.");
-            var candidate = Profile.Copy();
-            candidate.OrderStatus = OrderStatus.Installed;
-            // Keep the actual gain; broader range/noisefloor is a property of the new device.
-            return Save(candidate);
+            if (Profile.PendingDeliveryKind != DeliveryKind.Microphone) return Fail("Нет доставки микрофона для установки.");
+            return InstallDelivery();
         }
 
         public bool WithdrawDonations()
@@ -198,17 +235,6 @@ namespace StreamerLifeTrue
             if (Profile.Evening == evening) return Success();
             var candidate = Profile.Copy();
             candidate.Evening = evening;
-            if (evening) candidate.LampOn = true;
-            return Save(candidate);
-        }
-
-        public bool SetLampOn(bool on)
-        {
-            if (!HasSave) return Fail("Карьера не загружена.");
-            if (ActiveSession != null) return Fail("Включите лампу после эфира.");
-            if (Profile.LampOn == on) return Success();
-            var candidate = Profile.Copy();
-            candidate.LampOn = on;
             return Save(candidate);
         }
 

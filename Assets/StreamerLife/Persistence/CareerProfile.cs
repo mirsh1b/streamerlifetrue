@@ -5,7 +5,7 @@ using System.Runtime.Serialization;
 namespace StreamerLifeTrue
 {
     [DataContract]
-    public sealed class CareerProfile
+    public sealed partial class CareerProfile
     {
         public const int CurrentVersion = 1;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
@@ -30,7 +30,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public OrderStatus OrderStatus { get; internal set; }
         [DataMember(IsRequired = true)] public bool HasSatAtDesk { get; internal set; }
         [DataMember(IsRequired = true)] public bool Evening { get; internal set; }
-        [DataMember(IsRequired = true)] public bool LampOn { get; internal set; }
+        // Legacy save member is accepted, but no desk lamp gameplay/state is exposed.
+        [DataMember(Name = "LampOn")] private bool LegacyLampOn { get; set; }
         [DataMember] public int WallPaintIndex { get; internal set; }
         [DataMember] public int DeskFinishIndex { get; internal set; }
         [DataMember] public int FloorFinishIndex { get; internal set; }
@@ -51,6 +52,8 @@ namespace StreamerLifeTrue
         {
             // Previous v1 prototype slots did not have an arena.
             if (_arenaWallet == null) _arenaWallet = new ArenaWallet();
+            LegacyLampOn = false;
+            RestoreDeskMatState();
             if (LifetimeFollows == 0 && LifetimeUnfollows == 0 && _followers != null && _followers.Count > 0)
                 LifetimeFollows = _followers.Count;
         }
@@ -90,6 +93,7 @@ namespace StreamerLifeTrue
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();
+            CopyDeskMatState(candidate);
             return candidate;
         }
 
@@ -136,11 +140,7 @@ namespace StreamerLifeTrue
 
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
-                if (!Evening)
-                {
-                    Evening = true;
-                    LampOn = true;
-                }
+                Evening = true;
                 if (UpgradedMicrophone && result.ElapsedSeconds >= StreamRules.DurationSeconds) GoalComplete = true;
             }
             return true;
@@ -148,7 +148,7 @@ namespace StreamerLifeTrue
 
         internal bool Purchase()
         {
-            if (OrderStatus != OrderStatus.Available || Balance < StreamRules.MicrophonePrice) return false;
+            if (OrderStatus != OrderStatus.Available || Balance < StreamRules.MicrophonePrice || PendingDeliveryKind != DeliveryKind.None) return false;
             Balance -= StreamRules.MicrophonePrice;
             _microphonePaidRubles = StreamRules.MicrophonePrice;
             OrderStatus = OrderStatus.AtDoor;
@@ -197,7 +197,8 @@ namespace StreamerLifeTrue
                 _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
-            long spend = MicrophonePaidRubles;
+            if (!ValidateDeskMatState(out long paidMats)) return false;
+            long spend = MicrophonePaidRubles + paidMats;
             if (Balance != InitialSavingsRubles + TotalCashTransferred - spend ||
                 PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;

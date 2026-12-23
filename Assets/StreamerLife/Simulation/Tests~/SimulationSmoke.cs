@@ -25,6 +25,8 @@ internal static partial class SimulationSmoke
             WalletEdgeCases();
             CompatibilityAndIntegrity();
             BrowserChecks();
+            DeskMatDeliveryChecks();
+            VerifiedPurchaseFixture();
             if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
             if (args.Contains("--cohorts")) RunBroadCohorts();
             Check(StreamRules.PlatformFee(100) == 12 && StreamRules.PlatformFee(50) == 6 &&

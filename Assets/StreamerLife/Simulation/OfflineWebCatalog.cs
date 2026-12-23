@@ -58,11 +58,14 @@ namespace StreamerLifeTrue
                 "Личная сводка из игровых событий и последнего сохранённого эфира, а не новости из реального интернета.",
                 "новости лента сводка обновления прогресс уровень ранг легенда репутация"),
             new Definition("lavka.local", "У стола", "Магазин техники", "ОБОРУДОВАНИЕ",
-                "Для первого обновления доступен один настольный USB-микрофон. Заказы отображаются в квартире.",
+                "Вымышленная лавка настольной техники и ковриков. Оплаченные заказы доставляются в квартиру.",
                 "магазин оборудование интернет магазин микрофон техника покупка купить цена рубли доставка деньги"),
             new Definition("lavka.local/mic", "У стола", "МК-02 — настольный микрофон", "КАТАЛОГ",
                 "Бюджетный USB-модуль для речи, с более широким диапазоном настройки и меньшим шумом. Игровая модель вымышленная.",
                 "микрофон купить покупка usb мк-02 новый бюджетный звук цена заказ апгрейд"),
+            new Definition("lavka.local/mats", "У стола", "Коврики для мыши и стола", "КАТАЛОГ",
+                "Восемь моделей двух размеров. Оплаченный коврик приходит одной доставкой, после установки его можно свободно менять на уже купленные.",
+                "коврик коврики mousepad deskmat стол мышь аксессуары покрытие купить модель дизайн"),
             new Definition("lavka.local/order", "У стола", "Мой заказ", "ДОСТАВКА",
                 "Статус берётся из фактически проведённой игровой покупки. Один оплаченный микрофон — одна коробка.",
                 "заказ доставка посылка коробка оплачено установить забрать"),
@@ -101,6 +104,7 @@ namespace StreamerLifeTrue
                 case "lavka.local": return Storefront(page, profile, facts);
                 case "lavka.local/mic": return Microphone(page, profile, facts);
                 case "lavka.local/order": return Order(page, profile, facts);
+                case "lavka.local/mats": return MatCatalog(page, profile, facts);
                 case "spravka.local": return Guide(page, profile, facts);
                 case "spravka.local/sound": return SoundGuide(page, career, profile, facts);
                 case "spravka.local/money": return MoneyGuide(page, profile, facts);
@@ -156,6 +160,7 @@ namespace StreamerLifeTrue
                 case "можно": case "ли": case "мне": case "и": case "в": case "на": case "с": case "для":
                 case "мой": case "моя": case "мои": return null;
                 case "микрофоны": case "микрофона": case "микрофоном": return "микрофон";
+                case "коврики": case "коврика": case "ковриком": return "коврик";
                 case "донаты": case "донатов": case "донатить": case "донатами": return "донат";
                 case "заработать": case "зарабатывать": case "доходы": return "доход";
                 case "вывести": case "выводить": case "вывода": return "вывод";

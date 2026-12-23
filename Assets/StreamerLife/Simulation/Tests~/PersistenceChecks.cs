@@ -19,11 +19,11 @@ internal static partial class SimulationSmoke
             FileAccess.ReadWrite, FileShare.None))
         {
             long before = service.Profile.Revision;
-            Check(!service.SetLampOn(true) && service.Profile.Revision == before && !service.Profile.LampOn,
+            Check(!service.SetWallPaint(1) && service.Profile.Revision == before && service.Profile.WallPaintIndex == 0,
                 "failed lock acquisition leaves in-memory profile unchanged");
         }
-        Check(service.SetLampOn(true), "retry after lock released succeeds");
-        Check(service.SetLampOn(false), "optional daytime lamp switch off");
+        Check(service.SetWallPaint(1), "retry after lock released succeeds");
+        Check(service.SetWallPaint(0), "restore original finish");
         Check(service.HasSave && service.Profile.Balance == StreamRules.InitialBalance, "new career saved");
         Check(!service.StartNewCareer(false), "reject unconfirmed overwrite");
         Check(!service.PurchaseMicrophone(), "starter budget below price");
@@ -99,9 +99,8 @@ internal static partial class SimulationSmoke
         Check(crash.ActiveSession == null && crash.Profile.CompletedStreams == 2, "auto finish actual stream");
         Check(!service.FinishStream(), "stale service cannot overwrite another valid settlement");
         var applied = new CareerService(store);
-        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening &&
-            applied.Profile.LampOn, "reload real persisted first evening with auto lamp");
-        Check(applied.SetLampOn(false), "player can manually disable evening lamp");
+        Check(applied.Profile.CompletedStreams == 2 && applied.Profile.HasSatAtDesk && applied.Profile.Evening,
+            "reload actual first evening without interactive desk lamp");
         Check(applied.Profile.WallPaintIndex == 1 && applied.Profile.DeskFinishIndex == 4 &&
             applied.Profile.FloorFinishIndex == 2 && applied.Profile.CeilingPaintIndex == 3 && applied.Profile.CurtainFinishIndex == 3,
             "custom interior survives actual completed streams and reload");
@@ -141,7 +140,6 @@ internal static partial class SimulationSmoke
             }
             Check(applied.ActiveSession == null, "full stream commits");
         }
-        Check(!applied.Profile.LampOn, "subsequent evening streams do not override manual lamp switch");
         Check(applied.WithdrawDonations(), "withdraw genuine accrued wallet");
         Check(applied.Profile.PendingDonations == 0, "wallet decremented");
         Check(!applied.WithdrawDonations(), "repeat transfer rejected");
@@ -191,10 +189,10 @@ internal static partial class SimulationSmoke
         File.WriteAllText(store.SavePath, "corruption");
         var recovered = new CareerService(store);
         Check(recovered.LoadStatus == CareerLoadStatus.Recovered && recovered.HasSave, "checksum/corruption backup recovery");
-        bool lamp = !recovered.Profile.LampOn;
-        Check(recovered.SetLampOn(lamp), "can save recovered data");
+        int finish = (recovered.Profile.WallPaintIndex+1)%InteriorRules.FinishCount;
+        Check(recovered.SetWallPaint(finish), "can save recovered data");
         var repaired = new CareerService(store);
-        Check(repaired.LoadStatus == CareerLoadStatus.Loaded && repaired.Profile.LampOn == lamp, "repaired primary valid");
+        Check(repaired.LoadStatus == CareerLoadStatus.Loaded && repaired.Profile.WallPaintIndex == finish, "repaired primary valid");
         File.WriteAllText(store.SavePath, "broken");
         File.WriteAllText(store.BackupPath, "broken too");
         var invalid = new CareerService(store);
@@ -256,6 +254,11 @@ internal static partial class SimulationSmoke
         body.Remove("FloorFinishIndex");
         body.Remove("CeilingPaintIndex");
         body.Remove("CurtainFinishIndex");
+        body.Remove("DeskMatPurchases");
+        body.Remove("EquippedDeskMatId");
+        body.Remove("PendingDeskMatId");
+        body.Remove("DeskMatOrderStatus");
+        body["LampOn"] = true; // legacy desk lamp no longer exposed
         body["CurtainsClosed"] = true; // optional prototype field now intentionally ignored
         string previousBody = body.ToJsonString();
         envelope["Data"] = previousBody;
@@ -265,7 +268,8 @@ internal static partial class SimulationSmoke
         Check(previous.LoadStatus == CareerLoadStatus.Loaded && previous.Profile.ArenaCredits == 0 &&
             previous.Profile.ArenaFinish == 0 && previous.Profile.WallPaintIndex == 0 && previous.Profile.DeskFinishIndex == 0 &&
             previous.Profile.FloorFinishIndex == 0 && previous.Profile.CeilingPaintIndex == 0 && previous.Profile.CurtainFinishIndex == 0 &&
-            previous.Profile.InitialSavingsRubles == StreamRules.LegacyV1InitialBalance, "legacy optional-field migration and removed field tolerance");
+            previous.Profile.InitialSavingsRubles == StreamRules.LegacyV1InitialBalance &&
+            previous.Profile.EquippedDeskMatId == DeskMatCatalog.StarterId && previous.Profile.OwnedDeskMatIds.Count == 1, "legacy optional-field migration and removed field tolerance");
         Check(previous.MarkSatAtDesk(), "migration saved in current schema");
         envelope = JsonNode.Parse(File.ReadAllText(store.SavePath)).AsObject();
         body = JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();

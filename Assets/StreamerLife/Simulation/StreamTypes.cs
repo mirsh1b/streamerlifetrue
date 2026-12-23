@@ -17,6 +17,7 @@ namespace StreamerLifeTrue
         public const int MinimumFollowerSeconds = 30;
         public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
+        public const string MicrophoneProductId = "mic_mk02";
         public const int MinimumWithdrawalRubles = 150;
         public const int PlatformFeePercent = 12;
         public const int WithdrawalFeePermille = 19;

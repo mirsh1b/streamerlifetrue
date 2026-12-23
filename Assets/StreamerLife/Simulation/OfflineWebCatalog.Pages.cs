@@ -11,12 +11,14 @@ namespace StreamerLifeTrue
             {
                 f.Add("Кошелёк: " + Money(p.Balance) + ".");
                 f.Add("Канал: " + p.Subscribers + " подписчиков; " + Tier(p.Tier) + ".");
-                f.Add("Статус техники: " + OrderLabel(p.OrderStatus));
+                f.Add("Статус микрофона: " + OrderLabel(p.OrderStatus));
+                f.Add("Коврик на столе: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
+                if (p.PendingDeliveryKind != DeliveryKind.None) f.Add("Есть текущая доставка.");
             }
             else f.Add("Создайте или загрузите карьеру, чтобы увидеть свои данные.");
             return Page(d, f, new[] {
                 Link("Тихая волна — студия", "volna.local"), Link("Мой канал", "volna.local/channel"),
-                Link("У стола — магазин техники", "lavka.local"), Link("Справка для новичка", "spravka.local"),
+                Link("У стола — магазин техники", "lavka.local"), Link("Коврики", "lavka.local/mats"), Link("Справка для новичка", "spravka.local"),
                 Link("Контур — арена", "kontur.local") });
         }
 
@@ -88,16 +90,19 @@ namespace StreamerLifeTrue
 
         private static OfflineWebPage Storefront(Definition d, CareerProfile p, List<string> f)
         {
-            f.Add("МК-02, один доступный настольный микрофон: " + Money(StreamRules.MicrophonePrice) + ".");
+            f.Add("МК-02, настольный микрофон: " + Money(StreamRules.MicrophonePrice) + ".");
+            f.Add("Коврики: четыре дизайна малого размера и четыре на стол. Внутренние кредиты арены не принимаются.");
             if (p != null)
             {
                 f.Add("Кошелёк: " + Money(p.Balance) + ".");
                 f.Add(OrderLabel(p.OrderStatus));
+                f.Add("Установленный коврик: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
+                if (p.PendingDeliveryKind == DeliveryKind.DeskMat) f.Add("Сначала завершите текущую доставку коврика.");
                 if (p.OrderStatus == OrderStatus.Available && p.Balance < StreamRules.MicrophonePrice)
                     f.Add("До покупки не хватает " + Money(StreamRules.MicrophonePrice - p.Balance) + ".");
             }
             else f.Add("Нужно загрузить карьеру для заказа.");
-            return Page(d, f, new[] { Link("Карточка МК-02", "lavka.local/mic"), Link("Мой заказ", "lavka.local/order"),
+            return Page(d, f, new[] { Link("Карточка МК-02", "lavka.local/mic"), Link("Коврики для мыши и стола", "lavka.local/mats"), Link("Мой заказ", "lavka.local/order"),
                 Link("Как накопить и вывести донаты", "spravka.local/money") }, "shop", "Открыть магазин");
         }
 
@@ -123,23 +128,60 @@ namespace StreamerLifeTrue
                 Link("Комиссии и вывод", "spravka.local/money") }, "shop", "Открыть товар в магазине");
         }
 
+        private static OfflineWebPage MatCatalog(Definition d, CareerProfile p, List<string> f)
+        {
+            f.Add("Малые — 34×27 см, большие — 110×46 см. Разные принты меняют рабочее место, а не силу в арене.");
+            if (p != null)
+                f.Add("Кошелёк: " + Money(p.Balance) + ". На столе: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
+            foreach (DeskMatProduct mat in DeskMatCatalog.Items)
+            {
+                string status = "";
+                if (p != null)
+                {
+                    if (p.EquippedDeskMatId == mat.Id) status = " • на столе";
+                    else if (p.IsDeskMatOwned(mat.Id)) status = " • в коллекции";
+                    else if (p.PendingDeskMatId == mat.Id) status = " • оплаченная доставка";
+                    else status = " • в продаже";
+                }
+                f.Add(mat.Name + " " + mat.WidthCm + "×" + mat.DepthCm + " см — " + Money(mat.PriceRubles) + status);
+            }
+            if (p != null && p.PendingDeliveryKind != DeliveryKind.None)
+                f.Add("Пока текущая коробка не установлена, второй заказ не принимается.");
+            return Page(d, f, new[] { Link("Мой заказ", "lavka.local/order"), Link("Микрофон", "lavka.local/mic"),
+                Link("Весь магазин", "lavka.local") }, "shop", "Открыть магазин");
+        }
+
         private static OfflineWebPage Order(Definition d, CareerProfile p, List<string> f)
         {
             if (p == null) f.Add("Карьера не загружена.");
             else
             {
-                f.Add(OrderLabel(p.OrderStatus));
-                if (p.OrderStatus != OrderStatus.Available)
+                if (p.PendingDeliveryKind == DeliveryKind.DeskMat)
                 {
-                    f.Add("Списано за МК-02: " + Money(p.MicrophonePaidRubles) + ". Повторная оплата не нужна.");
-                    if (p.OrderStatus == OrderStatus.AtDoor) f.Add("Встаньте из-за компьютера и заберите коробку у входа.");
-                    if (p.OrderStatus == OrderStatus.Carried) f.Add("Подойдите к рабочему столу и установите микрофон.");
-                    if (p.OrderStatus == OrderStatus.Installed) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
+                    DeskMatProduct product = DeskMatCatalog.Get(p.PendingDeskMatId);
+                    f.Add(product.Name + " • оплачено " + Money(p.DeskMatPaidRubles(product.Id) ?? 0) + ".");
+                    f.Add(p.ActiveDeliveryStatus == OrderStatus.AtDoor ? "Коробка у входной двери." : "Коробка в руках.");
+                    f.Add(p.ActiveDeliveryStatus == OrderStatus.AtDoor ?
+                        "Встаньте из-за компьютера и заберите коробку." : "Подойдите к рабочему столу и уложите коврик.");
                 }
-                else f.Add("Товар доступен в каталоге, но деньги ещё не списывались.");
+                else
+                {
+                    f.Add(OrderLabel(p.OrderStatus));
+                    if (p.OrderStatus != OrderStatus.Available)
+                    {
+                        f.Add("Списано за МК-02: " + Money(p.MicrophonePaidRubles) + ". Повторная оплата не нужна.");
+                        if (p.OrderStatus == OrderStatus.AtDoor) f.Add("Встаньте из-за компьютера и заберите коробку у входа.");
+                        if (p.OrderStatus == OrderStatus.Carried) f.Add("Подойдите к рабочему столу и установите микрофон.");
+                        if (p.OrderStatus == OrderStatus.Installed) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
+                    }
+                    else f.Add("Микрофон доступен в каталоге, но деньги за него ещё не списывались.");
+                    if (p.PendingDeliveryKind == DeliveryKind.None) f.Add("Активной коробки у входа нет.");
+                }
+                f.Add("Текущий коврик: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name +
+                    "; в коллекции " + p.OwnedDeskMatIds.Count + " (включая исходный).");
             }
-            return Page(d, f, new[] { Link("Карточка товара", "lavka.local/mic"), Link("Весь магазин", "lavka.local") },
-                "shop", "Открыть магазин");
+            return Page(d, f, new[] { Link("Карточка микрофона", "lavka.local/mic"), Link("Коврики", "lavka.local/mats"),
+                Link("Весь магазин", "lavka.local") }, "shop", "Открыть магазин");
         }
 
         private static OfflineWebPage Guide(Definition d, CareerProfile p, List<string> f)
@@ -151,6 +193,7 @@ namespace StreamerLifeTrue
             f.Add("Зрители могут уходить, доход может быть нулевым; после завершения смотрите конкретные результаты.");
             if (p != null && !p.HasSatAtDesk) f.Add("Первый шаг в вашей карьере ещё не сделан: подойдите к столу и сядьте.");
             else if (p != null && p.CompletedStreams == 0) f.Add("Следующая цель — закончить первый выпуск.");
+            else if (p != null && p.PendingDeliveryKind != DeliveryKind.None) f.Add("Следующая цель — завершить доставку у входа и установить товар.");
             else if (p != null && p.OrderStatus != OrderStatus.Installed) f.Add("Следующая цель — накопить на МК-02 и установить его.");
             else if (p != null && !p.GoalComplete) f.Add("Следующая цель — полный первый эфир с новым микрофоном.");
             else if (p != null) f.Add("Первый этап завершён. Развивайте канал и открывайте новые лобби.");

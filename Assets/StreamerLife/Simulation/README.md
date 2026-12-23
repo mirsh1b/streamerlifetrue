@@ -8,7 +8,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 - Desktop `ContourRound` simulates the fictional first-person arena; it consumes the session's active-time change (don't advance the entire career a second time). Record each real pulse with `RecordFpsShot(hit, killed, headshot)`, and a completed 35-second match with `RecordFpsRound(won, lobbyTier)`. Invalid, same-tick duplicate shots, too-short rounds, wins without actual tag and locked tiers are rejected. Leave a small finish-time safety margin when starting a match.
 - `CareerService.FinishStream()` or automatic time expiration freezes exactly one result, applies it to a candidate profile, then atomically saves. If the file cannot be saved, keep the same frozen result and retry; never manually credit the UI.
 - `Profile.History[0]` is the newest settled result. All data shown in UI should be derived from this snapshot, current session or current arena wallet. `LastError` is localized for failed commands. Do not retain references to an old profile after a successful command.
-- Pickup/install/withdrawal and lamp actions are committed transactions outside an active stream. Curtains are permanently closed with no opening state; only fabric color is persisted. Six alternatives per wall/desk/floor/ceiling/curtain are free off-stream choices; `SetInteriorPaint` commits all five atomically, individual and older two/four-argument setters preserve other surfaces. Gameflow applies actual material indexes. Use the read-only `IsBroadcastLive` transition (including frozen save failure) to drive the physical microphone pose once per state change.
+- Pickup/install/withdrawal and cosmetic store/equip actions are committed transactions outside an active stream. No interactive desk lamp; old save field is accepted privately and ignored. Curtains are permanently closed with no opening state; only fabric color is persisted. Six alternatives per wall/desk/floor/ceiling/curtain are free off-stream choices; `SetInteriorPaint` commits all five atomically, individual and older two/four-argument setters preserve other surfaces. Gameflow applies actual material indexes. Use the read-only `IsBroadcastLive` transition (including frozen save failure) to drive the physical microphone pose once per state change.
 
 ## Where to change what
 | File | Responsibility |
@@ -22,6 +22,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 | `ChatFeed.cs` | Local Russian questions and short causal messages from active watchers. No external API or repeated fake chat |
 | `OfflineWebCatalog.cs` / `.Pages.cs` | Explicit fictional local browser catalog, RU search, real profile facts and app routes read-only |
 | `ParcelGame.cs` | Dormant initial activity used by former prototype; not selected in current default FPS runtime; never expose both by accident |
+| `../Persistence/DeskMatCatalog.cs` / `DeskMatOwnership.cs` | Eight real priced decorative SKUs, starter inventory, historical prices and one shared physical delivery pipeline |
 | `../Persistence/InteriorRules.cs` | Stable five independently selectable six-option palettes and Russian names |
 | `../Persistence/CareerProfile.cs` | Versioned immutable-to-consumers durable profile, ledger invariants, bounded history, physical order state |
 | `../Persistence/CareerStore.cs` | DataContract JSON envelope + SHA256, atomic file replace, file lock, stale revision, backup recovery |
@@ -30,7 +31,7 @@ The Unity runtime and UI use pure `StreamerLifeTrue` C# types in `Simulation/` a
 | `SIMULATION_TESTS.md` | Executed test results and limitations, including pacing |
 
 ## Safety and money invariants
-The account balance is starting 1,850 ₽ + actual net withdrawals − one 1,999 ₽ microphone purchase. Pending funds are actual voluntary gross tips − platform fees − transfer fees − transferred cash. Arena credits never touch either RUB balance. There is no wage for a click, kill, viewer, elapsed time, win or answer. Zero earnings are intended, repeat attempts and improving quality are the recovery path. The exact fee-aware target for initial purchase is 172 ₽ pending. All fees use integer-ruble rounding.
+The account balance is starting 1,850 ₽ + actual net withdrawals − actual microphone and purchased mat prices. All bought mats stay owned; free equip only after delivery/install. Pending funds are actual voluntary gross tips − platform fees − transfer fees − transferred cash. Arena credits never touch either RUB balance. There is no wage for a click, kill, viewer, elapsed time, win or answer. Zero earnings are intended, repeat attempts and improving quality are the recovery path. The exact fee-aware target for initial purchase is 172 ₽ pending. All fees use integer-ruble rounding.
 
 The arena wallet is a copy inside an unfinished session. Its actual earned credits, upgrades and cosmetic choices commit along with the stream result; an interrupted session reverts to the last durable state, including the same seed. Cosmetic unlocks at 3/7/15 wins have no skill or economic effect. Loading does not add money, refill viewers or duplicate a delivery.
 

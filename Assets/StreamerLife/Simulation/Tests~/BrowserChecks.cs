@@ -19,7 +19,7 @@ internal static partial class SimulationSmoke
         Check(career.StartNewCareer(false), "new isolated browser profile");
         long revision = career.Profile.Revision;
         string[] routes = { "start.home", "volna.local", "volna.local/channel", "volna.local/updates",
-            "lavka.local", "lavka.local/mic", "lavka.local/order", "spravka.local",
+            "lavka.local", "lavka.local/mic", "lavka.local/mats", "lavka.local/order", "spravka.local",
             "spravka.local/sound", "spravka.local/money", "kontur.local" };
         foreach (string route in routes)
         {
@@ -38,6 +38,7 @@ internal static partial class SimulationSmoke
             OfflineWebCatalog.Search("где купить микрофоны").Contains("lavka.local/mic") &&
             OfflineWebCatalog.Search("как вывести донаты").Contains("spravka.local/money") &&
             OfflineWebCatalog.Search("как заработать деньги").Contains("spravka.local/money") &&
+            OfflineWebCatalog.Search("коврики").Contains("lavka.local/mats") &&
             OfflineWebCatalog.Search("VOLNA.LOCAL/channel").Single() == "volna.local/channel",
             "Russian and canonical-address search");
         var history = OfflineWebCatalog.Get("volna.local/channel", career);
