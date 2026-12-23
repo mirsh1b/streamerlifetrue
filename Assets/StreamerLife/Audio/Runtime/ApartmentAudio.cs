@@ -64,7 +64,7 @@ namespace StreamerLifeTrue
             var obj=new GameObject(label);obj.transform.SetParent(transform,false);
             var src=obj.AddComponent<AudioSource>();src.playOnAwake=false;src.loop=false;
             src.spatialBlend=spatial?1:0;src.dopplerLevel=0;src.rolloffMode=AudioRolloffMode.Logarithmic;
-            src.minDistance=spatial?.56f:1;src.maxDistance=10;src.priority=spatial?150:60;
+            src.minDistance=spatial ? .56f : 1f;src.maxDistance=10;src.priority=spatial?150:60;
             src.outputAudioMixerGroup=spatial?roomGroup:uiGroup;
             return src;
         }
