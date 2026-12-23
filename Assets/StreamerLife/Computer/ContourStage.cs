@@ -15,9 +15,13 @@ namespace StreamerLifeTrue
         private readonly Camera camera;
         private readonly RenderTexture surface;
         private readonly ContourMeshBank bank;
-        private readonly Material atlas;
+        private readonly Material atlas,tubeFinish;
+        private int finish=-1;
+        private bool freezeAfterRender;
+        private ContourRound frozenPreview;
         private readonly Dictionary<int,Material> swatches=new Dictionary<int,Material>();
-        private Transform stage,tube;
+        private Transform stage,tube,showcase;
+        private Material sampleFinish;
         private readonly List<Transform> actors=new List<Transform>();
         private readonly List<Renderer> lamps=new List<Renderer>();
         private int tier=-1;
@@ -28,8 +32,12 @@ namespace StreamerLifeTrue
         internal ContourStage(Transform owner)
         {
             root=new GameObject("КОНТУР • изолированная мини-арена");
-            root.transform.SetParent(owner,false);root.transform.position=new Vector3(2176,-4096,2176);
-            root.layer=Layer;bank=new ContourMeshBank();
+            if(owner.gameObject.scene.IsValid()&&root.scene!=owner.gameObject.scene)
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,owner.gameObject.scene);
+            root.transform.position=new Vector3(2176,-4096,2176);
+            root.layer=Layer;
+            try {
+            bank=new ContourMeshBank();
             var seed=Resources.Load<Material>("Volna/ContourInk");
             if(seed==null)throw new InvalidOperationException("Не найден материал КОНТУРА.");
             atlas=new Material(seed){name="КОНТУР • палитра Kenney"};
@@ -40,13 +48,45 @@ namespace StreamerLifeTrue
             camera.nearClipPlane=.045f;camera.farClipPlane=85;camera.fieldOfView=63;
             camera.cullingMask=1<<Layer;camera.useOcclusionCulling=false;camera.allowMSAA=false;camera.allowHDR=false;
             camera.clearFlags=CameraClearFlags.SolidColor;
-            var hd=cameraObject.AddComponent<HDAdditionalCameraData>();
+            var hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
             hd.volumeLayerMask=0;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.None;
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
             surface.Create();camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
-            tube=Model(camera.transform,"emitter",new Vector3(.20f,-.21f,.31f),new Vector3(.21f,.22f,.33f),atlas);
+            tubeFinish=new Material(atlas){name="КОНТУР • экипированная расцветка"};
+            tube=Model(camera.transform,"emitter",new Vector3(.20f,-.21f,.31f),new Vector3(.21f,.22f,.33f),tubeFinish);
             tube.localRotation=Quaternion.Euler(6,-6,-5);
+            RenderPipelineManager.endCameraRendering+=OnRendered;
+            } catch {Dispose();throw;}
+        }
+        private void OnRendered(ScriptableRenderContext context,Camera rendered)
+        {
+            if(rendered==camera&&freezeAfterRender){camera.enabled=false;freezeAfterRender=false;}
+        }
+        internal void SetFinish(int value)
+        {
+            if(finish==value)return;finish=value;
+            int[] inks={0xffffff,0xaffadd,0xffbb99,0xc1acff};
+            tubeFinish.SetColor("_UnlitColor",DeskPalette.Hex(inks[Mathf.Clamp(value,0,inks.Length-1)]));
+        }
+        internal void ShowFinish(int selected)
+        {
+            if(disposed)return;frozenPreview=null;freezeAfterRender=true;
+            if(showcase==null){
+                showcase=Node(root.transform,"Витрина расцветок").transform;
+                showcase.localPosition=new Vector3(0,20,0);
+                sampleFinish=new Material(atlas){name="Контур • образец краски"};
+                var sample=Model(showcase,"emitter",new Vector3(0,.65f,0),new Vector3(.74f,.75f,1.34f),sampleFinish);
+                sample.localRotation=Quaternion.Euler(0,30,-7);
+                Block(showcase,"Постамент",new Vector3(0,.02f,0),new Vector3(2.15f,.12f,1.68f),0x445667);
+                Block(showcase,"Линия",new Vector3(0,.085f,-.79f),new Vector3(1.84f,.012f,.026f),0xaecaf3);
+            }
+            if(stage!=null)stage.gameObject.SetActive(false);showcase.gameObject.SetActive(true);tube.gameObject.SetActive(false);
+            int[] inks={0xffffff,0xaffadd,0xffbb99,0xc1acff};
+            sampleFinish.SetColor("_UnlitColor",DeskPalette.Hex(inks[Mathf.Clamp(selected,0,3)]));
+            var pos=showcase.position+new Vector3(1.52f,1.1f,-2.14f);
+            camera.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(showcase.position+new Vector3(0,.48f,0)-pos));
+            camera.fieldOfView=38;camera.GetComponent<HDAdditionalCameraData>().backgroundColorHDR=DeskPalette.Hex(0x273342);camera.enabled=true;
         }
         private Material Solid(int rgb)
         {
@@ -120,7 +160,13 @@ namespace StreamerLifeTrue
         }
         internal void Present(ContourRound r,bool preview,bool reduced)
         {
-            if(r==null||disposed)return;Map(r.Map);camera.enabled=true;
+            if(r==null||disposed)return;
+            if(preview&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
+            frozenPreview=preview?r:null;freezeAfterRender=preview;
+            if(!surface.IsCreated())surface.Create();
+            Map(r.Map);stage.gameObject.SetActive(true);
+            if(showcase!=null)showcase.gameObject.SetActive(false);
+            camera.fieldOfView=63;camera.GetComponent<HDAdditionalCameraData>().backgroundColorHDR=camera.backgroundColor;camera.enabled=true;
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
             tube.gameObject.SetActive(!preview);
@@ -132,10 +178,12 @@ namespace StreamerLifeTrue
                 lamps[i].sharedMaterial=Solid(bot.Flash>.1?0xffffff:bot.TagCharge>.5?0xffdf82:0xf88395);
             }
         }
-        internal void Sleep(){if(!disposed)camera.enabled=false;}
+        internal void Sleep(){if(!disposed){camera.enabled=false;frozenPreview=null;freezeAfterRender=false;}}
         public void Dispose(){
-            if(disposed)return;disposed=true;camera.enabled=false;camera.targetTexture=null;surface.Release();UnityEngine.Object.Destroy(surface);
-            root.SetActive(false);UnityEngine.Object.Destroy(root);bank.Dispose();UnityEngine.Object.Destroy(atlas);
+            if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
+            if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}
+            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();
+            if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
             foreach(var m in swatches.Values)UnityEngine.Object.Destroy(m);
         }
     }

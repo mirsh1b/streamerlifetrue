@@ -28,7 +28,12 @@ namespace StreamerLifeTrue
                 case OrderStatus.Carried:state="Коробка у тебя. Подойди к рабочему столу и установи микрофон.";action="Ожидает установки";break;
                 case OrderStatus.Installed:state="Установлен на столе и уже используется в эфире.";action="Микрофон установлен";break;
                 default:
-                    if(!purchasable){state="Не хватает "+StreamRules.Rubles(Math.Max(0,price-p.Balance))+" в кошельке.";action="Недостаточно средств";}
+                    if(!purchasable){
+                        int target=StreamRules.MinimumPendingForPrice(p.Balance,price);
+                        state=p.PendingDonations>=target?"На счёте хватает. Переведи средства в кошелёк через журнал."
+                            :"Для покупки нужно "+StreamRules.Rubles(target)+" на счёте с учётом комиссии. Сейчас: "+StreamRules.Rubles(p.PendingDonations)+".";
+                        action="Не хватает "+StreamRules.Rubles(Math.Max(0,price-p.Balance));
+                    }
                     else if(review){state="После оплаты в кошельке останется "+StreamRules.Rubles(p.Balance-price)+". Коробка появится у двери.";action="Подтвердить оплату";}
                     else {state="В наличии. Доставка в квартиру включена в цену.";action="Заказать микрофон";}
                     break;
@@ -116,10 +121,12 @@ namespace StreamerLifeTrue
             Section(left,"АУДИТОРИЯ",17,10,588);
             Metric(left,16,48,180,"Пик зрителей",r.PeakViewers.ToString());
             Metric(left,205,48,190,"В среднем",r.AverageViewers.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU")));
-            Metric(left,407,48,195,"Подписались","+"+r.NewSubscribers);
+            Metric(left,407,48,195,"Подписчики",(r.SubscriberDelta>0?"+":"")+r.SubscriberDelta);
             ui.Fill(left,"Линия",17,148,587,1,DeskPalette.Rim);
             ui.Label(left,"Результат игры",17,159,586,53,"Попадания: "+r.FpsHits+"/"+r.FpsShots+"   /   Победы: "+r.FpsWins+"/"+r.FpsRounds+"   /   Ответы: "+r.Answers,17,true);
-            ui.Label(left,"Разбор",17,224,586,162,r.Summary,18,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+            var resultNote=new DeskScrollableNote(ui,left,17,223,586,169,
+                "Подписались: "+r.NewSubscribers+"; отписались: "+r.LostSubscribers+". "+r.Summary);
+            scrollPage=resultNote.Page;
             var right=DeskWidgets.Box(body,"Доход выпуска",640,91,472,406);
             ui.Fill(right,"Фон",0,0,472,406,DeskPalette.Base);
             Section(right,"ВЫПИСКА ПО ЭФИРУ",17,10,439);

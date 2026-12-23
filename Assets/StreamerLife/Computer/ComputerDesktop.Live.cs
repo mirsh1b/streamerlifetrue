@@ -40,8 +40,9 @@ namespace StreamerLifeTrue
                 bool inMatch=round!=null&&!round.Done;
                 var text=play.GetComponentInChildren<Text>();
                 DeskWidgets.Set(text,inMatch?"Вернуться в матч":round==null?"Войти в матч":"Новый матч");
-                play.interactable=!stageUnavailable&&(inMatch||active.DurationSeconds-active.ElapsedSeconds>=ArenaRules.RoundSeconds+.10);
+                play.interactable=!stageUnavailable&&(inMatch||active.DurationSeconds-active.ElapsedSeconds>=ArenaRules.RoundSeconds+RoundBuffer);
                 mods.interactable=!inMatch;mode.interactable=!inMatch&&ArenaRules.MaxLobby(career.ArenaWins)>0;
+                DeskWidgets.Set(mode.GetComponentInChildren<Text>(),ArenaRules.MaxLobby(career.ArenaWins)==0?"Лобби: от 3 побед":"Сменить лобби");
                 feed.Sync(active.Chat);
                 var q=active.ActiveQuestion;answer.interactable=q!=null;
                 DeskWidgets.Set(qheader,q==null?"ЗАПРОС ЗРИТЕЛЯ":q.Nick+"  ·  "+Math.Max(0,(int)Math.Ceiling(q.SecondsLeft))+" с");

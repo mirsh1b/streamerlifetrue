@@ -19,7 +19,7 @@ namespace StreamerLifeTrue
             ui.Fill(pageRoot,"Нижняя линия",0,598,1152,1,DeskPalette.Rim);
             WaveLogo(pageRoot,21,24);
             ui.Label(pageRoot,"Бренд",73,9,175,54,"Тихая волна",22,true);
-            bool live=next==Page.Live||next==Page.Pause||(next==Page.Modules&&career.ActiveSession!=null);
+            bool live=next==Page.Live||next==Page.Pause||((next==Page.Modules||next==Page.Finishes)&&career.ActiveSession!=null);
             if(!live) {
                 studioTab=Nav("Студия",245,110,Page.Studio,next==Page.Studio);
                 shopTab=Nav("Лавка",361,95,Page.Shop,next==Page.Shop||next==Page.OrderReview);
@@ -44,6 +44,7 @@ namespace StreamerLifeTrue
                 case Page.TransferReview:BuildJournal(true);break;
                 case Page.Result:BuildResult();break;
                 case Page.Modules:BuildModules();break;
+                case Page.Finishes:BuildFinishes();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)

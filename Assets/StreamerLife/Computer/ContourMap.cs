@@ -44,14 +44,31 @@ namespace StreamerLifeTrue
             Tier=Math.Min(5,Math.Max(0,tier));HalfX=8.5+Tier*.85;HalfZ=8.3+Tier*.8;
             BotCount=new[]{1,2,3,4,6,8}[Tier];
             // Two alternate sightlines across a marked centre lane; high walls, low rails, open perimeter.
-            if(Tier==0)Blocks=new[]{
-                new ContourBlock(-3.3,1.0,2.4,1.1,1.9),new ContourBlock(3.2,-1.7,2.0,1.05,1.65),
-                new ContourBlock(.0,2.8,2.2,.7,.80)};
-            else Blocks=new[]{
-                new ContourBlock(-3.8,1.4,2.7,1.2,2.2),new ContourBlock(3.1,-2.5,2.5,1.2,1.9),
-                new ContourBlock(.3,3.8,2.0,.9,.82),new ContourBlock(-5.3,-4.0,1.0,2.0,1.35),
-                new ContourBlock(5.5,3.8,1.2,2.2,1.65),new ContourBlock(.0,-.7,1.0,1.0,.92)};
+            switch(Tier){
+                case 0:
+                    Blocks=new[]{B(-3.3,1,2.4,1.1,1.9),B(3.2,-1.7,2,1.05,1.65),B(0,2.8,2.2,.7,.80)};break;
+                case 1:
+                    // Canal: staggered banks with a safe outer corridor.
+                    Blocks=new[]{B(-3.8,1.4,2.7,1.2,2.2),B(3.1,-2.5,2.5,1.2,1.9),
+                        B(.3,3.8,2,.9,.82),B(-5.3,-4,1,2,1.35),B(5.5,3.8,1.2,2.2,1.65)};break;
+                case 2:
+                    // Terminal: two broad kiosks, low ticket counter and four baffles.
+                    Blocks=new[]{B(-4,1,3.7,2,2.25),B(4,-1,3.7,2,2.25),B(0,.1,1.8,.7,.9),
+                        B(-6.3,-4.7,1.2,2.1,1.45),B(6.6,4.7,1.2,2.1,1.45),B(-.8,5.6,2.2,.8,1.25)};break;
+                case 3:
+                    // Crossroads: each quadrant has a different rail; no spawn funnels.
+                    Blocks=new[]{B(-3,-3,3.9,.85,1.9),B(3,3,3.9,.85,1.9),B(-4,2.7,1,3.1,1.55),
+                        B(4,-3.1,1,3.1,1.55),B(-7,-.3,2,1.1,1.05),B(7,.3,2,1.1,1.05),B(0,0,1.2,1.2,.78)};break;
+                case 4:
+                    Blocks=new[]{B(-5.5,2.8,1.4,4.4,2.1),B(5.5,-2.8,1.4,4.4,2.1),B(-1.6,-2.3,2.1,1.1,1.2),
+                        B(1.6,2.3,2.1,1.1,1.2),B(0,6.1,3.1,1,1.45),B(-6.9,-6.6,1.8,1.6,1.2),B(7.5,5.6,2,1.4,1.4)};break;
+                default:
+                    Blocks=new[]{B(-6.2,-3.5,3.3,1.5,2.2),B(6.2,3.5,3.3,1.5,2.2),B(-1.6,4.5,2,1.4,1.65),
+                        B(1.6,-4.5,2,1.4,1.65),B(-5,5.5,1.3,3.5,1.1),B(5,-5.5,1.3,3.5,1.1),B(0,0,1.9,1.9,1.1),
+                        B(-8.6,1,1.8,2.3,1.6),B(8.6,-1,1.8,2.3,1.6)};break;
+            }
         }
+        private static ContourBlock B(double x,double z,double w,double d,double h)=>new ContourBlock(x,z,w,d,h);
         internal bool Free(double x,double z,double radius)
         {
             if(Math.Abs(x)>HalfX-radius||Math.Abs(z)>HalfZ-radius)return false;

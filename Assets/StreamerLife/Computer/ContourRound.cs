@@ -43,6 +43,7 @@ namespace StreamerLifeTrue
         internal int Shots{get;private set;} internal int Hits{get;private set;}
         internal double PulseFlash=>Math.Max(0,1-sincePulse/.12);
         internal double HurtFlash{get;private set;}
+        internal int RivalPulses{get;private set;}
         internal int Level(ArenaUpgrade upgrade)=>ranks[(int)upgrade];
 
         internal ContourRound(int seed,int tier,Func<ArenaUpgrade,int> read)
@@ -93,7 +94,8 @@ namespace StreamerLifeTrue
             double speed=3.45*(1+.15*Level(ArenaUpgrade.Turbo)),y=Yaw*Math.PI/180;
             double dx=(Math.Cos(y)*side+Math.Sin(y)*ahead)*dt*speed;
             double dz=(Math.Cos(y)*ahead-Math.Sin(y)*side)*dt*speed;
-            Player=Map.Slide(Player,dx,dz,.29);
+            var oldPlayer=Player;Player=Map.Slide(Player,dx,dz,.29);
+            bool actuallyMoving=(Player-oldPlayer).Length>dt*1.6;
             for(int i=0;i<Bots.Count;i++){
                 var b=Bots[i];b.Flash=Math.Max(0,b.Flash-dt*4);
                 if(!b.Active){
@@ -104,20 +106,39 @@ namespace StreamerLifeTrue
                 // Gracefully turn around instead of walking through pillars or exiting the playfield.
                 double turn=Math.Sin(Elapsed*.64+b.Phase)*.5+b.Phase+b.Lives*.29;
                 var m=Map.Slide(b.Position,Math.Cos(turn)*dt*(1.02+i*.03),Math.Sin(turn)*dt*.64,.30);
+                if((m-Player).Length<.64)m=b.Position;
+                for(int j=0;j<Bots.Count;j++)if(j!=i&&Bots[j].Active&&(m-Bots[j].Position).Length<.62){m=b.Position;break;}
                 if((m-b.Position).Length<.004)b.Phase+=.86;
                 b.Position=m;
                 var toward=Eye-b.Center;b.Heading=Math.Atan2(toward.X,toward.Z)*180/Math.PI;
                 bool sight=Map.Visible(b.Center,Eye);
                 if(sight&&invulnerability<=0)
-                    b.TagCharge+=dt*(length>.55?.33:.64)*(1+Map.Tier*.035);
+                    b.TagCharge+=dt*(actuallyMoving?.33:.64)*(1+Map.Tier*.035);
                 else b.TagCharge=Math.Max(-1.3,b.TagCharge-dt*.72);
                 if(b.TagCharge<1)continue;
                 b.TagCharge=-.5-rand.NextDouble()*.65;
-                Shield-=30;HurtFlash=1;
+                Shield-=30;HurtFlash=1;RivalPulses++;
                 if(Shield>0)continue;
                 RivalTags++;Shield=100;invulnerability=2.2;Player=new ContourPoint(0,0,-Map.HalfZ+1.4);
                 jumpOffset=jumpVelocity=0;
             }
+        }
+
+        internal void AssistFocus(double dt)
+        {
+            int rank=Level(ArenaUpgrade.AimAssist);if(rank==0||dt<=0||Done)return;
+            double best=1e6,targetYaw=Yaw,targetPitch=Pitch;
+            foreach(var b in Bots){
+                if(!b.Active||!Map.Visible(Eye,b.Center))continue;
+                var d=b.Center-Eye;
+                double yaw=Math.Atan2(d.X,d.Z)*180/Math.PI;
+                double pitch=Math.Atan2(d.Y,Math.Sqrt(d.X*d.X+d.Z*d.Z))*180/Math.PI;
+                double dx=(yaw-Yaw+540)%360-180,dy=pitch-Pitch;
+                double e=dx*dx+dy*dy,cone=2.8+rank*2.7;
+                if(e>cone*cone||e>=best)continue;
+                best=e;targetYaw=Yaw+dx;targetPitch=pitch;
+            }
+            if(best<1e6){double k=1-Math.Exp(-dt*(2.5+rank*1.65));Look((targetYaw-Yaw)*k,(targetPitch-Pitch)*k);}
         }
 
         internal ContourPulse Fire()

@@ -52,6 +52,68 @@ internal static class ArenaBehaviorTests
         var idle=Duel();idle.Advance(35,0,0);Check(!idle.Won,"AFK earns no win");
         Console.WriteLine("Duel: "+live.Tags+"–"+live.RivalTags+" / "+live.Hits+" hits / "+live.Shots+" pulses.");
     }
+    static void CareerChecks()
+    {
+        string dir=Path.Combine(Path.GetTempPath(),"contour-isolated-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try {
+            var store=new CareerStore(dir);var c=new CareerService(store);
+            Check(c.StartNewCareer(true)&&c.MarkSatAtDesk()&&c.StartStream(883),"real career/desk/stream");
+            int initialCash=c.Profile.Balance;
+            for(int match=0;match<3;match++) {
+                var duel=new ContourRound(2800+match,0,c.ArenaLevel);
+                for(int tick=0;tick<35*60;tick++){
+                    c.Advance(1.0/60);duel.Advance(1.0/60,0,0);
+                    var opponent=duel.Bots[0];
+                    if(!opponent.Active||duel.Done)continue;
+                    Aim(duel,opponent.Center);
+                    var shot=duel.Fire();
+                    if(shot.Fired)Check(c.RecordFpsShot(shot.Hit,shot.Tagged,shot.Precision),"record only an actual pulse");
+                }
+                Check(duel.Done&&duel.Won&&c.RecordFpsRound(duel.Won,0),"real arena→viewer signal/credit settlement");
+                Check(!c.RecordFpsRound(true,0),"duplicate match rejection");
+            }
+            Check(c.ArenaWins==3&&c.ArenaCredits==3*ArenaRules.RoundReward(0),"three won duels");
+            Check(c.ActiveSession.FpsWins==3&&c.ActiveSession.FpsRounds==3,"real stream stats");
+            Check(c.PurchaseArenaUpgrade(ArenaUpgrade.WidePulse)&&c.ArenaLevel(ArenaUpgrade.WidePulse)==1,"earned module");
+            Check(c.EquipArenaFinish(1)&&!c.EquipArenaFinish(3),"only unlocked cosmetic");
+            Check(c.Profile.Balance==initialCash&&c.Profile.ArenaWins==0,"arena never posts rubles / active snapshot isolated");
+            Check(c.FinishStream(),"end actual stream once");
+            int remain=3*ArenaRules.RoundReward(0)-ArenaRules.UpgradeCost(ArenaUpgrade.WidePulse,0);
+            var reload=new CareerService(new CareerStore(dir));
+            Check(reload.ArenaFinish==1&&reload.ArenaWins==3&&reload.ArenaCredits==remain,"appearance and virtual account survive reload");
+            Check(reload.Profile.Balance==initialCash&&reload.Profile.History.Count==1,"actual diary and cash kept distinct");
+            var rec=reload.Profile.History[0];Check(rec.FpsWins==3&&rec.FpsKills>0&&rec.FpsShots>=rec.FpsHits,"real receipt gameplay data");
+            Check(reload.StartNewCareer(true)&&reload.ArenaWins==0&&reload.ArenaFinish==0,"confirmed new slot resets arena too");
+            Console.WriteLine("Real stream: three wins, "+rec.FpsKills+" tags, "+rec.FpsShots+" pulses; credits/finish/receipt survived reload.");
+        } finally {Directory.Delete(dir,true);}
+    }
+    static void ConnectivityChecks(){
+        for(int tier=0;tier<=5;tier++){
+            var map=new ContourMap(tier);const double step=.35;
+            int nx=(int)(map.HalfX*2/step)+1,nz=(int)(map.HalfZ*2/step)+1;
+            var reachable=new bool[nx,nz];var q=new System.Collections.Generic.Queue<(int x,int z)>();
+            int sx=(int)Math.Round(map.HalfX/step),sz=(int)Math.Round(1.4/step);
+            q.Enqueue((sx,sz));reachable[sx,sz]=true;
+            int[] dx={1,0,-1,0},dz={0,1,0,-1};
+            while(q.Count>0){var c=q.Dequeue();
+                for(int dir=0;dir<4;dir++){int x=c.x+dx[dir],z=c.z+dz[dir];
+                    if(x<0||x>=nx||z<0||z>=nz||reachable[x,z]||!map.Free(x*step-map.HalfX,z*step-map.HalfZ,.29))continue;
+                    reachable[x,z]=true;q.Enqueue((x,z));
+                }
+            }
+            for(int bot=0;bot<map.BotCount;bot++)for(int cycle=0;cycle<2;cycle++){
+                var spot=map.Spawn(bot,cycle);
+                int ix=(int)Math.Round((spot.X+map.HalfX)/step),iz=(int)Math.Round((spot.Z+map.HalfZ)/step);
+                Check(reachable[ix,iz],"reachable spawn in lobby "+tier);
+            }
+        }
+        var normal=Duel();var aided=new ContourRound(462,0,g=>g==ArenaUpgrade.AimAssist?2:0);
+        Aim(normal,normal.Bots[0].Center);Aim(aided,aided.Bots[0].Center);
+        double initial=aided.Yaw;aided.Look(4,0);aided.AssistFocus(.1);
+        Check(aided.Yaw<initial+4&&aided.Yaw>initial,"in-arena stabilization eases only in range");
+        normal.Look(4,0);double noMod=normal.Yaw;normal.AssistFocus(.1);Check(noMod==normal.Yaw,"unowned stabilization has no effect");
+    }
     static void ArtChecks(string path){
         using var file=File.OpenRead(path);
         using var unzip=new GZipStream(file,CompressionMode.Decompress);
@@ -68,6 +130,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        MapChecks();PlayChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        MapChecks();PlayChecks();ConnectivityChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }
