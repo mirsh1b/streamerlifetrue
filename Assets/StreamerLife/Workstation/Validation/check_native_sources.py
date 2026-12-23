@@ -6,6 +6,7 @@ from pathlib import Path
 import gzip, json, math, struct
 from collections import Counter
 import array,sys
+import re
 R=Path(__file__).resolve().parents[1]; S=R/'Surfaces'; D=R/'Resources/Workstation'
 assert sys.byteorder=='little','Run on little-endian hosts'
 def mesh(file):
@@ -44,7 +45,23 @@ def run():
  for k in ('Tower','Chair','Keyboard','Parcel'):assert abs(meshes[k]['bounds'][0][1])<.002
  assert meshes['Keyboard']['triangles']>=20000 and meshes['Chair']['triangles']>=8000
  for state,hidden in [('budget','StudioMic'),('studio','OldMic')]:
-  active=[i['name']for i in plan if i['name']!=hidden]
+  active=[i['name']for i in plan if i['name'] not in (hidden,'StudioLead' if hidden=='StudioMic' else 'BudgetLead')]
   print(f"{state}: {len(active)} real meshes, {sum(meshes[k]['triangles'] for k in active)} tris")
- print(f"{len(meshes)} mesh and {len(list(S.glob('*.stmat')))} material source files validated.")
+ surface_count=len(list(S.glob('*.stmat')))
+ assert {'AshDesktop','DeliveryLabel','SocketShell','CableRubber'} <= {p.stem for p in S.glob('*.stmat')}
+ # Contract used by the real seated monitor canvas: match the independent source panel bounds.
+ g=gzip.decompress((D/'Monitor.stmesh').read_bytes());needle=b'desktop-monitor_screen';p=g.index(needle)+len(needle)
+ nv,ni,*bb=struct.unpack_from('<ii10f',g,p);assert nv==4 and ni==6
+ width,height,depth=bb[3:6];u=next(i for i in plan if i['name']=='Monitor')['p'];cx,cy,cz=[bb[k]+bb[k+3]*.5+u[k] for k in range(3)]
+ assert abs(width-.578)<.00015 and abs((height**2+depth**2)**.5-.325125)<.0003
+ assert abs(cy-1.0282)<.0003 and abs(cz-.1135)<.0003 and abs(math.degrees(math.atan2(depth,height))-3)<.03
+ # Check normal import, material GUID/importer GUID pinning and fatal duplicate asset GUIDs.
+ seen=set(); folder=R.parent
+ for area in ('Workstation','Audio'):
+  for f in (folder/area).rglob('*.meta'):
+   if any(x.endswith('~') for x in f.parts):continue
+   guid=re.search('^guid: ([0-9a-f]{32})$',f.read_text(),re.M);assert guid and guid[1] not in seen,f;seen.add(guid[1])
+ for f in D.glob('*.stmesh'):
+  assert (Path(str(f)+'.meta')).exists()
+ print(f"{len(meshes)} meshes, {surface_count} native surfaces, {len(seen)} unique GUIDs and physical monitor contract validated.")
 if __name__=='__main__':run()

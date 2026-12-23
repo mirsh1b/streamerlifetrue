@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Ash Veneer",
+    "author": "Jenelle van Heerden / Poly Haven",
+    "source": "https://polyhaven.com/a/ash_veneer",
+    "license": "CC0-1.0",
+    "licenseDeclaration": "https://polyhaven.com/license",
+    "physicalSizeMeters": [
+      1,
+      1
+    ],
+    "inputs": [
+      {
+        "role": "Diffuse",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ash_veneer/ash_veneer_diff_1k.jpg",
+        "sha256": "13fd87c8b0a5cc1d4e408fb75b3eb629417ea6b1aaf1672b5adf993640486673"
+      },
+      {
+        "role": "nor_gl",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ash_veneer/ash_veneer_nor_gl_1k.jpg",
+        "sha256": "824898e187fb1d701b36a898ecd736a0464f49fa46233a35592e1ed9348e7fc4"
+      },
+      {
+        "role": "arm",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/ash_veneer/ash_veneer_arm_1k.jpg",
+        "sha256": "b74cdcb4a3383ac6a35b180d24c64a1762aada219dac7da231b9c84db7ac5597"
+      }
+    ]
+  }
+]

@@ -16,12 +16,15 @@ namespace StreamerLifeTrue
         public Transform Chair { get; private set; }
         public Transform DeskSurface { get; private set; }
         public Transform Monitor { get; private set; }
+        public Transform Keyboard { get; private set; }
+        public Transform Mouse { get; private set; }
         public Transform OldMicrophone { get; private set; }
         public Transform NewMicrophone { get; private set; }
         public Transform LampSwitch { get; private set; }
 
         [Serializable] private sealed class Plan { public Item[] objects; }
         [Serializable] private sealed class Item { public string name; public float[] p,r,s; }
+        private Transform budgetLead, studioLead;
         private const string Root = "Workstation/";
         private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);
 
@@ -49,6 +52,8 @@ namespace StreamerLifeTrue
                 items.Add(spec.name,item);
             }
             Pc=items["Tower"]; Chair=items["Chair"]; DeskSurface=items["Desk"]; Monitor=items["Monitor"];
+            Keyboard=items["Keyboard"]; Mouse=items["Mouse"];
+            budgetLead=items["BudgetLead"]; studioLead=items["StudioLead"];
             OldMicrophone=items["OldMic"]; NewMicrophone=items["StudioMic"]; LampSwitch=items["Lamp"];
             Box(DeskSurface,new Vector3(0,.728f,0),new Vector3(1.40f,.025f,.70f));
             foreach(float x in new[]{-.63f,.63f}) foreach(float z in new[]{-.3f,.3f})
@@ -59,12 +64,14 @@ namespace StreamerLifeTrue
             Box(Chair,new Vector3(0,.176f,0),new Vector3(.45f,.34f,.45f));
             Box(Monitor,new Vector3(0,.282f,-.021f),new Vector3(.59f,.352f,.073f));
             Box(Monitor,new Vector3(0,.104f,0),new Vector3(.073f,.207f,.075f));
-            Box(OldMicrophone,new Vector3(0,.109f,0),new Vector3(.137f,.218f,.143f));
+            Box(OldMicrophone,new Vector3(0,.139f,0),new Vector3(.141f,.278f,.163f));
             Box(NewMicrophone,new Vector3(.24f,.45f,-.52f),new Vector3(.15f,.23f,.16f));
+            Box(NewMicrophone,new Vector3(.24f,.49f,-.645f),new Vector3(.151f,.151f,.014f));
             Box(NewMicrophone,new Vector3(0,.027f,-.014f),new Vector3(.072f,.21f,.09f));
             Box(LampSwitch,new Vector3(0,.01f,0),new Vector3(.151f,.023f,.151f));
             Box(LampSwitch,new Vector3(.154f,.348f,-.331f),new Vector3(.115f,.135f,.135f));
-            Box(items["Keyboard"],new Vector3(0,.021f,0),new Vector3(.36f,.042f,.138f));
+            Box(Keyboard,new Vector3(0,.021f,0),new Vector3(.36f,.042f,.138f));
+            Box(Mouse,new Vector3(.082f,.024f,-.035f),new Vector3(.072f,.042f,.126f));
             SeatEye=Anchor("SeatEye",new Vector3(0,1.205f,-.765f));
             ScreenCenter=Anchor("ScreenCenter",new Vector3(0,1.0282f,.1135f));
             ScreenCenter.localRotation=Quaternion.Euler(3f,0,0);
@@ -90,7 +97,12 @@ namespace StreamerLifeTrue
         }
 
         public void SetMicrophoneInstalled(bool installed)
-        { if(OldMicrophone) OldMicrophone.gameObject.SetActive(!installed); if(NewMicrophone) NewMicrophone.gameObject.SetActive(installed); }
+        {
+            if(OldMicrophone) OldMicrophone.gameObject.SetActive(!installed);
+            if(NewMicrophone) NewMicrophone.gameObject.SetActive(installed);
+            if(budgetLead) budgetLead.gameObject.SetActive(!installed);
+            if(studioLead) studioLead.gameObject.SetActive(installed);
+        }
 
         public GameObject CreateDeliveryBox(Transform floorAnchor)
         {

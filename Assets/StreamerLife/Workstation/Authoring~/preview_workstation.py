@@ -49,7 +49,7 @@ def import_workstation(anchor=(.65,1.8,0.),upgraded=False):
  base=bpy.data.objects.new('Workstation [game-source, metres]',None);bpy.context.scene.collection.objects.link(base);base.location=anchor
  for spec in json.loads((D/'Placement.json').read_text())['objects']:
   name=spec['name']
-  if name==('OldMic' if upgraded else 'StudioMic'):continue
+  if name in (('OldMic','BudgetLead') if upgraded else ('StudioMic','StudioLead')):continue
   obj=bpy.data.objects.new(name,loadmesh(name));bpy.context.scene.collection.objects.link(obj);obj.parent=base;x,y,z=spec['p'];obj.location=x,z,y
   x,y,z=spec['s'];obj.scale=x,z,y
   # layout stores Unity yaw in degrees. Rotation around +Unity Y has opposite sign around Blender +Z.

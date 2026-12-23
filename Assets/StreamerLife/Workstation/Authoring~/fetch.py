@@ -7,3 +7,10 @@ for record in json.loads((root/'SOURCE_MODELS.json').read_text()):
  data=target.read_bytes() if target.exists() else urllib.request.urlopen(record['download'],timeout=60).read()
  if hashlib.sha256(data).hexdigest()!=record['sha256']:raise ValueError('Unexpected source data for '+record['asset'])
  target.write_bytes(data)
+
+for surface in json.loads((root/'SOURCE_SURFACES.json').read_text()):
+ for item in surface['inputs']:
+  target=dst/('ash_'+item['role']+'.jpg')
+  data=target.read_bytes() if target.exists() else urllib.request.urlopen(item['source'],timeout=60).read()
+  if hashlib.sha256(data).hexdigest()!=item['sha256']:raise ValueError('Unexpected PBR map for '+item['role'])
+  target.write_bytes(data)
