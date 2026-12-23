@@ -44,6 +44,8 @@ def validate_build(source: Path) -> list[Path]:
     for name in (EXE, "UnityPlayer.dll"):
         if not is_windows_x64(source / name):
             raise ValueError(f"{name} must be a Windows x64 PE binary.")
+    if not (source / "StreamerLifeTrue_Data/globalgamemanagers").is_file() and (source / "StreamerLifeTrue_Data/data.unity3d").is_file():
+        raise ValueError("Unity built compressed data.unity3d. Current launcher 1.1.2 requires actual loose globalgamemanagers; build without CompressWithLz4. Do not invent the missing file.")
     required = ["StreamerLifeTrue_Data/globalgamemanagers", "StreamerLifeTrue_Data/Managed/StreamerLifeTrue.Runtime.dll", "ThirdPartyNotices.txt"]
     for file in required:
         path = source / file
@@ -54,7 +56,12 @@ def validate_build(source: Path) -> list[Path]:
     all_paths = sorted(source.rglob("*"))
     if any(p.is_symlink() for p in all_paths):
         raise ValueError("Symlinks not allowed in distributable player.")
-    files = [p for p in all_paths if p.is_file()]
+    # Do not distribute Unity's platform-generated debugging/back-up folders.
+    def nonship(p: Path) -> bool:
+        return any("backupthisfolder_butdontshipitwithyourgame" in part.lower() or
+                   "burstdebuginformation_donotship" in part.lower() or
+                   part.lower().endswith("_donotship") for part in p.relative_to(source).parts)
+    files = [p for p in all_paths if p.is_file() and not nonship(p)]
     # Do not let a packaging caller accidentally include a personal career or editor junk.
     for path in files:
         relative = path.relative_to(source)

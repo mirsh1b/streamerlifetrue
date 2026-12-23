@@ -60,3 +60,5 @@
 - Раздельные теги `launcher-$version` и `game-$version`, точные проверенные ZIP/manifest. Не перепаковывать уже выданную версию; не обещать Windows визуальный тест из статической проверки. Тестовый игровой release явно маркировать, если Windows smoke ещё не пройден. Секреты лицензии только владельцем, trusted main pipeline, никакого доступа к ним в чатах.
 
 - Новый указ: не использовать настольную лампу, её свет, переключатель/взаимодействия/звук; оставить комнатные и кухонные светильники. Сохранить обратную совместимость старых профилей; отдельная следующая волна после проверенной первой сборки.
+
+- Native shipping: retain raw actual build tree before post-processing, filter Unity nonship content. Current launcher requires official loose player layout; use uncompressed Unity player data (ZIP compresses storage) until updater supports compressed Unity archive. Never weaken validation, fake missing files, or lose actual builds due packaging. Automatic public game candidate only after trusted native build + actual WARP boot success; explicit manual fallback permitted, no dev builds to updater.

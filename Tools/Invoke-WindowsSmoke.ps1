@@ -12,6 +12,27 @@ New-Item -ItemType Directory -Path $out | Out-Null
 $log=Join-Path $out 'Player.log'
 $summary=Join-Path $out 'smoke.txt'
 $exe=Join-Path $root 'StreamerLifeTrue.exe'
+# Request focus only for the process we launched on this ephemeral Windows runner.
+# If the runner has no interactive desktop, do not fake focus or suppress game policy.
+try {
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class StlProbeFocus {
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr handle, int command);
+}
+'@
+} catch { "Could not initialize optional window focus helper: $($_.Exception.Message)" | Add-Content $summary }
+function Try-FocusProbeWindow([Diagnostics.Process]$target) {
+    try {
+        $target.Refresh()
+        if($target.HasExited -or $target.MainWindowHandle -eq [IntPtr]::Zero){return $false}
+        [void][StlProbeFocus]::ShowWindowAsync($target.MainWindowHandle,9)
+        return [StlProbeFocus]::SetForegroundWindow($target.MainWindowHandle)
+    } catch { return $false }
+}
+
 $start=[Diagnostics.ProcessStartInfo]::new()
 $start.FileName=$exe
 $start.WorkingDirectory=$root
@@ -27,10 +48,14 @@ try {
     $process=[Diagnostics.Process]::Start($start)
     $deadline=$started.AddMinutes(4)
     $firstGraphics=$null
+    $focusTries=0
     while([DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Seconds 3
         $process.Refresh()
         if ($process.HasExited) { throw "Player exited before smoke finished ($($process.ExitCode))." }
+        if($focusTries -lt 3 -and $process.MainWindowHandle -ne [IntPtr]::Zero){
+            $focusTries++;if(Try-FocusProbeWindow $process){$focusTries=3}
+        }
         $text=if(Test-Path $log){ Get-Content -LiteralPath $log -Raw }else{''}
         if ($text -match '(?i)(NullReferenceException|MissingReferenceException|InvalidOperationException|ArgumentException|ArgumentOutOfRangeException|InvalidDataException|MissingMethodException|TypeLoadException|IndexOutOfRangeException|FileNotFoundException|Failed to initialize graphics|Failed to create a graphics device|HDRP is not supported|Could not create device|FATAL ERROR)'){
             throw 'Player log contains a bootstrap/runtime/render error. Inspect Player.log.'

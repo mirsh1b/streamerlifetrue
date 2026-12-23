@@ -88,12 +88,14 @@ namespace StreamerLifeTrue
                     throw new BuildFailedException("Путь сборки должен оканчиваться .exe.");
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
 
+                // The installed launcher 1.1.2 validates the documented loose player data.
+                // CompressWithLz4 would put globalgamemanagers inside data.unity3d; the ZIP already compresses our files.
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
                     locationPathName = output,
                     target = target,
-                    options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport | BuildOptions.CompressWithLz4,
+                    options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport,
                 });
 
                 if (report.summary.result != BuildResult.Succeeded || !File.Exists(output))

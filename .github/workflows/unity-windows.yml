@@ -1,6 +1,6 @@
 name: Unity Windows x64 (licensed)
 on:
-  # A trusted main integration or deliberate retry (native import dependency fix) starts a
+  # A trusted main integration or deliberate retry (native loose-data packaging compatibility retry) starts a
   # build; ordinary source pushes do not consume additional license seats.
   push:
     branches:
@@ -56,6 +56,7 @@ jobs:
           df -h
 
       - name: Build Windows Mono x64 with official Unity 6000.7.1f1 image
+        id: unity
         uses: game-ci/unity-builder@0f5bb589bc44895b88a5ce023182e4271420cf54
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -72,6 +73,23 @@ jobs:
           versioning: None
         # CLI v0.1.85 Personal mode acquires a real seat with the owner-provided account
         # and returns it at job end; no machine-bound .ulf or unsupported manual activation.
+      - name: Preserve the actual native build tree before packaging (recovery artifact)
+        # A packaging/post-processing error must never lose a successful Unity build again.
+        if: steps.unity.outcome == 'success'
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: raw-windows-player-recovery
+          path: |
+            Build/StandaloneWindows64/**
+            !Build/StandaloneWindows64/**/*BackUpThisFolder_ButDontShipItWithYourGame*/**
+            !Build/StandaloneWindows64/**/*BurstDebugInformation_DoNotShip*/**
+            !Build/StandaloneWindows64/**/*_DoNotShip/**
+            !Build/StandaloneWindows64/**/career.json
+            !Build/StandaloneWindows64/**/career.json.bak
+            !Build/StandaloneWindows64/**/career.lock
+          if-no-files-found: error
+          retention-days: 1
       - name: Save actual generated Unity configuration for source audit
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

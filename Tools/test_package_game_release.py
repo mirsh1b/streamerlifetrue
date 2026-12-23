@@ -53,6 +53,19 @@ class PackagingChecks(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.pack()
 
+    def test_omit_unity_nonship_backups(self):
+        junk = self.source / "StreamerLifeTrue_BackUpThisFolder_ButDontShipItWithYourGame" / "debug.txt"
+        junk.parent.mkdir(); junk.write_text("nonship fixture")
+        self.pack()
+        with zipfile.ZipFile(self.root / "out" / ARCHIVE) as z:
+            self.assertNotIn(str(junk.relative_to(self.source)), z.namelist())
+
+    def test_reject_compressed_layout_for_current_launcher(self):
+        (self.source / "StreamerLifeTrue_Data/globalgamemanagers").unlink()
+        (self.source / "StreamerLifeTrue_Data/data.unity3d").write_bytes(b"compressed fixture only")
+        with self.assertRaisesRegex(ValueError, "Current launcher"):
+            self.pack()
+
     def test_refuse_missing_unity_data(self):
         (self.source / "StreamerLifeTrue_Data/globalgamemanagers").unlink()
         with self.assertRaises(ValueError):

@@ -1,5 +1,10 @@
 name: Game Windows x64 (publish verified candidate)
 on:
+  workflow_run:
+    workflows:
+      - Windows runtime WARP smoke
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       build_run_id:
@@ -26,10 +31,13 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish'
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     outputs:
+      publish: ${{ steps.build.outputs.publish }}
+      validation: ${{ steps.build.outputs.validation }}
       commit: ${{ steps.build.outputs.commit }}
       version: ${{ steps.pair.outputs.version }}
       sha256: ${{ steps.pair.outputs.sha256 }}
@@ -43,9 +51,54 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_RUN: ${{ inputs.build_run_id }}
+          VALIDATION_INPUT: ${{ inputs.validation }}
+          SMOKE_RUN: ${{ github.event.workflow_run.id }}
         shell: bash
         run: |
+          VALIDATION="$VALIDATION_INPUT"
+          EXPECTED_SOURCE=""
+          EXPECTED_DIGEST=""
+          EXPECTED_VERSION=""
+          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
+            [[ "$SMOKE_RUN" =~ ^[0-9]{1,20}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN" > smoke-run.json
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN/jobs" > smoke-jobs.json
+            python3 - <<'PY'
+          import json, os
+          r=json.load(open('smoke-run.json'))
+          assert r['conclusion']=='success' and r['status']=='completed'
+          assert r['path']=='.github/workflows/windows-smoke.yml'
+          assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY']
+          assert r['event'] in ('workflow_run','workflow_dispatch')
+          jobs=json.load(open('smoke-jobs.json'))['jobs']
+          assert any(j['conclusion']=='success' and any(s['name']=='Start actual Windows Player with Direct3D11 WARP' and s['conclusion']=='success' for s in j['steps']) for j in jobs)
+          PY
+            gh run download "$SMOKE_RUN" --repo "$GITHUB_REPOSITORY" --name windows-warp-smoke-evidence --dir SmokeEvidence
+            python3 - <<'PY'
+          import json,re,pathlib
+          paths=list(pathlib.Path('SmokeEvidence').rglob('RuntimeRun.json'))
+          assert len(paths)==1
+          r=json.loads(paths[0].read_text(encoding='utf-8-sig'))
+          assert r['schemaVersion']==1 and r['buildKind'] in ('release','development')
+          assert re.fullmatch('[0-9]{1,20}',str(r['buildRunId']))
+          assert re.fullmatch('[a-f0-9]{40}',r['sourceCommit'])
+          assert re.fullmatch('[a-f0-9]{64}',r['archiveSha256'])
+          assert len(r['version'])<=40 and re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?',r['version'])
+          pathlib.Path('smoke-receipt.json').write_text(json.dumps(r))
+          PY
+            if [[ "$(jq -er .buildKind smoke-receipt.json)" == development ]]; then
+              echo 'Development probe intentionally not published.'
+              echo 'publish=false' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            BUILD_RUN="$(jq -er .buildRunId smoke-receipt.json)"
+            EXPECTED_SOURCE="$(jq -er .sourceCommit smoke-receipt.json)"
+            EXPECTED_DIGEST="$(jq -er .archiveSha256 smoke-receipt.json)"
+            EXPECTED_VERSION="$(jq -er .version smoke-receipt.json)"
+            VALIDATION=windows-warp-smoke-confirmed
+          fi
           [[ "$BUILD_RUN" =~ ^[0-9]{1,20}$ ]]
+          echo "validation=$VALIDATION" >> "$GITHUB_OUTPUT"
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" > build.json
           python3 - <<'PY'
           import json, os, re
@@ -58,15 +111,23 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('commit='+sha+'\n')
           PY
           sha="$(jq -er .head_sha build.json)"
+          [[ -z "$EXPECTED_SOURCE" || "$EXPECTED_SOURCE" == "$sha" ]]
           state="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq .status)"
           [[ "$state" == ahead || "$state" == identical ]]
           gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Streamer-Life-True-Windows-x64-candidate --dir GameReleasePair
+          if [[ -n "$EXPECTED_DIGEST" ]]; then
+            [[ "$(jq -er .sha256 GameReleasePair/streamerlifetrue-win-x64.json)" == "$EXPECTED_DIGEST" ]]
+            [[ "$(jq -er .version GameReleasePair/streamerlifetrue-win-x64.json)" == "$EXPECTED_VERSION" ]]
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
       - name: Verify source, files, digest, PE type and archive
+        if: steps.build.outputs.publish == 'true'
         id: pair
         env:
           BUILD_SHA: ${{ steps.build.outputs.commit }}
         run: python3 Tools/verify_release_pair.py --kind game --directory GameReleasePair --expected-commit "$BUILD_SHA" --github-output "$GITHUB_OUTPUT"
       - name: Transfer the immutable verified pair
+        if: steps.build.outputs.publish == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-game-release-pair
@@ -75,7 +136,7 @@ jobs:
           retention-days: 1
 
   release:
-    if: github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish'
+    if: needs.verify.outputs.publish == 'true'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -103,11 +164,12 @@ jobs:
           SOURCE: ${{ steps.pair.outputs.commit }}
           SHA256: ${{ steps.pair.outputs.sha256 }}
           EXPECTED: ${{ needs.verify.outputs.sha256 }}
-          VALIDATION: ${{ inputs.validation }}
+          VALIDATION: ${{ needs.verify.outputs.validation }}
         shell: bash
         run: |
           [[ "$SHA256" == "$EXPECTED" ]]
           case "$VALIDATION" in
+            windows-warp-smoke-confirmed) NOTES="Actual licensed Unity import and Windows x64 build; actual Windows D3D11 WARP software boot smoke passed. Testing candidate, not claimed GPU performance, full gameplay or stable release." ;;
             windows-smoke-confirmed) NOTES="Actual Unity import and Windows x64 build; owner confirmed Windows smoke test. Preview version, not a finished game." ;;
             technical-candidate-for-windows-testing) NOTES="Actual Unity import and Windows x64 build; archive and digest verified. Technical testing candidate: Windows gameplay, GPU rendering, and PlayMode still need validation." ;;
             *) exit 1 ;;
