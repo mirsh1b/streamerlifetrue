@@ -15,6 +15,13 @@ namespace StreamerLifeTrue
         public Transform LightSwitch { get; internal set; }
         public Transform Window { get; internal set; }
         public ApartmentLighting Lighting { get; internal set; }
+        internal ApartmentWallPaint Paint { get; set; }
+        public int WallPaintIndex => Paint.Index;
+        public void SetWallPaint(int index)
+        {
+            int before = Paint.Index; Paint.Apply(index);
+            if (Paint.Index != before && Lighting) Lighting.RefreshSurfaces();
+        }
     }
 
     public static class ApartmentFactory
@@ -36,6 +43,7 @@ namespace StreamerLifeTrue
                     Window = Child(root, "WindowInterior", new Vector3(2.40f,1.60f,1.50f)),
                     LightSwitch = Child(root, "PhysicalWallRocker", new Vector3(-.403f,1.03f,-2.753f))
                 };
+                a.Paint = new ApartmentWallPaint(root);
                 InstallCollision(a);
                 a.Lighting = Child(root,"LightRig", Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
                 a.Lighting.Configure(a.Lamp);

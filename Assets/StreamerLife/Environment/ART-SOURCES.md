@@ -41,3 +41,6 @@ All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptatio
 Opaque blackout drapes are sewn shut across the opening in this vertical slice. No toggle, no save field, no exterior geometry or outdoor photograph. Natural-looking daytime and evening light is provided by the apartment fixtures.
 
 Kitchen still life: [Wooden Bowl 01](https://polyhaven.com/a/wooden_bowl_01) and [Food Apple 01](https://polyhaven.com/a/food_apple_01), both by Oliver Harries, CC0. Rescaled at true tabletop size with HDRP surface conversion. Prep card and studio print are original art.
+
+## Wall finishes
+ApartmentLayout.SetWallPaint(0…5) applies a catalog choice to the two paintable wall mesh groups only; ApartmentLayout.WallPaintIndex reports the current choice. Zero restores the exact authored split finish (sage accent / warm side walls). The other five are warm white, stone grey, sage, slate blue and matte charcoal. Bump, plaster scan, UVs and roughness stay intact. The dark finish is charcoal with about 4.4% diffuse reflectance at the sampled plaster median, not a featureless zero-black surface. The simulation owns both save index and value validation; this renderer never persists a separate choice. Call after constructing/loading a room.

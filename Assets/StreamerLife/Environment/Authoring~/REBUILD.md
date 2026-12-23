@@ -47,3 +47,13 @@ DEJAVU_FONT_DIR can point at an alternate local directory containing the same re
 ## Optional decode microbenchmark
 
 Copy benchmark-decoder.cs.txt to Program.cs in an empty .NET 8 Console project and pass the resource directory as its argument. It decodes the exact 11 room packs with and without a 32 KiB buffer, considers all vertex floats and indexes, checks both sums match, then alternates strategies through eight measured iterations. It measures **managed data decoding**, not Unity scene construction, GPU upload, frames per second or Windows startup time. The runtime keeps only the buffered reader.
+
+## Optional wall finish and real Game View checks
+
+Run validate_paint.py on the environment folder to check that six indices are stable and distinct and that only the actual two painted wall batches use the tint. A single offline (not Unity) Cycles preview may set STL_WALL_PAINT to 0…5. Set STL_WALL_SWEEP to an output folder to render all six physical finishes from one unchanged camera with identical light and samples.
+
+In a licensed Unity Editor/Windows player, at the same camera and time, take actual game captures before/after choosing each paint with an independent desk finish. Verify:
+1. Index 0 returns the original two-tone wall, all five other finishes cover shell side and accent only. Ceiling, wall print, trim, desk, furniture and curtain color must remain unchanged except reflected light.
+2. Walk close enough to see the photographed plaster grain in charcoal and white; no pink shaders, blown ceiling disks, transparent cloth or missing texture. Look at the curtain near sill height and from both grazing side angles.
+3. At night, toggle the warm desk practical; the powered dark computer screen should produce a far weaker neutral glow. At day's start, the room remains lit despite fully opaque curtains. Wait for on-demand reflection before comparing.
+4. Save, relaunch, enter and leave the seat. Both the original selection and dark finish remain independent of the desk. A color change should not allocate new material instances; inspect actual player if measuring draw calls, performance and exposure.

@@ -1,0 +1,10 @@
+{
+  "choices": [
+    { "id": "original", "label": "Исходный", "tint": "" },
+    { "id": "warm-white", "label": "Тёплый белый", "tint": "#FFFCF5" },
+    { "id": "stone-grey", "label": "Каменный серый", "tint": "#B7B9B7" },
+    { "id": "sage", "label": "Шалфей", "tint": "#96B8A0" },
+    { "id": "slate-blue", "label": "Серо-синий", "tint": "#788897" },
+    { "id": "matte-charcoal", "label": "Матовый уголь", "tint": "#47494C" }
+  ]
+}
