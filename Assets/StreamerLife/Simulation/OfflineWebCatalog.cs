@@ -57,7 +57,7 @@ namespace StreamerLifeTrue
                 "история журнал эфиры статистика зрители подписчики отписки доход рекорд пик"),
             new Definition("volna.local/updates", "Тихая волна", "Что нового на канале", "СВОДКА КАНАЛА",
                 "Личная сводка из игровых событий и последнего сохранённого эфира, а не новости из реального интернета.",
-                "новости лента сводка обновления прогресс уровень ранг легенда репутация"),
+                "новости лента сводка обновления эфир аудитория репутация"),
             new Definition("lavka.local", "У стола", "Магазин техники", "ОБОРУДОВАНИЕ",
                 "Вымышленная лавка настольной техники и ковриков. Оплаченные заказы доставляются в квартиру.",
                 "магазин оборудование интернет магазин микрофон техника покупка купить цена рубли доставка деньги"),
@@ -209,18 +209,6 @@ namespace StreamerLifeTrue
         {
             long minutes = seconds / 60;
             return (minutes / 60) + " ч " + (minutes % 60) + " мин";
-        }
-
-        private static string Tier(CareerTier tier)
-        {
-            switch (tier)
-            {
-                case CareerTier.Legend: return "Легенда";
-                case CareerTier.Established: return "Известный";
-                case CareerTier.Recognized: return "Узнаваемый";
-                case CareerTier.Regular: return "Постоянный автор";
-                default: return "Новичок";
-            }
         }
 
         private static string OrderLabel(OrderStatus status)

@@ -81,8 +81,10 @@ internal static partial class SimulationSmoke
             string.Join(" ", saved.Facts).Contains(StreamRules.Rubles(career.Profile.History[0].PayoutRubles)),
             "actual persisted episode, real duration and exact net payment");
         Check(string.Join(" ", update.Facts).Contains(career.Profile.History[0].Summary) &&
-            string.Join(" ", update.Facts).Contains("Следующий ранг"),
-            "news is grounded in last result and actual next requirement");
+            string.Join(" ", update.Facts).Contains("Свободная игра") &&
+            !string.Join(" ", update.Facts).Contains("Следующий ранг") &&
+            !string.Join(" ", OfflineWebCatalog.Get("spravka.local",career).Facts).Contains("Следующая цель"),
+            "news uses actual last result without mandatory career milestones; guide is optional");
         Check(career.Profile.CompletedStreams == 1, "browsing history never settles it again");
     }
 }

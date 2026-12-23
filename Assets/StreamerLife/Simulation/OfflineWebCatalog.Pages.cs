@@ -10,7 +10,7 @@ namespace StreamerLifeTrue
             if (p != null)
             {
                 f.Add("Кошелёк: " + Money(p.Balance) + ".");
-                f.Add("Канал: " + p.Subscribers + " подписчиков; " + Tier(p.Tier) + ".");
+                f.Add("Канал: " + p.Subscribers + " подписчиков.");
                 f.Add("Статус микрофона: " + OrderLabel(p.OrderStatus));
                 f.Add("Коврик на столе: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
                 if (p.PendingDeliveryKind != DeliveryKind.None) f.Add("Есть текущая доставка.");
@@ -27,7 +27,7 @@ namespace StreamerLifeTrue
             if (p == null) f.Add("Карьера не загружена.");
             else
             {
-                f.Add(Tier(p.Tier) + " • Подписчиков: " + p.Subscribers + " • Репутация: " + Avg(p.Reputation) + " из 100.");
+                f.Add("Подписчиков: " + p.Subscribers + " • Оценка аудитории: " + Avg(p.Reputation) + " из 100.");
                 f.Add("Проведено выпусков: " + p.CompletedStreams + "; активный эфир: " + Hours(p.TotalStreamSeconds) + ".");
                 if (career.IsBroadcastLive)
                     f.Add("В эфире: " + career.ActiveSession.Viewers + " зрителей; прошло " + Timecode(career.ActiveSession.ElapsedSeconds) + ".");
@@ -54,7 +54,7 @@ namespace StreamerLifeTrue
                         " • донаты после комиссии " + Money(r.PayoutRubles));
                 }
             }
-            return Page(d, f, new[] { Link("Сводка и следующий ранг", "volna.local/updates"),
+            return Page(d, f, new[] { Link("Сводка канала", "volna.local/updates"),
                 Link("Правила дохода", "spravka.local/money"), Link("Студия", "volna.local") },
                 "journal", "Открыть журнал эфиров");
         }
@@ -62,27 +62,21 @@ namespace StreamerLifeTrue
         private static OfflineWebPage Updates(Definition d, CareerProfile p, List<string> f)
         {
             if (p == null || p.History.Count == 0)
-                f.Add("Новостей вашего канала ещё нет: проведите первый эфир.");
+                f.Add("Новостей вашего канала ещё нет. Здесь появятся фактические итоги, если захотите провести эфир.");
             else
             {
                 StreamResult r = p.History[0];
                 f.Add("Последний эфир №" + r.Id + ": " + r.Summary);
                 f.Add("Подписалось: " + r.NewSubscribers + "; отписалось: " + r.LostSubscribers +
                     "; чистый результат " + Money(r.PayoutRubles) + ".");
-                f.Add("Текущий ранг: " + Tier(p.Tier) + ", репутация " + Avg(p.Reputation) + "/100.");
+                f.Add("Оценка аудитории: " + Avg(p.Reputation) + "/100.");
             }
             if (p != null)
             {
-                CareerTierRequirement? target = AudienceProgression.NextRequirement(p.Tier);
-                if (target.HasValue)
-                {
-                    var r = target.Value;
-                    f.Add("Следующий ранг — " + Tier(r.Tier) + ": эфиры " + Hours(p.TotalStreamSeconds) + " / " +
-                        Hours(r.MinStreamSeconds) + ", подписчики " + p.Subscribers + " / " + r.MinSubscribers +
-                        ", репутация " + Avg(p.Reputation) + " / " + Avg(r.MinReputation) + ".");
-                    f.Add("Слабые эфиры могут снизить репутацию и ранг. Время само по себе повышения не гарантирует.");
-                }
-                else f.Add("Вы достигли ранга «Легенда». Его нужно поддерживать настоящими результатами.");
+                f.Add("Свободная игра: " + p.CompletedStreams + " эфиров; активное время " + Hours(p.TotalStreamSeconds) + ".");
+                f.Add("Аудитория может увеличиваться и уменьшаться. Нет обязательного ранга, сезона или финальной цели.");
+                if(p.History.Count>0 && p.History[0].Recap!=null)
+                    f.Add("Наблюдение по последнему эфиру: "+p.History[0].Recap.Insight);
             }
             return Page(d, f, new[] { Link("История выпусков", "volna.local/channel"), Link("Настройка звука", "spravka.local/sound"),
                 Link("Правила арены", "kontur.local") }, "journal", "Открыть журнал");
@@ -228,12 +222,10 @@ namespace StreamerLifeTrue
                 StreamRules.SimulatedMinutesPerFullStream + " условных минут трансляции). Пауза не ускоряет время.");
             f.Add("Играйте настоящие раунды «Контура», отвечайте на вопросы чата и исправляйте плохой звук.");
             f.Add("Зрители могут уходить, доход может быть нулевым; после завершения смотрите конкретные результаты.");
-            if (p != null && !p.HasSatAtDesk) f.Add("Первый шаг в вашей карьере ещё не сделан: подойдите к столу и сядьте.");
-            else if (p != null && p.CompletedStreams == 0) f.Add("Следующая цель — закончить первый выпуск.");
-            else if (p != null && p.PendingDeliveryKind != DeliveryKind.None) f.Add("Следующая цель — завершить доставку у входа и установить товар.");
-            else if (p != null && p.OrderStatus != OrderStatus.Installed) f.Add("Следующая цель — накопить на МК-02 и установить его.");
-            else if (p != null && !p.GoalComplete) f.Add("Следующая цель — полный первый эфир с новым микрофоном.");
-            else if (p != null) f.Add("Первый этап завершён. Развивайте канал и открывайте новые лобби.");
+            if (p != null && !p.HasSatAtDesk) f.Add("Если хотите начать эфир, взаимодействуйте со столом.");
+            if (p != null && p.PendingDeliveryKind != DeliveryKind.None) f.Add("У вас есть оплаченное оборудование в доставке; заберите и установите, когда удобно.");
+            if (p != null && p.OrderStatus != OrderStatus.Installed) f.Add("Можно улучшить микрофон позже, если это нужно вам. Покупка не обязательна.");
+            f.Add("Занимайтесь тем, что нравится. Нет обязательного плана, титула или конечной точки.");
             return Page(d, f, new[] { Link("Настройка звука", "spravka.local/sound"), Link("Экономика", "spravka.local/money"),
                 Link("Контур", "kontur.local") }, "studio", "Открыть студию");
         }
