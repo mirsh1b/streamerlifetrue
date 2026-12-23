@@ -34,7 +34,8 @@ namespace StreamerLifeTrue
 
         public static ApartmentGameFlow Build(Transform root, Transform spawn, Transform parcelAnchor,
             Transform lampSwitch, WorkstationRig rig, ApartmentAudio audio, ComputerDesktop desktop,
-            Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null, Action<int> setWallPaint = null)
+            Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null, Action<int> setWallPaint = null,
+            Action<int> setFloorFinish = null, Action<int> setCeilingPaint = null)
         {
             if (root == null || spawn == null || parcelAnchor == null || rig == null || desktop == null)
                 throw new ArgumentException("Квартире нужны точка входа, полка для посылки, стол и интерфейс компьютера.");
@@ -50,7 +51,7 @@ namespace StreamerLifeTrue
             string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
-            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp, setWallPaint);
+            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp, setWallPaint, setFloorFinish, setCeilingPaint);
             WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);

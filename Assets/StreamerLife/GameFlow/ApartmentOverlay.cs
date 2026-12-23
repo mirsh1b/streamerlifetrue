@@ -14,10 +14,10 @@ namespace StreamerLifeTrue
         readonly Image dot;
         readonly ApartmentPreferences prefs;
         Selectable first;
-        static readonly Color Ink = new Color(.93f, .94f, .92f);
-        static readonly Color Subtle = new Color(.76f, .79f, .78f);
-        static readonly Color Accent = new Color(.54f, .88f, .76f);
-        Color Panel => prefs.HighContrast ? new Color(.045f, .054f, .06f) : new Color(.078f, .098f, .108f);
+        static readonly Color Ink = new Color(.97f, .97f, .97f);
+        static readonly Color Subtle = new Color(.73f, .73f, .75f);
+        static readonly Color Accent = new Color(.82f, .83f, .85f);
+        Color Panel => prefs.HighContrast ? new Color(.025f, .025f, .027f) : new Color(.065f, .065f, .072f);
         int Size(float normal) => Mathf.RoundToInt(normal * prefs.TextScale);
 
         public ApartmentOverlay(Transform owner, ApartmentPreferences preferences)
@@ -40,7 +40,7 @@ namespace StreamerLifeTrue
             objective = Badge("Цель", hud, new Vector2(0, 1), new Vector2(21, -19), TextAnchor.MiddleLeft);
             hint = Badge("Действие", hud, new Vector2(.5f, 0), new Vector2(0, 40), TextAnchor.MiddleCenter);
             toast = Badge("Сообщение", hud, new Vector2(.5f, 1), new Vector2(0, -23), TextAnchor.MiddleCenter);
-            shade = Node("Фон меню", root); Fill(shade); Paint(shade, new Color(.014f,.022f,.028f,.53f), true);
+            shade = Node("Фон меню", root); Fill(shade); Paint(shade, new Color(.012f,.012f,.014f,.51f), true);
             card = Node("Карточка", shade);
             card.anchorMin = card.anchorMax = new Vector2(.05f,.5f); card.pivot = new Vector2(0,.5f);
             card.sizeDelta = new Vector2(506, 0); Paint(card, Panel, true);
@@ -81,7 +81,7 @@ namespace StreamerLifeTrue
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
             var fit = box.gameObject.AddComponent<ContentSizeFitter>();
             fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            Paint(box, new Color(.03f,.043f,.05f,.94f), false);
+            Paint(box, new Color(.037f,.037f,.042f,.94f), false);
             var t = Label(name, box, 16, Ink, false); t.alignment = align;
             return t;
         }
@@ -97,8 +97,9 @@ namespace StreamerLifeTrue
             }
             shade.gameObject.SetActive(true);
             card.GetComponent<Image>().color = Panel;
-            TextLine("ПОСЛЕ ШЕСТИ     /     КВАРТИРА 01", 12, Accent, true);
-            TextLine(title, 28, Ink, true);
+            TextLine(title=="Streamer Life" ? "КАРЬЕРА     /     КВАРТИРА 01" : "STREAMER LIFE     /     КВАРТИРА 01", 12, Accent, true);
+            TextLine(title, 30, Ink, true);
+            var divider=Node("Тонкая разделительная линия",card);AddHeight(divider,1);Paint(divider,new Color(.35f,.35f,.37f),false);
             if (!string.IsNullOrEmpty(copy)) TextLine(copy, 16, Subtle, false);
         }
         public void Dispose() { if (canvas != null) UnityEngine.Object.Destroy(canvas.gameObject); }
@@ -141,9 +142,9 @@ namespace StreamerLifeTrue
         {
             var row = Node(caption, card); AddHeight(row, 39 * prefs.TextScale);
             var image = Paint(row, Color.white, true); var b = row.gameObject.AddComponent<Button>();
-            var colors = b.colors; colors.normalColor = new Color(.15f,.20f,.22f);
-            colors.highlightedColor = new Color(.21f,.33f,.34f); colors.selectedColor = new Color(.20f,.34f,.34f);
-            colors.pressedColor = new Color(.11f,.29f,.28f); colors.disabledColor = new Color(.105f,.12f,.13f);
+            var colors = b.colors; colors.normalColor = new Color(.145f,.145f,.155f);
+            colors.highlightedColor = new Color(.285f,.285f,.30f); colors.selectedColor = new Color(.32f,.32f,.34f);
+            colors.pressedColor = new Color(.21f,.21f,.22f); colors.disabledColor = new Color(.115f,.115f,.122f);
             colors.fadeDuration = prefs.ReducedMotion ? 0f : .07f;
             b.colors = colors; b.targetGraphic = image; b.interactable = available; b.onClick.AddListener(() => click());
             var label = Label("Надпись",row,16,available ? Ink : Subtle,true);
@@ -164,7 +165,7 @@ namespace StreamerLifeTrue
             label.text = caption + "   " + Number(value);
             var rail = Node("Шкала",row);
             rail.anchorMin=new Vector2(0,0); rail.anchorMax=new Vector2(1,.48f); rail.offsetMin=new Vector2(7,0);rail.offsetMax=new Vector2(-7,0);
-            Paint(rail, new Color(.13f,.19f,.20f), true);
+            Paint(rail, new Color(.17f,.17f,.18f), true);
             var fillArea = Node("Полоса",rail); Fill(fillArea); Paint(fillArea, Accent, true);
             var handleArea = Node("Ход",rail);Fill(handleArea);
             var handle=Node("Бегунок",handleArea); handle.sizeDelta=new Vector2(13,0); var grip=Paint(handle,Ink,true);

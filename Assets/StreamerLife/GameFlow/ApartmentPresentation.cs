@@ -21,11 +21,11 @@ namespace StreamerLifeTrue
         bool? shownEvening, shownLamp;
 
         public ApartmentPresentation(Transform parcelAnchor, Transform lightSwitch, ApartmentWalker player,
-            WorkstationRig workstation, Action<bool> setEvening, Action<bool> setLamp, Action<int> setWallPaint)
+            WorkstationRig workstation, Action<bool> setEvening, Action<bool> setLamp, Action<int> setWallPaint, Action<int> setFloorFinish, Action<int> setCeilingPaint)
         {
             walker = player; rig = workstation; parcelLocation = parcelAnchor;
             evening = setEvening; lamp = setLamp;
-            appearance = new StudioAppearanceBinding(setWallPaint, i => rig.SetDeskFinish(i), live => rig.SetStreamingMicPose(live));
+            appearance = new StudioAppearanceBinding(setWallPaint, i => rig.SetDeskFinish(i), live => rig.SetStreamingMicPose(live), setFloorFinish, setCeilingPaint);
             WorldActionTarget.Bind(rig.Chair, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.DeskSurface, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.Monitor, ApartmentAction.Workstation);
@@ -59,7 +59,7 @@ namespace StreamerLifeTrue
             if(switched){rig.SetMicrophoneInstalled(installed);shownInstalled=installed;}
             // A paused or unfocused ACTIVE live session holds its pose. A finished session waiting for
             // a disk retry is NOT on air and retracts the mic once, without re-paying any settlement.
-            appearance.Apply(profile.WallPaintIndex,profile.DeskFinishIndex,service.IsBroadcastLive,switched);
+            appearance.Apply(profile.WallPaintIndex,profile.DeskFinishIndex,service.IsBroadcastLive,switched,profile.FloorFinishIndex,profile.CeilingPaintIndex);
             if (shownOrder == order) return;
             shownOrder = order;
             bool carried = order == OrderStatus.Carried;

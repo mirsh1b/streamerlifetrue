@@ -49,7 +49,7 @@ namespace StreamerLifeTrue
                         "Не удалось прочитать сохранение. Можно начать заново; существующие данные не будут заменены без подтверждения." :
                         service.LoadStatus == CareerLoadStatus.Recovered ? "Сохранение восстановлено из резервной копии." :
                         "За окном медленно темнеет. Самое время выйти в эфир.";
-                    view.Open("После шести", notice);
+                    view.Open("Streamer Life", notice);
                     view.Button("Продолжить", flow.ContinuePlay, service.HasSave);
                     view.Button("Новая карьера", () =>
                     {
