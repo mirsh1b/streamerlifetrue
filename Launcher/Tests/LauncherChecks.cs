@@ -48,7 +48,7 @@ namespace StreamerLife.Launcher
             Assets=new List<GitAsset>{
             new GitAsset{Name=Wire.Manifest,Url=U(tag,Wire.Manifest).ToString(),Size=Wire.Write(data).Length},
             new GitAsset{Name=Wire.Archive,Url=U(tag,Wire.Archive).ToString(),Size=data.Size,Digest="sha256:"+data.Sha256}}};
-        static async Task<int> Main()
+        static async Task<int> Main(string[] args)
         {
             string scratch=Path.Combine(Path.GetTempPath(),"streamerlifetrue-tests-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(scratch);
@@ -100,9 +100,53 @@ namespace StreamerLife.Launcher
                     Bad(()=>ArchiveInstall.Relative(relative),"reject invalid Windows ZIP name: "+relative);
                 Check(ArchiveInstall.Relative("StreamerLifeTrue_Data/Managed/System.dll")=="StreamerLifeTrue_Data/Managed/System.dll","normal managed game asset path");
                 man.EntryPoint="../foreign.exe";Bad(()=>man.Validate(),"unapproved entry point rejected");
+                var now=DateTime.UtcNow;var polling=new PollPlan();
+                Check(polling.Delay(true,now,now)==TimeSpan.FromSeconds(60),"idle poll repeats once per minute");
+                Check(polling.Delay(false,now,now)==TimeSpan.FromSeconds(30)&&polling.Delay(false,now,now)==TimeSpan.FromSeconds(60),"network error backoff increases");
+                Check(polling.Delay(false,now,now.AddMinutes(11))>=TimeSpan.FromMinutes(11),"honour GitHub rate-limit reset");
+                Check(!PollPlan.MayInstall(true,false)&&!PollPlan.MayInstall(false,true)&&PollPlan.MayInstall(false,false),"do not install during play or shutdown");
+                if(args.Length==1)await VerifySelf(scratch,Path.GetFullPath(args[0]));
+                else Console.WriteLine("Self-update PE integration checks skipped: pass path to the freshly built Windows launcher EXE.");
                 Console.WriteLine(count+" checks passed; no Unity, Windows UI or executable launch simulated.");return 0;
             }
             finally{Directory.Delete(scratch,true);}
+        }
+        static async Task VerifySelf(string scratch,string realExe)
+        {
+            var bytes=File.ReadAllBytes(realExe);string version=System.Reflection.AssemblyName.GetAssemblyName(realExe).Version.ToString(3);
+            byte[] bundle;
+            using(var memory=new MemoryStream())
+            {
+                using(var zip=new ZipArchive(memory,ZipArchiveMode.Create,true))using(var entry=zip.CreateEntry(Wire.LauncherExe).Open())entry.Write(bytes,0,bytes.Length);
+                bundle=memory.ToArray();
+            }
+            var desc=Manifest(bundle,'c');desc.Version=version;desc.Archive=Wire.LauncherArchive;desc.EntryPoint=Wire.LauncherExe;desc.Validate(true);
+            Check(LauncherUpdates.Newer(desc,new Version(1,0,0,0))&&!LauncherUpdates.Newer(desc,Version.Parse(version))&&!LauncherUpdates.Newer(desc,new Version(99,0,0)),"strict self-update version ordering (no loop or downgrade)");
+            var tag="launcher-v"+version;
+            var entryRelease=new GitRelease {Tag=tag,Published=desc.BuiltUtc,Draft=false,Prerelease=false,Assets=new List<GitAsset>{
+                new GitAsset{Name=Wire.LauncherManifest,Url=U(tag,Wire.LauncherManifest).ToString(),Size=Wire.Write(desc).Length},
+                new GitAsset{Name=Wire.LauncherArchive,Url=U(tag,Wire.LauncherArchive).ToString(),Size=desc.Size,Digest="sha256:"+desc.Sha256}}};
+            var store=new LauncherUpdates(Path.Combine(scratch,"launcher"));
+            using(var client=new ReleaseClient(new Mock {Respond=u=>u.Host=="api.github.com"?Reply(Wire.Write(new[]{entryRelease})):
+                u.AbsolutePath.EndsWith(Wire.LauncherManifest)?Reply(Wire.Write(desc)):Reply(bundle)}))
+            {
+                var releases=await client.ListReleases(default);
+                Check(await client.Find(releases,false,default)==null,"launcher release never masquerades as a game");
+                var update=await client.Find(releases,true,default);
+                var candidate=await store.Stage(update,client,null,null,default);
+                Check(File.ReadAllBytes(candidate.Exe).SequenceEqual(bytes),"real Windows PE unpacked byte-for-byte; never executed by tests");
+                Check(store.Current()==null,"staging alone does not change active launcher");
+                string ticket=store.Ticket(candidate.Manifest);
+                Check(store.ReadTicket(ticket,candidate.Exe)!=null&&store.ReadTicket(ticket,realExe)==null,"startup handshake bound to verified candidate location");
+                store.RemoveTicket(ticket); Check(store.ReadTicket(ticket,candidate.Exe)==null,"cancelled handoff cannot activate");
+                store.Activate(candidate); Check(store.Current().Exe==candidate.Exe,"ready candidate pointer activated atomically");
+                var wrong=Wire.Read<ReleaseManifest>(Wire.Write(desc));wrong.Version="88.1.0";
+                string zipPath=Path.Combine(scratch,"selfcheck.zip");File.WriteAllBytes(zipPath,bundle);
+                Bad(()=>LauncherUpdates.Unpack(zipPath,Path.Combine(scratch,"wrong-ver"),wrong,default),"mismatching executable AssemblyVersion rejected");
+                var broken=(byte[])bundle.Clone();broken[0]^=1;File.WriteAllBytes(zipPath,broken);
+                Bad(()=>LauncherUpdates.Unpack(zipPath,Path.Combine(scratch,"wrong-digest"),desc,default),"self update tamper rejected before extraction");
+                Check(store.Current().Exe==candidate.Exe,"failure preserves working launcher pointer and original executable");
+            }
         }
     }
 }

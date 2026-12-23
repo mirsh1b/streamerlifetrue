@@ -11,23 +11,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("После шести • Streamer Life True")]
 [assembly: AssemblyProduct("Streamer Life True Launcher")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 
 namespace StreamerLife.Launcher
 {
     internal static class Program
     {
         [STAThread]
-        static void Main()
-        {
-            using (var single = new Mutex(true,@"Local\StreamerLifeTrue.Launcher.v1",out bool owner))
-            {
-                if (!owner) { MessageBox.Show("Лаунчер уже открыт.","После шести",MessageBoxButtons.OK,MessageBoxIcon.Information); return; }
-                Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-                Application.Run(new LauncherForm());
-            }
-        }
+        static void Main(string[] args) => UpdateHandoff.Run(args);
     }
 
     internal sealed class LauncherForm : Form
@@ -41,7 +33,13 @@ namespace StreamerLife.Launcher
         readonly Panel progress;
         readonly ToolTip detail = new ToolTip();
         readonly Image art;
-        bool checking;
+        readonly LauncherUpdates launcher=new LauncherUpdates(LauncherUpdates.DefaultRoot);
+        readonly PollPlan schedule=new PollPlan();
+        readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer(), tween=new System.Windows.Forms.Timer();
+        Process gameProcess;
+        int targetPercent, paintedPercent;
+        bool checking, installing, switching, offlineStartupChecked, confirmedClosing, observedExternal, hadPoll;
+
         static readonly Color Bg = Color.FromArgb(24,33,34), White=Color.FromArgb(239,239,229),
             Quiet=Color.FromArgb(181,195,186), Mint=Color.FromArgb(162,213,181);
 
@@ -69,9 +67,11 @@ namespace StreamerLife.Launcher
             retry.Click+=async (_,__)=>await RefreshBuild();
             detail.SetToolTip(retry,"Проверить обновления"); retry.Visible=false;
             play.Enabled=false;
+            poll.Interval=60000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
+            tween.Interval=30;tween.Tick+=(_,__)=>PaintProgress();
             Shown+=async (_,__)=>await RefreshBuild();
-            FormClosing+=(_,__)=>lifetime.Cancel();
-            FormClosed+=(_,__)=>{client.Dispose();detail.Dispose();art.Dispose();lifetime.Dispose();};
+            FormClosing+=(_,__)=>{confirmedClosing=true;poll.Stop();tween.Stop();lifetime.Cancel();};
+            FormClosed+=(_,__)=>{poll.Dispose();tween.Dispose();gameProcess?.Dispose();client.Dispose();detail.Dispose();art.Dispose();};
         }
 
         Label LabelText(string text,int x,int y,int w,int h,float size,Color color,bool bold=false)
@@ -90,7 +90,8 @@ namespace StreamerLife.Launcher
         }
         void ShowInstalled(Installed installed)
         {
-            play.Enabled=installed!=null;
+            play.Enabled=installed!=null&&!installing&&!GameRunning();
+            play.Text=GameRunning()?"Игра запущена":"Играть";
             if(installed==null){ metadata.Text="Версия: нет сборки    ·    Обновлено: —";return;}
             string date=DateTimeOffset.Parse(installed.Manifest.BuiltUtc,CultureInfo.InvariantCulture).ToLocalTime().ToString("dd.MM.yyyy HH:mm");
             metadata.Text="Версия: "+installed.Manifest.Version+"    ·    Обновлено: "+date;
@@ -98,52 +99,119 @@ namespace StreamerLife.Launcher
         }
         void Status(string msg){ status.Text=msg;detail.SetToolTip(status,msg); }
 
+        bool GameRunning()
+        {
+            if(observedExternal)return true;
+            if(gameProcess==null)return false;
+            try{return !gameProcess.HasExited;}catch(InvalidOperationException){return false;}
+        }
+        void DetectExternalGame()
+        {
+            observedExternal=false;
+            foreach(var p in Process.GetProcessesByName("StreamerLifeTrue"))
+                using(p) {try { if(!p.HasExited && store.OwnsGamePath(p.MainModule.FileName))observedExternal=true; }
+                    catch(InvalidOperationException){} catch(System.ComponentModel.Win32Exception){observedExternal=true;} }
+        }
+        void PaintProgress()
+        {
+            if(paintedPercent>=targetPercent){tween.Stop();return;}
+            // Ease only towards bytes actually received; never animate an invented percentage.
+            paintedPercent=Math.Min(targetPercent,paintedPercent+Math.Max(1,(targetPercent-paintedPercent+3)/4));
+            progress.Width=progress.Parent.ClientSize.Width*paintedPercent/100;
+        }
+        async Task<bool> HandoffIfNew(LauncherCopy candidate)
+        {
+            if(candidate==null||!LauncherUpdates.Newer(candidate.Manifest,Assembly.GetExecutingAssembly().GetName().Version)||GameRunning())return false;
+            Status("Открываем обновлённый лаунчер…");play.Enabled=false;installing=true;
+            if(!await UpdateHandoff.Try(launcher,candidate,lifetime.Token))throw Wire.Bad("Новый лаунчер не открылся. Эта версия продолжает работать.");
+            switching=true;Close();return true;
+        }
         async Task RefreshBuild()
         {
-            if(checking || IsDisposed) return; checking=true;retry.Visible=false;
+            if(checking || confirmedClosing || IsDisposed)return;
+            checking=true;poll.Stop();retry.Visible=false;bool success=false;
             try
             {
-                var installed=store.Current();ShowInstalled(installed); Status("Проверяем обновления…");
-                var release=await client.Latest(lifetime.Token);
+                DetectExternalGame(); var installed=store.Current();ShowInstalled(installed);
+                if(!offlineStartupChecked)
+                {
+                    offlineStartupChecked=true;
+                    if(await HandoffIfNew(launcher.Current()))return;
+                }
+                if(!hadPoll&&installed==null&&!GameRunning())Status("Проверяем выпуски…");
+                hadPoll=true;
+                var releases=await client.ListReleases(lifetime.Token);
                 if(lifetime.IsCancellationRequested)return;
-                if(release==null)
-                { Status(installed==null?"Сборка пока недоступна.":"Установленная версия доступна офлайн."); retry.Visible=true;return; }
-                if(installed!=null && installed.Manifest.Sha256==release.Manifest.Sha256)
-                {Status("Установлена последняя сборка.");return;}
-                var bar=new Progress<int>(p=>{if(!IsDisposed)progress.Width=progress.Parent.ClientSize.Width*Math.Min(100,p)/100;});
-                var step=new Progress<string>(s=>{if(!IsDisposed)Status(s+"…");});
-                installed=await store.Update(release,client,bar,step,lifetime.Token);
+                var self=await client.Find(releases,true,lifetime.Token);
                 if(lifetime.IsCancellationRequested)return;
-                ShowInstalled(installed);Status("Сборка готова к запуску.");
+                var release=await client.Find(releases,false,lifetime.Token);
+                if(lifetime.IsCancellationRequested)return;
+                bool needsSelf=self!=null&&LauncherUpdates.Newer(self.Manifest,Assembly.GetExecutingAssembly().GetName().Version);
+                bool needsGame=release!=null&&(installed==null||installed.Manifest.Sha256!=release.Manifest.Sha256);
+                DetectExternalGame();
+                if(!PollPlan.MayInstall(GameRunning(),lifetime.IsCancellationRequested))
+                {Status(needsSelf||needsGame?"Обновление будет установлено после игры.":"Игра запущена.");success=true;return;}
+                var bar=new Progress<int>(p=>{if(!confirmedClosing&&!IsDisposed&&installing){targetPercent=Math.Min(100,p);tween.Start();}});
+                var step=new Progress<string>(v=>{if(!confirmedClosing&&!IsDisposed&&installing)Status(v+"…");});
+                if(needsSelf||needsGame){installing=true;play.Enabled=false;targetPercent=paintedPercent=0;}
+                if(needsSelf)
+                {
+                    var copy=await launcher.Stage(self,client,bar,step,lifetime.Token);
+                    if(await HandoffIfNew(copy))return;
+                }
+                if(needsGame)
+                {
+                    installed=await store.Update(release,client,bar,step,lifetime.Token);
+                    if(lifetime.IsCancellationRequested)return;
+                    Status("Сборка готова к запуску.");
+                }
+                else if(release==null)Status(installed==null?"Сборка пока недоступна. Проверяем автоматически.":"Установленная версия доступна офлайн.");
+                else Status("Установлена последняя сборка.");
+                success=true;
             }
-            catch(OperationCanceledException)
-            { if(!lifetime.IsCancellationRequested) Failure("GitHub не ответил вовремя."); }
+            catch(OperationCanceledException){if(!lifetime.IsCancellationRequested)Failure("GitHub не ответил вовремя.");}
             catch(InvalidDataException e){Failure(e.Message);}
             catch(System.Net.Http.HttpRequestException){Failure("Не удалось связаться с GitHub.");}
-            catch(SerializationException){Failure("Формат ответа GitHub не поддерживается.");}
+            catch(SerializationException){Failure("Не удалось прочитать описание выпуска.");}
             catch(IOException){Failure("Не удалось прочитать или записать файлы сборки.");}
             catch(UnauthorizedAccessException){Failure("Нет доступа к папке установки.");}
+            catch(System.ComponentModel.Win32Exception){Failure("Windows не разрешила открыть обновлённый лаунчер.");}
             catch(Exception e) when (e is ArgumentException || e is FormatException || e is InvalidOperationException ||
-                 e is System.Security.SecurityException || e is System.Security.Cryptography.CryptographicException)
+                 e is System.Security.SecurityException || e is System.Security.Cryptography.CryptographicException || e is BadImageFormatException)
             {Failure("Не удалось проверить сборку.");}
-            finally{ if(!IsDisposed){progress.Width=0;checking=false;} }
+            finally
+            {
+                checking=false;installing=false;
+                if(!confirmedClosing&&!switching&&!IsDisposed)
+                {
+                    tween.Stop();progress.Width=0;targetPercent=paintedPercent=0;ShowInstalled(store.Current());
+                    poll.Interval=Math.Max(1000,(int)schedule.Delay(success,DateTime.UtcNow,client.RetryAfterUtc).TotalMilliseconds);
+                    poll.Start();
+                }
+            }
         }
         void Failure(string reason)
         {
-            if(IsDisposed || lifetime.IsCancellationRequested) return;
+            if(IsDisposed || confirmedClosing || lifetime.IsCancellationRequested) return;
             var installed=store.Current();ShowInstalled(installed);
             Status(reason+(installed==null?"":" Можно играть офлайн.")); retry.Visible=true;
         }
         void Launch()
         {
+            DetectExternalGame();
+            if(installing||switching||confirmedClosing||GameRunning())return;
             var installed=store.Current();
             if(installed==null){Failure("Установленная игра не найдена.");return;}
             try
             {
-                var info=new ProcessStartInfo(installed.Exe) {UseShellExecute=false,WorkingDirectory=installed.Folder};
+                var info=new ProcessStartInfo(installed.Exe) {UseShellExecute=true,WorkingDirectory=installed.Folder};
                 var process=Process.Start(info);
                 if (process==null){Failure("Windows не удалось запустить игру.");return;}
-                process.Dispose();Close();
+                gameProcess?.Dispose();gameProcess=process;process.EnableRaisingEvents=true;
+                process.Exited+=(_,__)=>{if(!IsDisposed&&IsHandleCreated&&!confirmedClosing)
+                    try{BeginInvoke(new Action(()=>{if(!confirmedClosing){DetectExternalGame();ShowInstalled(store.Current());Status("Игра завершена.");_=RefreshBuild();}}));}
+                    catch(InvalidOperationException){};};
+                ShowInstalled(installed);Status(GameRunning()?"Игра запущена.":"Игра завершена.");
             }
             catch(Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {Failure("Windows не удалось запустить игру.");}
