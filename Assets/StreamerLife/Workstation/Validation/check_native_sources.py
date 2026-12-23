@@ -54,10 +54,11 @@ def run():
   assert sorted(item['materials'])==sorted(high['materials']),key
  print(f"Four distance meshes: {sum(i['triangles']for i in lower.values())} vs {sum(meshes[k]['triangles']for k in lower)} near triangles, same PBR materials.")
  surface_count=len(list(S.glob('*.stmat')))
- assert {'AshDesktop','DeliveryLabel','SocketShell','CableRubber'} <= {p.stem for p in S.glob('*.stmat')}
+ assert {'AshDesktop','DeliveryLabel','SocketShell','CableRubber','PaperStationId'} <= {p.stem for p in S.glob('*.stmat')}
  # Contract used by the real seated monitor canvas: match the independent source panel bounds.
  g=gzip.decompress((D/'Monitor.stmesh').read_bytes());needle=b'desktop-monitor_screen';p=g.index(needle)+len(needle)
  nv,ni,*bb=struct.unpack_from('<ii10f',g,p);assert nv==4 and ni==6
+ tex=struct.unpack_from('<8H',g,p+48+12*nv);assert set(zip(tex[::2],tex[1::2]))=={(0,0),(65535,0),(0,65535),(65535,65535)},'LCD UV corners'
  width,height,depth=bb[3:6];u=next(i for i in plan if i['name']=='Monitor')['p'];cx,cy,cz=[bb[k]+bb[k+3]*.5+u[k] for k in range(3)]
  assert abs(width-.578)<.00015 and abs((height**2+depth**2)**.5-.325125)<.0003
  assert abs(cy-1.0282)<.0003 and abs(cz-.1135)<.0003 and abs(math.degrees(math.atan2(depth,height))-3)<.03

@@ -1,0 +1,47 @@
+{
+  "model": {
+    "title": "Office Notepads",
+    "creator": "Ulan Cabanilla",
+    "page": "https://polyhaven.com/a/office_notepads",
+    "license": "CC0-1.0",
+    "licensePage": "https://polyhaven.com/license",
+    "part": "office_notepads_note_sheet",
+    "inputs": [
+      {
+        "role": "gltf",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/office_notepads/office_notepads_1k.gltf",
+        "sha256": "dec1bd1f656e21bbda8957bcd19a715b1d1fbc5f9f153ada7ccdaf8407d97411"
+      },
+      {
+        "role": "textures/office_notepads_nor_gl_1k.jpg",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/office_notepads/office_notepads_nor_gl_1k.jpg",
+        "sha256": "d6be173e3c16755e3c163724b205114f0dc93ff2d6a746b819815f4100432018"
+      },
+      {
+        "role": "textures/office_notepads_diff_1k.jpg",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/office_notepads/office_notepads_diff_1k.jpg",
+        "sha256": "6cce5f76748a73954a9158904b6d26319f028f796166c140b3cbf0bbb7c62727"
+      },
+      {
+        "role": "textures/office_notepads_arm_1k.jpg",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/office_notepads/office_notepads_arm_1k.jpg",
+        "sha256": "a4a1c7356075ab0de890ae7de0397a0b4c35f6dd7feacafe3a32e773b76c7e68"
+      },
+      {
+        "role": "office_notepads.bin",
+        "source": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/4k/office_notepads/office_notepads.bin",
+        "sha256": "4095356347a19a2e64ee2f5cee46d50d9bdf7c52f617573bca94cfe6e494842c"
+      }
+    ]
+  },
+  "handwriting": {
+    "family": "Caveat",
+    "copyright": "Copyright 2014 The Caveat Project Authors",
+    "license": "SIL Open Font License 1.1",
+    "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/caveat/Caveat%5Bwght%5D.ttf",
+    "sha256": "0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988",
+    "licensePage": "https://raw.githubusercontent.com/google/fonts/main/ofl/caveat/OFL.txt",
+    "licenseSha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b",
+    "distribution": "The font binary is not distributed; only original drawn/rasterized marks appear on a game prop."
+  }
+}

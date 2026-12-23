@@ -12,7 +12,7 @@ namespace StreamerLifeTrue.EditorAssets
     {
         private const string DeskRoot="Assets/StreamerLife/Workstation/";
         private const string AudioRoot="Assets/StreamerLife/Audio/Resources/StreamerAudio/";
-        private static readonly string[] Near={"Desk","Lamp","Mug","Chair","Keyboard","Mouse","Monitor","Tower","Headphones","OldMic","StudioMic","Harness","BudgetLead","StudioLead","Parcel"};
+        private static readonly string[] Near={"Desk","Lamp","Mug","Chair","Keyboard","Mouse","Monitor","Tower","Headphones","OldMic","StudioMic","Harness","BudgetLead","StudioLead","Parcel","StationSketch"};
         private static readonly string[] Far={"Chair","Keyboard","Mouse","Headphones"};
 
         [MenuItem("Streamer Life/Validate/Imported desk and audio assets")]
