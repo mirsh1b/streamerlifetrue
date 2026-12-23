@@ -61,6 +61,7 @@ namespace StreamerLifeTrue
             app.world=new ApartmentPresentation(parcelAnchor,app.Player,rig,setEvening,setWallPaint,setFloorFinish,setCeilingPaint,setCurtainFinish);
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
+            app.desktop.ConfigurePhysicalMonitorOcclusion(rig.Monitor);
             app.desktop.StandRequested += app.RequestStand;
             app.desktop.PointerLockChanged += app.SyncInput;
             app.desktop.ToggleViewRequested += app.ToggleComputerView;
@@ -102,7 +103,7 @@ namespace StreamerLifeTrue
                     // A suspended PC or a blocked window is not a second, unseen streaming session.
                     PausePlay(); SuppressThisFrame(); Notify("Эфир на паузе после перерыва.");
                 }
-                else if (Input.GetKeyDown(KeyCode.Escape)) OnEscape();
+                else if (Input.GetKeyDown(KeyCode.Escape)) RouteEscape();
                 else if (IsPaused && Input.GetKeyDown(KeyCode.Tab))
                     overlay.CycleFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
                 else if (!IsPaused)
@@ -177,8 +178,12 @@ namespace StreamerLifeTrue
                 case ApartmentAction.Workstation:
                     if(Career.Profile.ActiveDeliveryStatus!=OrderStatus.Carried)return RequestSit();
                     var mat=Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat;
+                    string item=Career.Profile.DeliveryProductId;
                     if(!Saved(Career.InstallDelivery()))return false;
-                    roomAudio?.PlayCue("install",mat?rig.DeskSurface.position:rig.MicrophoneMount.position);
+                    if(mat)
+                        roomAudio?.PlayCue(item!=null&&item.StartsWith("mat_desk_",StringComparison.Ordinal)?"mat-unroll":"mat-place",
+                            rig.DeskSurface.TransformPoint(new Vector3(.20f,.75f,-.1f)));
+                    else roomAudio?.PlayCue("install",rig.MicrophoneMount.position);
                     Notify(mat?"Новый коврик на столе.":"Новый микрофон установлен.");return true;
                 case ApartmentAction.Delivery:
                     if(!Saved(Career.PickUpDelivery()))return false;
@@ -251,8 +256,9 @@ namespace StreamerLifeTrue
             SuppressThisFrame(); SyncInput();
         }
 
-        void OnEscape()
+        internal void RouteEscape()
         {
+            if(!initialized||!focused)return;
             if (IsPaused) { menus.Back(); SyncInput(); return; }
             if (Mode == ApartmentMode.Computer)
             {
