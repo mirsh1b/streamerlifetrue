@@ -1,0 +1,71 @@
+name: Windows runtime WARP smoke
+on:
+  workflow_run:
+    workflows:
+      - Unity Windows x64 (licensed)
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Actual successful trusted Unity Windows x64 run ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: windows-runtime-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    # No secrets and no execution from PRs or arbitrary artifact sources.
+    if: >
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout trusted verifier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Get and authenticate actual successful native-build artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUN_ID -notmatch '^[0-9]{1,20}$') { throw 'Invalid build run id.' }
+          $r=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify build run.' }
+          if ($r.conclusion -ne 'success' -or $r.status -ne 'completed' -or $r.path -ne '.github/workflows/unity-windows.yml' -or $r.head_branch -ne 'main' -or $r.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $r.event -notin @('push','workflow_dispatch')) { throw 'Not an authentic successful trusted-main Unity build.' }
+          $sha=$r.head_sha
+          if ($sha -notmatch '^[a-f0-9]{40}$') { throw 'Invalid source commit.' }
+          $state=gh api "repos/$env:GITHUB_REPOSITORY/compare/$sha...main" --jq .status
+          if ($LASTEXITCODE -ne 0 -or $state -notin @('ahead','identical')) { throw 'Untrusted source ancestry.' }
+          gh run download $env:RUN_ID --repo $env:GITHUB_REPOSITORY --name Streamer-Life-True-Windows-x64-candidate --dir RuntimePair
+          if ($LASTEXITCODE -ne 0) { throw 'No actual build artifact to test.' }
+          python Tools/verify_release_pair.py --kind game --directory RuntimePair --expected-commit $sha
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime archive verification failed.' }
+          Expand-Archive -LiteralPath 'RuntimePair/StreamerLifeTrue-Windows-x64.zip' -DestinationPath RuntimePlayer
+          "VERIFIED_BUILD_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Start actual Windows Player with Direct3D11 WARP
+        shell: pwsh
+        run: |
+          Tools/Invoke-WindowsSmoke.ps1 -PlayerDirectory RuntimePlayer -OutputDirectory RuntimeSmoke
+      - name: Record actual Windows smoke logs and game-window image if captured
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-warp-smoke-evidence
+          path: RuntimeSmoke/
+          if-no-files-found: warn
+          retention-days: 7
