@@ -57,7 +57,7 @@ namespace StreamerLifeTrue
                 string address=s.TrimEnd('/').ToLowerInvariant();
                 int slash=address.IndexOf('/');
                 string host=slash<0?address:address.Substring(0,slash);
-                if(host!="start.home"&&host!="volna.local"&&host!="lavka.local"&&host!="spravka.local")return denied;
+                if(host!="start.home"&&host!="volna.local"&&host!="lavka.local"&&host!="spravka.local"&&host!="kontur.local")return denied;
                 foreach(char c in address)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='/'||c=='-'))return denied;
                 if(address.Contains("..")||address.Contains("//"))return denied;
                 return new BrowserVisit(VisitKind.Local,address);
