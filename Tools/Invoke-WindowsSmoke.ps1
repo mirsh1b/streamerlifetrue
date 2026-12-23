@@ -95,10 +95,15 @@ try {
             $focusTries++;if(Try-FocusProbeWindow $process){$focusTries=3}
         }
         $text=if(Test-Path $log){ Get-Content -LiteralPath $log -Raw }else{''}
-        if ($text -match '(?i)(NullReferenceException|MissingReferenceException|InvalidOperationException|ArgumentException|ArgumentOutOfRangeException|InvalidDataException|MissingMethodException|TypeLoadException|IndexOutOfRangeException|FileNotFoundException|Failed to initialize graphics|Failed to create a graphics device|HDRP is not supported|Could not create device|FATAL ERROR)'){
+        if ($text -match '(?i)(NullReferenceException|MissingReferenceException|InvalidOperationException|ArgumentException|ArgumentOutOfRangeException|InvalidDataException|MissingMethodException|TypeLoadException|IndexOutOfRangeException|FileNotFoundException|Failed to initialize graphics|Failed to initialize D3D11|Failed to create a graphics device|HDRP is not supported|Could not create device|FATAL ERROR)'){
             throw 'Player log contains a bootstrap/runtime/render error. Inspect Player.log.'
         }
-        if ($text -match '(?i)(Direct3D 11|Direct3D11|D3D11)') {
+        # The command line itself contains -force-d3d11. Require actual renderer output,
+        # exact engine version and a native scene-load/managed bootstrap marker instead.
+        $deviceReady=($text -match '(?im)^\s*(Version:\s*)?Direct3D\s+11(?:\.\d+)?\s*(?:\[level|$)') -and ($text -match '(?im)^\s*Renderer:\s*\S')
+        $engineReady=$text -match '(?im)Initialize engine version:\s*6000\.7\.1f1'
+        $sceneReady=($text -match '(?im)^\s*UnloadTime:\s*\d') -or ($text -match 'STL_BOOTSTRAP_READY')
+        if ($deviceReady -and $engineReady -and $sceneReady) {
             if ($null -eq $firstGraphics){$firstGraphics=[DateTime]::UtcNow}
             # Give actual runtime initialization and the first software-rendered frames time to settle.
             if (([DateTime]::UtcNow - $firstGraphics) -ge [TimeSpan]::FromSeconds(45)) {
@@ -107,7 +112,7 @@ try {
             }
         }
     }
-    if(-not $boot){throw 'No actual Direct3D11 graphics initialization observed before timeout.'}
+    if(-not $boot){throw 'No actual Unity 6000.7.1 Direct3D11 renderer + scene load observed before timeout.'}
     $bootLog=Get-Content -LiteralPath $log -Raw
     if($bootLog.Contains('STL_BOOTSTRAP_READY')){'Actual apartment, camera and game flow bootstrap marker present.' | Add-Content $summary}
     elseif($env:VERIFIED_REQUIRE_BOOTSTRAP -eq 'True'){throw 'Actual apartment bootstrap marker absent from the current Player.'}
@@ -138,12 +143,14 @@ public static class StlWindowCapture {
                         finally {$graphics.ReleaseHdc($hdc)}
                         if($printed){
                             $inks=[Collections.Generic.HashSet[int]]::new()
-                            $pink=0;$samples=0
-                            for($y=8;$y -lt $h;$y+=8){for($x=8;$x -lt $w;$x+=8){
+                            $pink=0;$dark=0;$samples=0;$low=1.0;$high=0.0
+                            for($y=[int]($h*.15);$y -lt $h*.90;$y+=8){for($x=[int]($w*.10);$x -lt $w*.90;$x+=8){
                                 $c=$bitmap.GetPixel($x,$y);[void]$inks.Add((($c.R -shr 4) -shl 8) -bor (($c.G -shr 4) -shl 4) -bor ($c.B -shr 4));$samples++
                                 if($c.R -gt 220 -and $c.B -gt 220 -and $c.G -lt 40){$pink++}
+                                $l=($c.R*.2126+$c.G*.7152+$c.B*.0722)/255.0
+                                $low=[Math]::Min($low,$l);$high=[Math]::Max($high,$l);if($l -lt .012){$dark++}
                             }}
-                            if($inks.Count -ge 16 -and $pink*100 -lt $samples*2){
+                            if($samples -gt 0 -and $inks.Count -ge 16 -and $pink*100 -lt $samples*2 -and $dark -lt $samples*.985 -and ($high-$low) -ge .035){
                                 $bitmap.Save((Join-Path $out 'game-window.png'),[Drawing.Imaging.ImageFormat]::Png)
                                 $picture=$true
                             }
@@ -153,7 +160,7 @@ public static class StlWindowCapture {
             }
         } catch { "Window capture unavailable: $($_.Exception.Message)" | Add-Content $summary }
     }
-    "Runtime stayed alive after D3D11 device initialization on Windows WARP." | Add-Content $summary
+    "Runtime stayed alive after Unity 6000.7.1 actual D3D11 renderer and scene-load initialization on Windows WARP." | Add-Content $summary
     "Window capture available: $picture. No GPU/FPS, control, gameplay, or complete PlayMode certification." | Add-Content $summary
     "Source: $env:VERIFIED_BUILD_SHA" | Add-Content $summary
     if(-not $picture){'No actual window screenshot; do not infer visual quality.' | Add-Content $summary}
