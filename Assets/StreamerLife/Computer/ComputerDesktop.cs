@@ -46,7 +46,7 @@ namespace StreamerLifeTrue
             if(gameObject.scene.IsValid() && overlay.gameObject.scene!=gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(overlay.gameObject,gameObject.scene);
             overlay.sortingOrder=30;
-            overlay.gameObject.AddComponent<GraphicRaycaster>();
+            var raycaster=overlay.gameObject.AddComponent<PhysicalMonitorRaycaster>();raycaster.ExemptMonitor=exemptMonitor;
             input=overlay.gameObject.AddComponent<CanvasGroup>();
             matte=ui.Fill(overlay.transform,"Поля экрана",0,0,1,1,Color.black);matte.raycastTarget=true;
             matte.rectTransform.anchorMin=Vector2.zero;matte.rectTransform.anchorMax=Vector2.one;
@@ -152,6 +152,7 @@ namespace StreamerLifeTrue
             previousWidth=Screen.width;previousHeight=Screen.height;
             float scale=IsDirectMonitor?Mathf.Min(Screen.width/1152f,Screen.height/648f):1f;
             viewport.localScale=Vector3.one*Mathf.Max(.01f,scale);
+            arenaStage?.SetSurfaceDemand(captured,IsDirectMonitor);
         }
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)
         {

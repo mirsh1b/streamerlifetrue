@@ -33,6 +33,9 @@ namespace StreamerLifeTrue
         internal double Elapsed {get;private set;}
         internal double Remaining=>Math.Max(0,ArenaRules.RoundSeconds-Elapsed);
         internal double Reload=>reload;
+        internal int CellCapacity=>Capacity();
+        internal double RechargeProgress=>reload<=0?1:Math.Max(0,Math.Min(1,1-reload/RechargeSeconds));
+        private double RechargeSeconds=>.83-Level(ArenaUpgrade.AutoPulse)*.10;
         internal bool Done =>Remaining<=.00001;
         internal bool Won=>Done&&Tags>RivalTags;
         internal double Yaw,Pitch;
@@ -53,7 +56,7 @@ namespace StreamerLifeTrue
         {
             rand=new Random(seed);Map=new ContourMap(tier);ApplyMods(read);
             Player=new ContourPoint(0,0,-Map.HalfZ+1.4);Cells=Capacity();sincePulse=5;invulnerability=1.6;
-            for(int i=0;i<Map.BotCount;i++)Bots.Add(new ContourBot { Position=Map.Spawn(i,0),Phase=rand.NextDouble()*4,
+            for(int i=0;i<Map.BotCount;i++)Bots.Add(new ContourBot { Position=FindOpenSpawn(Map.Spawn(i,0),i,true),Phase=rand.NextDouble()*4,
                 TagCharge=-rand.NextDouble()*1.7,Integrity=2 });
             foreach(var bot in Bots){var d=Eye-bot.Center;bot.Heading=Math.Atan2(d.X,d.Z)*180/Math.PI;}
         }
@@ -68,7 +71,7 @@ namespace StreamerLifeTrue
         }
         internal void Jump(){if(!Done&&jumpOffset<=0.00001)jumpVelocity=4.5;}
         private int Capacity()=>7+Level(ArenaUpgrade.AutoPulse)*4;
-        internal void ReloadNow(){if(!Done&&reload<=0&&Cells<Capacity())reload=.83-Level(ArenaUpgrade.AutoPulse)*.10;}
+        internal void ReloadNow(){if(!Done&&reload<=0&&Cells<Capacity())reload=RechargeSeconds;}
         internal ContourPoint Forward
         {
             get {
@@ -98,13 +101,13 @@ namespace StreamerLifeTrue
             double speed=3.45*(1+.15*Level(ArenaUpgrade.Turbo)),y=Yaw*Math.PI/180;
             double dx=(Math.Cos(y)*side+Math.Sin(y)*ahead)*dt*speed;
             double dz=(Math.Cos(y)*ahead-Math.Sin(y)*side)*dt*speed;
-            var oldPlayer=Player;Player=Map.Slide(Player,dx,dz,.29);
+            var oldPlayer=Player;Player=WalkWithActors(Player,dx,dz);
             bool actuallyMoving=(Player-oldPlayer).Length>dt*1.6;
             for(int i=0;i<Bots.Count;i++){
                 var b=Bots[i];b.Flash=Math.Max(0,b.Flash-dt*4);
                 if(!b.Active){
                     b.Respawn-=dt;
-                    if(b.Active){b.Position=Map.Spawn(i,++b.Lives);b.Integrity=2;b.TagCharge=-1.05;}
+                    if(b.Active){b.Position=FindOpenSpawn(Map.Spawn(i,++b.Lives),i,true);b.Repositioning=false;b.Obscured=0;b.Integrity=2;b.TagCharge=-1.05;}
                     else continue;
                 }
                 // Gracefully turn around instead of walking through pillars or exiting the playfield.
@@ -135,9 +138,45 @@ namespace StreamerLifeTrue
                 b.TagCharge=-.5-rand.NextDouble()*.65;
                 LastRivalIndex=i;LastRivalOrigin=b.Center;LastRivalContact=Eye;Shield-=30;HurtFlash=1;RivalPulses++;
                 if(Shield>0)continue;
-                RivalTags++;Shield=100;invulnerability=2.2;Player=new ContourPoint(0,0,-Map.HalfZ+1.4);
+                RivalTags++;Shield=100;invulnerability=2.2;Player=FindOpenSpawn(new ContourPoint(0,0,-Map.HalfZ+1.4),-1,false);
                 jumpOffset=jumpVelocity=0;
             }
+        }
+
+        private const double BodyGap=.64;
+        private bool ClearActor(ContourPoint p,int ignore,bool avoidPlayer)
+        {
+            if(avoidPlayer&&PlanarSquared(p,Player)<BodyGap*BodyGap)return false;
+            for(int i=0;i<Bots.Count;i++){
+                var bot=Bots[i];if(i==ignore||!bot.Active)continue;
+                if(PlanarSquared(p,bot.Position)<BodyGap*BodyGap)return false;
+            }
+            return true;
+        }
+        private static double PlanarSquared(ContourPoint a,ContourPoint b)
+        {double x=a.X-b.X,z=a.Z-b.Z;return x*x+z*z;}
+        private ContourPoint WalkWithActors(ContourPoint from,double dx,double dz)
+        {
+            // Resolve world geometry AND actors independently on each axis. A diagonal movement
+            // can still slide along a robot rather than tunnelling through it or sticking in place.
+            var x=Map.Slide(from,dx,0,.29);if(!ClearActor(x,-1,false))x=from;
+            var z=Map.Slide(x,0,dz,.29);return ClearActor(z,-1,false)?z:x;
+        }
+        private ContourPoint FindOpenSpawn(ContourPoint preferred,int except,bool avoidPlayer)
+        {
+            if(Map.Free(preferred.X,preferred.Z,.34)&&ClearActor(preferred,except,avoidPlayer))return preferred;
+            for(int ring=1;ring<=4;ring++)for(int n=0;n<16;n++){
+                double angle=(n+Math.Max(0,except)*3)*Math.PI/8,r=ring*.74;
+                var point=new ContourPoint(preferred.X+r*Math.Cos(angle),0,preferred.Z+r*Math.Sin(angle));
+                if(Map.Free(point.X,point.Z,.34)&&ClearActor(point,except,avoidPlayer))return point;
+            }
+            // Six bounded arenas and <=8 actors always have a free grid site; search deterministically
+            // instead of spawning through a character when several are clustered at the preferred site.
+            for(double z=Map.HalfZ-.7;z>-Map.HalfZ+.4;z-=.9)for(double x=-Map.HalfX+.7;x<Map.HalfX-.4;x+=.9){
+                var site=new ContourPoint(x,0,z);
+                if(Map.Free(x,z,.34)&&ClearActor(site,except,avoidPlayer))return site;
+            }
+            return preferred;
         }
 
         internal ContourPoint VisualEndpoint()

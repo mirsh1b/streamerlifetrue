@@ -29,21 +29,21 @@ namespace StreamerLifeTrue
             hdr.volumeLayerMask=0;hdr.antialiasing=HDAdditionalCameraData.AntialiasingMode.None;hdr.dithering=false;
             view.enabled=true;Canvas.ForceUpdateCanvases();
         }
-        private void SaveGlassCapture(int height)
+        private void SaveGlassCapture(int height,string label="studio-glass")
         {
             var before=RenderTexture.active;Texture2D pic=null;
             try{
                 RenderTexture.active=glassCapture;
                 pic=new Texture2D(glassCapture.width,glassCapture.height,TextureFormat.RGB24,false);
                 pic.ReadPixels(new Rect(0,0,pic.width,pic.height),0,0,false);pic.Apply(false,false);
-                File.WriteAllBytes(Path.Combine(directory,"studio-glass-"+pic.width+"x"+height+".png"),pic.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory,label+"-"+pic.width+"x"+height+".png"),pic.EncodeToPNG());
                 var colors=pic.GetPixels32();int light=0,dark=0,pink=0,n=0;
                 for(int y=2;y<pic.height;y+=4)for(int x=2;x<pic.width;x+=4){
                     var c=colors[y*pic.width+x];if(c.r>145&&c.g>145&&c.b>140)light++;if(c.r<90&&c.g<90&&c.b<90)dark++;
                     if(c.r>230&&c.g<30&&c.b>230)pink++;n++;
                 }
                 report.AppendLine("Physical display "+pic.width+"x"+height+": light="+light+", dark="+dark+", pink="+pink+" / "+n);
-                Check("real UI lives on physical glass at "+height+"p",light>n*.001f&&dark>n*.30f&&pink<n*.01f);
+                Check("real "+label+" lives on physical glass at "+height+"p",light>n*.001f&&dark>n*(label=="studio-glass"?.30f:.04f)&&pink<n*.01f);
             }finally{RenderTexture.active=before;if(pic!=null)Destroy(pic);}
         }
         private void EndGlassCapture()

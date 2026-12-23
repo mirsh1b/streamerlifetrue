@@ -60,7 +60,8 @@ namespace StreamerLifeTrue
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
             hd.volumeLayerMask=1<<Layer;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
-            surface.Create();camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
+            if(!surface.Create())throw new InvalidOperationException("Не удалось создать графическую поверхность мини-игры.");
+            camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
             tubeFinish=new Material(atlas){name="КОНТУР • экипированная расцветка"};
             tube=Model(camera.transform,"emitter",V(ContourViewRecipe.ToolCenter),V(ContourViewRecipe.ToolSize),tubeFinish);
             tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler));
@@ -72,6 +73,26 @@ namespace StreamerLifeTrue
         private void OnRendered(ScriptableRenderContext context,Camera rendered)
         {
             if(rendered==camera&&freezeAfterRender){camera.enabled=false;lighting?.Set(false,false);freezeAfterRender=false;}
+        }
+        private int requestedHeight=540;
+        internal void SetSurfaceDemand(bool playing,bool direct)
+        {
+            if(disposed||surface==null)return;
+            int height=ContourViewRecipe.SurfaceHeight(Screen.width,Screen.height,playing,direct,SystemInfo.graphicsMemorySize);
+            if(requestedHeight==height)return;requestedHeight=height;
+            int oldWidth=surface.width,oldHeight=surface.height;
+            if(oldHeight==height)return;
+            // Keep the RenderTexture object itself stable: all miniatures/full views reference it.
+            // Roll back to the last good size if the larger target cannot be allocated.
+            camera.targetTexture=null;
+            try{
+                surface.Release();surface.width=height*16/9;surface.height=height;
+                if(!surface.Create())throw new InvalidOperationException("Не удалось создать новый размер.");
+            }catch(Exception e){
+                surface.Release();surface.width=oldWidth;surface.height=oldHeight;
+                if(surface.Create())Debug.LogWarning("КОНТУР: оставлен прежний размер изображения. "+e.Message);
+                else Debug.LogError("КОНТУР: графическая поверхность потеряна. "+e.Message);
+            }finally{camera.targetTexture=surface;frozenPreview=null;}
         }
         internal void SetFinish(int value)
         {

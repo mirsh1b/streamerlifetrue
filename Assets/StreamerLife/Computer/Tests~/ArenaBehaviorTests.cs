@@ -27,6 +27,22 @@ internal static class ArenaBehaviorTests
         Check((a.Player-b.Player).Length<1e-8,"frame partition stable");
         Check((a.Bots[0].Position-b.Bots[0].Position).Length<1e-8,"AI partition stable");
         var p=a.Player;a.Advance(0,1,1);a.Advance(double.NaN,1,1);Check((p-a.Player).Length==0,"paused and invalid deltas");
+        var crowd=Duel(5);
+        crowd.Bots[0].Respawn=.01;crowd.Bots[1].Position=crowd.Map.Spawn(0,1);
+        crowd.Advance(1.0/60,0,0);
+        Check(crowd.Bots[0].Active&&(crowd.Bots[0].Position-crowd.Bots[1].Position).Length>=.62,"occupied respawn chooses another free site");
+        var press=Duel();press.Bots[0].Position=press.Player+new ContourPoint(0,0,.73);
+        for(int i=0;i<720;i++){
+            Aim(press,press.Bots[0].Center);press.Advance(1.0/60,0,1);
+            Check((press.Player-press.Bots[0].Position).Length>=.63999,"forward input cannot pass through an active opponent");
+            Check(press.Map.Free(press.Player.X,press.Player.Z,.29),"actor slide preserves arena collision");
+        }
+        Check(ContourViewRecipe.SurfaceHeight(1920,1080,true,true,4096)==1080,"direct camera has native 1080p target");
+        Check(ContourViewRecipe.SurfaceHeight(1280,720,true,true,4096)==720,"direct 720p is not wastefully supersampled");
+        Check(ContourViewRecipe.SurfaceHeight(1920,1080,true,false,4096)==720,"physical screen sized by real display coverage");
+        Check(ContourViewRecipe.SurfaceHeight(3840,2160,true,true,8192)==1080,"4K cap bounds GPU load");
+        Check(ContourViewRecipe.SurfaceHeight(3840,2160,false,true,8192)==540,"dashboard preview remains inexpensive");
+        Check(ContourViewRecipe.SurfaceHeight(1920,1080,true,true,1536)==720&&ContourViewRecipe.SurfaceHeight(1920,1080,true,true,512)==540,"lower memory surface limits honored");
         var block=new ContourBlock(0,0,2,2,2);
         Check(block.Crosses(new ContourPoint(0,1,-2),new ContourPoint(0,1,2)),"wall blocks sight");
         Check(!block.Crosses(new ContourPoint(0,3,-2),new ContourPoint(0,3,2)),"over cover passes");
@@ -38,7 +54,9 @@ internal static class ArenaBehaviorTests
         r.Advance(.4,0,0);Aim(r,r.Bots[0].Center);hit=r.Fire();
         Check(hit.Hit&&hit.Tagged&&r.Tags==1&&!r.Bots[0].Active,"successful tag with respawn delay");
         r.Advance(1.2,0,0);Check(r.Bots[0].Active,"bot returns");
-        r.ReloadNow();Check(r.Reload>0&&!r.Fire().Fired,"reload suppresses pulse");r.Advance(1,0,0);
+        r.ReloadNow();Check(r.Reload>0&&!r.Fire().Fired&&r.RechargeProgress<.001,"reload suppresses pulse and starts at zero");
+        r.Advance(.4,0,0);Check(r.RechargeProgress>.42&&r.RechargeProgress<.57&&r.Cells<r.CellCapacity,"HUD recharge reports actual partial fill");
+        r.Advance(.6,0,0);
         Check(r.Cells==7&&r.Reload==0,"energy recharged");
         double y=r.Eye.Y;r.Jump();r.Advance(.12,0,0);Check(r.Eye.Y>y,"jump rises");r.Advance(1,0,0);Check(Math.Abs(r.Eye.Y-y)<.001,"jump lands");
         r.Look(0,900);Check(r.Pitch<=65,"pitch clamp");r.Look(0,-1800);Check(r.Pitch>=-65,"pitch clamp down");
@@ -87,6 +105,24 @@ internal static class ArenaBehaviorTests
             Check(reload.StartNewCareer(true)&&reload.ArenaWins==0&&reload.ArenaFinish==0,"confirmed new slot resets arena too");
             Console.WriteLine("Real stream: three wins, "+rec.FpsKills+" tags, "+rec.FpsShots+" pulses; credits/finish/receipt survived reload.");
         } finally {Directory.Delete(dir,true);}
+    }
+    static void ShopOfferChecks()
+    {
+        string dir=Path.Combine(Path.GetTempPath(),"contour-shop-"+Guid.NewGuid().ToString("N"));
+        try{
+            var c=new CareerService(new CareerStore(dir));Check(c.StartNewCareer(false),"new store test slot");
+            var item=DeskMatCatalog.Get("mat_desk_amber");var other=DeskMatCatalog.Get("mat_small_ink");
+            var available=DeskMatOffer.For(c.Profile,item);
+            Check(available.CanAct&&available.Kind==DeskMatOfferKind.Available&&available.Action=="Заказать","catalog visibly offers affordable product");
+            Check(c.PurchaseDeskMat(item.Id),"purchase actually debits account");
+            var door=DeskMatOffer.For(c.Profile,item);Check(!door.CanAct&&door.Kind==DeskMatOfferKind.Delivered,"receipt at door not repurchase");
+            Check(DeskMatOffer.For(c.Profile,other).Kind==DeskMatOfferKind.OtherDelivery,"occupied parcel precedes insufficiency");
+            Check(c.PickUpDelivery()&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Carried,"carried receipt tells correct next step");
+            Check(c.InstallDelivery()&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Equipped,"installed product neither rebuy nor re-equip");
+            Check(DeskMatOffer.For(c.Profile,other).Kind==DeskMatOfferKind.Insufficient,"visible true cash shortfall");
+            int cash=c.Profile.Balance;Check(c.EquipDeskMat(DeskMatCatalog.StarterId)&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Owned,"unmounted owned mat uses free install action");
+            Check(c.EquipDeskMat(item.Id)&&c.Profile.Balance==cash&&DeskMatOffer.For(new CareerService(new CareerStore(dir)).Profile,item).Kind==DeskMatOfferKind.Equipped,"owned checkout survives reload without expense");
+        }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
     }
     static void ConnectivityChecks(){
         for(int tier=0;tier<=5;tier++){
@@ -157,6 +193,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

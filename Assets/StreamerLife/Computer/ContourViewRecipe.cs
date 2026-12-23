@@ -9,6 +9,19 @@ namespace StreamerLifeTrue
         internal static readonly ContourPoint ToolCenter=new ContourPoint(.20,-.12,.52);
         internal static readonly ContourPoint ToolSize=new ContourPoint(.19,.19,.41);
         internal static readonly ContourPoint ToolEuler=new ContourPoint(2,161,4);
+        // Match resolution is based on actual displayed area. Quantized sizes avoid reallocating
+        // every frame; keep the desk preview light and the captured direct screen genuinely crisp.
+        internal static int SurfaceHeight(int width,int height,bool playing,bool direct,int videoMemoryMB)
+        {
+            if(!playing)return 540;
+            double frame=Math.Min(Math.Max(1,height),Math.Max(1,width)*9.0/16.0);
+            double share=direct?1.0:.74-.14*Math.Max(0,Math.Min(1,(height-720)/360.0));
+            double need=frame*share;
+            int tier=need>910?1080:need>740?900:need>555?720:540;
+            if(videoMemoryMB>0&&videoMemoryMB<1024)return 540;
+            if(videoMemoryMB>0&&videoMemoryMB<2048)return Math.Min(720,tier);
+            return tier;
+        }
         internal static ContourPoint ToCamera(ContourPoint normalizedMesh)
         {
             double k=Math.PI/180;

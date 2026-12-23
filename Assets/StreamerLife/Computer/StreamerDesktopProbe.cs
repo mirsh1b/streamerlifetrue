@@ -77,6 +77,7 @@ namespace StreamerLifeTrue
                 }
             }
             var heldButton=ButtonNamed("Начать эфир");
+            VerifyGlassOcclusion(anchor,view,heldButton);
             Click("Вид монитора");Check("F2 control switches to direct screen",desktop.IsDirectMonitor&&desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay&&desktop.ProbeCanvas.transform.parent==null);
             Check("same studio hierarchy and selection",heldButton==ButtonNamed("Начать эфир"));
             if(captureDashboard && !Application.isBatchMode){
@@ -115,7 +116,13 @@ namespace StreamerLifeTrue
             if(!skipped){
                 Check("arena graphics surface",desktop.ProbeSurface!=null&&desktop.ProbeSurface.IsCreated());
                 yield return null;yield return null;yield return null;
-                ReadSurface();Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
+                Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
+                service.Advance(.45);yield return null;yield return null;yield return null;
+                ReadSurface(); // Actual live first-person camera, not the pre-stream attract frame.
+                if(captureDashboard){
+                    BeginGlassCapture(view,720);yield return null;yield return null;yield return null;
+                    SaveGlassCapture(720,"match-hud-glass");EndGlassCapture();
+                }
                 var session=service.ActiveSession;var firstRound=desktop.ProbeRound;
                 desktop.SetViewMode(ComputerViewMode.Focus);
                 Check("projection releases captured FPS but preserves stream and round",!desktop.WantsPointerLock && firstRound!=null && firstRound==desktop.ProbeRound && ReferenceEquals(session,service.ActiveSession));

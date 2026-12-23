@@ -17,7 +17,8 @@ namespace StreamerLifeTrue
         private readonly ContourLobbyFeed lobbyFeed=new ContourLobbyFeed();
         private Text lobbyComment;
         private RectTransform fullView;
-        private Text fullStats,fullQuestion,arenaStats;
+        private Text fullStats,fullQuestion,arenaStats,fullEnergy;
+        private ContourTelemetry fullMeter;
         private ContourReticle smallSight,fullSight;
         private bool showModsFromLive;
         private float lookSensitivity=1.8f;
@@ -29,7 +30,7 @@ namespace StreamerLifeTrue
         {
             on=on&&seated&&!suspended&&page==Page.Live&&round!=null&&!round.Done;
             if(captured==on)return;
-            captured=on;focusFrame=Time.frameCount;
+            captured=on;focusFrame=Time.frameCount;arenaStage?.SetSurfaceDemand(on,IsDirectMonitor);
             if(fullView!=null)fullView.gameObject.SetActive(on);
             if(on)Deselect();
             PointerLockChanged?.Invoke();
@@ -127,9 +128,12 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(arenaStats,info);
             if(captured){
                 DeskWidgets.Set(lobbyComment,lobbyFeed.Latest);
-                DeskWidgets.Set(fullStats,info+"   /   Щит: "+round.Shield+"%   /   Зрители: "+s.Viewers);
+                DeskWidgets.Set(fullStats,"КОНТУР    "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с   /   Зрители: "+s.Viewers);
+                fullMeter?.Sync(round);
+                string energy=round.Reload>0?"Зарядка: "+round.Reload.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" с":round.Cells==0?"R: зарядить":"Заряд: "+round.Cells+"/"+round.CellCapacity;
+                DeskWidgets.Set(fullEnergy,energy+"    /    Щит: "+round.Shield+"%");
                 var q=s.ActiveQuestion;
-                DeskWidgets.Set(fullQuestion,q==null?"Tab: курсор   •   Esc: пауза   •   F2: вид монитора":q.Nick+": "+q.Text+"   [F] ответить");
+                DeskWidgets.Set(fullQuestion,q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   [F] ответить");
             }
         }
         private ContourReticle Display(Transform p,string name,float x,float y,float width,float height,bool clickable,bool overlayAim)
@@ -154,11 +158,14 @@ namespace StreamerLifeTrue
             ui.Fill(fullView,"Поглощение клика",0,0,1152,648,DeskPalette.Ink).raycastTarget=true;
             fullSight=Display(fullView,"Арена в фокусе",0,0,1152,648,false,true);
             ui.Fill(fullView,"Верхний индикатор",0,0,1152,46,new Color(.06f,.075f,.10f,.9f));
-            fullStats=ui.Label(fullView,"Статистика матча",16,1,1120,44,"",18,true);
+            fullStats=ui.Label(fullView,"Статистика матча",16,1,628,44,"",18,true);
+            ui.Label(fullView,"Управление видом",655,1,477,44,"F2: вид монитора    Tab: курсор    Esc: пауза",15,true,DeskPalette.White,TextAnchor.MiddleRight);
             ui.Fill(fullView,"Реплика лобби",690,52,448,65,new Color(.06f,.075f,.10f,.76f));
             lobbyComment=ui.Label(fullView,"Бот лобби",696,53,433,61,"",15,false,DeskPalette.White,TextAnchor.MiddleRight);
             ui.Fill(fullView,"Полоса чата",0,580,1152,68,new Color(.06f,.075f,.10f,.90f));
-            fullQuestion=ui.Label(fullView,"Запрос",18,582,1116,64,"",17,true);
+            fullQuestion=ui.Label(fullView,"Запрос",18,582,646,64,"",17,true);
+            fullEnergy=ui.Label(fullView,"Заряд и щит",701,581,430,30,"",15,true);
+            fullMeter=DeskWidgets.Box(fullView,"Телеметрия инструмента",702,619,428,17).gameObject.AddComponent<ContourTelemetry>();fullMeter.raycastTarget=false;
             fullView.gameObject.SetActive(captured);
         }
 
