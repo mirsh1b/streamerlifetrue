@@ -13,6 +13,8 @@ namespace StreamerLifeTrue
             var v=Fit(screen,eye,aspect).Gaze;
             return new Vector3(v.X,v.Y,v.Z);
         }
+        public static float PhysicalVerticalFov(Transform screen,Vector3 eye,float aspect,int pixelHeight)
+            => MonitorViewport.CalculatePhysical(N(screen.position-eye),N(screen.right),N(screen.up),aspect,pixelHeight).Fov;
         public static float VerticalFov(Transform screen,Vector3 eye,float aspect) => Fit(screen,eye,aspect).Fov;
     }
 }

@@ -116,6 +116,49 @@ namespace StreamerLifeTrue
                     Assert(nx<.985f&&ny<.985f,"all physical corners and room margin visible");
                 }
             }
+            // World-canvas mode on several monitor/window shapes and actual seat geometry.
+            foreach(float aspect in new[]{4f/3f,16f/10f,16f/9f,21f/9f,32f/9f})
+            foreach(int height in new[]{540,720,900,1080,1440,2160})
+            {
+                var fit=MonitorViewport.CalculatePhysical(centre,V3.UnitX,panelUp,aspect,height);
+                var focus=MonitorViewport.Calculate(centre,V3.UnitX,panelUp,aspect);
+                Assert(fit.Fov>=focus.Fov&&fit.Fov<=82,"physical view visibly wider than direct focus");
+                Assert(V3.Distance(fit.Gaze,focus.Gaze)<.00001f,"same gaze, no seat movement");
+                float tan=(float)Math.Tan(fit.Fov*Math.PI/360);
+                var r=V3.Normalize(V3.Cross(V3.UnitY,fit.Gaze));var u=V3.Normalize(V3.Cross(fit.Gaze,r));
+                float sx=0,sy=0;
+                for(int signX=-1;signX<=1;signX+=2)for(int signY=-1;signY<=1;signY+=2)
+                {
+                    var q=centre+signX*.289f*V3.UnitX+signY*(.289f/MonitorViewport.Aspect)*panelUp;
+                    float z=V3.Dot(q,fit.Gaze), nx=Math.Abs(V3.Dot(q,r)/(z*tan*aspect)),ny=Math.Abs(V3.Dot(q,u)/(z*tan));
+                    sx=Math.Max(sx,nx);sy=Math.Max(sy,ny);
+                    Assert(nx<=.831f&&ny<=.741f,"world glass never clips and surroundings remain");
+                    Assert(z>0,"screen always in front of camera");
+                }
+                Assert(sx>.18f&&sy>.45f,"physical monitor preserves a usable size");
+                if(Math.Abs(aspect-16f/9)<.001f&&height==720)Assert(sy>.69f,"readable physical view at 720p");
+                if(Math.Abs(aspect-16f/9)<.001f&&height==1080)Assert(sy>.57f&&sy<.61f,"room context at 1080p");
+            }
+            var zoom=new SeatedViewMotion();
+            foreach(int hz in new[]{30,60,144,240})
+            {
+                zoom.Aim(34,22,false);float last=34;
+                for(int frame=0;frame<100&&zoom.Active;frame++){
+                    float v=zoom.Advance(1f/hz);Assert(v<=last+.00001f&&v>=22,"zoom in monotonic without overshoot");last=v;
+                }
+                Assert(!zoom.Active&&Math.Abs(zoom.Current-22)<.0001f,"arrives in all frame rates");
+                zoom.Aim(22,34,false);float midway=zoom.Advance(.07f);Assert(midway>22&&midway<34,"smooth return");
+                zoom.Aim(midway,24,false);Assert(zoom.Current==midway,"rapid reversal starts exactly at shown FOV");
+                while(zoom.Active)zoom.Advance(.03f);
+                Assert(zoom.Current==24,"reversal converges");
+                zoom.Aim(24,38,true);Assert(!zoom.Active&&zoom.Current==38,"reduced motion is immediate");
+                zoom.Aim(38,23,false);zoom.Advance(.05f,true);Assert(!zoom.Active&&zoom.Current==23,"reduced motion enabled during transition");
+            }
+            foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
+            foreach(bool started in new[]{false,true})foreach(bool windowFocus in new[]{false,true})foreach(bool paused in new[]{false,true})
+                Assert(SeatedViewPolicy.MayToggle(m,started,windowFocus,paused)==(m==ApartmentMode.Computer&&started&&windowFocus&&!paused),"mode switch gated by real seat and active window");
+            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})
+                Assert(SeatedViewPolicy.Escape(captured,focusView)==(!captured&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
             var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
             var floors=new List<int>();var ceilings=new List<int>();var curtains=new List<int>();
             var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add,curtains.Add);

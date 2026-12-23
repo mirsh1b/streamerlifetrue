@@ -25,6 +25,9 @@ namespace StreamerLifeTrue
         SeatTrajectory trajectory;
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, exitPitch, transitionFov, framedAspect=-1;
+        int framedPixels=-1;
+        readonly SeatedViewMotion monitorMotion=new SeatedViewMotion();
+        public ComputerViewMode ComputerView => desktop!=null?desktop.ViewMode:ComputerViewMode.Physical;
         Quaternion beforeSeatFacing;
         int skipUntilFrame, lastWorldUseFrame=-1;
         bool focused, initialized, exitApproved, detached, syncingInput;
@@ -57,6 +60,8 @@ namespace StreamerLifeTrue
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
             app.desktop.StandRequested += app.RequestStand;
             app.desktop.PointerLockChanged += app.SyncInput;
+            app.desktop.ToggleViewRequested += app.ToggleComputerView;
+            app.desktop.MonitorViewChanged += app.OnComputerViewChanged;
             app.desktop.SetSeated(false);
             app.Player.Stepped += app.Footstep;
             app.overlay = new ApartmentOverlay(host.transform, app.prefs);
@@ -109,8 +114,15 @@ namespace StreamerLifeTrue
                             if(target!=null)hint=ApartmentPresentation.Hint(target.Action,Career.Profile);
                         }
                     }
-                    else if (Mode == ApartmentMode.Computer && Input.GetKeyDown(KeyCode.E) && desktop.MayStandFromKeyboard)
-                        RequestStandAtComputer();
+                    else if (Mode == ApartmentMode.Computer)
+                    {
+                        if(Input.GetKeyDown(KeyCode.F2))ToggleComputerView();
+                        else if(Input.GetKeyDown(KeyCode.E)&&desktop.MayStandFromKeyboard)
+                        {
+                            if(ComputerView==ComputerViewMode.Focus)RequestComputerView(ComputerViewMode.Physical);
+                            else RequestStandAtComputer();
+                        }
+                    }
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
                 }
             }
@@ -124,10 +136,10 @@ namespace StreamerLifeTrue
         void LateUpdate()
         {
             if (!initialized) return;
-            if(Mode==ApartmentMode.Computer&&!Mathf.Approximately(framedAspect,Player.Eyes.aspect))
+            if(Mode==ApartmentMode.Computer)
             {
-                framedAspect=Player.Eyes.aspect;
-                Player.Eyes.fieldOfView=ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect);
+                if(!Mathf.Approximately(framedAspect,Player.Eyes.aspect)||framedPixels!=Screen.height)FrameComputer();
+                if(focused&&!IsPaused)Player.Eyes.fieldOfView=monitorMotion.Advance(Time.unscaledDeltaTime,prefs.ReducedMotion);
             }
             SyncAudio();
             // All button/purchase input has already run. Snapshot the real service *after* its sole tick
@@ -210,14 +222,16 @@ namespace StreamerLifeTrue
         {
             bool seating = Mode == ApartmentMode.Seating;
             bool done = trajectory.Advance(Player.Eyes.transform, Time.unscaledDeltaTime);
-            float targetFov = seating ? ComputerFraming.VerticalFov(rig.ScreenCenter, rig.SeatEye.position, Player.Eyes.aspect) : 64f;
+            float targetFov=seating?ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,rig.SeatEye.position,Player.Eyes.aspect,Screen.height):64f;
             Player.Eyes.fieldOfView = Mathf.MoveTowards(Player.Eyes.fieldOfView, targetFov,
                 Mathf.Abs(targetFov-transitionFov) * Time.unscaledDeltaTime * (prefs.ReducedMotion ? 16f : 3.2f));
             if (!done) return;
             trajectory = null; Player.Eyes.fieldOfView = targetFov;
             if (seating)
             {
-                Mode = ApartmentMode.Computer; framedAspect=-1; desktop.SetSeated(true);
+                Mode=ApartmentMode.Computer;framedAspect=-1;framedPixels=-1;
+                desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Physical);
+                FrameComputer(true);
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
@@ -229,11 +243,37 @@ namespace StreamerLifeTrue
             if (IsPaused) { menus.Back(); SyncInput(); return; }
             if (Mode == ApartmentMode.Computer)
             {
+                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus)==SeatedEscape.PhysicalView)
+                {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
                 else SyncInput();
                 return;
             }
             PausePlay();
+        }
+
+        // Both button and F2 use this validated command. It changes neither the seat position,
+        // selected PC page, career session, game activity clock, nor animation of the real mic.
+        void ToggleComputerView() => RequestComputerView(ComputerView==ComputerViewMode.Focus?
+            ComputerViewMode.Physical:ComputerViewMode.Focus);
+        public bool RequestComputerView(ComputerViewMode next)
+        {
+            if(!SeatedViewPolicy.MayToggle(Mode,initialized,focused,IsPaused)||
+                (next!=ComputerViewMode.Physical&&next!=ComputerViewMode.Focus)||next==ComputerView)return false;
+            desktop.SetViewMode(next);return ComputerView==next;
+        }
+        void OnComputerViewChanged(ComputerViewMode next)
+        {
+            if(initialized&&Mode==ApartmentMode.Computer){FrameComputer();SyncInput();}
+        }
+        void FrameComputer(bool immediate=false)
+        {
+            framedAspect=Player.Eyes.aspect;framedPixels=Screen.height;
+            float next=ComputerView==ComputerViewMode.Focus?
+                ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect):
+                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect,framedPixels);
+            monitorMotion.Aim(Player.Eyes.fieldOfView,next,immediate||prefs.ReducedMotion);
+            Player.Eyes.fieldOfView=monitorMotion.Current;
         }
 
         void PausePlay()
@@ -351,7 +391,10 @@ namespace StreamerLifeTrue
         {
             if (detached || !initialized) return;
             detached = true; Application.wantsToQuit -= OnWantsToQuit;
-            if (desktop != null) { desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput; }
+            if (desktop != null) {
+                desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
+                desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
+            }
             overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
