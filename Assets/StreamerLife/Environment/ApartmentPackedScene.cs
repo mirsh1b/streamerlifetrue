@@ -30,7 +30,9 @@ namespace StreamerLifeTrue
                 group.transform.SetParent(transform, false);
                 using (var raw = new MemoryStream(asset.bytes, false))
                 using (var zip = new GZipStream(raw, CompressionMode.Decompress))
-                using (var reader = new BinaryReader(zip))
+                // Deflate once per block rather than entering the inflater for every float/index.
+                using (var buffer = new BufferedStream(zip, 32 * 1024))
+                using (var reader = new BinaryReader(buffer))
                 {
                     if (reader.ReadUInt32() != 0x31545041u) throw new InvalidDataException("Версия меша: " + zone);
                     int count = reader.ReadInt32();

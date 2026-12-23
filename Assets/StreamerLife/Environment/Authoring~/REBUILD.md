@@ -1,0 +1,49 @@
+# Apartment authoring and review
+
+The project ships all runtime geometry, converted images and serialized HDRP materials.
+A player, developer who opens the Unity project, or offline build machine **does not**
+download third-party content or require Blender. The steps below are only for artists
+who want to edit the source. Never replace the artwork with a flat room photograph.
+Consult ../ART-SOURCES.md for the source licenses, author names and changes. Retain the CC BY sofa attribution in builds.
+
+## Source and build
+
+From the repository root, with Blender 4.3.2, Python 3.9+, NumPy and Pillow:
+
+    A=Assets/StreamerLife/Environment
+    T="$A/Authoring~"
+    R="$A/Resources/ApartmentArt"
+    C=LocalArtCache
+    python3 "$T/fetch_sources.py" "$C"
+    python3 "$T/fetch_sources.py" "$C" --verify-only
+    python3 "$T/convert_surfaces.py" "$C" "$R"
+    python3 "$T/refine_finishes.py" "$C" "$R"
+    python3 "$T/small_prop_maps.py" "$C" "$R"
+    python3 "$T/make_print.py" "$R"
+    python3 "$T/make_hdrp_materials.py" "$A"
+    blender -b --factory-startup --python-exit-code 1 -P "$T/assemble_art.py" -- "$C" "$R"
+    python3 "$T/write_meta.py" "$A"
+    python3 "$T/validate_studio.py" "$A"
+    OPENBLAS_NUM_THREADS=1 python3 "$T/validate_blackout.py" "$A"
+    python3 "$T/validate_surfaces.py" "$A"
+
+The optional 24,970,339-byte original source cache (56 files, SHA-256 pinned) lives **outside**
+Assets. If an upstream file changes or disappears, the downloader stops rather than
+trusting a different asset. The poster and prep card reference DejaVu Sans by default;
+DEJAVU_FONT_DIR can point at an alternate local directory containing the same regular/bold font files.
+
+## Geometry, rendering and lights
+
+- The packed APT1 file stores little-endian positions/normals/UVs and triangle indexes, in actual Unity metres. The Blender importer changes handedness exactly once. Exceptions in the runtime reader identify malformed files. Surfaces are per material and per spatial group, not one draw per prop component.
+- 4.8 × 5.6 m interior, +Y up, +Z seated gaze. Workstation, computer UI, and player are bound by the bootstrap, not duplicated in the room. Three practical circuits: living/kitchen glow, cabinet strip and independent desk task lamp. The narrow boxed realtime reflection is refreshed on demand, never once per frame.
+- The window is completely behind the fixed blackout curtains. Side returns meet the wall; a pelmet closes the top. Do not add a curtain toggle, transparent plane, outdoor photography, external geometry, or a simulated exterior sun.
+- For an offline DCC geometry/material check, run the supplied preview script with STL_RELOAD_PACKED=1. It reconstructs the **actual packed Unity triangles** and materials rather than using a separate concept scene. The architectural camera choices are entry, kitchen, window, seat; game-entry and game-seat reproduce the implemented vertical FOV and gaze in 16:9 (or compute the sitting fit at the render aspect). Set STL_CYCLES_DENOISE=1 only in a Cycles build that supports OpenImageDenoise. Example (room only):
+
+      STL_RELOAD_PACKED=1 STL_CYCLES_DENOISE=1 blender -b --factory-startup --python-exit-code 1 -P "$T/preview_cycles.py" -- "$R" room-review.png entry evening 1152 32
+
+  Optional last argument: workstation author's compatible Blender importer. STL_STUDIO_MIC=1 selects its upgraded microphone. STL_MONITOR_LAYOUT may reference a raster export from the real computer UI for DCC proof only. The runtime monitor uses the live canvas and does not read that file.
+- A DCC preview is not a Unity Game View screenshot. A managed compile is not a Windows player build. Final visual QA requires running the project with its pinned Unity editor/HDRP, checking entry and seated exposures, flicker, normal map direction, raycast distances, curtain occlusion, and local cubemap update after the lighting changes.
+
+## Optional decode microbenchmark
+
+Copy benchmark-decoder.cs.txt to Program.cs in an empty .NET 8 Console project and pass the resource directory as its argument. It decodes the exact 11 room packs with and without a 32 KiB buffer, considers all vertex floats and indexes, checks both sums match, then alternates strategies through eight measured iterations. It measures **managed data decoding**, not Unity scene construction, GPU upload, frames per second or Windows startup time. The runtime keeps only the buffered reader.

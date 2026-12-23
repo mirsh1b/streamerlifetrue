@@ -1,0 +1,26 @@
+using System.Diagnostics;
+using System.IO.Compression;
+var files=Directory.GetFiles(args[0],"*.bytes").OrderBy(x=>x).Select(File.ReadAllBytes).ToArray();
+double Read(bool buffered) {
+ double checksum=0;
+ foreach(var bytes in files) {
+  using var file=new MemoryStream(bytes, false); using var zip=new GZipStream(file,CompressionMode.Decompress);
+  using Stream source=buffered ? new BufferedStream(zip,32768) : zip;
+  using var r=new BinaryReader(source);
+  if(r.ReadUInt32()!=0x31545041u)throw new IOException();
+  int mats=r.ReadInt32();
+  for(int m=0;m<mats;m++){
+   var name=System.Text.Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));int n=r.ReadInt32(),i=r.ReadInt32();
+   for(int j=0;j<n*8;j++)checksum+=r.ReadSingle(); for(int j=0;j<i;j++)checksum+=r.ReadInt32();
+  }
+ }
+ return checksum;
+}
+var chk=Read(true);if(Math.Abs(Read(false)-chk)>1e-8)throw new Exception("Inconsistent content");
+var ms=new List<double>[] {new(),new()};
+for(int k=0;k<8;k++){
+ foreach(int b in (k%2==0?new[]{0,1}:new[]{1,0})){
+  var w=Stopwatch.StartNew();if(Math.Abs(Read(b==1)-chk)>1e-8)throw new Exception("Mismatch");w.Stop();ms[b].Add(w.Elapsed.TotalMilliseconds);
+ }
+}
+for(int i=0;i<2;i++){ms[i].Sort();Console.WriteLine($"{(i==0?"Direct":"Buffered")} median {(ms[i][3]+ms[i][4])/2:F2}ms, checksum {chk:R}, runs: "+string.Join(",",ms[i].Select(m=>m.ToString("F1"))));}

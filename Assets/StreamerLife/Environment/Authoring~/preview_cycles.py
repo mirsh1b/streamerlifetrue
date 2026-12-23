@@ -70,11 +70,14 @@ light('Living opal','POINT',(-.58,2.184,.61),None,45 if evening else 108,(1,.78,
 light('Kitchen opal','POINT',(.89,2.122,-1.272),None,43 if evening else 94,(1,.72,.54) if evening else (1,.84,.69),.10)
 light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
 if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25,(1,.64,.34),.035,angle=92)
-if view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
+if view in ('game-seat','game-entry'):
+ from game_cameras import preset
+ eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y)
+elif view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
 elif view=='seat':eye=(.65,1.205,1.035);aim=(.65,1.0282,1.9135);lens=20
 elif view=='window':eye=(-1.51,1.5,-1.28);aim=(1.74,1.22,1.65);lens=22
 else:eye=(-1.10,1.65,-2.05);aim=(.36,1.12,1.94);lens=19
 cam_data=bpy.data.cameras.new('Reference camera');cam=bpy.data.objects.new('Reference camera',cam_data);scene.collection.objects.link(cam);cam.location=bpos(eye)
-cam.rotation_euler=(bpos(aim)-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.lens=lens;cam.data.clip_start=.035;scene.camera=cam
+cam.rotation_euler=(bpos(aim)-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.sensor_fit='HORIZONTAL';cam.data.sensor_width=36;cam.data.lens=lens;cam.data.clip_start=.035;scene.camera=cam
 scene.render.filepath=str(Path(out).resolve());bpy.ops.render.render(write_still=True)
 print('PREVIEW: real room geometry and material maps, Blender Cycles CPU; not Unity.',view,phase,width,samples)
