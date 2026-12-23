@@ -1,6 +1,6 @@
 name: Unity Windows x64 (licensed)
 on:
-  # A trusted main integration or deliberate retry (native loose-data packaging compatibility retry) starts a
+  # A trusted main integration or deliberate retry (native import / development probes) starts a
   # build; ordinary source pushes do not consume additional license seats.
   push:
     branches:
@@ -12,8 +12,12 @@ on:
       version:
         description: Candidate build version (not a published release)
         type: string
-        default: '0.1.0'
+        default: '0.1.1'
         required: true
+      development_probe:
+        description: Development Player only for actual Windows probes, never a public game release
+        type: boolean
+        default: false
       upload_artifact:
         description: Upload build ZIP and manifest for manual Windows testing (one-day retention)
         type: boolean
@@ -47,6 +51,19 @@ jobs:
             echo "::error::Unity Personal activation has not been configured by the account owner. See Docs/CI.md."
             exit 1
           fi
+      - name: Validate source-controlled candidate version
+        id: candidate
+        env:
+          BUILD_VERSION: ${{ inputs.version || '0.1.1' }}
+          DEVELOPMENT: ${{ inputs.development_probe }}
+        shell: bash
+        run: |
+          [[ ${#BUILD_VERSION} -le 40 && "$BUILD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]
+          echo "version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "$DEVELOPMENT" == true ]]; then
+            echo 'parameter=-streamerDevelopment' >> "$GITHUB_OUTPUT"
+            echo 'packaging=--development' >> "$GITHUB_OUTPUT"
+          fi
       - name: Require actual startup scene and valid source structure
         run: python3 Tools/verify_project.py --require-startup
       - name: Free space on ephemeral standard runner for Unity/HDRP import
@@ -69,7 +86,7 @@ jobs:
           buildName: StandaloneWindows64
           buildsPath: Build
           buildMethod: StreamerLifeTrue.PlayerBuild.BuildWindows
-          customParameters: -streamerOutputPath Build/StandaloneWindows64/StreamerLifeTrue.exe
+          customParameters: -streamerOutputPath Build/StandaloneWindows64/StreamerLifeTrue.exe -streamerVersion ${{ steps.candidate.outputs.version }} ${{ steps.candidate.outputs.parameter }}
           versioning: None
         # CLI v0.1.85 Personal mode acquires a real seat with the owner-provided account
         # and returns it at job end; no machine-bound .ulf or unsupported manual activation.
@@ -108,9 +125,18 @@ jobs:
           retention-days: 1
       - name: Validate and package candidate build (not a release)
         env:
-          BUILD_VERSION: ${{ inputs.version || '0.1.0' }}
+          BUILD_VERSION: ${{ steps.candidate.outputs.version }}
+          DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
         run: |
-          python3 Tools/package_game_release.py --build-dir Build/StandaloneWindows64 --output-dir Artifacts --version "$BUILD_VERSION" --commit "$GITHUB_SHA"
+          python3 Tools/package_game_release.py --build-dir Build/StandaloneWindows64 --output-dir Artifacts --version "$BUILD_VERSION" --commit "$GITHUB_SHA" $DEVELOPMENT_ARG
+      - name: Verify the exact candidate ZIP against the shipping contract
+        env:
+          DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
+        shell: bash
+        run: |
+          args=()
+          if [[ "$DEVELOPMENT_ARG" == '--development' ]]; then args+=(--allow-development); fi
+          python3 Tools/verify_release_pair.py --kind game --directory Artifacts --expected-commit "$GITHUB_SHA" "${args[@]}"
       - name: Store candidate for manual Windows playtest
         if: github.event_name == 'push' || inputs.upload_artifact == true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
