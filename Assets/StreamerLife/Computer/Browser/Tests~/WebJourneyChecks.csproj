@@ -1,4 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
   <ItemGroup><Compile Include="WebJourneyChecks.cs"/><Compile Include="../BrowserSession.cs"/><Compile Include="../../../Simulation/*.cs"/><Compile Include="../../../Persistence/*.cs"/></ItemGroup>
+  <!-- StreamSession and its format activities are compiled into the same Unity runtime assembly. -->
+  <ItemGroup>
+    <Compile Include="../../Formats/FormatActivity.cs" />
+    <Compile Include="../../Formats/TimedFormatActivity.cs" />
+    <Compile Include="../../Formats/SoundWorkshopRun.cs" />
+    <Compile Include="../../Formats/ResultReviewRun.cs" />
+    <Compile Include="../../Formats/ChannelQuestionsRun.cs" />
+  </ItemGroup>
 </Project>
