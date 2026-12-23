@@ -14,9 +14,8 @@ namespace StreamerLifeTrue
         private MaterialPropertyBlock block;
         private Renderer ceilingDiffuser, taskDiffuser;
         private static readonly int Emissive = Shader.PropertyToID("_EmissiveColor");
-        private float timeBlend, target;
-        private const float TransitionSeconds = 4.5f;
-        public bool IsEvening => target > .5f;
+        private ApartmentLightTransition transition;
+        public bool IsEvening => transition.IsEvening;
         public bool LampOn => false; // Compatibility with old save/build callers; no separate lamp remains.
 
         internal void Configure()
@@ -68,9 +67,7 @@ namespace StreamerLifeTrue
 
         public void SetEvening(bool evening, bool immediate = false)
         {
-            target=evening ? 1f : 0f;
-            if(reflections)reflections.Request(immediate ? 0.12f : TransitionSeconds + 0.10f);
-            if(immediate){timeBlend=target;Apply();}
+            ApplyChange(transition.Select(evening, immediate));
         }
 
         internal void RefreshSurfaces() { if (reflections) reflections.Request(.28f); }
@@ -79,9 +76,16 @@ namespace StreamerLifeTrue
 
         private void Update()
         {
-            if(Mathf.Approximately(timeBlend,target))return;
-            timeBlend=Mathf.MoveTowards(timeBlend,target,Time.deltaTime/TransitionSeconds);
+            ApplyChange(transition.Advance(Time.deltaTime));
+        }
+
+        private void ApplyChange(ApartmentLightChange change)
+        {
+            if(change==ApartmentLightChange.None)return;
             Apply();
+            // A tint request may occur mid-fade, and the frame clock can be suspended or slow.
+            // Always refresh again after the actual final illuminated state, not before it.
+            if(change==ApartmentLightChange.Settled && reflections)reflections.Request(.12f);
         }
 
         private Light Make(string name,LightType type,Vector3 position,Vector3 direction,LightUnit unit,bool shadow,float range)
@@ -100,7 +104,7 @@ namespace StreamerLifeTrue
         private void Apply()
         {
             if(!living)return;
-            float t=Mathf.SmoothStep(0f,1f,timeBlend);
+            float t=Mathf.SmoothStep(0f,1f,transition.Blend);
             living.intensity=Mathf.Lerp(118f,47f,t);living.colorTemperature=Mathf.Lerp(3950f,3250f,t);
             kitchen.intensity=Mathf.Lerp(95f,42f,t);kitchen.colorTemperature=Mathf.Lerp(3770f,3080f,t);
             taskStrip.intensity=Mathf.Lerp(1320f,760f,t);taskStrip.colorTemperature=Mathf.Lerp(4000f,3250f,t);

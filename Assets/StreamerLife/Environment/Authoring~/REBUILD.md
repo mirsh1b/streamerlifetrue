@@ -76,3 +76,13 @@ After refining Linen_Color.jpg, run dye_linen.py on the resource directory. Then
 After the explicit Development Player apartment probe returns two real PNGs, use `python3 "$T/inspect_player_capture.py" <fresh-capture-folder> --player-log <Player.log>`. Requires Pillow. The tool only reads the native receipt/PNGs/log; it rejects a stale or repeated backbuffer, missing/mostly-black render or substantial magenta areas. Explicitly skipped configurations exit 2, not success. Do not feed a Blender preview to this procedure or claim the metrics certify fidelity. Always inspect the original unaltered frames and report the graphics device (including software WARP).
 
 For the blackout centre seam, coverage alone is insufficient: two opaque panels can intersect while still blocking every sight line. Run validate_curtain_seam.py on the environment folder after packing. It samples 3,237 actual interior rays across both sides of the real overlap and requires space between the inner surfaces; the separate 495-ray test checks that no eye can see the window. Keep the leading edges tailored and layered rather than allowing full-amplitude pleats to collide.
+
+## Reflection refresh regression
+
+`dotnet run --project "$T/LightTransitionChecks.csproj" -c Release` executes the same
+transition state used by the runtime light rig, including delayed frames, suspension,
+mid-fade changes and one settled-state request. It is not a GPU test. The on-demand
+cubemap uses explicit HDRP settings: 128px faces, room-scale .075–7.6m clip, box projection,
+no layer 30 (isolated in-game arena). In native Game View, change a finish during a fading
+lighting transition. Once the actual light settles, nearby reflective materials must update
+again; the render must not keep a cached mid-fade light or old desk finish.

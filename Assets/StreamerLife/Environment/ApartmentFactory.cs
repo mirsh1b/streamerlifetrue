@@ -18,6 +18,8 @@ namespace StreamerLifeTrue
         internal ApartmentWallPaint Paint { get; set; }
         internal ApartmentSurfaceFinishes Finishes { get; set; }
         internal ApartmentCurtainFinish Curtain { get; set; }
+        /// <summary>Coalesce a saved desk/equipment appearance change into the local room cubemap.</summary>
+        public void RefreshReflections() { if (Lighting) Lighting.RefreshSurfaces(); }
         public int CurtainFinishIndex => Curtain.Index;
         public void SetCurtainFinish(int index) { if (Curtain.Apply(index) && Lighting) Lighting.RefreshSurfaces(); }
         public int FloorFinishIndex => Finishes.FloorIndex;

@@ -19,6 +19,16 @@ namespace StreamerLifeTrue
             data.realtimeMode=ProbeSettings.RealtimeMode.OnDemand;
             data.influenceVolume.shape=InfluenceShape.Box;
             data.influenceVolume.boxSize=probe.size;
+            // Set the HDRP source of truth as well as the legacy ReflectionProbe component.
+            // This must not depend on its import/migration version or capture the PC's isolated arena.
+            ref var settings=ref data.settingsRaw;
+            settings.proxySettings.useInfluenceVolumeAsProxyVolume=true;
+            settings.cubeResolution.useOverride=true;
+            settings.cubeResolution.@override=CubeReflectionResolution.CubeReflectionResolution128;
+            settings.cameraSettings.frustum.nearClipPlaneRaw=.075f;
+            settings.cameraSettings.frustum.farClipPlaneRaw=7.6f;
+            settings.cameraSettings.culling.cullingMask=~(1 << 30);
+            settings.cameraSettings.volumes.layerMask=~(1 << 30);
             data.PrepareCulling();
             Request(.12f);
         }
