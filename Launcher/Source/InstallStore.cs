@@ -47,6 +47,11 @@ namespace StreamerLife.Launcher
                 ex is System.Runtime.Serialization.SerializationException || ex is FormatException || ex is NullReferenceException)
             { return null; }
         }
+        internal bool OwnsGamePath(string exe)
+        {
+            if(string.IsNullOrEmpty(exe) || !string.Equals(Path.GetFileName(exe),Wire.Exe,StringComparison.OrdinalIgnoreCase))return false;
+            return Path.GetFullPath(exe).StartsWith(versions+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
+        }
         public Installed Current() => FromPointer(current) ?? FromPointer(previous);
 
         public async Task<Installed> Update(AvailableBuild build, ReleaseClient client, IProgress<int> progress,

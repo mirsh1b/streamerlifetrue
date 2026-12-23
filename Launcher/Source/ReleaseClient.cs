@@ -13,6 +13,7 @@ namespace StreamerLife.Launcher
     {
         static readonly Uri Releases = new Uri("https://api.github.com/repos/" + Wire.Repo + "/releases?per_page=20");
         readonly HttpClient http;
+        public DateTime RetryAfterUtc { get; private set; }
         public ReleaseClient(HttpMessageHandler handler = null)
         {
             http = new HttpClient(handler ?? new HttpClientHandler
@@ -51,6 +52,15 @@ namespace StreamerLife.Launcher
                 }
                 if (!response.IsSuccessStatusCode)
                 {
+                    if (code == 403 || code == 429)
+                    {
+                        var retry = response.Headers.RetryAfter;
+                        var hint = retry?.Date?.UtcDateTime ?? DateTime.UtcNow.Add(retry?.Delta ?? TimeSpan.FromMinutes(3));
+                        if (response.Headers.TryGetValues("X-RateLimit-Reset",out var values) &&
+                            long.TryParse(values.FirstOrDefault(),out var seconds) && seconds>0 && seconds<4102444800L)
+                            hint=DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.AddSeconds(3);
+                        RetryAfterUtc = hint;
+                    }
                     response.Dispose();
                     if (code == 403 || code == 429) throw Wire.Bad("GitHub временно ограничил проверки. Попробуйте позже.");
                     throw new HttpRequestException("GitHub: HTTP " + code);
@@ -70,21 +80,28 @@ namespace StreamerLife.Launcher
                 return output.ToArray();
             }
         }
-        public async Task<AvailableBuild> Latest(CancellationToken token)
+        public async Task<List<GitRelease>> ListReleases(CancellationToken token)
         {
             var releases = Wire.Read<List<GitRelease>>(await Small(Releases,false,3 * 1024 * 1024,token).ConfigureAwait(false));
             if (releases == null) throw Wire.Bad("Не удалось прочитать список выпусков.");
+            return releases;
+        }
+        public async Task<AvailableBuild> Latest(CancellationToken token) => await Find(await ListReleases(token).ConfigureAwait(false),false,token).ConfigureAwait(false);
+        public async Task<AvailableBuild> Find(List<GitRelease> releases, bool launcher, CancellationToken token)
+        {
+            var archiveName=launcher?Wire.LauncherArchive:Wire.Archive;
+            var manifestName=launcher?Wire.LauncherManifest:Wire.Manifest;
             foreach (var release in releases.Where(r => r != null && !r.Draft && !r.Prerelease && r.Assets != null)
                 .OrderByDescending(r => r.Published, StringComparer.Ordinal))
             {
-                var bundle = release.Assets.FirstOrDefault(x => x != null && x.Name == Wire.Archive);
-                var metadata = release.Assets.FirstOrDefault(x => x != null && x.Name == Wire.Manifest);
+                var bundle = release.Assets.FirstOrDefault(x => x != null && x.Name == archiveName);
+                var metadata = release.Assets.FirstOrDefault(x => x != null && x.Name == manifestName);
                 if (bundle == null || metadata == null) continue;
-                var uri = Wire.AssetUri(release.Tag, Wire.Archive, bundle.Url);
-                var descriptor = Wire.AssetUri(release.Tag,Wire.Manifest,metadata.Url);
+                var uri = Wire.AssetUri(release.Tag, archiveName, bundle.Url);
+                var descriptor = Wire.AssetUri(release.Tag,manifestName,metadata.Url);
                 var manifest = Wire.Read<ReleaseManifest>(await Small(descriptor,true,32768,token).ConfigureAwait(false));
                 if (manifest == null) throw Wire.Bad("Описание выпуска пустое.");
-                manifest.Validate();
+                manifest.Validate(launcher);
                 if (manifest.Size != bundle.Size || (!string.IsNullOrEmpty(bundle.Digest) &&
                     !string.Equals(bundle.Digest, "sha256:" + manifest.Sha256, StringComparison.OrdinalIgnoreCase)))
                     throw Wire.Bad("Сведения GitHub и описание сборки не совпадают.");

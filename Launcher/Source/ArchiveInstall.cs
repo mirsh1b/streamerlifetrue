@@ -92,6 +92,7 @@ namespace StreamerLife.Launcher
                 }
             }
             if (!LooksLikeGame(stage)) throw Wire.Bad("В архиве нет полной Windows x64 сборки Unity.");
+            TrustedStart.MarkFromWeb(Path.Combine(stage,Wire.Exe));
         }
 
         public static bool LooksLikeGame(string folder)
