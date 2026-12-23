@@ -9,11 +9,14 @@ def read(p):
 def rms(x):return np.sqrt(np.mean(x*x))
 def run():
  cues={p.stem:read(p) for p in P.iterdir() if p.suffix in ('.wav','.ogg')}
- assert len(cues)==43
- for family,count in {'mic_arm':2,'mic_slide':2,'step_room':4,'step_hall':4,'click':3,'chair':2,'switch':2,'pickup':2,'install':2,'sort':2,'miss':2,'answer':2,'pulse':3,'tag':2,'round-win':1,'round-loss':1,'upgrade':1,'start':1,'end':1}.items():
+ assert len(cues)==47
+ for family,count in {'mat_place':2,'mat_unroll':2,'mic_arm':2,'mic_slide':2,'step_room':4,'step_hall':4,'click':3,'chair':2,'switch':2,'pickup':2,'install':2,'sort':2,'miss':2,'answer':2,'pulse':3,'tag':2,'round-win':1,'round-loss':1,'upgrade':1,'start':1,'end':1}.items():
   selected=[cues[f'{family}_{i}']for i in range(count)];assert len({hashlib.sha256(a.tobytes()).digest()for a in selected})==count,family
  for k,a in cues.items():
   assert len(a)>40 and np.isfinite(a).all() and rms(a)>.0005 and np.abs(a).max()<.96,(k,len(a),rms(a))
+ for i in range(2):
+  small,big=(cues[k+'_'+str(i)]for k in ('mat_place','mat_unroll'))
+  assert .30<len(small)/F<.37 and .80<len(big)/F<.87 and max(abs(big))<.32 and max(abs(small))<.32
  good,bad=cues['mic_studio'],cues['mic_budget']
  assert len(good)==len(bad) and abs(len(good)/F-1.65)<.025
  level_ratio=20*np.log10(rms(good)/rms(bad));assert abs(level_ratio)<1
