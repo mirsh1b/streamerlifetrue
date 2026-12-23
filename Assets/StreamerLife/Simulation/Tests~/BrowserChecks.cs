@@ -21,13 +21,16 @@ internal static partial class SimulationSmoke
         string[] routes = { "start.home", "volna.local", "volna.local/channel", "volna.local/updates",
             "lavka.local", "lavka.local/mic", "lavka.local/mats", "lavka.local/order", "spravka.local",
             "spravka.local/sound", "spravka.local/money", "kontur.local" };
+        routes = routes.Concat(DeskMatCatalog.Items.Select(mat => "lavka.local/mats/" + mat.Id)).ToArray();
         foreach (string route in routes)
         {
             OfflineWebPage page = OfflineWebCatalog.Get(route, career);
             Check(page != null && page.Route == route && !string.IsNullOrEmpty(page.Title) && page.Facts.Count > 0,
                 "real local page " + route);
-            Check(page.AppAction == null || new[] { "shop", "studio", "journal" }.Contains(page.AppAction),
+            Check(page.AppAction == null || new[] { "shop", "studio", "journal", "deskmat" }.Contains(page.AppAction),
                 "only existing application actions");
+            Check(page.AppAction == "deskmat" ? DeskMatCatalog.Get(page.ProductId)?.IsPurchasable == true &&
+                page.Route.EndsWith(page.ProductId) : page.ProductId == null, "product callbacks use exact real SKU only");
             foreach (OfflineWebLink link in page.Links)
                 Check(OfflineWebCatalog.Get(link.Route, career) != null && !string.IsNullOrWhiteSpace(link.Label),
                     "all browser links are functional local routes");
@@ -39,8 +42,11 @@ internal static partial class SimulationSmoke
             OfflineWebCatalog.Search("как вывести донаты").Contains("spravka.local/money") &&
             OfflineWebCatalog.Search("как заработать деньги").Contains("spravka.local/money") &&
             OfflineWebCatalog.Search("коврики").Contains("lavka.local/mats") &&
+            OfflineWebCatalog.Search("большой коврик Волна").Contains("lavka.local/mats/mat_desk_wave") &&
             OfflineWebCatalog.Search("VOLNA.LOCAL/channel").Single() == "volna.local/channel",
             "Russian and canonical-address search");
+        Check(OfflineWebCatalog.Get("lavka.local/mats/mat_starter", career) == null &&
+            OfflineWebCatalog.Get("lavka.local/mats/fake_sku", career) == null, "starter and unknown mat have no sale page");
         var history = OfflineWebCatalog.Get("volna.local/channel", career);
         Check(string.Join(" ", history.Facts).Contains("Пока нет записанных эфиров"), "empty history not fabricated");
         var mic = OfflineWebCatalog.Get("lavka.local/mic", career);

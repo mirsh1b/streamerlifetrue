@@ -147,8 +147,45 @@ namespace StreamerLifeTrue
             }
             if (p != null && p.PendingDeliveryKind != DeliveryKind.None)
                 f.Add("Пока текущая коробка не установлена, второй заказ не принимается.");
-            return Page(d, f, new[] { Link("Мой заказ", "lavka.local/order"), Link("Микрофон", "lavka.local/mic"),
-                Link("Весь магазин", "lavka.local") }, "shop", "Открыть магазин");
+            var links = new List<OfflineWebLink>();
+            foreach (DeskMatProduct mat in DeskMatCatalog.Items)
+                links.Add(Link(mat.Name + " — " + Money(mat.PriceRubles), MatRoutePrefix + mat.Id));
+            links.Add(Link("Мой заказ", "lavka.local/order"));
+            links.Add(Link("Микрофон", "lavka.local/mic"));
+            links.Add(Link("Весь магазин", "lavka.local"));
+            return Page(d, f, links.ToArray(), "shop", "Открыть магазин");
+        }
+
+        private static OfflineWebPage MatProductPage(Definition d, DeskMatProduct product, CareerProfile p, List<string> f)
+        {
+            f.Add("Размер: " + product.WidthCm + " × " + product.DepthCm + " см.");
+            f.Add("Цена: " + Money(product.PriceRubles) + ". Доставка в квартиру включена.");
+            f.Add("Рисунок: " + product.Style + ". Это декоративный коврик, не усиление игрового навыка.");
+            if (p != null)
+            {
+                if (p.IsDeskMatOwned(product.Id))
+                {
+                    f.Add((p.EquippedDeskMatId == product.Id ? "Сейчас на столе." : "Уже в вашей коллекции.") +
+                        " Сменить купленный коврик можно бесплатно.");
+                    int? paid = p.DeskMatPaidRubles(product.Id);
+                    if (paid.HasValue) f.Add("При покупке было списано: " + Money(paid.Value) + ".");
+                }
+                else if (p.PendingDeskMatId == product.Id)
+                    f.Add("Этот товар уже оплачен. " + (p.ActiveDeliveryStatus == OrderStatus.AtDoor ?
+                        "Коробка у двери." : "Коробка в руках.") + " Повторная оплата не нужна.");
+                else
+                {
+                    f.Add("Кошелёк: " + Money(p.Balance) + ".");
+                    if (p.PendingDeliveryKind != DeliveryKind.None)
+                        f.Add("Сначала завершите текущую доставку.");
+                    else if (p.Balance < product.PriceRubles)
+                        f.Add("Не хватает " + Money(product.PriceRubles-p.Balance) + ".");
+                    else
+                        f.Add("Доступен к покупке. После списания останется " + Money(p.Balance-product.PriceRubles) + ".");
+                }
+            }
+            return Page(d, f, new[] { Link("Все коврики", "lavka.local/mats"), Link("Мой заказ", "lavka.local/order"),
+                Link("Весь магазин", "lavka.local") }, "deskmat", "Открыть карточку в магазине", product.Id);
         }
 
         private static OfflineWebPage Order(Definition d, CareerProfile p, List<string> f)

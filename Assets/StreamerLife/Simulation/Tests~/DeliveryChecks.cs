@@ -22,6 +22,9 @@ internal static partial class SimulationSmoke
             c.Profile.Balance == StreamRules.InitialBalance, "no purchase of starter/unknown products");
         var small = DeskMatCatalog.Get("mat_small_ink");
         var large = DeskMatCatalog.Get("mat_desk_ink");
+        var detail = OfflineWebCatalog.Get("lavka.local/mats/" + small.Id, c);
+        Check(detail.AppAction == "deskmat" && detail.ProductId == small.Id && string.Join(" ",detail.Facts).Contains(StreamRules.Rubles(small.PriceRubles)),
+            "actual product browser price and exact SKU app action before purchase");
         Check(c.PurchaseDeskMat(small.Id), "purchased real small mat");
         int cash = StreamRules.InitialBalance - small.PriceRubles;
         Check(c.Profile.Balance == cash && c.Profile.PendingDeliveryKind == DeliveryKind.DeskMat &&
@@ -47,6 +50,8 @@ internal static partial class SimulationSmoke
             installed.Profile.ActiveDeliveryStatus == OrderStatus.Available && installed.Profile.PendingDeskMatId == null &&
             installed.Profile.Balance == cash, "mat installed/equipped once, pending box disappears, no extra charge");
         Check(!installed.InstallDelivery() && !installed.PurchaseDeskMat(small.Id), "duplicate install and order refused");
+        Check(string.Join(" ", OfflineWebCatalog.Get("lavka.local/mats/" + small.Id, installed).Facts).Contains("Сейчас на столе"),
+            "SKU browser page reflects installed owned product");
         Check(installed.EquipDeskMat(DeskMatCatalog.StarterId) && installed.Profile.Balance == cash &&
             installed.Profile.EquippedDeskMatId == DeskMatCatalog.StarterId, "owned starter selectable free");
         Check(installed.PurchaseDeskMat(large.Id) && installed.PickUpDelivery() && installed.InstallDelivery(),
