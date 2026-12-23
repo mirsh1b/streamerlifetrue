@@ -16,11 +16,11 @@ namespace StreamerLifeTrue
     public sealed class OfflineWebPage
     {
         internal OfflineWebPage(string route, string site, string title, string eyebrow, string lead,
-            List<string> facts, OfflineWebLink[] links, string appAction = null, string actionLabel = null)
+            List<string> facts, OfflineWebLink[] links, string appAction = null, string actionLabel = null, string productId = null)
         {
             Route = route; Site = site; Title = title; Eyebrow = eyebrow; Lead = lead;
             Facts = facts.AsReadOnly(); Links = Array.AsReadOnly(links);
-            AppAction = appAction; ActionLabel = actionLabel;
+            AppAction = appAction; ActionLabel = actionLabel; ProductId = productId;
         }
         public string Route { get; }
         public string Site { get; }
@@ -31,6 +31,7 @@ namespace StreamerLifeTrue
         public IReadOnlyList<OfflineWebLink> Links { get; }
         public string AppAction { get; }
         public string ActionLabel { get; }
+        public string ProductId { get; }
     }
 
     public static partial class OfflineWebCatalog
@@ -58,11 +59,14 @@ namespace StreamerLifeTrue
                 "Личная сводка из игровых событий и последнего сохранённого эфира, а не новости из реального интернета.",
                 "новости лента сводка обновления прогресс уровень ранг легенда репутация"),
             new Definition("lavka.local", "У стола", "Магазин техники", "ОБОРУДОВАНИЕ",
-                "Для первого обновления доступен один настольный USB-микрофон. Заказы отображаются в квартире.",
-                "магазин оборудование интернет магазин микрофон техника покупка цена рубли доставка деньги"),
+                "Вымышленная лавка настольной техники и ковриков. Оплаченные заказы доставляются в квартиру.",
+                "магазин оборудование интернет магазин микрофон техника покупка купить цена рубли доставка деньги"),
             new Definition("lavka.local/mic", "У стола", "МК-02 — настольный микрофон", "КАТАЛОГ",
                 "Бюджетный USB-модуль для речи, с более широким диапазоном настройки и меньшим шумом. Игровая модель вымышленная.",
-                "микрофон купить usb мк-02 новый бюджетный звук цена заказ апгрейд"),
+                "микрофон купить покупка usb мк-02 новый бюджетный звук цена заказ апгрейд"),
+            new Definition("lavka.local/mats", "У стола", "Коврики для мыши и стола", "КАТАЛОГ",
+                "Восемь моделей двух размеров. Оплаченный коврик приходит одной доставкой, после установки его можно свободно менять на уже купленные.",
+                "коврик коврики mousepad deskmat стол мышь аксессуары покрытие купить модель дизайн"),
             new Definition("lavka.local/order", "У стола", "Мой заказ", "ДОСТАВКА",
                 "Статус берётся из фактически проведённой игровой покупки. Один оплаченный микрофон — одна коробка.",
                 "заказ доставка посылка коробка оплачено установить забрать"),
@@ -80,12 +84,26 @@ namespace StreamerLifeTrue
                 "игра контур арена модификаторы боты fps кредиты скины лобби победы")
         };
 
+        private const string MatRoutePrefix = "lavka.local/mats/";
+        private static readonly Definition[] Index = BuildIndex();
+
+        private static Definition[] BuildIndex()
+        {
+            var definitions = new List<Definition>(Pages);
+            foreach (DeskMatProduct mat in DeskMatCatalog.Items)
+                definitions.Add(new Definition(MatRoutePrefix + mat.Id, "У стола", mat.Name,
+                    "КАРТОЧКА ТОВАРА", "Тканевый декоративный коврик для рабочего места. Подберите размер и рисунок.",
+                    "коврик коврики мышь стол купить покупка цена рубли доставка аксессуары " +
+                    mat.Style + (mat.Size == DeskMatSize.Large ? " большой широкий XXL" : " малый маленький компактный")));
+            return definitions.ToArray();
+        }
+
         public static OfflineWebPage Get(string route, CareerService career)
         {
             if (string.IsNullOrWhiteSpace(route) || route.Length > 120) return null;
             string address = route.Trim().TrimEnd('/');
             Definition page = null;
-            foreach (Definition known in Pages)
+            foreach (Definition known in Index)
                 if (string.Equals(known.Route, address, StringComparison.OrdinalIgnoreCase)) { page = known; break; }
             if (page == null) return null;
 
@@ -101,11 +119,18 @@ namespace StreamerLifeTrue
                 case "lavka.local": return Storefront(page, profile, facts);
                 case "lavka.local/mic": return Microphone(page, profile, facts);
                 case "lavka.local/order": return Order(page, profile, facts);
+                case "lavka.local/mats": return MatCatalog(page, profile, facts);
                 case "spravka.local": return Guide(page, profile, facts);
                 case "spravka.local/sound": return SoundGuide(page, career, profile, facts);
                 case "spravka.local/money": return MoneyGuide(page, profile, facts);
                 case "kontur.local": return ArenaGuide(page, career, profile, facts);
-                default: return null;
+                default:
+                    if (page.Route.StartsWith(MatRoutePrefix, StringComparison.Ordinal))
+                    {
+                        DeskMatProduct mat = DeskMatCatalog.Get(page.Route.Substring(MatRoutePrefix.Length));
+                        if (mat != null && mat.IsPurchasable) return MatProductPage(page, mat, profile, facts);
+                    }
+                    return null;
             }
         }
 
@@ -115,15 +140,21 @@ namespace StreamerLifeTrue
             string q = Normalize(query.Trim());
             if (q.Length == 0) return Array.AsReadOnly(new[] { "start.home", "volna.local", "lavka.local", "spravka.local" });
             if (q.Length > 120) return Array.AsReadOnly(new string[0]);
-            foreach (Definition known in Pages)
+            foreach (Definition known in Index)
                 if (Normalize(known.Route) == q.TrimEnd('/')) return Array.AsReadOnly(new[] { known.Route });
-            string[] tokens = q.Split(new[] { ' ', '\t', '\r', '\n', '.', '/', ',', ':', ';', '-', '—', '?', '!' },
+            string[] rawTokens = q.Split(new[] { ' ', '\t', '\r', '\n', '.', '/', ',', ':', ';', '-', '—', '?', '!' },
                 StringSplitOptions.RemoveEmptyEntries);
-            if (tokens.Length == 0) return Array.AsReadOnly(new string[0]);
-            var matches = new List<KeyValuePair<int, int>>();
-            for (int i = 0; i < Pages.Length; i++)
+            var tokens = new List<string>();
+            foreach (string token in rawTokens)
             {
-                Definition page = Pages[i];
+                string key = SearchTerm(token);
+                if (key != null && !tokens.Contains(key)) tokens.Add(key);
+            }
+            if (tokens.Count == 0) return Array.AsReadOnly(new[] { "start.home", "spravka.local" });
+            var matches = new List<KeyValuePair<int, int>>();
+            for (int i = 0; i < Index.Length; i++)
+            {
+                Definition page = Index[i];
                 string title = Normalize(page.Title + " " + page.Site);
                 string hay = title + " " + Normalize(page.Route + " " + page.Eyebrow + " " + page.Lead + " " + page.Keywords);
                 int score = 0;
@@ -137,15 +168,36 @@ namespace StreamerLifeTrue
             // Stable ordering, no randomized or fabricated "internet results".
             matches.Sort((a, b) => a.Value != b.Value ? b.Value.CompareTo(a.Value) : a.Key.CompareTo(b.Key));
             var routes = new List<string>(matches.Count);
-            foreach (var match in matches) routes.Add(Pages[match.Key].Route);
+            foreach (var match in matches) routes.Add(Index[match.Key].Route);
             return routes.AsReadOnly();
+        }
+
+        // Small deliberate Russian search synonyms; no probabilistic or external search service.
+        private static string SearchTerm(string token)
+        {
+            switch (token)
+            {
+                case "как": case "где": case "что": case "какие": case "какой": case "почему":
+                case "можно": case "ли": case "мне": case "и": case "в": case "на": case "с": case "для":
+                case "мой": case "моя": case "мои": return null;
+                case "микрофоны": case "микрофона": case "микрофоном": return "микрофон";
+                case "коврики": case "коврика": case "ковриком": return "коврик";
+                case "донаты": case "донатов": case "донатить": case "донатами": return "донат";
+                case "заработать": case "зарабатывать": case "доходы": return "доход";
+                case "вывести": case "выводить": case "вывода": return "вывод";
+                case "купил": case "покупки": case "покупать": return "покуп";
+                case "стримить": case "стримы": case "стрима": return "стрим";
+                case "подписчики": case "подписчиков": case "подписаться": return "подпис";
+                case "кредиты": case "кредитов": return "кредит";
+                default: return token;
+            }
         }
 
         private static string Normalize(string value) => value.ToLowerInvariant().Replace('ё', 'е');
         private static OfflineWebLink Link(string label, string route) => new OfflineWebLink(label, route);
         private static OfflineWebPage Page(Definition d, List<string> facts, OfflineWebLink[] links,
-            string action = null, string actionLabel = null)
-            => new OfflineWebPage(d.Route, d.Site, d.Title, d.Eyebrow, d.Lead, facts, links, action, actionLabel);
+            string action = null, string actionLabel = null, string productId = null)
+            => new OfflineWebPage(d.Route, d.Site, d.Title, d.Eyebrow, d.Lead, facts, links, action, actionLabel, productId);
 
         private static string Timecode(double seconds)
         {

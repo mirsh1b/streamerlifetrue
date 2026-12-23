@@ -116,9 +116,61 @@ namespace StreamerLifeTrue
                     Assert(nx<.985f&&ny<.985f,"all physical corners and room margin visible");
                 }
             }
+            // World-canvas mode on several monitor/window shapes and actual seat geometry.
+            foreach(float aspect in new[]{4f/3f,16f/10f,16f/9f,21f/9f,32f/9f})
+            foreach(int height in new[]{540,720,900,1080,1440,2160})
+            {
+                var fit=MonitorViewport.CalculatePhysical(centre,V3.UnitX,panelUp,aspect,height);
+                var focus=MonitorViewport.Calculate(centre,V3.UnitX,panelUp,aspect);
+                Assert(fit.Fov>=focus.Fov&&fit.Fov<=82,"physical view visibly wider than direct focus");
+                Assert(V3.Distance(fit.Gaze,focus.Gaze)<.00001f,"same gaze, no seat movement");
+                float tan=(float)Math.Tan(fit.Fov*Math.PI/360);
+                var r=V3.Normalize(V3.Cross(V3.UnitY,fit.Gaze));var u=V3.Normalize(V3.Cross(fit.Gaze,r));
+                float sx=0,sy=0;
+                for(int signX=-1;signX<=1;signX+=2)for(int signY=-1;signY<=1;signY+=2)
+                {
+                    var q=centre+signX*.289f*V3.UnitX+signY*(.289f/MonitorViewport.Aspect)*panelUp;
+                    float z=V3.Dot(q,fit.Gaze), nx=Math.Abs(V3.Dot(q,r)/(z*tan*aspect)),ny=Math.Abs(V3.Dot(q,u)/(z*tan));
+                    sx=Math.Max(sx,nx);sy=Math.Max(sy,ny);
+                    Assert(nx<=.831f&&ny<=.741f,"world glass never clips and surroundings remain");
+                    Assert(z>0,"screen always in front of camera");
+                }
+                Assert(sx>.18f&&sy>.45f,"physical monitor preserves a usable size");
+                if(Math.Abs(aspect-16f/9)<.001f&&height==720)Assert(sy>.69f,"readable physical view at 720p");
+                if(Math.Abs(aspect-16f/9)<.001f&&height==1080)Assert(sy>.57f&&sy<.61f,"room context at 1080p");
+            }
+            // The whole-desk cloth raises keyboard, monitor and its real screen by 3.05 mm.
+            foreach(float aspect in new[]{4f/3f,16f/9f,21f/9f})
+            {
+                var lifted=centre+new V3(0,.00305f,0);
+                var a=MonitorViewport.CalculatePhysical(centre,V3.UnitX,panelUp,aspect,1080);
+                var b=MonitorViewport.CalculatePhysical(lifted,V3.UnitX,panelUp,aspect,1080);
+                Assert(V3.Distance(a.Gaze,b.Gaze)>.001f&&V3.Distance(a.Gaze,b.Gaze)<.005f,"retarget slightly to real raised monitor- not position");
+                Assert(Math.Abs(b.Fov-a.Fov)<.2f,"small height difference preserves physical legibility");
+            }
+            var zoom=new SeatedViewMotion();
+            foreach(int hz in new[]{30,60,144,240})
+            {
+                zoom.Aim(34,22,false);float last=34;
+                for(int frame=0;frame<100&&zoom.Active;frame++){
+                    float v=zoom.Advance(1f/hz);Assert(v<=last+.00001f&&v>=22,"zoom in monotonic without overshoot");last=v;
+                }
+                Assert(!zoom.Active&&Math.Abs(zoom.Current-22)<.0001f,"arrives in all frame rates");
+                zoom.Aim(22,34,false);float midway=zoom.Advance(.07f);Assert(midway>22&&midway<34,"smooth return");
+                zoom.Aim(midway,24,false);Assert(zoom.Current==midway,"rapid reversal starts exactly at shown FOV");
+                while(zoom.Active)zoom.Advance(.03f);
+                Assert(zoom.Current==24,"reversal converges");
+                zoom.Aim(24,38,true);Assert(!zoom.Active&&zoom.Current==38,"reduced motion is immediate");
+                zoom.Aim(38,23,false);zoom.Advance(.05f,true);Assert(!zoom.Active&&zoom.Current==23,"reduced motion enabled during transition");
+            }
+            foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
+            foreach(bool started in new[]{false,true})foreach(bool windowFocus in new[]{false,true})foreach(bool paused in new[]{false,true})
+                Assert(SeatedViewPolicy.MayToggle(m,started,windowFocus,paused)==(m==ApartmentMode.Computer&&started&&windowFocus&&!paused),"mode switch gated by real seat and active window");
+            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})
+                Assert(SeatedViewPolicy.Escape(captured,focusView)==(!captured&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
             var walls=new List<int>();var desks=new List<int>();var microphone=new List<bool>();
-            var floors=new List<int>();var ceilings=new List<int>();
-            var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add);
+            var floors=new List<int>();var ceilings=new List<int>();var curtains=new List<int>();
+            var presentation=new StudioAppearanceBinding(walls.Add,desks.Add,microphone.Add,floors.Add,ceilings.Add,curtains.Add);
             presentation.Apply(3,5,false,true); // Restore real saved palette, installed device in idle pose.
             Assert(walls.Count==1&&walls[0]==3&&desks.Count==1&&desks[0]==5,"restore two different saved finishes");
             Assert(microphone.Count==1&&!microphone[0],"restore idle pose once");
@@ -139,6 +191,23 @@ namespace StreamerLifeTrue
             presentation.Apply(5,2,false,false,4,1);presentation.Apply(5,2,false,false,4,1);
             Assert(floors.Count==2&&ceilings.Count==3&&ceilings[2]==1,"ceiling-only change neither repaints floor nor repeats");
             Assert(walls.Count==2&&desks.Count==2&&microphone.Count==4,"floor and ceiling don't disturb other scene state");
+            Assert(curtains.Count==1&&curtains[0]==0,"legacy curtain fabric uses original color");
+            for(int i=1;i<=5;i++){presentation.Apply(5,2,false,false,4,1,i);presentation.Apply(5,2,false,false,4,1,i);}
+            Assert(curtains.Count==6&&curtains[5]==5,"all six curtain fabrics apply exactly once, including black");
+            Assert(walls.Count==2&&desks.Count==2&&floors.Count==2&&ceilings.Count==3&&microphone.Count==4,"curtain finish cannot alter other finishes or microphone");
+            // No camera or renderer can make a second physical delivery appear for a saved SKU.
+            foreach(string sku in new[]{"mic_mk02","mat_starter","mat_small_ink","mat_desk_grid"})
+            {
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,sku,ParcelPlace.Door)==ParcelChange.Create,"load/purchase spawns selected real package");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku,ParcelPlace.Door)==ParcelChange.None,"same order idempotent on every frame");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku,ParcelPlace.Hands)==ParcelChange.Move,"pickup moves existing object, never clones");
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,sku,ParcelPlace.Hands)==ParcelChange.Create,"restart while carrying recreates one product");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Hands,sku,ParcelPlace.Hands)==ParcelChange.None,"carried package stable");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Hands,null,ParcelPlace.Hidden)==ParcelChange.Remove,"installation removes box once");
+                Assert(ParcelProjection.Decide(false,null,ParcelPlace.Hidden,null,ParcelPlace.Hidden)==ParcelChange.None,"finished no delivery");
+                Assert(ParcelProjection.Decide(true,sku,ParcelPlace.Door,sku+"-different",ParcelPlace.Door)==ParcelChange.Create,"replacement SKU uses new package geometry");
+            }
+            Assert(ParcelProjection.Decide(true,"stale",ParcelPlace.Door,null,ParcelPlace.Hands)==ParcelChange.Remove,"invalid pending id never keeps stale parcel");
             Console.WriteLine(rounds+" seat/stand approaches; "+points+"-point obstructed eye path; "+combinations+
                 " focus/cursor combinations, 3 fitted display aspects, "+tests+" assertions passed. Pure managed checks; Unity execution not implied.");
             return 0;

@@ -57,6 +57,10 @@ jobs:
         run: dotnet run --project 'Assets/StreamerLife/Computer/Tests~/ArenaBehaviorTests.csproj' --configuration Release -- Assets/StreamerLife/Computer/Resources/Volna/ContourMeshes.bytes
       - name: Run pure player path/input geometry checks
         run: dotnet run --project 'Assets/StreamerLife/Player/Tests~/PlayerChecks.csproj' --configuration Release
+      - name: Run local browser navigation and actual domain journey checks
+        run: |
+          dotnet run --project 'Assets/StreamerLife/Computer/Browser/Tests~/NavigationChecks.csproj' --configuration Release
+          dotnet run --project 'Assets/StreamerLife/Computer/Browser/Tests~/WebJourneyChecks.csproj' --configuration Release
       - name: Run launcher updater safety checks
         if: ${{ hashFiles('Launcher/Tests/LauncherChecks.csproj') != '' }}
         run: dotnet run --project Launcher/Tests/LauncherChecks.csproj --configuration Release

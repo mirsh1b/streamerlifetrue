@@ -25,9 +25,6 @@ def entry():
  tube(z,'Brushed lock barrel',[(-.754,.985,-2.761),(-.754,.985,-2.737)],.013,'Steel',18)
  tube(z,'Door lever',[(-.754,1.055,-2.752),(-.754,1.055,-2.704),(-.763,1.055,-2.69),(-.869,1.052,-2.687)],.011,'Brass',16)
  tube(z,'Peephole',[(-1.10,1.53,-2.77),(-1.10,1.53,-2.751)],.009,'Brass',16)
- # Entry light switch, below shoulder height and on the latch side.
- box(z,'Physical light switch surround',(-.403,1.03,-2.780),(.084,.084,.032),'Ivory',.004)
- box(z,'Rocker, chamfered',(-.403,1.03,-2.753),(.055,.058,.022),'Trim',.003)
  # A narrow split-level shoe console, built to hold the parcel at exactly 0.76m.
  box(z,'Entry console top',(-2.085,.744,-1.85),(.53,.032,.91),'Wood',.009,1.7)
  for zz in [-2.27,-1.43]:

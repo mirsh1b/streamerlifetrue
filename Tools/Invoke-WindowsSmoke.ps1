@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$PlayerDirectory,
-    [Parameter(Mandatory=$true)][string]$OutputDirectory
+    [Parameter(Mandatory=$true)][string]$OutputDirectory,
+    [ValidateSet('release','development')][string]$BuildKind='release'
 )
 $ErrorActionPreference='Stop'
 # Standard ephemeral Windows CI runner: no Unity license or user's real save involved.
@@ -12,6 +13,64 @@ New-Item -ItemType Directory -Path $out | Out-Null
 $log=Join-Path $out 'Player.log'
 $summary=Join-Path $out 'smoke.txt'
 $exe=Join-Path $root 'StreamerLifeTrue.exe'
+# Request focus only for the process we launched on this ephemeral Windows runner.
+# If the runner has no interactive desktop, do not fake focus or suppress game policy.
+try {
+    Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class StlProbeFocus {
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr handle);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr handle, int command);
+}
+'@
+} catch { "Could not initialize optional window focus helper: $($_.Exception.Message)" | Add-Content $summary }
+function Try-FocusProbeWindow([Diagnostics.Process]$target) {
+    try {
+        $target.Refresh()
+        if($target.HasExited -or $target.MainWindowHandle -eq [IntPtr]::Zero){return $false}
+        [void][StlProbeFocus]::ShowWindowAsync($target.MainWindowHandle,9)
+        return [StlProbeFocus]::SetForegroundWindow($target.MainWindowHandle)
+    } catch { return $false }
+}
+
+# Development builds only: opt-in real Unity scene/UGUI and camera probes.
+# Each runs separately, on actual software D3D11. An unavailable renderer exits/marks SKIP (not PASS).
+if($BuildKind -eq 'development'){
+    function Invoke-DevelopmentProbe([string]$name,[string]$flag,[string]$directoryFlag,[string]$marker){
+        $probeLog=Join-Path $out "$name-Player.log"
+        $capture=Join-Path $out "$name-evidence"
+        $probe=[Diagnostics.ProcessStartInfo]::new()
+        $probe.FileName=$exe;$probe.WorkingDirectory=$root;$probe.UseShellExecute=$false
+        foreach($arg in @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$probeLog,$flag,$directoryFlag,$capture)){
+            $probe.ArgumentList.Add($arg)
+        }
+        $test=[Diagnostics.Process]::Start($probe)
+        try{
+            $deadline=[DateTime]::UtcNow.AddMinutes(8);$focusTries=0
+            while(-not $test.WaitForExit(1000)){
+                if([DateTime]::UtcNow -gt $deadline){throw "$name timed out without a real result."}
+                $test.Refresh()
+                if($focusTries -lt 3 -and $test.MainWindowHandle -ne [IntPtr]::Zero){$focusTries++;if(Try-FocusProbeWindow $test){$focusTries=3}}
+            }
+            $text=if(Test-Path $probeLog){Get-Content $probeLog -Raw}else{''}
+            if($test.ExitCode -eq 2 -or $text.Contains($marker+'_SKIP')){throw "$name SKIP: WARP renderer/runtime capability unavailable; cannot certify."}
+            if($test.ExitCode -ne 0 -or -not $text.Contains($marker+'_PASS')){throw "$name failed (exit $($test.ExitCode)); inspect actual Player.log."}
+            $pngs=@(Get-ChildItem -LiteralPath $capture -Filter '*.png' -File -ErrorAction SilentlyContinue)
+            if($pngs.Count -eq 0){throw "$name has no actual captured Unity PNG evidence."}
+            "$name PASS, $($pngs.Count) actual Unity WARP PNG(s)." | Add-Content $summary
+        } finally {
+            if(-not $test.HasExited){$test.CloseMainWindow() | Out-Null;if(-not $test.WaitForExit(10000)){$test.Kill();$test.WaitForExit()}}
+        }
+    }
+    try {
+        Invoke-DevelopmentProbe 'apartment' '-probeStreamerApartment' '-streamerCaptureDir' 'STL_APARTMENT_PROBE'
+        Invoke-DevelopmentProbe 'desktop' '-probeStreamerDesktop' '-streamerDesktopCaptureDir' 'STL_DESKTOP_PROBE'
+        "Development Player actual WARP scene/UI probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
+        Get-Content $summary
+    } catch { "FAIL: $($_.Exception.Message)" | Add-Content $summary; throw }
+    return
+}
 $start=[Diagnostics.ProcessStartInfo]::new()
 $start.FileName=$exe
 $start.WorkingDirectory=$root
@@ -27,10 +86,14 @@ try {
     $process=[Diagnostics.Process]::Start($start)
     $deadline=$started.AddMinutes(4)
     $firstGraphics=$null
+    $focusTries=0
     while([DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Seconds 3
         $process.Refresh()
         if ($process.HasExited) { throw "Player exited before smoke finished ($($process.ExitCode))." }
+        if($focusTries -lt 3 -and $process.MainWindowHandle -ne [IntPtr]::Zero){
+            $focusTries++;if(Try-FocusProbeWindow $process){$focusTries=3}
+        }
         $text=if(Test-Path $log){ Get-Content -LiteralPath $log -Raw }else{''}
         if ($text -match '(?i)(NullReferenceException|MissingReferenceException|InvalidOperationException|ArgumentException|ArgumentOutOfRangeException|InvalidDataException|MissingMethodException|TypeLoadException|IndexOutOfRangeException|FileNotFoundException|Failed to initialize graphics|Failed to create a graphics device|HDRP is not supported|Could not create device|FATAL ERROR)'){
             throw 'Player log contains a bootstrap/runtime/render error. Inspect Player.log.'
@@ -45,6 +108,10 @@ try {
         }
     }
     if(-not $boot){throw 'No actual Direct3D11 graphics initialization observed before timeout.'}
+    $bootLog=Get-Content -LiteralPath $log -Raw
+    if($bootLog.Contains('STL_BOOTSTRAP_READY')){'Actual apartment, camera and game flow bootstrap marker present.' | Add-Content $summary}
+    elseif($env:VERIFIED_REQUIRE_BOOTSTRAP -eq 'True'){throw 'Actual apartment bootstrap marker absent from the current Player.'}
+    else{'Older build has no explicit apartment bootstrap marker; certify only the graphics process smoke.' | Add-Content $summary}
     # The window may be unavailable in the runner's desktop session. Capture only the started
     # Player window, never the desktop or other apps. WARP may render but PrintWindow may not expose it.
     if($process.MainWindowHandle -ne [IntPtr]::Zero) {

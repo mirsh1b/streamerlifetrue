@@ -19,6 +19,9 @@ namespace StreamerLifeTrue
         private readonly Mesh[] owned;
         private readonly Vector3 home;private readonly Quaternion orientation;
         private bool target;private float phase,velocity;
+        private Func<Vector2,float> supportHeight;
+        public void SetSupport(Func<Vector2,float> lookup){supportHeight=lookup;RefreshSupport();}
+        public void RefreshSupport(){PoseAt(phase);}
         public float Pose => phase;
         public Transform Capsule => capsule;
 
@@ -53,7 +56,7 @@ namespace StreamerLifeTrue
         private void PoseAt(float t)
         {
             Vector2 xz=AlongPath(spec.budgetPath,t);
-            old.localPosition=new Vector3(xz.x,home.y+(.009f*Mathf.Sin(t*Mathf.PI)),xz.y);
+            old.localPosition=new Vector3(xz.x,home.y+(supportHeight?.Invoke(xz)??0f)+(.009f*Mathf.Sin(t*Mathf.PI)),xz.y);
             old.localRotation=orientation*Quaternion.Euler(0,20*t,0);
             for(int i=0;i<guides.Length;i++)guides[i].localPosition=spec.budgetGuideTravel[i]*t;
             // The jaw and the lower socket do not slide. Each rod is rigid and conserves its length.

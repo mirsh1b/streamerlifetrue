@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
             int[] bands={0xd8af74,0x82c9bd,0xb5b0d7,0xd1ae92,0xb5a6d4,0x8dbdcd};
             Sky=skies[t];tile=tiles[t];stone=stones[t];band=bands[t];
             ink=Shade(tile,.49);trim=Shade(tile,.72);light=Shade(stone,1.10);landmark=Shade(stone,.71);
-            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);Relay(t);
+            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);Relay(t);Variant(t);
         }
         private void Shell()
         {

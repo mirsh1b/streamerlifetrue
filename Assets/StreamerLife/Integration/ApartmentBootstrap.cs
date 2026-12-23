@@ -24,6 +24,9 @@ namespace StreamerLifeTrue
 
         private void Awake()
         {
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!ApartmentPlayerEvidence.BeforeWorld(this)) return;
+#endif
             TryInitialize();
         }
 
@@ -59,18 +62,20 @@ namespace StreamerLifeTrue
                 var desktop = desktopObject.AddComponent<ComputerDesktop>();
 
                 GameFlow = ApartmentGameFlow.Build(
-                    worldRoot.transform, Layout.Spawn, Layout.DeliverySpot, Layout.LightSwitch,
+                    worldRoot.transform, Layout.Spawn, Layout.DeliverySpot, null,
                     Workstation, audio, desktop,
                     evening => Layout.Lighting.SetEvening(evening),
-                    on => Layout.Lighting.SetLampOn(on), IsolatedSaveDirectory,
+                    null, IsolatedSaveDirectory,
                     setWallPaint: Layout.SetWallPaint,
                     setFloorFinish: Layout.SetFloorFinish,
-                    setCeilingPaint: Layout.SetCeilingPaint);
+                    setCeilingPaint: Layout.SetCeilingPaint,
+                    setCurtainFinish: Layout.SetCurtainFinish);
 
                 ConfigureCamera(GameFlow.Player.Eyes);
                 Physics.SyncTransforms();
 
                 ValidateCameras(GameFlow.Player.Eyes);
+                Debug.Log("STL_BOOTSTRAP_READY: real apartment, workstation, camera and game flow initialized.");
                 return true;
             }
             catch (Exception ex)
@@ -122,7 +127,7 @@ namespace StreamerLifeTrue
         private static void ValidateLayout(ApartmentLayout layout)
         {
             if (layout == null || layout.Root == null || layout.Spawn == null || layout.Desk == null ||
-                layout.Window == null || layout.DeliverySpot == null || layout.LightSwitch == null ||
+                layout.Window == null || layout.DeliverySpot == null ||
                 layout.Lighting == null)
                 throw new InvalidOperationException("Не хватает обязательной точки квартиры или контроллера света.");
         }

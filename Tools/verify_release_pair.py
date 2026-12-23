@@ -42,7 +42,7 @@ def pe_x64(z: zipfile.ZipFile, name: str, gui: bool = False) -> bool:
     return not gui or struct.unpack_from("<H", head, offset + 24 + 68)[0] == 2
 
 
-def verify(kind: str, directory: Path, expected_commit: str) -> dict:
+def verify(kind: str, directory: Path, expected_commit: str, allow_development: bool = False) -> dict:
     archive, manifest, exe, zip_limit, total_limit, entry_limit = NAMES[kind]
     require(directory.is_dir() and not directory.is_symlink(), "Invalid artifact directory")
     require(HEX40.fullmatch(expected_commit) is not None, "Invalid source commit")
@@ -52,6 +52,9 @@ def verify(kind: str, directory: Path, expected_commit: str) -> dict:
     require(0 < m.stat().st_size <= 16384, "Manifest size")
     info = json.loads(m.read_text(encoding="utf-8"))
     require(type(info) is dict and type(info.get("schemaVersion")) is int and info["schemaVersion"] == 1, "Manifest schema")
+    build_kind = info.get("buildKind", "release")
+    require(build_kind in ("release", "development"), "Unknown build kind")
+    require(build_kind == "release" or (kind == "game" and allow_development), "Development players are for probes, never game release")
     require(info.get("repo") == REPO and info.get("commit") == expected_commit, "Source repository/commit mismatch")
     version = info.get("version")
     require(isinstance(version, str) and len(version) <= 40 and SEMVER.fullmatch(version) is not None, "Invalid release version")
@@ -95,8 +98,9 @@ def main() -> None:
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--expected-commit", required=True)
     parser.add_argument("--github-output", type=Path)
+    parser.add_argument("--allow-development", action="store_true", help="Read-only smoke verification only; never use for publication")
     args = parser.parse_args()
-    result = verify(args.kind, args.directory, args.expected_commit)
+    result = verify(args.kind, args.directory, args.expected_commit, args.allow_development)
     print(f"Verified {args.kind} {result['version']}, SHA {result['sha256']}, source {result['commit']}; no Windows execution claimed.")
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as o:

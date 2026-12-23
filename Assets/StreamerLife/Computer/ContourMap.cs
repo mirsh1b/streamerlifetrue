@@ -89,7 +89,7 @@ namespace StreamerLifeTrue
         internal ContourPoint Spawn(int i,int respawns)
         {
             double sx=(i%2==0?1:-1)*Math.Min(HalfX-1,1.1+(i%4)*1.6);
-            double z=HalfZ-2.0-(i/4)*1.4;
+            double z=HalfZ-(Tier==0?4.05:2.0)-(i/4)*1.4;
             if(respawns%2==1)sx=-sx;
             if(Free(sx,z,.42))return new ContourPoint(sx,0,z);
             return new ContourPoint(0,0,HalfZ-1);

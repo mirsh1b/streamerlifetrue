@@ -41,5 +41,29 @@ namespace StreamerLifeTrue
             float fov=2f*(float)Math.Atan(slope*.99f)*radiansToDegrees;
             return new Fit(aim,Math.Max(16f,Math.Min(66f,fov)));
         }
+        // A wide, genuinely in-world view: all four glass corners remain visible even on 4:3.
+        // On small displays the screen occupies a little more height so Cyrillic text stays legible.
+        public static Fit CalculatePhysical(V3 centreFromEye,V3 screenRight,V3 screenUp,float displayAspect,int pixelHeight)
+        {
+            var fit=Calculate(centreFromEye,screenRight,screenUp,displayAspect);
+            if(displayAspect<.25f||centreFromEye.LengthSquared()<.01f)return fit;
+            V3 across=V3.Cross(V3.UnitY,fit.Gaze);
+            if(across.LengthSquared()<.001f)return fit;
+            across=V3.Normalize(across);var up=V3.Normalize(V3.Cross(fit.Gaze,across));
+            float heightTarget=.74f-.14f*Math.Max(0,Math.Min(1,(pixelHeight-720)/360f));
+            float widthTarget=.83f;
+            float needed=0;
+            var halfX=screenRight*(WidthMeters*.5f);
+            var halfY=screenUp*(WidthMeters*.5f/Aspect);
+            for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)
+            {
+                V3 point=centreFromEye+x*halfX+y*halfY;float depth=V3.Dot(point,fit.Gaze);
+                if(depth<=.04f)return fit;
+                needed=Math.Max(needed,Math.Abs(V3.Dot(point,across))/(depth*displayAspect*widthTarget));
+                needed=Math.Max(needed,Math.Abs(V3.Dot(point,up))/(depth*heightTarget));
+            }
+            float fov=2f*(float)Math.Atan(needed)*57.2957795f;
+            return new Fit(fit.Gaze,Math.Max(fit.Fov,Math.Max(24f,Math.Min(82f,fov))));
+        }
     }
 }

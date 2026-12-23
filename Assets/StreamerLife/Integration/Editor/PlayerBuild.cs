@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -79,6 +80,13 @@ namespace StreamerLifeTrue
 
                 StreamerLifeTrue.EditorAssets.WorkstationNativeGate.Validate();
                 ThirdPartyNoticeWriter.Validate();
+                var version = ReadArgument("-streamerVersion") ?? "0.1.0";
+                if (version.Length > 40 || !Regex.IsMatch(version, @"\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?\z"))
+                    throw new BuildFailedException("Invalid candidate version.");
+                PlayerSettings.bundleVersion = version;
+                bool development = Environment.GetCommandLineArgs().Contains("-streamerDevelopment");
+                var options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport | BuildOptions.CompressWithLz4;
+                if (development) options |= BuildOptions.Development;
                 var output = ReadArgument("-streamerOutputPath") ?? DefaultOutput;
                 // The CLI parameter is an explicit path chosen by the local builder.
                 if (!Path.IsPathRooted(output))
@@ -93,13 +101,13 @@ namespace StreamerLifeTrue
                     scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
                     locationPathName = output,
                     target = target,
-                    options = BuildOptions.StrictMode | BuildOptions.DetailedBuildReport | BuildOptions.CompressWithLz4,
+                    options = options,
                 });
 
                 if (report.summary.result != BuildResult.Succeeded || !File.Exists(output))
                     throw new BuildFailedException("Windows x64 не собрана: " + report.summary.result);
                 ThirdPartyNoticeWriter.Write(Path.GetDirectoryName(output));
-                Debug.Log($"Windows x64 build: {output}, {report.summary.totalSize} bytes. Windows run and HDRP visuals still require real validation.");
+                Debug.Log($"Windows x64 {(development ? "Development" : "Release")} build {version}: {output}, {report.summary.totalSize} bytes. Windows run and HDRP visuals still require real validation.");
             }
             catch (Exception ex)
             {

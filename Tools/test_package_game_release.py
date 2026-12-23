@@ -53,6 +53,11 @@ class PackagingChecks(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             self.pack()
 
+    def test_development_manifest_marked(self):
+        info = make_release(self.source, self.root / "probe", "0.1.1-dev", "a" * 40, development=True)
+        self.assertEqual(info["buildKind"], "development")
+        self.assertEqual(self.pack()["buildKind"], "release")
+
     def test_refuse_missing_unity_data(self):
         (self.source / "StreamerLifeTrue_Data/globalgamemanagers").unlink()
         with self.assertRaises(ValueError):

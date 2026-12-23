@@ -53,13 +53,19 @@ for key,(h,r,met) in PALETTE.items():
   else:
    sep=tree.nodes.new('ShaderNodeSeparateColor');tree.links.new(node.outputs['Color'],sep.inputs['Color']);tree.links.new(sep.outputs['Red'],bs.inputs['Metallic'])
    inv=tree.nodes.new('ShaderNodeMath');inv.operation='SUBTRACT';inv.inputs[0].default_value=1;tree.links.new(node.outputs['Alpha'],inv.inputs[1]);tree.links.new(inv.outputs[0],bs.inputs['Roughness'])
+from curtain_dyes_preview import CurtainDyeView
+curtain_view=CurtainDyeView(assets);curtain_view.apply(int(os.environ.get('STL_CURTAIN_FINISH','0')))
+mat_sku=os.environ.get('STL_DESK_MAT','mat_starter')
+known_mats={'mat_starter'}|{'mat_'+size+'_'+ink for size in ('small','desk') for ink in ('ink','wave','grid','amber')}
+if mat_sku not in known_mats:raise ValueError('Unknown physical desk mat SKU: '+mat_sku)
+screen_lift=.00305 if mat_sku.startswith('mat_desk_') else 0.
 if len(args)>6:
  # The separately authored workstation imports actual meshes and textures, not stand-ins.
  import importlib.util
- spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=os.environ.get('STL_STUDIO_MIC')=='1',mic_pose=float(os.environ.get('STL_MIC_POSE','0')),desk_finish=int(os.environ.get('STL_DESK_FINISH','0')))
+ spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=os.environ.get('STL_STUDIO_MIC')=='1',mic_pose=float(os.environ.get('STL_MIC_POSE','0')),desk_finish=int(os.environ.get('STL_DESK_FINISH','0')),mousepad=mat_sku)
 if os.environ.get('STL_MONITOR_LAYOUT'):
  from monitor_preview import place_monitor_layout
- place_monitor_layout(Path(os.environ['STL_MONITOR_LAYOUT']))
+ place_monitor_layout(Path(os.environ['STL_MONITOR_LAYOUT']),desk=(.65,1.8,screen_lift))
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=int(samples);scene.cycles.use_denoising=os.environ.get('STL_CYCLES_DENOISE')=='1'
 scene.cycles.max_bounces=6;scene.cycles.diffuse_bounces=3;scene.cycles.glossy_bounces=3;scene.cycles.transparent_max_bounces=3
@@ -81,15 +87,15 @@ def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  if target:ob.rotation_euler=(bpos(target)-ob.location).to_track_quat('-Z','Y').to_euler()
  return ob
 # Only actual interior fixtures; no portal, world light, sun or exterior contribution.
-light('Living opal','POINT',(-.58,2.184,.61),None,45 if evening else 108,(1,.78,.62) if evening else (1,.87,.74),.105)
-light('Kitchen opal','POINT',(.89,2.122,-1.272),None,43 if evening else 94,(1,.72,.54) if evening else (1,.84,.69),.10)
+light('Living opal','POINT',(-.58,2.184,.61),None,61 if evening else 120,(1,.78,.62) if evening else (1,.87,.74),.105)
+light('Kitchen opal','POINT',(.89,2.122,-1.272),None,55 if evening else 98,(1,.72,.54) if evening else (1,.84,.69),.10)
 light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
-if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25,(1,.64,.34),.035,angle=92)
-if view in ('game-seat','game-entry'):
+if view in ('game-seat','game-seat-focus','game-entry'):
  from game_cameras import preset
- eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y)
+ eye,aim,lens=preset(view,scene.render.resolution_x/scene.render.resolution_y,scene.render.resolution_y,screen_lift)
 elif view=='finishes':eye=(-1.05,1.53,-2.05);aim=(.35,1.24,1.90);lens=16
 elif view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
+elif view=='desk-detail':eye=(.39,1.52,1.02);aim=(.74,.744,1.79);lens=24
 elif view=='seat':eye=(.65,1.205,1.035);aim=(.65,1.0282,1.9135);lens=20
 elif view=='window':eye=(-1.51,1.5,-1.28);aim=(1.74,1.22,1.65);lens=22
 else:eye=(-1.10,1.65,-2.05);aim=(.36,1.12,1.94);lens=19
@@ -97,8 +103,14 @@ cam_data=bpy.data.cameras.new('Reference camera');cam=bpy.data.objects.new('Refe
 cam.rotation_euler=(bpos(aim)-cam.location).to_track_quat('-Z','Y').to_euler();cam.data.sensor_fit='HORIZONTAL';cam.data.sensor_width=36;cam.data.lens=lens;cam.data.clip_start=.035;scene.camera=cam
 sweep=os.environ.get('STL_WALL_SWEEP')
 surface_sweep=os.environ.get('STL_SURFACE_SWEEP')
-if sweep and surface_sweep:raise ValueError('Choose one comparison set per pass')
-if surface_sweep:
+curtain_sweep=os.environ.get('STL_CURTAIN_SWEEP')
+if sum(bool(x) for x in (sweep,surface_sweep,curtain_sweep))>1:raise ValueError('Choose one comparison set per pass')
+if curtain_sweep:
+ dest=Path(curtain_sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
+ for idx,ch in enumerate(curtain_view.catalog['choices']):
+  curtain_view.apply(idx);scene.render.filepath=str((dest/(str(idx)+'-'+ch['id']+'.png')).resolve())
+  bpy.ops.render.render(write_still=True)
+elif surface_sweep:
  if floor_node is None or ceiling_bs is None:raise ValueError('Missing actual finish material')
  dest=Path(surface_sweep);dest.mkdir(exist_ok=True,parents=True);scene.render.use_persistent_data=True
  for idx in range(6):

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,14 +30,22 @@ namespace StreamerLifeTrue
             g.Quad(x-1,y-a-b,2,b,line);g.Quad(x-1,y+a,2,b,line);
             if(hit)g.Quad(x-1.6f,y-1.6f,3.2f,3.2f,line);
             if(round.HurtFlash>.05&&focused)g.Quad(0,0,w,3,DeskPalette.Salmon);
-            int scanner=round.Level(ArenaUpgrade.Scanner);if(scanner==0)return;
+            int scanner=round.Level(ArenaUpgrade.Scanner);
             foreach(var bot in round.Bots){
                 if(!bot.Active)continue;
                 double d=(bot.Center-round.Eye).Length;
-                if(d>6+scanner*5||scanner<3&&!round.Map.Visible(round.Eye,bot.Center))continue;
+                bool visible=round.Map.Visible(round.Eye,bot.Center);
+                if(scanner==0&&!visible||scanner>0&&(d>6+scanner*5||scanner<3&&!visible))continue;
                 var p=stage.Camera.WorldToViewportPoint(stage.World(bot.Center));
                 if(p.z<=0||p.x<.05f||p.x>.95f||p.y<.08f||p.y>.92f)continue;
                 float px=p.x*w,py=(1-p.y)*h,rad=Mathf.Clamp((float)(h/(d*2.7)),6,40);
+                if(scanner==0){
+                    // Two readable integrity cells only on a visible rival; no through-wall hints.
+                    float yMark=py-rad-3,sw=focused?6:4;
+                    g.Quad(px-sw-2,yMark-1,sw*2+4,4,DeskPalette.Ink);
+                    for(int i=0;i<Math.Min(2,Math.Max(0,bot.Integrity));i++)g.Quad(px-sw+i*(sw+1),yMark,sw,2,DeskPalette.Peach);
+                    continue;
+                }
                 Color col=bot.TagCharge>.5?DeskPalette.Peach:DeskPalette.Mint;
                 g.Quad(px-rad,py-rad,7,2,col);g.Quad(px-rad,py-rad,2,7,col);
                 g.Quad(px+rad-7,py-rad,7,2,col);g.Quad(px+rad-2,py-rad,2,7,col);

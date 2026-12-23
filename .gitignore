@@ -155,3 +155,7 @@ crashlytics-build.properties
 /GameReleasePair/
 /StagedLauncher/
 /OriginalLauncher/
+
+/RuntimePair/
+/RuntimePlayer/
+/RuntimeSmoke/

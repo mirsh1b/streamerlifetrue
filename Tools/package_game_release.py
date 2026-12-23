@@ -66,7 +66,7 @@ def validate_build(source: Path) -> list[Path]:
     return files
 
 
-def make_release(source: Path, destination: Path, version: str, commit: str) -> dict:
+def make_release(source: Path, destination: Path, version: str, commit: str, development: bool = False) -> dict:
     if not SEMVER.fullmatch(version) or len(version) > 40:
         raise ValueError("Version must be a supported semantic version (e.g. 0.1.0).")
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
@@ -113,6 +113,7 @@ def make_release(source: Path, destination: Path, version: str, commit: str) -> 
             "sha256": digest.hexdigest(),
             "sizeBytes": temporary.stat().st_size,
             "entryPoint": EXE,
+            "buildKind": "development" if development else "release",
         }
         # The destination was required to be empty of these files. Publish local ZIP then manifest.
         temporary.replace(archive)
@@ -132,13 +133,14 @@ def main() -> None:
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--development", action="store_true", help="Mark a probe-only Development Player (never publish as game)")
     args = parser.parse_args()
     # In a repository checkout the caller must identify exactly the source revision.
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
     if result.returncode == 0 and result.stdout.strip() != args.commit:
         raise SystemExit("Commit argument does not match the repository HEAD.")
-    info = make_release(args.build_dir, args.output_dir, args.version, args.commit)
+    info = make_release(args.build_dir, args.output_dir, args.version, args.commit, args.development)
     print(json.dumps(info, indent=2))
     print("Packaging verified the archive format/digest, NOT a Windows gameplay or HDRP test.")
 
