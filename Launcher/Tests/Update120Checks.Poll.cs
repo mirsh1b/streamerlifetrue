@@ -35,10 +35,10 @@ namespace StreamerLife.Launcher
                 Check(pair.Game.Manifest.Version==first.Version&&pair.Launcher.Manifest.Version==launcher.Version,"real tag signal selects both exact published types");
                 Check(api==0&&descriptors==2&&signal==1,"one tiny check and two real metadata requests, zero REST");
                 await client.PollLatest(default);Check(signal==1&&descriptors==2,"no overlapping/redundant immediate requests");
-                await Task.Delay(5150);
+                await Task.Delay(15150);
                 pair=await client.PollLatest(default);
-                Check(signal==2&&conditional&&descriptors==2&&api==0&&pair.Game.Manifest.Version==first.Version,"five-second ETag 304 reuses verified metadata without REST");
-                changed=true;await Task.Delay(5150);
+                Check(signal==2&&conditional&&descriptors==2&&api==0&&pair.Game.Manifest.Version==first.Version,"fifteen-second ETag 304 reuses verified metadata without REST");
+                changed=true;await Task.Delay(15150);
                 pair=await client.PollLatest(default);
                 Check(signal==3&&descriptors==3&&pair.Game.Manifest.Version==second.Version&&api==0,"changed actual game tag fetches only new manifest");
             }
@@ -60,7 +60,7 @@ namespace StreamerLife.Launcher
             using(var client=new ReleaseClient(mock,cache))
             {var pair=await client.PollLatest(default);Check(pair.Game.Manifest.Version==first.Version&&signal==1&&api==1,"missing signal falls back to actual REST");}
             Check(File.Exists(cache),"shared conditional cache persisted");
-            await Task.Delay(5150);
+            await Task.Delay(15150);
             using(var client=new ReleaseClient(mock,cache))
             {var pair=await client.PollLatest(default);Check(pair.Game.Manifest.Version==first.Version&&api==2&&sawETag,"fresh process uses same ETag and 304 cached index");}
             api=0;signal=0;
@@ -79,16 +79,18 @@ namespace StreamerLife.Launcher
                 Check(api==1&&client.ApiRetryAfterUtc>DateTime.UtcNow.AddMinutes(9),"public REST quota reserved; unchanged index reused during backoff");
             }
             Check(!PollPlan.IsNewGame(second,first)&&PollPlan.IsNewGame(first,second),"stale pointer cannot downgrade game");
-            api=0;
+            api=0;signal=0;
             mock.Respond=req=>{
                 if(req.RequestUri.Host=="raw.githubusercontent.com")
-                {var r=new HttpResponseMessage((HttpStatusCode)429);r.Headers.RetryAfter=new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(2));return r;}
+                {signal++;var r=new HttpResponseMessage((HttpStatusCode)429);r.Headers.RetryAfter=new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromMinutes(2));return r;}
                 api++;throw new Exception("Rate limited signal must not start another API request.");
             };
             using(var client=new ReleaseClient(mock))
             {
                 try{await client.PollLatest(default);throw new Exception("Signal rate limit ignored.");}
                 catch(ReleaseRequestFailure e){Check(e.RateLimited&&client.RetryAfterUtc>DateTime.UtcNow.AddSeconds(115)&&api==0,"signal's real Retry-After stops further requests");}
+                try{await client.PollLatest(default);throw new Exception("Manual refresh bypassed Retry-After.");}
+                catch(InvalidDataException){Check(signal==1&&api==0,"manual refresh during rate limit sends no request");}
             }
         }
     }

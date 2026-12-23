@@ -171,7 +171,7 @@ namespace StreamerLife.Launcher
                         foundIndex=null;
                     }
                 }
-                indexConfirmed=true;nextPeriodicApi=DateTime.UtcNow.AddSeconds(signalAvailable?120:5);
+                indexConfirmed=true;nextPeriodicApi=DateTime.UtcNow.AddSeconds(signalAvailable?120:PollPlan.CadenceSeconds);
                 SaveIndexCache();return indexReleases;
             }
         }

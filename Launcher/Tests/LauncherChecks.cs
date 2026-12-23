@@ -118,7 +118,7 @@ namespace StreamerLife.Launcher
                 Check(ArchiveInstall.Relative("StreamerLifeTrue_Data/Managed/System.dll")=="StreamerLifeTrue_Data/Managed/System.dll","normal managed game asset path");
                 man.EntryPoint="../foreign.exe";Bad(()=>man.Validate(),"unapproved entry point rejected");
                 var now=DateTime.UtcNow;var polling=new PollPlan();
-                Check(polling.Delay(true,now,now)==TimeSpan.FromSeconds(5),"idle lightweight poll repeats every five seconds");
+                Check(polling.Delay(true,now,now)==TimeSpan.FromSeconds(15),"idle lightweight poll repeats every fifteen seconds");
                 Check(polling.Delay(false,now,now)==TimeSpan.FromSeconds(15)&&polling.Delay(false,now,now)==TimeSpan.FromSeconds(30),"network error backoff increases");
                 Check(polling.Delay(false,now,now.AddMinutes(11))>=TimeSpan.FromMinutes(11),"honour GitHub rate-limit reset");
                 Check(!PollPlan.MayInstall(true,false)&&!PollPlan.MayInstall(false,true)&&PollPlan.MayInstall(false,false),"do not install during play or shutdown");

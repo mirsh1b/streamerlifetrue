@@ -91,7 +91,7 @@ namespace StreamerLife.Launcher
             retry.Click+=async (_,__)=>await RefreshBuild();
             detail.SetToolTip(retry,"Проверить обновления"); retry.Visible=false;
             play.Enabled=false;
-            poll.Interval=5000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
+            poll.Interval=PollPlan.CadenceSeconds*1000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
             tween.Interval=30;tween.Tick+=(_,__)=>PaintProgress();
             Shown+=async (_,__)=>await RefreshBuild();
             FormClosing+=(_,__)=>{confirmedClosing=true;poll.Stop();tween.Stop();lifetime.Cancel();};

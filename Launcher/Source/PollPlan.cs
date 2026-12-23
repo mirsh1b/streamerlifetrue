@@ -4,11 +4,12 @@ namespace StreamerLife.Launcher
     // One foreground operation at a time; game runs independently of the visible launcher.
     internal sealed class PollPlan
     {
+        public const int CadenceSeconds=15;
         int failures;
         public TimeSpan Delay(bool success,DateTime now,DateTime rateLimit)
         {
             failures=success?0:Math.Min(5,failures+1);
-            double seconds=success?5:Math.Min(900,15*(1<<Math.Max(0,failures-1)));
+            double seconds=success?CadenceSeconds:Math.Min(900,15*(1<<Math.Max(0,failures-1)));
             return TimeSpan.FromSeconds(Math.Max(seconds,(rateLimit-now).TotalSeconds+1));
         }
         public static bool IsNewGame(ReleaseManifest installed,ReleaseManifest offered)

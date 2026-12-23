@@ -97,7 +97,7 @@ namespace StreamerLife.Launcher
         {value=0;return response.Headers.TryGetValues(name,out var values)&&long.TryParse(values.FirstOrDefault(),NumberStyles.Integer,CultureInfo.InvariantCulture,out value);}
         void TrackApiBudget(HttpResponseMessage response)
         {
-            var now=DateTime.UtcNow;apiPaceUtc=now.AddSeconds(5);
+            var now=DateTime.UtcNow;apiPaceUtc=now.AddSeconds(PollPlan.CadenceSeconds);
             if(HeaderLong(response,"X-RateLimit-Remaining",out long remaining)&&remaining>=0&&
                HeaderLong(response,"X-RateLimit-Reset",out long reset)&&reset>0&&reset<4102444800L)
             {
@@ -107,7 +107,7 @@ namespace StreamerLife.Launcher
                 if(until>now)
                 {
                     if(remaining<=2){if(until>apiHardUtc)apiHardUtc=until;apiPaceUtc=until;}
-                    else apiPaceUtc=now.AddSeconds(Math.Max(5,(until-now).TotalSeconds/(remaining-2)));
+                    else apiPaceUtc=now.AddSeconds(Math.Max(PollPlan.CadenceSeconds,(until-now).TotalSeconds/(remaining-2)));
                 }
             }
             if(HeaderLong(response,"X-Poll-Interval",out long seconds)&&seconds>0&&seconds<86400)
@@ -133,10 +133,10 @@ namespace StreamerLife.Launcher
         {
             await CheckSignal(token).ConfigureAwait(false);
             var now=DateTime.UtcNow;
-            // A confirmed new public signal may use one budgeted API call immediately. Unchanged
+            // A changed public signal may request a budgeted API revalidation when allowed. Unchanged
             // signal/CDN or missing signal use the shared budgeted periodic revalidation.
             bool wants=!indexConfirmed||signalNeedsRefresh||now>=nextPeriodicApi;
-            bool allowed=now>=RetryAfterUtc&&now>=apiHardUtc&&(signalNeedsRefresh||now>=apiPaceUtc);
+            bool allowed=now>=RetryAfterUtc&&now>=apiHardUtc&&now>=apiPaceUtc;
             if(wants&&allowed)
             {
                 var releases=await ListReleases(token).ConfigureAwait(false);
@@ -146,11 +146,13 @@ namespace StreamerLife.Launcher
             if(now<RetryAfterUtc||now<apiHardUtc||now<apiPaceUtc)throw Wire.Bad("GitHub ограничивает частоту проверок. Повторим автоматически.");
             return await ListReleases(token).ConfigureAwait(false);
         }
-        // A public repo-owned lightweight signal avoids REST quota entirely during normal 5 s
+        // A public repo-owned lightweight signal avoids REST quota entirely during normal 15 s
         // checks. Tags only, never URLs or executable data. Revalidate each changed manifest from
         // its exact published GitHub release path. Legacy/absent signals fall back to REST.
         public async Task<ReleasePair> PollLatest(CancellationToken token)
         {
+            token.ThrowIfCancellationRequested();
+            if(DateTime.UtcNow<RetryAfterUtc)throw Wire.Bad("GitHub ограничивает частоту проверок. Повторим автоматически.");
             await CheckSignal(token).ConfigureAwait(false);
             if(signalAvailable&&previousSignal!=null)
             {
@@ -184,8 +186,8 @@ namespace StreamerLife.Launcher
         {
             using(var response=await Open(SignalAddress,false,token,signalETag,signalETag!=null).ConfigureAwait(false))
             {
-                var now=DateTime.UtcNow;nextSignalUtc=now.AddSeconds(5);
-                if(HeaderLong(response,"X-Poll-Interval",out long interval)&&interval>5&&interval<86400)
+                var now=DateTime.UtcNow;nextSignalUtc=now.AddSeconds(PollPlan.CadenceSeconds);
+                if(HeaderLong(response,"X-Poll-Interval",out long interval)&&interval>PollPlan.CadenceSeconds&&interval<86400)
                     nextSignalUtc=now.AddSeconds(interval);
                 if(response.StatusCode==HttpStatusCode.NotModified){signalAvailable=previousSignal!=null;return;}
                 using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
