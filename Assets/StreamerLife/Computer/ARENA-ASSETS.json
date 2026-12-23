@@ -1,0 +1,54 @@
+{
+  "author": "Kenney",
+  "source": "https://github.com/KenneyNL/Starter-Kit-FPS",
+  "pinnedCommit": "185fd2326d74a5cf858cffc616f87cf9696f9cc0",
+  "license": "CC0-1.0",
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "rightsEvidence": "README.md in the pinned author repository explicitly dedicates included 3D models and sprites to CC0. No project logic or publisher media copied.",
+  "transform": "Original mesh/normals/palette UVs imported from GLB. Node translations baked; handedness, winding and V direction adapted for Unity. Six reusable meshes gzip-packed once for fast offline startup. Original colour palette unchanged.",
+  "paletteSHA256": "a20683dde0ed575bf6242d68934743ccf954b28f1fc3af9ad781c94b08188f8e",
+  "meshes": [
+    {
+      "model": "emitter",
+      "source": "blaster.glb",
+      "sha256": "9c2110d94c1bd7e01bfe6827a3d87e14962a1f721d8b300c67bdd36f492140a1",
+      "vertices": 1124,
+      "triangles": 624
+    },
+    {
+      "model": "opponent",
+      "source": "enemy-flying.glb",
+      "sha256": "e4868f6d8cac2a8f728430229789206841ca64727d94de2d808b468e4f182f8c",
+      "vertices": 1030,
+      "triangles": 544
+    },
+    {
+      "model": "baffle",
+      "source": "wall-low.glb",
+      "sha256": "c42c89dead3835fde97d1ede232bf1a69d297cd41e1d6bfe7e25c87b233a2ec0",
+      "vertices": 304,
+      "triangles": 178
+    },
+    {
+      "model": "reeds",
+      "source": "grass.glb",
+      "sha256": "8e11283ca11894860a4dcb8f523165eda5de39f68fda43d892efc3a3d3eb567e",
+      "vertices": 144,
+      "triangles": 72
+    },
+    {
+      "model": "plinth",
+      "source": "platform-large-grass.glb",
+      "sha256": "19ee4b9e745f757d87d584094433e3f4d86be958bcd7eeba586874f088d2697b",
+      "vertices": 296,
+      "triangles": 180
+    },
+    {
+      "model": "cloud",
+      "source": "cloud.glb",
+      "sha256": "4c667239958ae8950b6bc2f55bdb59814b24fc9f6d8531eb09411150e09c87f2",
+      "vertices": 432,
+      "triangles": 204
+    }
+  ]
+}
