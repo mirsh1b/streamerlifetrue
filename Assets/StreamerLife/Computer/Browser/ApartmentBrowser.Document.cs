@@ -24,7 +24,7 @@ namespace StreamerLifeTrue
             else
             {
                 var page=session.Now.Kind==VisitKind.Local?OfflineWebCatalog.Get(session.Now.Value,host.Career):null;
-                height=page!=null?BuildSite(page):BuildUnavailable();
+                height=page==null?BuildUnavailable():page.Route=="lavka.local/mats"?BuildMatCatalog(page):BuildSite(page);
             }
             document.sizeDelta=new Vector2(1112,Mathf.Max(404,height+22));scroll.verticalNormalizedPosition=1;
         }
@@ -53,6 +53,8 @@ namespace StreamerLifeTrue
                 page.Route.StartsWith("kontur",StringComparison.Ordinal)?DeskPalette.Hex(0xb9bba1):Silver;
             float y=Masthead(page.Site,page.Eyebrow,key);
             float left=y+Copy(25,y,609,page.Title,28,true,TextColor)+7;
+            if(page.ProductId!=null&&DeskMatCatalog.Get(page.ProductId)!=null)
+                left=MatDetailPreview(page.ProductId,left);
             left+=Copy(25,left,609,page.Lead,17,false,Dim)+17;
             int n=0;
             foreach(string fact in page.Facts)
@@ -66,7 +68,9 @@ namespace StreamerLifeTrue
             if(!string.IsNullOrEmpty(page.AppAction))
             {
                 Action app=page.AppAction=="shop"?host.OpenShop:page.AppAction=="studio"?host.OpenStudio:
-                    page.AppAction=="journal"?host.OpenJournal:null;
+                    page.AppAction=="journal"?host.OpenJournal:
+                    page.AppAction=="deskmat"&&DeskMatCatalog.Get(page.ProductId)!=null
+                        ?(host.OpenDeskMat!=null?(Action)(()=>host.OpenDeskMat(page.ProductId)):host.OpenShop):null;
                 if(app!=null){Btn(document,"Системная ссылка: "+page.ActionLabel,689,right,397,45,page.ActionLabel,app,true);right+=53;}
             }
             foreach(var link in page.Links)

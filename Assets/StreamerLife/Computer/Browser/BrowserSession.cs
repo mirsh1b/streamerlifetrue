@@ -47,18 +47,31 @@ namespace StreamerLifeTrue
             if(s.Length==0)return BrowserVisit.Home;
             var denied=new BrowserVisit(VisitKind.Unavailable,"");
             if(s.Length>MaxInput)return denied;
-            foreach(char c in s)if(char.IsControl(c)||c=='\\'||c=='<'||c=='>'||c=='@'||c=='#'||c=='?'||c=='%')return denied;
+            foreach(char c in s)if(char.IsControl(c)||c=='\\'||c=='<'||c=='>'||c=='@')return denied;
             bool explicitScheme=false;
             foreach(string prefix in new[]{"https://","http://"})
                 if(s.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)){s=s.Substring(prefix.Length);explicitScheme=true;break;}
-            if(s.Length==0||s.IndexOf(':')>=0||s.StartsWith("/")||s.StartsWith("."))return denied;
-            if(explicitScheme||s.Contains(".")||s.Contains("/"))
+            if(s.Length==0||s.StartsWith("/")||s.StartsWith("."))return denied;
+            bool russian=false,hostDot=false;
+            for(int i=0;i<s.Length;i++)
+            {
+                if(s[i]>='А'&&s[i]<='я'||s[i]=='ё'||s[i]=='Ё')russian=true;
+                if(i>0&&i+1<s.Length&&s[i]=='.'&&AsciiHostChar(s[i-1])&&AsciiHostChar(s[i+1]))hostDot=true;
+            }
+            int colon=s.IndexOf(':');
+            if(colon>=0)
+            {
+                bool looksScheme=colon>0;
+                for(int i=0;i<colon;i++)looksScheme&=AsciiHostChar(s[i])||s[i]=='+'||s[i]=='-'||s[i]=='.';
+                if(looksScheme||!russian||explicitScheme||s.Contains("/"))return denied;
+            }
+            if(explicitScheme||hostDot||s.Contains("/"))
             {
                 string address=s.TrimEnd('/').ToLowerInvariant();
                 int slash=address.IndexOf('/');
                 string host=slash<0?address:address.Substring(0,slash);
                 if(host!="start.home"&&host!="volna.local"&&host!="lavka.local"&&host!="spravka.local"&&host!="kontur.local")return denied;
-                foreach(char c in address)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='/'||c=='-'))return denied;
+                foreach(char c in address)if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='.'||c=='/'||c=='-'||c=='_'))return denied;
                 if(address.Contains("..")||address.Contains("//"))return denied;
                 return new BrowserVisit(VisitKind.Local,address);
             }
@@ -66,6 +79,7 @@ namespace StreamerLifeTrue
             foreach(char c in s){if(char.IsWhiteSpace(c)){if(!space)clean.Append(' ');space=true;}else{clean.Append(c);space=false;}}
             return new BrowserVisit(VisitKind.Search,clean.ToString().Trim());
         }
+        static bool AsciiHostChar(char c)=>(c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9');
         public void Visit(BrowserVisit item)
         {
             if(Now.Equals(item))return;

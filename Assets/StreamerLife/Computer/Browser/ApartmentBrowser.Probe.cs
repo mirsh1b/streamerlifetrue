@@ -21,9 +21,7 @@ namespace StreamerLifeTrue
             if(b.session.Now.Kind!=VisitKind.Search)throw new InvalidOperationException("Address submit did not open local search.");
             const string uri="lavka.local/mic";
             string result="Результат: "+OfflineWebCatalog.Get(uri,service).Title;
-            Button hit=null;foreach(var btn in b.document.GetComponentsInChildren<Button>())if(btn.name==result){hit=btn;break;}
-            if(!hit)throw new InvalidOperationException("Missing real microphone search result.");
-            EventSystem.current.SetSelectedGameObject(hit.gameObject);b.RevealKeyboardFocus();Canvas.ForceUpdateCanvases();click(result);
+            b.ClickDocumentControl(result,click);
             if(b.session.Now.Value!=uri)throw new InvalidOperationException("Search result did not resolve to the real catalogue.");
             click("Сохранить текущую страницу");click("Системная ссылка: Открыть товар в магазине");page("Shop");
             if(!escape())throw new InvalidOperationException("Cannot return from shop to browser.");page("Browser");
@@ -32,9 +30,29 @@ namespace StreamerLifeTrue
             click("Предыдущая страница");click("Следующая страница");click("Обновить страницу");
             click("Закрыть текущую вкладку");
             if(b.session.Count!=1||b.session.Now.Value!=uri)throw new InvalidOperationException("Closing a tab lost earlier history.");
-            for(int budget=0;budget<6&&activePage()=="Browser";budget++)escape();
+            b.address.text="lavka.local/mats";click("Открыть введённый адрес");
+            const string sku="mat_small_ink";const string matRoute="lavka.local/mats/"+sku;
+            b.ClickDocumentControl("Коврик: "+sku,click);
+            if(b.session.Now.Value!=matRoute)throw new InvalidOperationException("Real catalogue card did not resolve.");
+            b.ClickDocumentControl("Системная ссылка: Открыть карточку в магазине",click);page("Mats");
+            bool correctFabric=false;
+            foreach(var image in UnityEngine.Object.FindObjectsByType<RawImage>(FindObjectsInactive.Exclude))
+                if(image.name=="Ткань "+sku&&image.texture)correctFabric=true;
+            if(!correctFabric)throw new InvalidOperationException("Shop did not open the specific real material.");
+            click("Действие с ковриком");page("MatReview");
+            if(!escape())throw new InvalidOperationException("Cannot cancel uncommitted mat preview.");page("Mats");
+            if(!escape())throw new InvalidOperationException("Cannot return to exact mat in browser.");page("Browser");
+            if(b.session.Now.Value!=matRoute)throw new InvalidOperationException("Returning from the shop changed the product page.");
+            for(int budget=0;budget<12&&activePage()=="Browser";budget++)escape();
             page("Studio");
             if(service.Profile.Balance!=wallet)throw new InvalidOperationException("Browsing unexpectedly changed wallet.");
+        }
+        void ClickDocumentControl(string name,Action<string> click)
+        {
+            Button hit=null;
+            foreach(var btn in document.GetComponentsInChildren<Button>())if(btn.name==name){hit=btn;break;}
+            if(!hit)throw new InvalidOperationException("Missing actual document action "+name);
+            EventSystem.current.SetSelectedGameObject(hit.gameObject);RevealKeyboardFocus();Canvas.ForceUpdateCanvases();click(name);
         }
     }
 }

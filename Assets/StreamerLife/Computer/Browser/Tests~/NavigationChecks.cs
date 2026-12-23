@@ -11,8 +11,11 @@ internal static class NavigationChecks
         var b=new BrowserSession();
         Check(b.Count==1&&!b.CanBack&&!b.CanForward&&b.Now.Equals(BrowserVisit.Home),"new browser");
         Check(Loc(" HTTPS://VOLNA.local/channel/ ").Value=="volna.local/channel","local address case and trailing slash");
+        Check(Loc("https://lavka.local/mats/mat_desk_wave").Value=="lavka.local/mats/mat_desk_wave","exact real product SKU route");
         Check(Loc("  микрофон   ₽ ").Equals(new BrowserVisit(VisitKind.Search,"микрофон ₽")),"Russian keyword search");
-        foreach(var q in new[]{"https://example.com","file:///tmp/test","javascript:set","lavka.local@elsewhere", "lavka.local/a?b=c","lavka.local/../../x","192.0.2.1","   /tmp/just-a-path","start.home:8080","https://volna.local.evil","/../../","volna.local/%20","не\nадрес","lavka.local/a<b","https://","https://lavka.local//x",new string('x',97)})
+        Check(Loc("как купить коврик?").Kind==VisitKind.Search,"natural Russian question, not an external URL");
+        Check(Loc("цена: микрофон").Kind==VisitKind.Search&&Loc("микрофон.").Kind==VisitKind.Search,"natural punctuation in local search");
+        foreach(var q in new[]{"https://example.com","file:///tmp/test","javascript:set","javascript:русский","lavka.local@elsewhere", "lavka.local/a?b=c","lavka.local/../../x","192.0.2.1","   /tmp/just-a-path","start.home:8080","https://volna.local.evil","/../../","volna.local/%20","не\nадрес","lavka.local/a<b","https://","https://lavka.local//x",new string('x',97)})
             Check(Loc(q).Kind==VisitKind.Unavailable,"unsupported address");
         BrowserVisit a=Loc("lavka.local"),c=Loc("volna.local/channel"),d=Loc("spravka.local/sound");
         b.Visit(a);b.Visit(c);Check(b.CanBack&&!b.CanForward,"visit twice");
