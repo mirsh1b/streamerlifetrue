@@ -14,9 +14,6 @@ namespace StreamerLifeTrue
         {
             var p = new ApartmentPreferences();
             p.Sensitivity = ReadFloat("look", p.Sensitivity, .3f, 4f);
-            p.Master = ReadFloat("master", p.Master, 0, 1);
-            p.Room = ReadFloat("room", p.Room, 0, 1);
-            p.Interface = ReadFloat("ui", p.Interface, 0, 1);
             p.TextScale = ReadFloat("type", 1f, 1f, 1.3f);
             p.ReducedMotion = PlayerPrefs.GetInt(Key + "calm", 0) > 0;
             p.HighContrast = PlayerPrefs.GetInt(Key + "contrast", 0) > 0;
@@ -33,9 +30,6 @@ namespace StreamerLifeTrue
         public void Save()
         {
             PlayerPrefs.SetFloat(Key + "look", Sensitivity);
-            PlayerPrefs.SetFloat(Key + "master", Master);
-            PlayerPrefs.SetFloat(Key + "room", Room);
-            PlayerPrefs.SetFloat(Key + "ui", Interface);
             PlayerPrefs.SetFloat(Key + "type", TextScale);
             PlayerPrefs.SetInt(Key + "calm", ReducedMotion ? 1 : 0);
             PlayerPrefs.SetInt(Key + "contrast", HighContrast ? 1 : 0);

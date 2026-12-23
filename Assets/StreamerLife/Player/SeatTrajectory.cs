@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using V3 = System.Numerics.Vector3;
 
 namespace StreamerLifeTrue
 {
@@ -16,52 +17,20 @@ namespace StreamerLifeTrue
         SeatTrajectory(List<Vector3> route, float distance, Quaternion from, Quaternion to, bool reducedMotion)
         {
             points = route; length = distance; startFacing = from; endFacing = to;
-            duration = reducedMotion ? .08f : Mathf.Clamp(.25f + distance / 3.2f, .34f, 1.15f);
+            duration = reducedMotion ? 0f : Mathf.Clamp(.25f + distance / 3.2f, .34f, 1.15f);
         }
 
         public static bool TryPlan(Transform eyes, Vector3 destination, Quaternion facing,
             Transform seat, bool reducedMotion, out SeatTrajectory result)
         {
             result = null;
-            var from = eyes.position;
-            if (!ClearPoint(from) || !ClearPoint(destination)) return false;
-            var nodes = new List<Vector3> { from, destination };
-            // Offer routes from either side. Costs count real metres, not node count.
-            var high = seat.position + Vector3.up * Mathf.Max(.48f, from.y - seat.position.y);
-            nodes.Add(high);
-            foreach (var sign in new[] { -1f, 1f })
-            {
-                nodes.Add(high + seat.right * (sign * .54f));
-                nodes.Add(high + seat.right * (sign * .54f) - seat.forward * .50f);
-                nodes.Add(seat.position + seat.right * (sign * .46f) + Vector3.up * .23f);
-            }
-
-            var n = nodes.Count;
-            var costs = new float[n]; var visited = new bool[n]; var prev = new int[n];
-            for (int i = 0; i < n; ++i) { costs[i] = float.PositiveInfinity; prev[i] = -1; }
-            costs[0] = 0;
-            for (int i = 0; i < n; ++i)
-            {
-                int next = -1;
-                for (int j = 0; j < n; ++j)
-                    if (!visited[j] && !float.IsInfinity(costs[j]) && (next < 0 || costs[j] < costs[next])) next = j;
-                if (next < 0 || next == 1) break;
-                visited[next] = true;
-                for (int j = 1; j < n; ++j)
-                {
-                    if (visited[j] || j == next) continue;
-                    float dist = Vector3.Distance(nodes[next], nodes[j]);
-                    if (costs[next] + dist >= costs[j] || !SegmentClear(nodes[next], nodes[j])) continue;
-                    costs[j] = costs[next] + dist; prev[j] = next;
-                }
-            }
-            if (prev[1] < 0) return false;
-            var route = new List<Vector3>();
-            for (int i = 1; i >= 0; i = prev[i]) route.Add(nodes[i]);
-            route.Reverse();
-            result = new SeatTrajectory(route, costs[1], eyes.rotation, facing, reducedMotion);
+            if (!SeatPathSolver.Plan(N(eyes.position),N(destination),N(seat.position),N(seat.right),N(seat.forward),
+                (a,b) => SegmentClear(U(a),U(b)), out var points, out var length)) return false;
+            result = new SeatTrajectory(points.ConvertAll(U), length, eyes.rotation, facing, reducedMotion);
             return true;
         }
+        static V3 N(Vector3 v) => new V3(v.x,v.y,v.z);
+        static Vector3 U(V3 v) => new Vector3(v.X,v.Y,v.Z);
 
         static bool ClearPoint(Vector3 p) => !Physics.CheckSphere(p, Clearance, ApartmentWalker.SolidMask, QueryTriggerInteraction.Ignore);
         static bool SegmentClear(Vector3 a, Vector3 b)
@@ -73,6 +42,9 @@ namespace StreamerLifeTrue
         }
         public bool Advance(Transform eyes, float delta)
         {
+            // Accessibility: no very fast involuntary camera flight if the player asked for less motion.
+            // The chosen endpoint and route were verified exactly as in the animated mode.
+            if(duration<=0f){eyes.SetPositionAndRotation(points[points.Count-1],endFacing);return true;}
             time += delta;
             float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(time / duration));
             float remaining = length * t;

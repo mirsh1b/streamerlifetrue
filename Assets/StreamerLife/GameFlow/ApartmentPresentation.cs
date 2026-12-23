@@ -23,6 +23,8 @@ namespace StreamerLifeTrue
             WorldActionTarget.Bind(rig.Chair, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.DeskSurface, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.Monitor, ApartmentAction.Workstation);
+            WorldActionTarget.Bind(rig.Keyboard, ApartmentAction.Workstation);
+            WorldActionTarget.Bind(rig.Mouse, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.OldMicrophone, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.NewMicrophone, ApartmentAction.Workstation);
             WorldActionTarget.Bind(lightSwitch, ApartmentAction.Lamp);

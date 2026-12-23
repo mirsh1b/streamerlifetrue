@@ -5,8 +5,6 @@ using UnityEngine.EventSystems;
 
 namespace StreamerLifeTrue
 {
-    public enum ApartmentMode { Walking, Seating, Computer, Standing }
-
     // Sole owner of input mode, focus, camera and the career clock. The PC may issue commands;
     // it must not tick the same CareerService in a second Update loop.
     [DefaultExecutionOrder(-75)]
@@ -26,7 +24,7 @@ namespace StreamerLifeTrue
         Transform spawn;
         SeatTrajectory trajectory;
         Vector3 exitFloor, beforeSeatFloor;
-        float exitYaw, transitionFov;
+        float exitYaw, transitionFov, framedAspect=-1;
         int skipUntilFrame;
         bool focused, initialized, exitApproved, detached, syncingInput;
         bool? desktopSuspended;
@@ -60,7 +58,8 @@ namespace StreamerLifeTrue
             app.menus = new ApartmentMenus(app, app.overlay, app.prefs);
             app.prefs.ApplyFrameBudget();
             if (!Application.isEditor) app.prefs.ApplyDisplay();
-            app.ApplyVolumes(); app.ApplyPresentationSettings();
+            if (audio != null) { app.prefs.Master=audio.MasterVolume; app.prefs.Room=audio.RoomVolume; app.prefs.Interface=audio.UiVolume; }
+            app.ApplyPresentationSettings();
             app.focused = Application.isFocused;
             app.initialized = true;
             app.world.Sync(app.Career.Profile);
@@ -113,8 +112,13 @@ namespace StreamerLifeTrue
         {
             if (!initialized) return;
             world.MoveParcel();
+            if(Mode==ApartmentMode.Computer&&!Mathf.Approximately(framedAspect,Player.Eyes.aspect))
+            {
+                framedAspect=Player.Eyes.aspect;
+                Player.Eyes.fieldOfView=ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect);
+            }
             SyncAudio();
-            if (!focused || IsPaused || Mode != ApartmentMode.Computer || desktop.StreamPaused ||
+            if (!Policy().AllowStreamTime ||
                 Time.frameCount <= skipUntilFrame || Career.ActiveSession == null) return;
             // Measured frame duration only. Never catch up from wall-clock while paused or unfocused.
             Career.Advance(Time.unscaledDeltaTime);
@@ -192,7 +196,7 @@ namespace StreamerLifeTrue
             trajectory = null; Player.Eyes.fieldOfView = targetFov;
             if (seating)
             {
-                Mode = ApartmentMode.Computer; desktop.SetSeated(true);
+                Mode = ApartmentMode.Computer; framedAspect=-1; desktop.SetSeated(true);
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw); Mode = ApartmentMode.Walking; }
@@ -267,10 +271,9 @@ namespace StreamerLifeTrue
             syncingInput = true;
             try
             {
-                bool game = initialized && focused && !IsPaused;
-                bool suspend = !game || Mode != ApartmentMode.Computer;
+                bool suspend = !Policy().DesktopEnabled;
                 if (desktopSuspended != suspend) { desktopSuspended = suspend; desktop.SetSuspended(suspend); }
-                bool lockPointer = game && (Mode != ApartmentMode.Computer || desktop.WantsPointerLock);
+                bool lockPointer = Policy().LockPointer;
                 Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
                 Cursor.visible = !lockPointer;
                 SyncAudio();
@@ -278,17 +281,19 @@ namespace StreamerLifeTrue
             }
             finally { syncingInput = false; }
         }
+        ApartmentInputPolicy Policy() => new ApartmentInputPolicy(Mode,initialized && focused,IsPaused,
+            menus.Page == ShellPage.Title,desktop.WantsPointerLock,desktop.StreamPaused);
         void SyncAudio()
         {
-            bool paused = !focused || (IsPaused && menus.Page != ShellPage.Title) ||
-                (!IsPaused && Mode == ApartmentMode.Computer && desktop.StreamPaused);
+            bool paused = Policy().PauseAudio;
             if (AudioListener.pause != paused) AudioListener.pause = paused;
         }
         void SuppressThisFrame() { skipUntilFrame = Time.frameCount; }
         internal void ApplyVolumes() => roomAudio?.SetVolumes(prefs.Master, prefs.Room, prefs.Interface);
         internal void ApplyDisplaySettings() { if (!Application.isEditor) prefs.ApplyDisplay(); prefs.Save(); }
+        internal void ApplyLookSensitivity() => desktop.SetLookSensitivity(prefs.Sensitivity);
         internal void ApplyPresentationSettings()
-        { desktop.SetPresentation(prefs.ReducedMotion,prefs.HighContrast); desktop.SetTextScale(prefs.TextScale); }
+        { desktop.SetPresentation(prefs.ReducedMotion,prefs.HighContrast); desktop.SetTextScale(prefs.TextScale); ApplyLookSensitivity(); }
         void Notify(string message) { notice = message; noticeUntil = Time.unscaledTime + 4f; }
 
         void OnApplicationFocus(bool value)
