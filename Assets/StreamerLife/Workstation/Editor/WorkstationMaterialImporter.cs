@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -8,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace StreamerLifeTrue.EditorAssets
 {
     // One persistent, shared HDRP material per source surface. No Shader.Find in the player.
-    [ScriptedImporter(1, "stmat")]
+    [ScriptedImporter(2, "stmat", 200)]
     public sealed class WorkstationMaterialImporter : ScriptedImporter
     {
         // The serialized surface is populated by Unity JsonUtility.
@@ -23,13 +24,36 @@ namespace StreamerLifeTrue.EditorAssets
 
 #pragma warning restore CS0649
 
+        // A batch import worker has no guarantee that a shader is already present in Shader.Find's name registry.
+        // This is the actual first-party HDRP renderer asset, not a graphics-device-dependent fallback shader.
+        private const string LitPath="Packages/com.unity.render-pipelines.high-definition/Runtime/Material/Lit/Lit.shader";
+
+        // Unity calls this before scheduling artifact creation. Only source I/O is legal here.
+        private static string[] GatherDependenciesFromSourceFile(string path)
+        {
+            var surface=JsonUtility.FromJson<Surface>(File.ReadAllText(path));
+            if(surface==null)throw new InvalidDataException("Malformed surface "+path);
+            var result=new List<string>{LitPath};
+            foreach(var map in new[]{surface.albedo,surface.normal,surface.mask})
+                if(!string.IsNullOrEmpty(map))result.Add(Sibling(path,map));
+            return result.ToArray();
+        }
+        private static string Sibling(string owner,string map)
+        {
+            if(map!=Path.GetFileName(map) || map.IndexOfAny(new[]{'/', (char)92})>=0)
+                throw new InvalidDataException("Invalid workstation texture path "+map);
+            return Path.GetDirectoryName(owner).Replace((char)92,'/')+"/"+map;
+        }
+
         public override void OnImportAsset(AssetImportContext ctx)
         {
             var s = JsonUtility.FromJson<Surface>(File.ReadAllText(ctx.assetPath));
             if (s == null || s.baseColor == null || s.baseColor.Length != 4)
                 throw new InvalidDataException("Malformed workstation surface " + ctx.assetPath);
-            var shader = Shader.Find("HDRP/Lit");
-            if (!shader) throw new InvalidOperationException("The workstation requires the installed HDRP/Lit shader.");
+            ctx.DependsOnArtifact(LitPath);
+            var shader=AssetDatabase.LoadAssetAtPath<Shader>(LitPath);
+            if(!shader || shader.name!="HDRP/Lit")
+                throw new InvalidDataException("Required HDRP package shader did not import: "+LitPath);
             var material = new Material(shader) {name = Path.GetFileNameWithoutExtension(ctx.assetPath)};
             material.SetColor("_BaseColor", new Color(s.baseColor[0], s.baseColor[1], s.baseColor[2], 1f));
             material.SetFloat("_Metallic", s.metal);
@@ -46,7 +70,7 @@ namespace StreamerLifeTrue.EditorAssets
         private static void Map(AssetImportContext ctx, Material material, string property, string filename)
         {
             if (string.IsNullOrEmpty(filename)) return;
-            var sibling = Path.GetDirectoryName(ctx.assetPath).Replace('\\','/') + "/" + filename;
+            var sibling=Sibling(ctx.assetPath,filename);
             ctx.DependsOnArtifact(sibling);
             var t = AssetDatabase.LoadAssetAtPath<Texture2D>(sibling);
             if (t == null) throw new InvalidDataException("Missing workstation texture " + sibling);

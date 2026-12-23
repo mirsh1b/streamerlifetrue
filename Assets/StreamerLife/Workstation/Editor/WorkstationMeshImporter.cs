@@ -12,10 +12,35 @@ namespace StreamerLifeTrue.EditorAssets
 {
     // Source units metres, Unity left handed, near-lossless 16-bit per-part bounds & UVs.
     // Converts once at import. Builds ship native Unity Mesh, Renderer and Material assets.
-    [ScriptedImporter(1, "stmesh", 10)]
+    [ScriptedImporter(2, "stmesh", 300)]
     public sealed class WorkstationMeshImporter : ScriptedImporter
     {
         const string SurfaceRoot = "Assets/StreamerLife/Workstation/Surfaces/";
+
+        // Read material keys from the real binary source before Unity schedules its first cold import.
+        // Bounded streaming skip avoids constructing any Unity objects or full vertex arrays in the dependency pass.
+        private static string[] GatherDependenciesFromSourceFile(string path)
+        {
+            using var file=File.OpenRead(path);
+            using var zip=new GZipStream(file,CompressionMode.Decompress);
+            using var r=new BinaryReader(zip,Encoding.UTF8,true);
+            if(Encoding.ASCII.GetString(r.ReadBytes(4))!="STW1")throw new InvalidDataException("Invalid mesh header: "+path);
+            var count=ReadCount(r,64);var dependencies=new HashSet<string>(StringComparer.Ordinal);var scratch=new byte[8192];
+            for(int i=0;i<count;i++)
+            {
+                dependencies.Add(MaterialPath(r));int vertices=ReadCount(r,65535),indices=ReadCount(r,2_000_000);
+                int remain=checked(40+16*vertices+2*indices);
+                while(remain>0){int read=r.Read(scratch,0,Math.Min(remain,scratch.Length));if(read==0)throw new EndOfStreamException(path);remain-=read;}
+            }
+            var paths=new string[dependencies.Count];dependencies.CopyTo(paths);Array.Sort(paths,StringComparer.Ordinal);return paths;
+        }
+
+        private static string MaterialPath(BinaryReader r)
+        {
+            string key=Encoding.UTF8.GetString(r.ReadBytes(ReadCount(r,192)));
+            foreach(char c in key)if(!(char.IsLetterOrDigit(c) || c=='-' || c=='_'))throw new InvalidDataException("Invalid surface name.");
+            return SurfaceRoot+key+".stmat";
+        }
 
         public override void OnImportAsset(AssetImportContext ctx)
         {
@@ -28,9 +53,7 @@ namespace StreamerLifeTrue.EditorAssets
             var submesh = new List<int[]>(); var materials = new List<Material>();
             for (int j = 0; j < groups; j++)
             {
-                string key = Encoding.UTF8.GetString(r.ReadBytes(ReadCount(r, 192)));
-                if (key.IndexOfAny(new[]{'/','\\','.'}) >= 0) throw new InvalidDataException("Invalid surface name.");
-                string matPath = SurfaceRoot + key + ".stmat";
+                string matPath=MaterialPath(r);
                 ctx.DependsOnArtifact(matPath);
                 var material = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (!material) throw new InvalidDataException("Missing material " + matPath);
