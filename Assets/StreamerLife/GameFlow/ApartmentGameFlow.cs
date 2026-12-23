@@ -1,0 +1,309 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace StreamerLifeTrue
+{
+    public enum ApartmentMode { Walking, Seating, Computer, Standing }
+
+    // Sole owner of input mode, focus, camera and the career clock. The PC may issue commands;
+    // it must not tick the same CareerService in a second Update loop.
+    [DefaultExecutionOrder(-75)]
+    public sealed class ApartmentGameFlow : MonoBehaviour
+    {
+        public CareerService Career { get; private set; }
+        public ApartmentMode Mode { get; private set; }
+        public ApartmentWalker Player { get; private set; }
+        public bool IsPaused => menus != null && menus.Page != ShellPage.Hidden;
+        ApartmentMenus menus;
+        ApartmentOverlay overlay;
+        ApartmentPresentation world;
+        ApartmentPreferences prefs;
+        WorkstationRig rig;
+        ApartmentAudio roomAudio;
+        ComputerDesktop desktop;
+        Transform spawn;
+        SeatTrajectory trajectory;
+        Vector3 exitFloor, beforeSeatFloor;
+        float exitYaw, transitionFov;
+        int skipUntilFrame;
+        bool focused, initialized, exitApproved, detached;
+        string notice;
+        float noticeUntil;
+
+        public static ApartmentGameFlow Build(Transform root, Transform spawn, Transform parcelAnchor,
+            Transform lampSwitch, WorkstationRig rig, ApartmentAudio audio, ComputerDesktop desktop,
+            Action<bool> setEvening, Action<bool> setLamp)
+        {
+            if (root == null || spawn == null || parcelAnchor == null || rig == null || desktop == null)
+                throw new ArgumentException("Квартире нужны точка входа, полка для посылки, стол и интерфейс компьютера.");
+            if (root.GetComponentInChildren<ApartmentGameFlow>(true) != null)
+                throw new InvalidOperationException("В одной квартире может работать только один контроллер игры.");
+            var host = new GameObject("Ход игры");
+            host.transform.SetParent(root, false);
+            var app = host.AddComponent<ApartmentGameFlow>();
+            app.spawn = spawn; app.rig = rig; app.roomAudio = audio; app.desktop = desktop;
+            app.prefs = ApartmentPreferences.Read();
+            app.Career = new CareerService(new CareerStore(Path.Combine(Application.persistentDataPath, "career")));
+            app.Player = ApartmentWalker.Build(host.transform, spawn);
+            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp);
+            WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
+            app.EnsureInputSystem();
+            app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
+            app.desktop.StandRequested += app.RequestStand;
+            app.desktop.SetSeated(false);
+            app.Player.Stepped += app.Footstep;
+            app.overlay = new ApartmentOverlay(host.transform, app.prefs);
+            app.menus = new ApartmentMenus(app, app.overlay, app.prefs);
+            app.prefs.ApplyFrameBudget();
+            if (!Application.isEditor) app.prefs.ApplyDisplay();
+            app.ApplyVolumes(); app.ApplyPresentationSettings();
+            app.focused = Application.isFocused;
+            app.initialized = true;
+            app.world.Sync(app.Career.Profile);
+            app.menus.Title(); app.SyncInput();
+            Application.wantsToQuit += app.OnWantsToQuit;
+            return app;
+        }
+
+        void EnsureInputSystem()
+        {
+            // An authored EventSystem (including one using InputSystemUIInputModule) takes precedence.
+            if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
+            var input = new GameObject("События интерфейса");
+            input.transform.SetParent(transform, false);
+            input.AddComponent<EventSystem>(); input.AddComponent<StandaloneInputModule>();
+        }
+
+        void Update()
+        {
+            if (!initialized) return;
+            world.Sync(Career.Profile);
+            string hint = null, goal = null;
+            bool walking = focused && !IsPaused && Mode == ApartmentMode.Walking;
+            if (focused && Time.frameCount > skipUntilFrame)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) OnEscape();
+                else if (!IsPaused)
+                {
+                    if (Mode == ApartmentMode.Walking)
+                    {
+                        Player.Move(Time.unscaledDeltaTime, prefs.Sensitivity);
+                        var target = WorldActionTarget.Aim(Player.Eyes);
+                        if (target != null)
+                        {
+                            hint = ApartmentPresentation.Hint(target.Action, Career.Profile);
+                            if (hint != null && Input.GetKeyDown(KeyCode.E)) Interact(target.Action);
+                        }
+                    }
+                    else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
+                }
+            }
+            if (Career.Profile.OrderStatus == OrderStatus.Carried) goal = "Посылка в руках  ·  Отнеси её к столу";
+            else if (!Career.Profile.HasSatAtDesk) goal = "Подойди к столу";
+            else if (Career.Profile.OrderStatus == OrderStatus.AtDoor) goal = "Доставка  ·  Посылка у входа";
+            overlay.SetHud(walking && !IsPaused && Mode == ApartmentMode.Walking, goal, hint,
+                Time.unscaledTime < noticeUntil ? notice : null);
+        }
+
+        void LateUpdate()
+        {
+            if (!initialized) return;
+            world.MoveParcel();
+            if (!focused || IsPaused || Mode != ApartmentMode.Computer || desktop.StreamPaused ||
+                Time.frameCount <= skipUntilFrame || Career.ActiveSession == null) return;
+            // Measured frame duration only. Never catch up from wall-clock while paused or unfocused.
+            Career.Advance(Time.unscaledDeltaTime);
+        }
+
+        void Interact(ApartmentAction kind)
+        {
+            switch (kind)
+            {
+                case ApartmentAction.Workstation:
+                    if (Career.Profile.OrderStatus == OrderStatus.Carried)
+                    {
+                        if (Saved(Career.InstallMicrophone()))
+                        { roomAudio?.PlayCue("install", rig.MicrophoneMount.position); Notify("Новый микрофон установлен."); }
+                    }
+                    else RequestSit();
+                    break;
+                case ApartmentAction.Delivery:
+                    if (Saved(Career.PickUpMicrophone()))
+                    { roomAudio?.PlayCue("pickup", Player.Eyes.transform.position); Notify("Посылка у тебя. Отнеси её к столу."); }
+                    break;
+                case ApartmentAction.Lamp:
+                    if (Saved(Career.SetLampOn(!Career.Profile.LampOn))) roomAudio?.PlayCue("switch", Player.Eyes.transform.position);
+                    break;
+            }
+        }
+
+        bool Saved(bool ok)
+        {
+            if (!ok) Notify(string.IsNullOrEmpty(Career.LastError) ? "Сейчас это действие недоступно." : Career.LastError);
+            world.Sync(Career.Profile); return ok;
+        }
+
+        void RequestSit()
+        {
+            if (Mode != ApartmentMode.Walking || IsPaused) return;
+            var seat = rig.SeatEye;
+            var aim = rig.ScreenCenter.position - seat.position;
+            if (aim.sqrMagnitude < .01f || !SeatTrajectory.TryPlan(Player.Eyes.transform, seat.position,
+                Quaternion.LookRotation(aim, Vector3.up), seat, prefs.ReducedMotion, out trajectory))
+            { Notify("Не подойти к креслу с этой стороны. Обойди его сбоку."); return; }
+            beforeSeatFloor = Player.transform.position;
+            transitionFov = Player.Eyes.fieldOfView;
+            Player.FreezeBody(); Mode = ApartmentMode.Seating;
+            roomAudio?.PlayCue("chair", seat.position); SyncInput();
+        }
+
+        void RequestStand()
+        {
+            if (Mode != ApartmentMode.Computer || IsPaused || Career.ActiveSession != null) return;
+            var seat = rig.SeatEye;
+            exitYaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(seat.forward, Vector3.up),Vector3.up).eulerAngles.y;
+            var floor = seat.position - Vector3.up * 1.21f;
+            Vector3[] exits = { rig.StandExit.position, beforeSeatFloor, floor - seat.right * .7f,
+                floor + seat.right * .7f, floor - seat.forward * .9f, spawn.position };
+            foreach (var target in exits)
+            {
+                if (!ApartmentWalker.TryFreeFloor(target, out var clear)) continue;
+                if (!SeatTrajectory.TryPlan(Player.Eyes.transform, clear + Vector3.up * ApartmentWalker.EyeHeight,
+                    Quaternion.Euler(0, exitYaw, 0), seat, prefs.ReducedMotion, out trajectory)) continue;
+                exitFloor = clear; transitionFov = Player.Eyes.fieldOfView; Mode = ApartmentMode.Standing;
+                desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput(); return;
+            }
+            Notify("Рядом с креслом нет свободного места для выхода.");
+        }
+
+        void Travel()
+        {
+            bool seating = Mode == ApartmentMode.Seating;
+            bool done = trajectory.Advance(Player.Eyes.transform, Time.unscaledDeltaTime);
+            float targetFov = seating ? 47f : 64f;
+            Player.Eyes.fieldOfView = Mathf.MoveTowards(Player.Eyes.fieldOfView, targetFov,
+                Mathf.Abs(targetFov-transitionFov) * Time.unscaledDeltaTime * (prefs.ReducedMotion ? 16f : 3.2f));
+            if (!done) return;
+            trajectory = null; Player.Eyes.fieldOfView = targetFov;
+            if (seating)
+            {
+                Mode = ApartmentMode.Computer; desktop.SetSeated(true);
+                if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
+            }
+            else { Player.Place(exitFloor, exitYaw); Mode = ApartmentMode.Walking; }
+            SuppressThisFrame(); SyncInput();
+        }
+
+        void OnEscape()
+        {
+            if (IsPaused) { menus.Back(); SyncInput(); return; }
+            if (Mode == ApartmentMode.Computer)
+            {
+                if (!desktop.HandleEscape()) RequestStand();
+                return;
+            }
+            PausePlay();
+        }
+
+        void PausePlay()
+        {
+            Player.Stop(); menus.Pause(); SyncInput();
+        }
+        internal void ResumePlay()
+        {
+            if (!focused) return;
+            menus.Close(); SuppressThisFrame(); Player.Stop(); SyncInput();
+        }
+        internal void FinishAndResume()
+        {
+            if (Career.ActiveSession != null && !Saved(Career.FinishStream())) return;
+            ResumePlay();
+        }
+        bool FindStart(out Vector3 free)
+        {
+            Physics.SyncTransforms();
+            foreach (var p in new[] { spawn.position, spawn.position + spawn.forward * .40f,
+                spawn.position + spawn.right * .40f, spawn.position - spawn.right * .40f, rig.StandExit.position })
+                if (ApartmentWalker.TryFreeFloor(p, out free)) return true;
+            free = default; Notify("Не удалось найти свободное место у входа."); return false;
+        }
+        internal void StartCareer(bool confirmed)
+        {
+            if (!FindStart(out var free) || !Saved(Career.StartNewCareer(confirmed))) return;
+            EnterRoom(free);
+        }
+        internal void ContinuePlay()
+        {
+            if (Career.HasSave && FindStart(out var free)) EnterRoom(free);
+        }
+        void EnterRoom(Vector3 floor)
+        {
+            Player.Place(floor, spawn.eulerAngles.y); Player.Eyes.fieldOfView = 64f;
+            Mode = ApartmentMode.Walking; desktop.SetSeated(false);
+            world.Sync(Career.Profile); ResumePlay();
+        }
+        internal void ReturnToTitle()
+        {
+            if (Career.ActiveSession != null) { PausePlay(); return; }
+            if (!FindStart(out var free)) return;
+            Player.Place(free,spawn.eulerAngles.y); Player.Eyes.fieldOfView=64f; trajectory=null; Mode=ApartmentMode.Walking;
+            desktop.SetSeated(false); menus.Title(); prefs.Save(); SyncInput();
+        }
+
+        void Footstep(Vector3 where)
+        {
+            float hallDistance = Vector3.Dot(where - spawn.position,spawn.forward);
+            roomAudio?.PlayStep(where,hallDistance < 1.12f);
+        }
+        void SyncInput()
+        {
+            bool game = initialized && focused && !IsPaused;
+            bool lockPointer = game && Mode != ApartmentMode.Computer;
+            Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !lockPointer;
+            desktop.SetSuspended(!game || Mode != ApartmentMode.Computer);
+            AudioListener.pause = !focused || (IsPaused && menus.Page != ShellPage.Title);
+        }
+        void SuppressThisFrame() { skipUntilFrame = Time.frameCount; }
+        internal void ApplyVolumes() => roomAudio?.SetVolumes(prefs.Master, prefs.Room, prefs.Interface);
+        internal void ApplyDisplaySettings() { if (!Application.isEditor) prefs.ApplyDisplay(); prefs.Save(); }
+        internal void ApplyPresentationSettings()
+        { desktop.SetPresentation(prefs.ReducedMotion,prefs.HighContrast); desktop.SetTextScale(prefs.TextScale); }
+        void Notify(string message) { notice = message; noticeUntil = Time.unscaledTime + 4f; }
+
+        void OnApplicationFocus(bool value)
+        {
+            focused = value;
+            if (!initialized) return;
+            SuppressThisFrame(); Player.Stop();
+            if (!value) { prefs.Save(); if (!IsPaused) menus.Pause(); }
+            SyncInput();
+        }
+        bool OnWantsToQuit()
+        {
+            if (!initialized || exitApproved || Career.ActiveSession == null) return true;
+            menus.Quit(); SyncInput(); return false;
+        }
+        internal void ConfirmQuit(bool finish)
+        {
+            if (finish && Career.ActiveSession != null && !Saved(Career.FinishStream())) return;
+            prefs.Save(); exitApproved = true;
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+        void OnApplicationQuit() { if (initialized) prefs.Save(); }
+        void OnDestroy()
+        {
+            if (detached || !initialized) return;
+            detached = true; Application.wantsToQuit -= OnWantsToQuit;
+            if (desktop != null) desktop.StandRequested -= RequestStand;
+            if (Player != null) Player.Stepped -= Footstep;
+            Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
+        }
+    }
+}
