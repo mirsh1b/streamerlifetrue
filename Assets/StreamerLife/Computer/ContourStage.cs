@@ -34,6 +34,9 @@ namespace StreamerLifeTrue
         private readonly List<Renderer> lamps=new List<Renderer>();
         private int tier=-1;
         private bool disposed;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal int RenderedFrames {get;private set;}
+#endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
         internal Vector3 World(ContourPoint p)=>root.transform.position+new Vector3((float)p.X,(float)p.Y,(float)p.Z);
@@ -75,7 +78,11 @@ namespace StreamerLifeTrue
         }
         private void OnRendered(ScriptableRenderContext context,Camera rendered)
         {
-            if(rendered==camera&&freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
+            if(rendered!=camera)return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            RenderedFrames++;
+#endif
+            if(freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
         }
         private int requestedHeight=540;
         internal void SetSurfaceDemand(bool playing,bool direct)

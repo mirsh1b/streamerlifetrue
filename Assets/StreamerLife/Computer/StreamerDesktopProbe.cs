@@ -67,6 +67,12 @@ namespace StreamerLifeTrue
             desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
             yield return null;yield return null;
             Check("real physical projection",desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace && desktop.ProbeCanvas.worldCamera==view && desktop.ProbeCanvas.transform.parent==anchor && !desktop.ProbeGlass.gameObject.activeSelf);
+            for(int i=0;i<5&&desktop.ProbeRenderedFrames==0;i++)yield return null;
+            int frozenFrames=desktop.ProbeRenderedFrames;
+            Check("studio preview really rendered",frozenFrames>=1);
+            yield return null;yield return null;yield return null;
+            Check("idle studio preview does not render a second world continuously",desktop.ProbeRenderedFrames==frozenFrames);
+            report.AppendLine("Studio idle actual second-camera render count: "+frozenFrames);
             if(captureDashboard){
                 // Batch mode has no end-of-screen presentation. Render the *real world-space canvas*
                 // through a second HDRP camera at both target resolutions instead of fabricating UI.
@@ -127,6 +133,8 @@ namespace StreamerLifeTrue
                 Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
                 service.Advance(.45);yield return null;yield return null;yield return null;
                 ReadSurface(); // Actual live first-person camera, not the pre-stream attract frame.
+                Check("active match still renders real frames",desktop.ProbeRenderedFrames>frozenFrames);
+                report.AppendLine("Live second-camera render count: "+desktop.ProbeRenderedFrames);
                 if(captureDashboard){
                     BeginGlassCapture(view,720);yield return null;yield return null;yield return null;
                     SaveGlassCapture(720,"match-hud-glass");EndGlassCapture();
@@ -232,6 +240,7 @@ namespace StreamerLifeTrue
         internal Canvas ProbeCanvas=>overlay;
         internal Canvas ProbeGlass=>monitor;
         internal ContourRound ProbeRound=>round;
+        internal int ProbeRenderedFrames=>arenaStage?.RenderedFrames??0;
         internal RenderTexture ProbeSurface=>arenaStage?.Surface as RenderTexture;
         internal string ProbePage=>page.ToString();
         internal string ProbeMat=>viewedMat;
