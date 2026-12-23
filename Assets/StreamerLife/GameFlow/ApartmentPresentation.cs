@@ -15,14 +15,17 @@ namespace StreamerLifeTrue
         readonly Vector3 boxCenter, boxHalf;
         bool rendered = true;
         readonly Action<bool> evening, lamp;
+        readonly StudioAppearanceBinding appearance;
+        bool? shownInstalled;
         OrderStatus? shownOrder;
         bool? shownEvening, shownLamp;
 
         public ApartmentPresentation(Transform parcelAnchor, Transform lightSwitch, ApartmentWalker player,
-            WorkstationRig workstation, Action<bool> setEvening, Action<bool> setLamp)
+            WorkstationRig workstation, Action<bool> setEvening, Action<bool> setLamp, Action<int> setWallPaint)
         {
             walker = player; rig = workstation; parcelLocation = parcelAnchor;
             evening = setEvening; lamp = setLamp;
+            appearance = new StudioAppearanceBinding(setWallPaint, i => rig.SetDeskFinish(i), live => rig.SetStreamingMicPose(live));
             WorldActionTarget.Bind(rig.Chair, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.DeskSurface, ApartmentAction.Workstation);
             WorldActionTarget.Bind(rig.Monitor, ApartmentAction.Workstation);
@@ -43,17 +46,22 @@ namespace StreamerLifeTrue
             parcel.SetActive(false);
         }
 
-        public void Sync(CareerProfile profile)
+        public void Sync(CareerService service)
         {
+            var profile=service.Profile;
             if (profile == null) return;
             bool lightingChanged=shownEvening != profile.Evening;
             if (lightingChanged) { shownEvening = profile.Evening; evening?.Invoke(profile.Evening); }
             // The authored day/evening look sets a practical-light default. The save is authoritative.
             if (lightingChanged || shownLamp != profile.LampOn) { shownLamp = profile.LampOn; lamp?.Invoke(profile.LampOn); }
             var order = profile.OrderStatus;
+            bool installed=order==OrderStatus.Installed, switched=shownInstalled!=installed;
+            if(switched){rig.SetMicrophoneInstalled(installed);shownInstalled=installed;}
+            // A paused or unfocused ACTIVE live session holds its pose. A finished session waiting for
+            // a disk retry is NOT on air and retracts the mic once, without re-paying any settlement.
+            appearance.Apply(profile.WallPaintIndex,profile.DeskFinishIndex,service.IsBroadcastLive,switched);
             if (shownOrder == order) return;
             shownOrder = order;
-            rig.SetMicrophoneInstalled(order == OrderStatus.Installed);
             bool carried = order == OrderStatus.Carried;
             // Keep the unpacked equipment a single object, never instantiate on every reload or frame.
             parcel.SetActive(false);

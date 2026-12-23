@@ -34,7 +34,7 @@ namespace StreamerLifeTrue
 
         public static ApartmentGameFlow Build(Transform root, Transform spawn, Transform parcelAnchor,
             Transform lampSwitch, WorkstationRig rig, ApartmentAudio audio, ComputerDesktop desktop,
-            Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null)
+            Action<bool> setEvening, Action<bool> setLamp, string isolatedSaveDirectory = null, Action<int> setWallPaint = null)
         {
             if (root == null || spawn == null || parcelAnchor == null || rig == null || desktop == null)
                 throw new ArgumentException("Квартире нужны точка входа, полка для посылки, стол и интерфейс компьютера.");
@@ -50,7 +50,7 @@ namespace StreamerLifeTrue
             string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
-            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp);
+            app.world = new ApartmentPresentation(parcelAnchor, lampSwitch, app.Player, rig, setEvening, setLamp, setWallPaint);
             WorldActionTarget.Bind(rig.LampSwitch, ApartmentAction.Lamp);
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
@@ -66,7 +66,7 @@ namespace StreamerLifeTrue
             app.ApplyPresentationSettings();
             app.focused = Application.isFocused;
             app.initialized = true;
-            app.world.Sync(app.Career.Profile);
+            app.world.Sync(app.Career);
             app.menus.Title(); app.SyncInput();
             Application.wantsToQuit += app.OnWantsToQuit;
             return app;
@@ -84,7 +84,6 @@ namespace StreamerLifeTrue
         void Update()
         {
             if (!initialized) return;
-            world.Sync(Career.Profile);
             string hint = null, goal = null;
             bool walking = focused && !IsPaused && Mode == ApartmentMode.Walking;
             if (focused && Time.frameCount > skipUntilFrame)
@@ -124,17 +123,18 @@ namespace StreamerLifeTrue
         void LateUpdate()
         {
             if (!initialized) return;
-            world.MoveParcel();
             if(Mode==ApartmentMode.Computer&&!Mathf.Approximately(framedAspect,Player.Eyes.aspect))
             {
                 framedAspect=Player.Eyes.aspect;
                 Player.Eyes.fieldOfView=ComputerFraming.VerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect);
             }
             SyncAudio();
-            if (!Policy().AllowStreamTime ||
-                Time.frameCount <= skipUntilFrame || Career.ActiveSession == null) return;
-            // Measured frame duration only. Never catch up from wall-clock while paused or unfocused.
-            Career.Advance(Time.unscaledDeltaTime);
+            // All button/purchase input has already run. Snapshot the real service *after* its sole tick
+            // so room paint, active mic pose and lighting follow the same frame's saved result.
+            if (Policy().AllowStreamTime && Time.frameCount > skipUntilFrame && Career.ActiveSession != null)
+                Career.Advance(Time.unscaledDeltaTime);
+            world.Sync(Career);
+            world.MoveParcel();
         }
 
         // A public gameplay command for keyboard/accessibility/automated input. No remote target,
@@ -166,7 +166,7 @@ namespace StreamerLifeTrue
         bool Saved(bool ok)
         {
             if (!ok) Notify(string.IsNullOrEmpty(Career.LastError) ? "Сейчас это действие недоступно." : Career.LastError);
-            world.Sync(Career.Profile); return ok;
+            world.Sync(Career); return ok;
         }
 
         bool RequestSit()
@@ -270,7 +270,7 @@ namespace StreamerLifeTrue
         {
             Player.Place(floor, spawn.eulerAngles.y); Player.Eyes.fieldOfView = 64f;
             Mode = ApartmentMode.Walking; desktop.SetSeated(false);
-            world.Sync(Career.Profile); ResumePlay();
+            world.Sync(Career); ResumePlay();
         }
         internal void ReturnToTitle()
         {
