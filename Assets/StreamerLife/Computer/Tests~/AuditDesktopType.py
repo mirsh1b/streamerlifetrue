@@ -1,0 +1,83 @@
+from PIL import ImageFont
+from pathlib import Path
+from fontTools.ttLib import TTFont
+import json,re,math
+# Static bounds/character audit, not a Unity render. Run python3 AuditDesktopType.py with Pillow + fonttools.
+base=Path(__file__).resolve().parents[1]
+problems=[];rows=[]
+def args(s):
+ i=0; nested=0; q=False; esc=False; parts=[];start=0
+ for i,ch in enumerate(s):
+  if q:
+   if esc:esc=False
+   elif ch=='\\':esc=True
+   elif ch=='"':q=False
+  elif ch=='"':q=True
+  elif ch in '([{':nested+=1
+  elif ch in ')]}':
+   if not nested:parts.append(s[start:i].strip());return parts
+   nested-=1
+  elif ch==',' and nested==0:parts.append(s[start:i].strip());start=i+1
+ return []
+def calc(val):
+ val=val.strip().replace('f','')
+ if re.fullmatch(r'[0-9.()*/ +\-]+',val):return eval(val,{'__builtins__':{}},{})
+def str_arg(s):
+ if re.fullmatch(r'"(?:[^"\\]|\\.)*"',s,re.S):
+  return json.loads(s)
+def audit(label,text,w,h,size,bold,allowfit):
+ if not text or not w or not h:return
+ for k in (1,1.15,1.3):
+  target=round(size*k);minsz=size if allowfit and h<=65 else target
+  for fs in range(target,minsz-1,-1):
+   ft=ImageFont.truetype(str(base/'Resources/Volna'/('VolnaBold.ttf' if bold else 'VolnaRegular.ttf')),fs)
+   lines=[]
+   for para in text.split('\n'):
+    words=para.split(' ');line=''
+    for word in words:
+     t=(line+' '+word).lstrip()
+     if line and ft.getlength(t)>w:lines.append(line);line=word
+     else:line=t
+    lines.append(line)
+   # font's line height hhea: 1362/1000; use glyph bounds for one-line baseline.
+   lineHeight=fs*1.362
+   textHeight=(len(lines)-1)*lineHeight+fs*1.11
+   clipped=max(ft.getlength(a) for a in lines)>w+.2 or textHeight>h+.2
+   if not clipped:break
+  rows.append((label,k,fs,text,round(textHeight,1),h,clipped))
+  if clipped:problems.append((label,k,fs,text,w,h,round(textHeight,1),lines))
+for p in base.glob('*.cs'):
+ s=p.read_text()
+ for m in re.finditer(r'\bui\.(Label|Button)\(',s):
+  a=args(s[m.end():]);n=m.group(1)
+  if len(a)<7:continue
+  label=str_arg(a[1]);t=str_arg(a[6])
+  if not t:continue
+  w=calc(a[4]);h=calc(a[5])
+  if not w or not h:continue
+  if n=='Label':
+   sz=calc(a[7]) if len(a)>7 else 18;bold=len(a)>8 and a[8]=='true'
+  else:sz=17;w-=12;bold=True
+  if sz:audit(label,t,w,h,sz,bold,True)
+# Dynamic values cannot be read from literals. Audit plausible long real states at the same bounds.
+for name,text,w,h,size,bold in [
+ ('mode direct','Во весь экран   F2',176,24,14,True),('mode world','К монитору   F2',176,24,14,True),
+ ('wallet','1 000 000 000 ₽',162,36,20,True),('audio model','Студийный микрофон',397,47,23,True),
+ ('capture','Дуэль с ботом. Победа даёт кредиты.',152,91,16,False),
+ ('mat receipt','Коврик меняет только вид стола. После покупки до микрофона не хватит 1 748 ₽.',1089,34,16,False),
+ ('mat large','Большой коврик «Чернила»',665,49,23,True),('mat dimensions','110 × 46 см   /   Янтарь',416,41,17,True),
+ ('held box','Сначала заверши предыдущую доставку: у квартиры одна входящая коробка.',662,63,16,False),
+ ('career','183 подписчика   /   29 ч 42 мин в эфире',422,35,16,False),
+ ('launcher materials','Оборудование и коврики',226,53,14,False),('launcher studio','Пульт эфира и настройки звука',226,53,14,False),
+ ('restore','Вернуть базовый коврик',387,48,17,True),('submit','Подтвердить оплату',349,57,17,True),
+ ('browser navigation','Браузер',96,36,16,True),('materials navigation','Интерьер',105,36,16,True),
+ ('coins','1 999 ₽',239,43,23,True),('last delivery','Доставка: коробка у двери',437,38,15,False),
+ ]:audit(name,text,w,h,size,bold,True)
+fonts=list((base/'Resources/Volna').glob('*.ttf'))
+seen=set()
+for p in base.glob('*.cs'):
+ for t in re.findall(r'"([^"\n]*)"',p.read_text()):
+  if re.search('[А-Яа-яЁё]',t):seen.update(c for c in t if ord(c)>31)
+print('Glyphs checked',len(seen),'missing',[(f.name,''.join(c for c in sorted(seen) if ord(c) not in TTFont(f).getBestCmap())) for f in fonts])
+print('Cases:',len(rows),'estimated overflows',len(problems))
+for e in problems:print(*e)

@@ -67,6 +67,15 @@ namespace StreamerLifeTrue
             desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
             yield return null;yield return null;
             Check("real physical projection",desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace && desktop.ProbeCanvas.worldCamera==view && desktop.ProbeCanvas.transform.parent==anchor && !desktop.ProbeGlass.gameObject.activeSelf);
+            if(captureDashboard){
+                // Batch mode has no end-of-screen presentation. Render the *real world-space canvas*
+                // through a second HDRP camera at both target resolutions instead of fabricating UI.
+                foreach(int h in new[]{720,1080}){
+                    BeginGlassCapture(view,h);
+                    yield return null;yield return null;yield return null;
+                    SaveGlassCapture(h);EndGlassCapture();
+                }
+            }
             var heldButton=ButtonNamed("Начать эфир");
             Click("Вид монитора");Check("F2 control switches to direct screen",desktop.IsDirectMonitor&&desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay&&desktop.ProbeCanvas.transform.parent==null);
             Check("same studio hierarchy and selection",heldButton==ButtonNamed("Начать эфир"));
@@ -81,6 +90,9 @@ namespace StreamerLifeTrue
             }
             Click("Вид монитора");Check("physical mouse can select same buttons",!desktop.IsDirectMonitor && desktop.ProbeCanvas.worldCamera==view&&heldButton==ButtonNamed("Начать эфир"));
             Check("chair and studio keyboard ownership",desktop.MayStandFromKeyboard&&!desktop.WantsPointerLock);
+            Click("Приложения");Check("system menu owns focus not standing",desktop.HasSystemPopup&&!desktop.MayStandFromKeyboard);
+            Check("dismiss app drawer without losing current page",desktop.DismissApplications()&&!desktop.HasSystemPopup&&desktop.MayStandFromKeyboard);
+            Click("Приложения");Click("Открыть из меню Журнал");Page("Journal");Click("Студия");Page("Studio");
             if(DeskBrowserBridge.Create!=null){
                 Check("included browser provides real UI journey",DeskBrowserBridge.ProbeJourney!=null);
                 DeskBrowserBridge.ProbeJourney(Click,Page,desktop.HandleEscape,()=>desktop.ProbePage);Page("Studio");
@@ -141,10 +153,11 @@ namespace StreamerLifeTrue
                 for(int y=4;y<frame.height;y+=6)for(int x=4;x<frame.width;x+=6){
                     Color32 c=pixels[y*frame.width+x];inks.Add(((c.r>>4)<<8)|((c.g>>4)<<4)|(c.b>>4));if(c.r>220&&c.b>220&&c.g<40)pink++;n++;
                 }
-                Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
+                // Save failure frames too: they diagnose an empty render or error material without guessing.
                 // Only isolated graphics from this test; no capture of desktop, personal slot or other apps.
                 File.WriteAllBytes(Path.Combine(directory,"arena-probe.png"),frame.EncodeToPNG());
                 report.AppendLine("Captured "+frame.width+"x"+frame.height+"; coarse palette "+inks.Count+" colors.");
+                Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
             }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}
         }
         private void Click(string name)
@@ -179,6 +192,7 @@ namespace StreamerLifeTrue
         private void Complete(string error)
         {
             int code=error!=null?1:skipped?2:0;
+            EndGlassCapture();
             if(error!=null)report.AppendLine("FAIL after "+checks+": "+error);
             else if(!skipped)report.AppendLine("PASS "+checks+" checks.");
             try{if(directory!=null)File.WriteAllText(Path.Combine(directory,"desktop-probe.txt"),report.ToString());}

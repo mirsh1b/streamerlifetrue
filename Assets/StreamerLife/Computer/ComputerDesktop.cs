@@ -29,7 +29,7 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && !HasSystemPopup && career?.ActiveSession==null;
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -103,6 +103,7 @@ namespace StreamerLifeTrue
         public bool HandleEscape()
         {
             if(!seated||suspended)return false;
+            if(DismissApplications())return true;
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(Page.Studio);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio)return false;
@@ -187,7 +188,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            CloseAppMenu(false);browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             if(monitor!=null){monitor.gameObject.SetActive(false);Destroy(monitor.gameObject);}
             overlay=null;monitor=null;pageRoot=null;

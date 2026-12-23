@@ -14,7 +14,7 @@ namespace StreamerLifeTrue
             if(DeskBrowserBridge.Create!=null)ui.Button(body,"Открыть браузер",507,32,151,35,"Браузер",OpenBrowser);
             ui.Button(body,"Прогресс канала",692,2,420,32,"Канал: "+TierName(p.Tier),()=>{Cue("click");Show(Page.Career);});
             long minutes=p.TotalStreamSeconds/60;
-            ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" подписчиков   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
+            ui.Label(body,"Опыт",690,36,422,35,p.Subscribers+" "+AudienceNoun(p.Subscribers)+"   /   "+(minutes/60)+" ч "+(minutes%60)+" мин в эфире",16,false,DeskPalette.Soft,TextAnchor.MiddleRight);
             var program=DeskWidgets.Box(body,"Окно источника",0,85,668,407);
             ui.Fill(program,"Подложка",0,0,668,407,DeskPalette.Base);
             ui.Fill(program,"Индекс источника",0,0,668,30,DeskPalette.Panel);
@@ -115,6 +115,11 @@ namespace StreamerLifeTrue
                 OnEnded(newest!=lastResultId);lastResultId=newest;
             });
             footerDefault="Время на паузе не входит в итоги эфира.";
+        }
+        private static string AudienceNoun(int value)
+        {
+            int tens=value%100,unit=value%10;
+            return tens>=11&&tens<=14?"подписчиков":unit==1?"подписчик":unit>=2&&unit<=4?"подписчика":"подписчиков";
         }
         private static string TierName(CareerTier tier)
         {
