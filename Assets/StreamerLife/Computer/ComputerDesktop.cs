@@ -2,13 +2,14 @@ using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Unity.Profiling;
 
 namespace StreamerLifeTrue
 {
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Entertainment }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay, monitor;
@@ -104,6 +105,7 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(DismissApplications())return true;
+            if(page==Page.Entertainment){if(entertainment==null||!entertainment.Back())Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(Page.Studio);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio)return false;
@@ -140,8 +142,10 @@ namespace StreamerLifeTrue
         }
 
         private int NewestId()=>career.Profile.History.Count>0?career.Profile.History[0].Id:-1;
+        private static readonly ProfilerMarker DesktopRefreshMarker=new ProfilerMarker("StreamerLife.PC.Refresh");
         private void Refresh()
         {
+            using var scope=DesktopRefreshMarker.Auto();
             DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
             if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
             updatePage?.Invoke();
@@ -189,7 +193,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            CloseAppMenu(false);browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            CloseAppMenu(false);entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             if(monitor!=null){monitor.gameObject.SetActive(false);Destroy(monitor.gameObject);}
             overlay=null;monitor=null;pageRoot=null;

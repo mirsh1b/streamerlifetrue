@@ -116,7 +116,7 @@ namespace StreamerLifeTrue
         private void RefreshArena()
         {
             if(!seated||suspended||arenaStage==null)return;
-            var r=CurrentMap();arenaStage.SetFinish(career.ArenaFinish);arenaStage.Present(r,round==null,reduced);
+            var r=CurrentMap();arenaStage.SetFinish(career.ArenaFinish);arenaStage.Present(r,round==null,reduced,captured);
             if(smallSight!=null)smallSight.Sync(arenaStage,r,captured,reduced);
             if(fullSight!=null&&captured)fullSight.Sync(arenaStage,r,true,reduced);
         }

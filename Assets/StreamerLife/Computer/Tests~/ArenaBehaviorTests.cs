@@ -106,6 +106,20 @@ internal static class ArenaBehaviorTests
             Console.WriteLine("Real stream: three wins, "+rec.FpsKills+" tags, "+rec.FpsShots+" pulses; credits/finish/receipt survived reload.");
         } finally {Directory.Delete(dir,true);}
     }
+    static void AllocationChecks()
+    {
+        // Warm the actual rule paths then measure steady state, excluding test setup/logging.
+        // This is a managed CPU micro-check, not an FPS result from a Unity GPU.
+        var warm=Duel(5);warm.Advance(3,1,.25);Aim(warm,warm.Bots[0].Center);warm.Fire();
+        var r=Duel(5);long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1800;i++){
+            if(i%11==0){Aim(r,r.Bots[0].Center);r.Fire();}
+            r.Advance(1.0/60,Math.Sin(i*.01),1);
+        }
+        long bytes=GC.GetAllocatedBytesForCurrentThread()-before;
+        Check(bytes<=1024,"fixed-step arena steady-state allocates no recurring managed objects");
+        Console.WriteLine("Managed arena 1800 fixed steps, 8 bots: "+bytes+" bytes allocated after warm-up.");
+    }
     static void SignalProjectionChecks()
     {
         string dir=Path.Combine(Path.GetTempPath(),"volna-gain-"+Guid.NewGuid().ToString("N"));
@@ -207,6 +221,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

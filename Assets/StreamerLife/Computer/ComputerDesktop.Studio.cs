@@ -90,6 +90,7 @@ namespace StreamerLifeTrue
                     Hint("Встроенная проверка звука. Реальный микрофон не включается.");
                 });
             }
+            int shownPercent=-1;MicQuality? shownQuality=null;
             return () => {
                 if(pendingGain.HasValue&&Time.unscaledTime>=gainDue)FlushGain();
                 double gain=DeskSignalProjection.Gain(career,pendingGain);
@@ -98,9 +99,11 @@ namespace StreamerLifeTrue
                 if(career.ActiveSession!=null&&!pendingGain.HasValue) {
                     q=career.ActiveSession.MicQuality;level=career.ActiveSession.MicLevel;
                 }
-                slider.SetValueWithoutNotify(Mathf.RoundToInt((float)gain*100));
-                DeskWidgets.Set(percent,Mathf.RoundToInt((float)gain*100)+"%");
-                DeskWidgets.Set(status,q==MicQuality.Quiet?"Усиление: тихо":q==MicQuality.Clipping?"Усиление: перегруз":"Усиление: норма");
+                int displayPercent=Mathf.RoundToInt((float)gain*100);
+                if(displayPercent!=shownPercent||Mathf.Abs(slider.value-displayPercent)>.01f){
+                    slider.SetValueWithoutNotify(displayPercent);DeskWidgets.Set(percent,displayPercent+"%");shownPercent=displayPercent;
+                }
+                if(shownQuality!=q){DeskWidgets.Set(status,q==MicQuality.Quiet?"Усиление: тихо":q==MicQuality.Clipping?"Усиление: перегруз":"Усиление: норма");shownQuality=q;}
                 if(tall&&ApartmentAudio.Instance!=null&&ApartmentAudio.Instance.IsMicTestPlaying) level=ApartmentAudio.Instance.MicTestMeter;
                 var tone=q==MicQuality.Normal?DeskPalette.Mint:q==MicQuality.Clipping?DeskPalette.Salmon:DeskPalette.Peach;
                 status.color=tone;signal.color=tone;

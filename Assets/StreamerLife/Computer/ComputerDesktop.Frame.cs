@@ -10,6 +10,7 @@ namespace StreamerLifeTrue
         {
             CloseAppMenu(false);
             if(page==Page.Browser)browser?.Unmount();
+            if(page==Page.Entertainment)entertainment?.Unmount();
             if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
@@ -55,6 +56,7 @@ namespace StreamerLifeTrue
                 case Page.RetrySave:BuildRetrySave();break;
                 case Page.Interior:BuildInterior();break;
                 case Page.Browser:BuildBrowser();break;
+                case Page.Entertainment:BuildEntertainment();break;
             }
             Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
