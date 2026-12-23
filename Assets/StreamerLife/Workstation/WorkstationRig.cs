@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace StreamerLifeTrue
+{
+    /// <summary>One physical workstation. Authored desk-local origin is at floor level; +Z is the player's gaze.</summary>
+    public sealed class WorkstationRig : MonoBehaviour
+    {
+        public Transform Pc { get; private set; }
+        public Transform SeatEye { get; private set; }
+        public Transform ScreenCenter { get; private set; }
+        public Transform MicrophoneMount { get; private set; }
+        public Transform DeskInteract { get; private set; }
+        public Transform StandExit { get; private set; }
+        public Transform Chair { get; private set; }
+        public Transform DeskSurface { get; private set; }
+        public Transform Monitor { get; private set; }
+        public Transform OldMicrophone { get; private set; }
+        public Transform NewMicrophone { get; private set; }
+        public Transform LampSwitch { get; private set; }
+
+        [Serializable] private sealed class Plan { public Item[] objects; }
+        [Serializable] private sealed class Item { public string name; public float[] p,r,s; }
+        private const string Root = "Workstation/";
+        private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);
+
+        public static WorkstationRig Create(Transform deskAnchor)
+        {
+            if (!deskAnchor) throw new ArgumentNullException(nameof(deskAnchor));
+            var existing = deskAnchor.GetComponentInChildren<WorkstationRig>(true);
+            if (existing) return existing;
+            var go = new GameObject("Стол стримера");
+            go.transform.SetParent(deskAnchor,false);
+            var rig = go.AddComponent<WorkstationRig>();
+            rig.Assemble();
+            return rig;
+        }
+
+        private void Assemble()
+        {
+            var json = Resources.Load<TextAsset>(Root+"Placement");
+            if (!json) throw new InvalidOperationException("Missing workstation placement.");
+            var items = new Dictionary<string,Transform>(StringComparer.Ordinal);
+            foreach (var spec in JsonUtility.FromJson<Plan>(json.text).objects)
+            {
+                var item = Spawn(spec.name,transform).transform;
+                item.localPosition=V(spec.p); item.localRotation=Quaternion.Euler(V(spec.r)); item.localScale=V(spec.s);
+                items.Add(spec.name,item);
+            }
+            Pc=items["Tower"]; Chair=items["Chair"]; DeskSurface=items["Desk"]; Monitor=items["Monitor"];
+            OldMicrophone=items["OldMic"]; NewMicrophone=items["StudioMic"]; LampSwitch=items["Lamp"];
+            Box(DeskSurface,new Vector3(0,.728f,0),new Vector3(1.40f,.025f,.70f));
+            foreach(float x in new[]{-.63f,.63f}) foreach(float z in new[]{-.3f,.3f})
+                Box(DeskSurface,new Vector3(x,.357f,z),new Vector3(.026f,.713f,.05f));
+            Box(Pc,new Vector3(0,.234f,0),new Vector3(.214f,.468f,.442f));
+            Box(Chair,new Vector3(0,.456f,0),new Vector3(.50f,.085f,.47f));
+            Box(Chair,new Vector3(0,.819f,-.243f),new Vector3(.465f,.60f,.10f));
+            Box(Chair,new Vector3(0,.176f,0),new Vector3(.45f,.34f,.45f));
+            Box(Monitor,new Vector3(0,.282f,-.021f),new Vector3(.59f,.352f,.073f));
+            Box(Monitor,new Vector3(0,.104f,0),new Vector3(.073f,.207f,.075f));
+            Box(OldMicrophone,new Vector3(0,.109f,0),new Vector3(.137f,.218f,.143f));
+            Box(NewMicrophone,new Vector3(.24f,.45f,-.52f),new Vector3(.15f,.23f,.16f));
+            Box(NewMicrophone,new Vector3(0,.027f,-.014f),new Vector3(.072f,.21f,.09f));
+            Box(LampSwitch,new Vector3(0,.01f,0),new Vector3(.151f,.023f,.151f));
+            Box(LampSwitch,new Vector3(.154f,.348f,-.331f),new Vector3(.115f,.135f,.135f));
+            Box(items["Keyboard"],new Vector3(0,.021f,0),new Vector3(.36f,.042f,.138f));
+            SeatEye=Anchor("SeatEye",new Vector3(0,1.205f,-.765f));
+            ScreenCenter=Anchor("ScreenCenter",new Vector3(0,1.0282f,.1135f));
+            ScreenCenter.localRotation=Quaternion.Euler(3f,0,0);
+            MicrophoneMount=Anchor("MicrophoneMount",new Vector3(.64f,.757f,.335f));
+            DeskInteract=Anchor("DeskInteract",new Vector3(-.085f,.778f,-.180f));
+            StandExit=Anchor("StandExit",new Vector3(-.65f,0,-1.15f));
+            SetMicrophoneInstalled(false);
+        }
+
+        private Transform Anchor(string label,Vector3 position)
+        {
+            var t=new GameObject(label).transform; t.SetParent(transform,false); t.localPosition=position; return t;
+        }
+
+        private static void Box(Transform root,Vector3 center,Vector3 size)
+        { var box=root.gameObject.AddComponent<BoxCollider>(); box.center=center; box.size=size; }
+
+        private static GameObject Spawn(string asset,Transform parent)
+        {
+            var source=Resources.Load<GameObject>(Root+asset);
+            if (!source) throw new InvalidOperationException("Missing imported workstation asset: "+asset);
+            var clone=UnityEngine.Object.Instantiate(source,parent,false); clone.name=asset; return clone;
+        }
+
+        public void SetMicrophoneInstalled(bool installed)
+        { if(OldMicrophone) OldMicrophone.gameObject.SetActive(!installed); if(NewMicrophone) NewMicrophone.gameObject.SetActive(installed); }
+
+        public GameObject CreateDeliveryBox(Transform floorAnchor)
+        {
+            if(!floorAnchor) throw new ArgumentNullException(nameof(floorAnchor));
+            var parcel=Spawn("Parcel",floorAnchor);
+            parcel.transform.localPosition=Vector3.zero; parcel.transform.localRotation=Quaternion.identity;
+            Box(parcel.transform,new Vector3(0,.125f,0),new Vector3(.378f,.248f,.255f));
+            return parcel;
+        }
+    }
+}
