@@ -95,7 +95,7 @@ namespace StreamerLifeTrue
             _engagement = StreamRules.Clamp(_engagement + value, -1.0, 1.0);
         }
 
-        public void Tick(int tick, MicQuality audio, double skill, int protectedViewer,
+        public void Tick(int tick, MicQuality audio, double microphoneClarity, double skill, int protectedViewer,
             Action<int> joined, Action<int, int> donated, Action<int> followed)
         {
             if (tick % 50 != 0) return; // arrivals/departures every 2.5 real seconds
@@ -103,7 +103,7 @@ namespace StreamerLifeTrue
             if (tick % 300 == 0)
                 _wave = StreamRules.Clamp(_wave + (_rng.Unit() - 0.5) * 0.23, 0.55, 1.45);
 
-            double audioFactor = audio == MicQuality.Normal ? 1.0 : audio == MicQuality.Quiet ? 0.48 : 0.35;
+            double audioFactor = (audio == MicQuality.Normal ? 1.0 : audio == MicQuality.Quiet ? 0.48 : 0.35) * microphoneClarity;
             double quality = StreamRules.Clamp(0.52 + skill * 0.38 + _engagement * 0.25, 0.05, 1.0);
             _discovery = StreamRules.Clamp(_discovery * 0.95 + (quality - 0.50) * 0.12, -0.5, 0.5);
             double target = StreamRules.Clamp(_organicTarget * _wave * (0.50 + quality * 1.15) *

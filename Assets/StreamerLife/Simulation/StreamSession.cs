@@ -92,7 +92,7 @@ namespace StreamerLifeTrue
                 if (MicQuality == MicQuality.Normal) _normalSoundTicks++;
                 if (_useFps) _fps.Tick();
                 else if (_game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, _useFps ? _fps.Momentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(UpgradedMicrophone), _useFps ? _fps.Momentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow);
                 _chat.Tick(_tick, _audience, MicQuality);
             }

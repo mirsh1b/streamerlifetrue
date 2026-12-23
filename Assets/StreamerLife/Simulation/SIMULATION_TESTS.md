@@ -41,3 +41,9 @@ After removal: .NET Standard2.1 C#9 compile 0 warnings/errors; focused FPS, wall
 Next QA: 1,152,789 passing long-run assertions including free cosmetic finish unlock/equip, all six module costs & levels, old-save optional-field migration, altered-but-valid JSON checksum recovery, lock-failure atomicity, and history view caching. Fee-aware purchase target added and verified in a separate focused run, 58,090 checks PASS. Cosmetic choices affect only the miniature arena instrument material, never stats or currency.
 
 Following integrated art review: first evening transition now persists LampOn=true exactly once, subsequent broadcasts preserve manual lamp setting, next tier requirements centralized and tested. 58,095 focused assertions PASS, Std2.1 C#9 0 warnings/errors. No guaranteed-viewer-money compatibility properties remain.
+
+## Microphone actual gameplay difference
+
+Same calibrated gain 0.55 and identical scripted FPS inputs across 180 seed pairs: old microphone average 3.393 concurrent viewers, new 3.564 (+5.0%). The new mic has broader gain range and modestly better clarity even in old mic's normal range; not a magical donation reward. 1,152,796 long-run assertions PASS, Std2.1 C#9 0 warnings/errors.
+
+Updated strong first session: 2.63 concurrent viewers vs poor 0.83; 175/180 strong first sessions paid zero. Updated 720-session pacing: strong #0 Legend after 632 sessions (26.3 active hours), strong #1 after 623 (26.0h), strong with 35 poor streams not by 720 (1,507 followers, three churn events); middling no Legend, poor no progress. Strong mic after 40–61 sessions (~100–153 min); fixed middling input after 259/310 sessions. These difficulty samples deliberately hold input style constant, not an actual human improving with unlocked arena aids. Latest actual file-backed service pathway earned mic in 30 additional sessions. Human-facing balance still subject to actual playable Unity review.

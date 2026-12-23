@@ -42,6 +42,8 @@ namespace StreamerLifeTrue
 
         public static double MicLow(bool upgraded) => upgraded ? 0.31 : 0.46;
         public static double MicHigh(bool upgraded) => upgraded ? 0.80 : 0.66;
+        // Both models can sound decent when adjusted; the new microphone has less noise at identical level.
+        public static double MicClarity(bool upgraded) => upgraded ? 1.0 : 0.90;
 
         public static MicQuality EvaluateMic(double gain, bool upgraded)
         {

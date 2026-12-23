@@ -98,6 +98,35 @@ internal static class SimulationSmoke
             Check(entry.PayoutRubles == entry.GrossDonationsRubles - entry.PlatformFeeRubles, "integer fee/credit equality");
     }
 
+    private static void CompareMicrophones()
+    {
+        // Isolated seeded sessions, same player inputs and calibrated gain; only signal/noise differs.
+        var old = new List<double>();
+        var fresh = new List<double>();
+        for (int seed = 0; seed < 180; seed++)
+        {
+            var a = new StreamSession(1, seed+9900, 0, 20, 0, false, 0.55, new int[0], new int[0]);
+            var b = new StreamSession(1, seed+9900, 0, 20, 0, true, 0.55, new int[0], new int[0]);
+            for (int i = 0; i < 1500; i++)
+            {
+                a.Advance(0.1); b.Advance(0.1);
+                if (i % 5 == 0 && !a.IsComplete)
+                {
+                    bool hit = i % 20 != 0, tag = hit && i % 15 == 0;
+                    a.RecordFpsShot(hit, tag, false); b.RecordFpsShot(hit, tag, false);
+                }
+                if ((i+1) % 350 == 0)
+                { a.RecordFpsRound(true, 0); b.RecordFpsRound(true, 0); }
+                if (a.ActiveQuestion != null) a.AnswerQuestion();
+                if (b.ActiveQuestion != null) b.AnswerQuestion();
+            }
+            old.Add(a.AverageViewers);
+            fresh.Add(b.AverageViewers);
+        }
+        Console.WriteLine($"Equal-gain old/new microphone, 180 seeds: {old.Average():F3} vs {fresh.Average():F3} viewers");
+        Check(fresh.Average() > old.Average(), "better microphone gives modest actual retention improvement at same normalized gain");
+    }
+
     private static void RunCareerPacing()
     {
         for (int scenario = 0; scenario < 6; scenario++)
@@ -342,6 +371,7 @@ internal static class SimulationSmoke
         {
             CompareFramerates();
             CompareQuality();
+            CompareMicrophones();
             CheckService();
             WalletEdgeCases();
             CompatibilityAndIntegrity();
