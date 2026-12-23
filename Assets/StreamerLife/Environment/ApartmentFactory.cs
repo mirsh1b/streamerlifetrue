@@ -25,12 +25,12 @@ namespace StreamerLifeTrue
         public int FloorFinishIndex => Finishes.FloorIndex;
         public int CeilingPaintIndex => Finishes.CeilingIndex;
         public void SetFloorFinish(int index) { if (Finishes.ApplyFloor(index) && Lighting) Lighting.RefreshSurfaces(); }
-        public void SetCeilingPaint(int index) { if (Finishes.ApplyCeiling(index) && Lighting) Lighting.RefreshSurfaces(); }
+        public void SetCeilingPaint(int index) { if (Finishes.ApplyCeiling(index) && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn); }
         public int WallPaintIndex => Paint.Index;
         public void SetWallPaint(int index)
         {
             int before = Paint.Index; Paint.Apply(index);
-            if (Paint.Index != before && Lighting) Lighting.RefreshSurfaces();
+            if (Paint.Index != before && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn);
         }
     }
 

@@ -86,3 +86,33 @@ cubemap uses explicit HDRP settings: 128px faces, room-scale .075–7.6m clip, b
 no layer 30 (isolated in-game arena). In native Game View, change a finish during a fading
 lighting transition. Once the actual light settles, nearby reflective materials must update
 again; the render must not keep a cached mid-fade light or old desk finish.
+
+## Indoor-light calibration from the first actual Windows player
+
+The genuine 0.1.0 Windows D3D11 software-WARP window capture from source
+`d5b3d147` (not a Blender image) revealed a severely dark room: 53.6% of non-menu
+pixels were below 12/255 display luminance, with the original floor/curtain/chair
+sample medians 2.4/8.8/14.6. Two oversized ceiling shadows were caused by opaque
+opal-shade proxies blocking the light mounted just below their shells. Both point
+sources now sit inside measured diffusers; only the opal meshes omit opaque shadow
+casting, while the separate metal/cable housing retains shadows. A broad low-energy
+ceiling and wall return approximate reflected interior light, scaled by the selected
+finishes' linear reflectance. Neither is an external sun or a desk lamp. Manual fixed
+EV preserves consistent exposure in dark/bright paint tests; bloom is very restrained,
+motion blur disabled in the apartment. The mini-arena keeps its own volume.
+
+Run `OPENBLAS_NUM_THREADS=1 python3 "$T/validate_lighting.py" "$A"` for the
+independent relative illuminance estimate against actual room triangles. The model
+integrates ideal Lambertian area sources, tests direct visibility, and intentionally
+makes **no** claim about HDRP exact output. The night desk estimates improved from
+7.9 to 43.7 lx and floor from 10.5 to 42.2 lx with the latest no-lamp recipe; exposure
+was raised by ~1.45 stops. These lux estimates refer to unobstructed surfaces and are
+not lighting-compliance measurements or rendered Game View values.
+
+`STL_LIGHT_RECIPE=legacy|rebalanced` and `STL_PREVIEW_ASPECT=1.3333333333` allow
+matched offline light review at the 4:3 window aspect. Cycles already traces bounce,
+so the offline comparison changes the lamp recipe and exposure rather than doubling
+HDRP's diffuse approximation. Do not compare the absolute Cycles brightness with
+WARP as if they were one renderer. Next native development capture: same camera and
+time, inspect entrance and seated view against real HDRP; check black/white finishes,
+ceiling highlights, shadows, normal maps, and absence of lost desk/curtain details.
