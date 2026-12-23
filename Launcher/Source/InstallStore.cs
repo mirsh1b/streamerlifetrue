@@ -15,6 +15,18 @@ namespace StreamerLife.Launcher
     internal sealed class InstallStore
     {
         readonly string root, versions, current, previous;
+        readonly PortableGameDirectory portable;
+        readonly Func<bool> gameRunning;
+        public InstallStore(PortableGameDirectory layout, Func<bool> isGameRunning) : this(layout.Data)
+        {
+            portable=layout;gameRunning=isGameRunning??throw new ArgumentNullException(nameof(isGameRunning));
+        }
+        string NewStage()
+        {
+            if(portable!=null)return portable.NewWorkDirectory();
+            NoLink(root);Directory.CreateDirectory(root);NoLink(versions);Directory.CreateDirectory(versions);
+            string staging=Path.Combine(root,".stage-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(staging);return staging;
+        }
         public InstallStore(string root)
         {
             this.root=Path.GetFullPath(root); versions=Path.Combine(this.root,"versions");
@@ -49,10 +61,11 @@ namespace StreamerLife.Launcher
         }
         internal bool OwnsGamePath(string exe)
         {
+            if(portable!=null)return portable.Owns(exe);
             if(string.IsNullOrEmpty(exe) || !string.Equals(Path.GetFileName(exe),Wire.Exe,StringComparison.OrdinalIgnoreCase))return false;
             return Path.GetFullPath(exe).StartsWith(versions+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase);
         }
-        public Installed Current() => FromPointer(current) ?? FromPointer(previous);
+        public Installed Current() => portable!=null ? portable.Current() : FromPointer(current) ?? FromPointer(previous);
 
         public async Task<Installed> Update(AvailableBuild build,ReleaseClient client,IProgress<int> progress,
             IProgress<string> phase,CancellationToken token)
@@ -81,8 +94,7 @@ namespace StreamerLife.Launcher
         async Task<Installed> UpdatePatch(AvailableBuild build,Installed basis,AvailablePatch patch,ReleaseClient client,
             IProgress<int> progress,IProgress<string> phase,CancellationToken token)
         {
-            NoLink(root);Directory.CreateDirectory(root);NoLink(versions);Directory.CreateDirectory(versions);
-            string staging=Path.Combine(root,".stage-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(staging);
+            string staging=NewStage();
             try
             {
                 string archive=Path.Combine(staging,"patch.zip"),game=Path.Combine(staging,"game");
@@ -98,10 +110,7 @@ namespace StreamerLife.Launcher
             IProgress<string> phase,CancellationToken token)
         {
             build.Manifest.Validate();
-            NoLink(root); Directory.CreateDirectory(root);
-            NoLink(versions); Directory.CreateDirectory(versions);
-            string staging=Path.Combine(root,".stage-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(staging);
+            string staging=NewStage();
             try
             {
                 string archive=Path.Combine(staging,"download.zip"), game=Path.Combine(staging,"game");
@@ -120,6 +129,7 @@ namespace StreamerLife.Launcher
         internal Installed Commit(string verifiedStage, ReleaseManifest m)
         {
             m.Validate();
+            if(portable!=null)return portable.Promote(verifiedStage,m,gameRunning);
             string target=VersionDir(m); NoLink(root); NoLink(versions); NoLink(target); NoLink(current); NoLink(previous);
             if (!ArchiveInstall.LooksLikeGame(verifiedStage)) throw Wire.Bad("Проверенная сборка недоступна.");
             var bytes=Wire.Write(m);
