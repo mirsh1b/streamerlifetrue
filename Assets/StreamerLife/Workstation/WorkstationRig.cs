@@ -35,7 +35,10 @@ namespace StreamerLifeTrue
         public float StreamingMicPose => mechanism?.Pose ?? 0f;
         public void SetDeskFinish(int index) => finish?.Apply(index);
         public void SetStreamingMicPose(bool active) => mechanism?.SetStreaming(active);
-        private void Update() => mechanism?.Tick(Time.unscaledDeltaTime);
+        // Shared clock step for this component and deterministic native presentation tests.
+        // GameFlow only sets targets; it must not drive a second clock.
+        public void AdvancePresentation(float deltaSeconds) => mechanism?.Tick(deltaSeconds);
+        private void Update() => AdvancePresentation(Time.unscaledDeltaTime);
         private void OnDestroy() => mechanism?.Dispose();
         private const string Root = "Workstation/";
         private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);

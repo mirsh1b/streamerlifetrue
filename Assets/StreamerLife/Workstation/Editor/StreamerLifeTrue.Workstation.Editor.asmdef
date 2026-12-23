@@ -1,8 +1,14 @@
 {
-    "name": "StreamerLifeTrue.Workstation.Editor",
-    "rootNamespace": "StreamerLifeTrue.EditorAssets",
-    "references": ["Unity.RenderPipelines.HighDefinition.Runtime", "Unity.RenderPipelines.Core.Runtime"],
-    "includePlatforms": ["Editor"],
-    "allowUnsafeCode": false,
-    "autoReferenced": true
+  "name": "StreamerLifeTrue.Workstation.Editor",
+  "rootNamespace": "StreamerLifeTrue.EditorAssets",
+  "references": [
+    "Unity.RenderPipelines.HighDefinition.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "StreamerLifeTrue.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "allowUnsafeCode": false,
+  "autoReferenced": true
 }

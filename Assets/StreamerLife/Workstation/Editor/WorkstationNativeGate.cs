@@ -45,6 +45,7 @@ namespace StreamerLifeTrue.EditorAssets
             var mixer=AssetDatabase.LoadAssetAtPath<AudioMixer>(AudioRoot+"ApartmentMix.mixer");Require(mixer,"Native ApartmentMix import failed");
             foreach(var group in new[]{"Master/Room","Master/UI"})
                 Require(mixer.FindMatchingGroups(group).Length==1,"Missing or duplicate mixer group "+group);
+            WorkstationPresentationGate.Validate();
             Debug.Log($"STL native workstation gate OK: {hi.Count} imported near meshes ({tris} source tris), {Far.Length} distance meshes ({farTris} tris), {textureCount} typed textures, {clips.Length} mono clips and two submixes.");
         }
 
