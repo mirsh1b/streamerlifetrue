@@ -27,7 +27,7 @@ namespace StreamerLifeTrue
                     lobby=(lobby+1)%(cap+1);round=null;preview=null;matchNotice="";
                     Cue("click");RefreshArena();ArenaLabels();Hint("Лобби: "+ContourMap.Name(lobby));
                 });
-            } else BuildFormatSource(s.Draft.FormatId);
+            }
             var chat=DeskWidgets.Box(body,"Чат",702,54,410,448);ui.Fill(chat,"Фон",0,0,410,448,DeskPalette.Base);
             Section(chat,"ЧАТ ЭФИРА",12,5,385);
             var feed=new StreamChatView(ui,chat,12,39,386,111);scrollPage=feed.Page;
@@ -36,7 +36,10 @@ namespace StreamerLifeTrue
             var qtext=ui.Label(chat,"Вопрос",12,198,386,68,"",17,false,DeskPalette.White,TextAnchor.UpperLeft);
             var answer=ui.Button(chat,"Ответ в чат",12,277,386,42,"Ответить   ·   F",TryAnswer);
             var mix=BuildMixer(chat,12,337,386,false);
+            // Shared controls register first. Optional app children can then clean their own
+            // focus order during a task/page rebuild without disturbing chat or mic controls.
             if(contour){BuildFullAim();preferredFocus=play;}
+            else BuildFormatSource(s.Draft.FormatId);
             updatePage=()=>{
                 var active=career.ActiveSession;if(active==null)return;
                 DeskWidgets.Set(stats,"Зрители: "+active.Viewers+"    /    "+Timecode(active.ElapsedSeconds)+" из "+Timecode(active.DurationSeconds));

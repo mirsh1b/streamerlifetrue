@@ -29,6 +29,9 @@ namespace StreamerLifeTrue
         {if(!string.IsNullOrEmpty(id)&&create!=null&&id!="contour")Factories[id]=create;}
         internal static bool Has(string id)=>!string.IsNullOrEmpty(id)&&Factories.ContainsKey(id);
         internal static IDeskFormatView Create(string id)=>Has(id)?Factories[id]():null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static Action<DeskFormatProbeContext> ProbeJourney {get;set;}
+#endif
     }
     public sealed partial class ComputerDesktop
     {
