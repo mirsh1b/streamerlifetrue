@@ -29,11 +29,12 @@ namespace StreamerLifeTrue
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null)
         {
             Id = id;
             Seed = seed;
-            UpgradedMicrophone = upgraded;
+            MicrophoneProductId = microphoneId ?? (upgraded?EquipmentCatalog.LegacyMic:EquipmentCatalog.StarterMic);
+            UpgradedMicrophone = MicrophoneProductId!=EquipmentCatalog.StarterMic;
             MicGain = microphoneGain;
             Draft = draft ?? BroadcastRules.DefaultDraft();
             _diaryTimeline = new BroadcastTimeline(MicQuality == MicQuality.Clipping);
@@ -83,8 +84,9 @@ namespace StreamerLifeTrue
         internal ArenaWallet ArenaSnapshot() => _fps.Wallet.Copy();
         public double MicGain { get; private set; }
         public bool UpgradedMicrophone { get; }
-        public MicQuality MicQuality => StreamRules.EvaluateMic(MicGain, UpgradedMicrophone);
-        public double MicLevel => StreamRules.SignalLevel(MicGain, UpgradedMicrophone);
+        public string MicrophoneProductId { get; }
+        public MicQuality MicQuality => StreamRules.EvaluateMic(MicGain, MicrophoneProductId);
+        public double MicLevel => StreamRules.SignalLevel(MicGain, MicrophoneProductId);
         public int GrossDonationsRubles => _audience.GrossDonations;
         public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers : 0;
         public bool IsComplete => _result != null || _tick >= StreamRules.DurationSeconds * StreamRules.TickRate;
@@ -108,7 +110,7 @@ namespace StreamerLifeTrue
                 _diaryTimeline.AudioTick(_tick, MicQuality);
                 if (_useFps) _fps.Tick();
                 else if (!_usesEntertainment && !_usesPracticeFormat && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(UpgradedMicrophone), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow);
                 _chat.Tick(_tick, _audience, MicQuality);
                 AdvanceActivity();
@@ -145,6 +147,13 @@ namespace StreamerLifeTrue
             if (!_useFps || IsComplete || !_fps.Purchase(upgrade)) return false;
             _chat.FpsUpgrade(_tick, _audience, upgrade);
             return true;
+        }
+
+        internal void RecordStudioScene(BroadcastScene previous,BroadcastScene next,bool oldCamera,bool newCamera)
+        {
+            if(IsComplete)return;
+            if(previous!=next)_diaryTimeline.Add(BroadcastEventKind.SceneChanged,_tick,(int)next);
+            if(oldCamera!=newCamera)_diaryTimeline.Add(BroadcastEventKind.CameraStateChanged,_tick,newCamera?1:0);
         }
 
         internal void RecordEntertainmentOutcome(EntertainmentReceipt receipt)
@@ -188,7 +197,7 @@ namespace StreamerLifeTrue
             int fee = StreamRules.PlatformFee(gross);
             var results = new StreamResult
             {
-                Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone,
+                Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,

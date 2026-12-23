@@ -93,7 +93,8 @@ namespace StreamerLifeTrue
             ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
-                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft, history: Profile.History);
+                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft, history: Profile.History,
+                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone));
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;
@@ -198,16 +199,62 @@ namespace StreamerLifeTrue
             return true;
         }
 
-        public bool PurchaseMicrophone()
+        public bool PurchaseMicrophone()=>PurchaseEquipment(EquipmentCatalog.LegacyMic);
+
+        public bool PurchaseEquipment(string id)
         {
-            if (!CanChangeEquipment()) return false;
-            if (Profile.OrderStatus != OrderStatus.Available) return Fail("Микрофон уже куплен.");
-            if (Profile.PendingDeliveryKind != DeliveryKind.None) return Fail("Сначала заберите и установите текущую доставку.");
-            if (Profile.Balance < StreamRules.MicrophonePrice)
-                return Fail("Не хватает " + StreamRules.Rubles(StreamRules.MicrophonePrice - Profile.Balance) + ".");
-            var candidate = Profile.Copy();
-            if (!candidate.Purchase()) return Fail("Покупка сейчас недоступна.");
+            if(!CanChangeEquipment())return false;
+            var product=EquipmentCatalog.Get(id);
+            if(product==null||!product.IsPurchasable)return Fail("Такого оборудования в продаже нет.");
+            if(Profile.IsEquipmentPurchased(id))return Fail("Это оборудование уже куплено.");
+            if(Profile.PendingDeliveryKind!=DeliveryKind.None)return Fail("Сначала заберите и установите текущую доставку.");
+            if(Profile.Balance<product.PriceRubles)
+                return Fail("Не хватает "+StreamRules.Rubles(product.PriceRubles-Profile.Balance)+".");
+            var candidate=Profile.Copy();
+            if(!candidate.PurchaseStudioEquipment(id))return Fail("Покупка сейчас недоступна.");
             return Save(candidate);
+        }
+        public bool EquipEquipment(string id)
+        {
+            if(!CanChangeEquipment())return false;
+            var product=EquipmentCatalog.Get(id);
+            if(product==null||!Profile.IsEquipmentOwned(id))return Fail("Сначала купите и установите это оборудование.");
+            if(Profile.EquippedEquipmentId(product.Category)==id)return Success();
+            var candidate=Profile.Copy();
+            return candidate.EquipStudioEquipment(id)?Save(candidate):Fail("Оборудование сейчас недоступно.");
+        }
+
+        // Real software composition and optional physical shortcuts use the same commands.
+        // No real-world webcam is ever accessed; the installed item only controls the game room feed.
+        public bool SetScene(BroadcastScene scene)
+        {
+            if(!HasSave)return Fail("Карьера не загружена.");
+            if(HasPendingSettlement)return false;
+            if(!Enum.IsDefined(typeof(BroadcastScene),scene))return Fail("Такой сцены нет.");
+            if(scene!=BroadcastScene.Game&&!Profile.CameraFeed.Available)return Fail("Установите виртуальную камеру для этой сцены.");
+            var previous=Profile.SceneSelection;bool previousCamera=Profile.CameraEnabled;
+            if(scene==previous&&(scene==BroadcastScene.Game||previousCamera))return Success();
+            var candidate=Profile.Copy();
+            if(!candidate.SetStudioScene(scene)||!Save(candidate))return false;
+            ActiveSession?.RecordStudioScene(previous,Profile.SceneSelection,previousCamera,Profile.CameraEnabled);
+            return true;
+        }
+        public bool SetCameraEnabled(bool enabled)
+        {
+            if(!HasSave)return Fail("Карьера не загружена.");
+            if(HasPendingSettlement)return false;
+            if(enabled&&!Profile.CameraFeed.Available)return Fail("Виртуальная камера не установлена.");
+            if(Profile.CameraEnabled==enabled)return Success();
+            var previous=Profile.SceneSelection;bool previousCamera=Profile.CameraEnabled;
+            var candidate=Profile.Copy();
+            if(!candidate.SetStudioCamera(enabled)||!Save(candidate))return false;
+            ActiveSession?.RecordStudioScene(previous,Profile.SceneSelection,previousCamera,Profile.CameraEnabled);
+            return true;
+        }
+        public bool SetSceneFromController(BroadcastScene scene)
+        {
+            if(!HasSave||!Profile.HasSceneController)return Fail("Настольный пульт не установлен.");
+            return SetScene(scene);
         }
 
         public bool PurchaseDeskMat(string id)

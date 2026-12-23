@@ -68,6 +68,23 @@ namespace StreamerLifeTrue
             return Clamp(gain * (upgraded ? 1.1 : 1.28), 0, 1);
         }
 
+        // Mic-specific overloads are authoritative for installed studio equipment, while the
+        // earlier bool methods retain identical behavior for older callers and replay fixtures.
+        private static EquipmentProduct Mic(string id)
+        {
+            var item=EquipmentCatalog.Get(id);
+            return item!=null&&item.Category==EquipmentCategory.Microphone?item:EquipmentCatalog.Get(EquipmentCatalog.StarterMic);
+        }
+        public static double MicLow(string id)=>Mic(id).MicLow;
+        public static double MicHigh(string id)=>Mic(id).MicHigh;
+        public static double MicClarity(string id)=>Mic(id).MicClarity;
+        public static MicQuality EvaluateMic(double gain,string id)
+        {
+            var mic=Mic(id);
+            return gain<mic.MicLow?MicQuality.Quiet:gain>mic.MicHigh?MicQuality.Clipping:MicQuality.Normal;
+        }
+        public static double SignalLevel(double gain,string id)=>Clamp(gain*Mic(id).MicSignalScale,0,1);
+
         // December 2026 small-creator donation/withdrawal reference. Integer rubles, midpoint away from zero.
         public static int PlatformFee(int gross) => PlatformFeeAtRate(gross, PlatformFeePercent);
         internal static int PlatformFeeAtRate(int gross, int ratePercent) =>
@@ -201,6 +218,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int AudioComplaints { get; internal set; }
         [DataMember(IsRequired = true)] public int AudioRecoveries { get; internal set; }
         [DataMember(IsRequired = true)] public bool UpgradedMicrophone { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public string MicrophoneProductIdAtSettlement { get; internal set; }
+        public string AppliedMicrophoneId=>MicrophoneProductIdAtSettlement??(UpgradedMicrophone?EquipmentCatalog.LegacyMic:EquipmentCatalog.StarterMic);
         // Optional additions keep previous unreleased profile format readable.
         [DataMember] public int FpsShots { get; internal set; }
         [DataMember] public int FpsHits { get; internal set; }
@@ -245,6 +264,8 @@ namespace StreamerLifeTrue
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
+                EquipmentCatalog.Get(AppliedMicrophoneId)?.Category==EquipmentCategory.Microphone &&
+                UpgradedMicrophone==(AppliedMicrophoneId!=EquipmentCatalog.StarterMic) &&
                 FormatAnswered >= 0 && FormatCorrect >= 0 && FormatMissed >= 0 &&
                 FormatAnswered + FormatMissed <= 4 && FormatCorrect <= FormatAnswered &&
                 FormatQuestionAnswers >= 0 && FormatQuestionAnswers <= FormatAnswered &&

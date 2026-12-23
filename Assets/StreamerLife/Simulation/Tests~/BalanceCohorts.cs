@@ -83,7 +83,7 @@ internal static partial class SimulationSmoke
                 {
                     if (profile.Withdraw() && profile.Purchase())
                     {
-                        profile.OrderStatus = OrderStatus.Installed;
+                        Check(profile.PickUpDelivery()&&profile.InstallDelivery(),"cohort real microphone install");
                         outcome.MicSession = episode;
                     }
                 }

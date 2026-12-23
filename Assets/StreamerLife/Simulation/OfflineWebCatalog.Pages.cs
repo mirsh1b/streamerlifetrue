@@ -11,7 +11,8 @@ namespace StreamerLifeTrue
             {
                 f.Add("Кошелёк: " + Money(p.Balance) + ".");
                 f.Add("Канал: " + p.Subscribers + " подписчиков.");
-                f.Add("Статус микрофона: " + OrderLabel(p.OrderStatus));
+                f.Add("Установленный микрофон: "+EquipmentCatalog.Get(p.EquippedEquipmentId(EquipmentCategory.Microphone)).Name+".");
+                f.Add("Компьютер: "+EquipmentCatalog.Get(p.EquippedEquipmentId(EquipmentCategory.PC)).Name+".");
                 f.Add("Коврик на столе: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
                 if (p.PendingDeliveryKind != DeliveryKind.None) f.Add("Есть текущая доставка.");
             }
@@ -86,13 +87,15 @@ namespace StreamerLifeTrue
         {
             f.Add("МК-02, настольный микрофон: " + Money(StreamRules.MicrophonePrice) + ".");
             f.Add("Коврики: четыре дизайна малого размера и четыре на стол. Внутренние кредиты арены не принимаются.");
+            foreach(var item in EquipmentCatalog.Items)if(item.IsPurchasable&&item.Id!=EquipmentCatalog.LegacyMic)
+                f.Add(item.Name+" — "+Money(item.PriceRubles)+".");
             if (p != null)
             {
                 f.Add("Кошелёк: " + Money(p.Balance) + ".");
                 f.Add(OrderLabel(p.OrderStatus));
                 f.Add("Установленный коврик: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name + ".");
-                if (p.PendingDeliveryKind == DeliveryKind.DeskMat) f.Add("Сначала завершите текущую доставку коврика.");
-                if (p.OrderStatus == OrderStatus.Available && p.Balance < StreamRules.MicrophonePrice)
+                if (p.PendingDeliveryKind != DeliveryKind.None) f.Add("Сначала завершите текущую доставку.");
+                if (p.OrderStatus == OrderStatus.Available && p.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.StarterMic && p.Balance < StreamRules.MicrophonePrice)
                     f.Add("До покупки не хватает " + Money(StreamRules.MicrophonePrice - p.Balance) + ".");
             }
             else f.Add("Нужно загрузить карьеру для заказа.");
@@ -195,6 +198,15 @@ namespace StreamerLifeTrue
                     f.Add(p.ActiveDeliveryStatus == OrderStatus.AtDoor ?
                         "Встаньте из-за компьютера и заберите коробку." : "Подойдите к рабочему столу и уложите коврик.");
                 }
+                else if(p.PendingDeliveryKind==DeliveryKind.Equipment)
+                {
+                    var item=EquipmentCatalog.Get(p.PendingEquipmentId);
+                    f.Add(item.Name+" • оплачено "+Money(p.EquipmentPaidRubles(item.Id)??0)+".");
+                    f.Add(p.ActiveDeliveryStatus==OrderStatus.AtDoor?"Коробка у входной двери.":"Коробка в руках.");
+                    f.Add(p.ActiveDeliveryStatus==OrderStatus.AtDoor?
+                        "Заберите коробку у входа.":"Подойдите к рабочему столу и установите оборудование.");
+                    f.Add("Повторная оплата не нужна.");
+                }
                 else
                 {
                     f.Add(OrderLabel(p.OrderStatus));
@@ -203,11 +215,12 @@ namespace StreamerLifeTrue
                         f.Add("Списано за МК-02: " + Money(p.MicrophonePaidRubles) + ". Повторная оплата не нужна.");
                         if (p.OrderStatus == OrderStatus.AtDoor) f.Add("Встаньте из-за компьютера и заберите коробку у входа.");
                         if (p.OrderStatus == OrderStatus.Carried) f.Add("Подойдите к рабочему столу и установите микрофон.");
-                        if (p.OrderStatus == OrderStatus.Installed) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
+                        if (p.OrderStatus == OrderStatus.Installed && p.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.LegacyMic) f.Add("Новый диапазон усиления уже применяется к следующим эфирам.");
                     }
                     else f.Add("Микрофон доступен в каталоге, но деньги за него ещё не списывались.");
                     if (p.PendingDeliveryKind == DeliveryKind.None) f.Add("Активной коробки у входа нет.");
                 }
+                f.Add("Текущее оборудование: "+EquipmentCatalog.Get(p.EquippedEquipmentId(EquipmentCategory.PC)).Name+", "+EquipmentCatalog.Get(p.EquippedEquipmentId(EquipmentCategory.Microphone)).Name+".");
                 f.Add("Текущий коврик: " + DeskMatCatalog.Get(p.EquippedDeskMatId).Name +
                     "; в коллекции " + p.OwnedDeskMatIds.Count + " (включая исходный).");
             }
@@ -224,7 +237,7 @@ namespace StreamerLifeTrue
             f.Add("Зрители могут уходить, доход может быть нулевым; после завершения смотрите конкретные результаты.");
             if (p != null && !p.HasSatAtDesk) f.Add("Если хотите начать эфир, взаимодействуйте со столом.");
             if (p != null && p.PendingDeliveryKind != DeliveryKind.None) f.Add("У вас есть оплаченное оборудование в доставке; заберите и установите, когда удобно.");
-            if (p != null && p.OrderStatus != OrderStatus.Installed) f.Add("Можно улучшить микрофон позже, если это нужно вам. Покупка не обязательна.");
+            if (p != null && p.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.StarterMic) f.Add("Можно улучшить микрофон позже, если это нужно вам. Покупка не обязательна.");
             f.Add("Занимайтесь тем, что нравится. Нет обязательного плана, титула или конечной точки.");
             return Page(d, f, new[] { Link("Настройка звука", "spravka.local/sound"), Link("Экономика", "spravka.local/money"),
                 Link("Контур", "kontur.local") }, "studio", "Открыть студию");
@@ -232,13 +245,15 @@ namespace StreamerLifeTrue
 
         private static OfflineWebPage SoundGuide(Definition d, CareerService career, CareerProfile p, List<string> f)
         {
-            bool upgraded = p != null && p.UpgradedMicrophone;
-            f.Add("Для " + (upgraded ? "МК-02" : "стартового микрофона") + " рабочий диапазон: " +
-                GainPercent(StreamRules.MicLow(upgraded)) + "–" + GainPercent(StreamRules.MicHigh(upgraded)) + " %.");
+            string micId=career?.IsBroadcastLive==true?career.ActiveSession.MicrophoneProductId:
+                p?.EquippedEquipmentId(EquipmentCategory.Microphone)??EquipmentCatalog.StarterMic;
+            string micLabel=micId==EquipmentCatalog.StarterMic?"стартового микрофона":EquipmentCatalog.Get(micId).Name;
+            f.Add("Для " + micLabel + " рабочий диапазон: " +
+                GainPercent(StreamRules.MicLow(micId)) + "–" + GainPercent(StreamRules.MicHigh(micId)) + " %.");
             if (p != null)
             {
                 double gain = career.IsBroadcastLive ? career.ActiveSession.MicGain : p.MicGain;
-                MicQuality quality = StreamRules.EvaluateMic(gain, upgraded);
+                MicQuality quality = StreamRules.EvaluateMic(gain, micId);
                 string advice = quality == MicQuality.Quiet ? "Звук тихий: повысьте усиление в пределах зелёной зоны." :
                     quality == MicQuality.Clipping ? "Перегруз: снизьте усиление." :
                     "Усиление в рабочем диапазоне. Проверьте тестовый сигнал перед эфиром.";
@@ -264,7 +279,7 @@ namespace StreamerLifeTrue
                 if (p.PendingDonations >= StreamRules.MinimumWithdrawalRubles)
                     f.Add("При переводе текущей суммы в кошелёк поступит " +
                         Money(p.PendingDonations - StreamRules.WithdrawalFee(p.PendingDonations)) + ".");
-                if (p.OrderStatus == OrderStatus.Available && p.Balance < StreamRules.MicrophonePrice)
+                if (p.OrderStatus == OrderStatus.Available && p.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.StarterMic && p.Balance < StreamRules.MicrophonePrice)
                 {
                     int target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
                     if (target > 0) f.Add("Чтобы одного вывода хватило на МК-02, целевой остаток счёта " +

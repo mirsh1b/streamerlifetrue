@@ -24,15 +24,18 @@ namespace StreamerLifeTrue
         public DeliveryKind PendingDeliveryKind =>
             OrderStatus == OrderStatus.AtDoor || OrderStatus == OrderStatus.Carried ? DeliveryKind.Microphone :
             DeskMatOrderStatus == OrderStatus.AtDoor || DeskMatOrderStatus == OrderStatus.Carried ? DeliveryKind.DeskMat :
+            _equipmentOrderStatus == OrderStatus.AtDoor || _equipmentOrderStatus == OrderStatus.Carried ? DeliveryKind.Equipment :
             DeliveryKind.None;
 
         public OrderStatus ActiveDeliveryStatus =>
             PendingDeliveryKind == DeliveryKind.Microphone ? OrderStatus :
-            PendingDeliveryKind == DeliveryKind.DeskMat ? DeskMatOrderStatus : OrderStatus.Available;
+            PendingDeliveryKind == DeliveryKind.DeskMat ? DeskMatOrderStatus :
+            PendingDeliveryKind == DeliveryKind.Equipment ? _equipmentOrderStatus : OrderStatus.Available;
 
         public string DeliveryProductId =>
             PendingDeliveryKind == DeliveryKind.Microphone ? StreamRules.MicrophoneProductId :
-            PendingDeliveryKind == DeliveryKind.DeskMat ? PendingDeskMatId : null;
+            PendingDeliveryKind == DeliveryKind.DeskMat ? PendingDeskMatId :
+            PendingDeliveryKind == DeliveryKind.Equipment ? _pendingEquipmentId : null;
 
         public IReadOnlyList<string> OwnedDeskMatIds
         {
@@ -90,6 +93,7 @@ namespace StreamerLifeTrue
             if (ActiveDeliveryStatus != OrderStatus.AtDoor) return false;
             if (PendingDeliveryKind == DeliveryKind.Microphone) OrderStatus = OrderStatus.Carried;
             else if (PendingDeliveryKind == DeliveryKind.DeskMat) DeskMatOrderStatus = OrderStatus.Carried;
+            else if (PendingDeliveryKind == DeliveryKind.Equipment) return PickUpStudioEquipment();
             else return false;
             return true;
         }
@@ -100,8 +104,9 @@ namespace StreamerLifeTrue
             if (PendingDeliveryKind == DeliveryKind.Microphone)
             {
                 OrderStatus = OrderStatus.Installed;
-                return true;
+                return LegacyMicrophoneInstalled();
             }
+            if (PendingDeliveryKind == DeliveryKind.Equipment) return InstallStudioEquipment();
             if (PendingDeliveryKind != DeliveryKind.DeskMat) return false;
             DeskMatPurchase p = FindDeskMat(PendingDeskMatId);
             if (p == null || p.Installed) return false;

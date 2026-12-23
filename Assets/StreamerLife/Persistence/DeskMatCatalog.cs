@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace StreamerLifeTrue
 {
     public enum DeskMatSize { Small = 0, Large = 1 }
-    public enum DeliveryKind { None = 0, Microphone = 1, DeskMat = 2 }
+    public enum DeliveryKind { None = 0, Microphone = 1, DeskMat = 2, Equipment = 3 }
 
     public sealed class DeskMatProduct
     {
