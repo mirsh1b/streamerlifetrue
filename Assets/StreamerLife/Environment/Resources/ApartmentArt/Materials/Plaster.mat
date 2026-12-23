@@ -31,15 +31,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseColorMap:
-        m_Texture: {fileID: 2800000, guid: 683ab8f32bc277aa0796109d799c7f78, type: 3}
+        m_Texture: {fileID: 2800000, guid: 2648bfd4cfd4a8af41d012023790e872, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
-        m_Texture: {fileID: 2800000, guid: 51303681fa7f33ff132de3ea9baf2fa6, type: 3}
+        m_Texture: {fileID: 2800000, guid: f0b3792e9b0b5d0d2f61ace8ee7ab19b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: b9ff8795f7e084db24e8f6ee507e3e85, type: 3}
+        m_Texture: {fileID: 2800000, guid: 086f34f590f482576948bf64ebb3874a, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -68,6 +68,6 @@ Material:
     - _StencilWriteMaskGBuffer: 15
     - _StencilWriteMaskMV: 41
     m_Colors:
-    - _BaseColor: {r: 1.000000, g: 0.960784, b: 0.874510, a: 1}
+    - _BaseColor: {r: 1.000000, g: 0.992157, b: 0.968627, a: 1}
     - _EmissiveColor: {r: 0, g: 0, b: 0, a: 1}
   m_BuildTextureStacks: []

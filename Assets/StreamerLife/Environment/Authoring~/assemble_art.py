@@ -6,31 +6,18 @@ sys.path.insert(0,str(Path(__file__).parent));from furnish_studio import *
 CACHE,OUT,*rest=[Path(t).resolve() for t in sys.argv[sys.argv.index('--')+1:]]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 shell();entry();window();kitchenette();life()
+from curtain_preview import append_panels
+append_panels()
 def choose_sofa(s):
  s=s.lower();return 'SofaLeg' if 'leg' in s else 'SofaFeet' if 'feet' in s else 'Sofa'
 scanned(CACHE/'sofa.glb','Sofa','Velvet two-seater',(-1.842,.016,.28),90,1,choose_sofa)
-scanned(CACHE/'plant/plant.gltf','WindowPlant','Haworthia',(2.293,.925,2.095),32,1,'Plant',lambda k:'ground' in k.lower())
+scanned(CACHE/'plant/plant.gltf','ShelfPlant','Haworthia',(-.924,1.193,2.652),32,1,'Plant',lambda k:'ground' in k.lower())
 scanned(CACHE/'electric_stove/model.gltf','Cooking','Electric hotplate & oven',(1.817,.002,-2.445),180,1,lambda s:'StoveGlass' if 'glass' in s else 'Stove')
 scanned(CACHE/'pot_enamel_01/model.gltf','Cooking','Enamel pot',(1.695,.861,-2.549),13,.93,'Pot')
 scanned(CACHE/'vintage_electric_kettle/model.gltf','Cooking','Electric kettle',(1.241,.871,-2.491),-34,.85,lambda s:'StoveGlass' if 'glass' in s else 'Kettle')
 scanned(CACHE/'modern_ceiling_lamp_01/model.gltf','CeilingLight','Kitchen pendant',(.89,2.155,-1.272),0,.55,lambda s:'GlobeGlass' if 'glass' in s or 'globe' in s else 'Globe')
+scanned(CACHE/'modern_ceiling_lamp_01/model.gltf','CeilingLight','Living pendant',(-.58,2.218,.61),0,.483,lambda s:'GlobeGlass' if 'glass' in s or 'globe' in s else 'Globe')
 scanned(CACHE/'drawer_cabinet/model.gltf','Cabinet','Archive cupboard',(-1.934,0,2.253),90,.86,'Console')
-# Distant facade: true geometric parallax beyond the opening, not a viewport decal or explorable level.
-z='Courtyard'
-for k,(xx,zz,width,top) in enumerate([(18,2,14,6.2),(24,-11,11,7.7),(27,13,9,8.2)]):
- box(z,'Distant courtyard block',(xx,top-5.7,zz),(.50,11.4,width),'Facade' if k!=1 else 'FacadeDark')
- for j in range(4):
-  yy=top-.96-j*2.52
-  for i in range(int(width/2.5)):
-   cz=zz-width/2+1.25+i*2.5;box(z,'Inward reveal',(xx-.265,yy,cz),(.055,1.56,1.22),'FacadeDark')
-   col='DistantWarm' if (i+j*3+k)%7==1 else 'DistantWindow'
-   box(z,'Courtyard window',(xx-.3,yy,cz),(.028,1.39,1.08),col)
-   box(z,'Distant sash',(xx-.317,yy,cz+.11),(.024,1.42,.045),'Ivory')
-   box(z,'Distant drip ledge',(xx-.345,yy-.736,cz),(.175,.07,1.27),'FacadeDark')
-  if j%2==0:
-   cz=zz-width*.22;box(z,'Cantilever',(xx-.705,yy-.84,cz),(.92,.13,2.05),'FacadeDark')
-   box(z,'Balcony front screen',(xx-1.11,yy-.33,cz),(.065,.90,2.03),'FacadeDark')
-   for dz in [-.98,.98]:box(z,'Balcony return',(xx-.72,yy-.35,cz+dz),(.77,.87,.049),'FacadeDark')
 # Bake evaluated meshes into per-zone batches for stable handedness/scale independent of ModelImporter settings.
 # FBX/GLTF are not required in the player; optional source scene and script permit reconstruction externally.
 def submit_mesh():
@@ -47,7 +34,7 @@ def submit_mesh():
    pn=face_cross.normalized()
    for idx in tri.loops:
     loop=mesh.loops[idx];bp=tr@mesh.vertices[loop.vertex_index].co;bn=(nt@mesh.corner_normals[idx].vector).normalized()
-    if bn.length_squared<.25:bn=pn.copy()
+    if bn.length_squared<.25 or bn.dot(pn)<.01:bn=pn.copy()
     if metric:
      if abs(pn.z)>max(abs(pn.x),abs(pn.y)):u,v=bp.x/metric,bp.y/metric
      elif abs(pn.x)>abs(pn.y):u,v=bp.y/metric,bp.z/metric

@@ -31,15 +31,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseColorMap:
-        m_Texture: {fileID: 2800000, guid: 298f523ac4bf7e6dd4e32561599b5451, type: 3}
+        m_Texture: {fileID: 2800000, guid: c3969a198e27896dc977cbc9c22ba92d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MaskMap:
-        m_Texture: {fileID: 2800000, guid: a66e4c0f831f7974ae36984e191e7b57, type: 3}
+        m_Texture: {fileID: 2800000, guid: 5c7fdba56aa13f3c73a20957fe30c2f0, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: 4baf86406de5687ce69bae726741d912, type: 3}
+        m_Texture: {fileID: 2800000, guid: 92c5e16c4dad1b4c356031b09df89c52, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

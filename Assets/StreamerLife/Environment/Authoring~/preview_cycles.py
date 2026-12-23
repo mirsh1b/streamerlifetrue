@@ -7,6 +7,9 @@ import bpy
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).parent));from room_helpers import PALETTE,bpos,color
 args=sys.argv[sys.argv.index('--')+1:];assets,out,view,phase,width,samples=args[:6];assets=Path(assets).resolve()
+if os.environ.get('STL_RELOAD_PACKED')=='1':
+ from preview_from_pack import import_room
+ import_room(assets)
 # Set exact same texture, UV transform, AO and roughness/metal channels as the Unity conversion.
 def image_node(tree,path,linear):
  im=bpy.data.images.load(str(path),check_existing=True)
@@ -17,7 +20,9 @@ for key,(h,r,met) in PALETTE.items():
  if not mat:continue
  tree=mat.node_tree;bs=tree.nodes.get('Principled BSDF')
  if not bs:continue
- pattern={'Accent':'Plaster','Wood':'','Walnut':''}.get(key,key)
+ if key=='GlobeGlass':
+  bs.inputs['Emission Color'].default_value=(1,.76,.53,1) if phase=='evening' else (1,.86,.72,1);bs.inputs['Emission Strength'].default_value=1.6 if phase=='evening' else 2.8
+ pattern={'Accent':'Plaster','Walnut':'Wood'}.get(key,key)
  if not pattern:continue
  for suffix in ['Color','Normal','Mask']:
   files=list(assets.glob(pattern+'_'+suffix+'.*'));files=[p for p in files if p.suffix in ('.jpg','.png')]
@@ -37,14 +42,14 @@ if len(args)>6:
  import importlib.util
  spec=importlib.util.spec_from_file_location('workstation_preview',args[6]); wh=importlib.util.module_from_spec(spec);sys.path.insert(0,str(Path(args[6]).parent));spec.loader.exec_module(wh);wh.import_workstation((.65,1.80,0),upgraded=False)
 scene=bpy.context.scene
-scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=int(samples);scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=int(samples);scene.cycles.use_denoising=os.environ.get('STL_CYCLES_DENOISE')=='1'
 scene.cycles.max_bounces=6;scene.cycles.diffuse_bounces=3;scene.cycles.glossy_bounces=3;scene.cycles.transparent_max_bounces=3
 scene.render.resolution_x=int(width);scene.render.resolution_y=round(int(width)*9/16);scene.render.resolution_percentage=100
 scene.render.image_settings.file_format='PNG';scene.render.image_settings.color_mode='RGB'
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast';scene.view_settings.exposure=0
-world=scene.world or bpy.data.worlds.new('Exterior atmospheric ambient');scene.world=world;world.use_nodes=True
+world=scene.world or bpy.data.worlds.new('Closed studio, no outside light');scene.world=world;world.use_nodes=True
 bg=world.node_tree.nodes.get('Background');evening=phase=='evening'
-bg.inputs[0].default_value=(.24,.38,.63,1) if evening else (.63,.78,1,1);bg.inputs[1].default_value=.21 if evening else .66
+bg.inputs[0].default_value=(0,0,0,1);bg.inputs[1].default_value=0
 def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  data=bpy.data.lights.new(name,typ);data.energy=energy;data.color=col
  if typ=='AREA':
@@ -56,12 +61,11 @@ def light(name,typ,loc,target,energy,col,size=1,size_y=None,angle=0):
  ob=bpy.data.objects.new(name,data);scene.collection.objects.link(ob);ob.location=bpos(loc)
  if target:ob.rotation_euler=(bpos(target)-ob.location).to_track_quat('-Z','Y').to_euler()
  return ob
-if not evening:light('Late sun','SUN',(5,4,.10),(1,2.32,1.46),2.1,(1,.79,.60),3)
-light('Sky through open visual aperture','AREA',(2.43,1.65,1.5),(-1,1.25,1.2),35 if evening else 250,(.53,.69,1) if evening else (.80,.89,1),1.72,1.29)
-if evening:
- light('Warm practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),28,(1,.64,.34),.035,angle=92)
- light('Frosted pendant','POINT',(.89,2.13,-1.272),None,28,(1,.74,.50),.105)
- light('Hall return','AREA',(-1.5,2.45,-1.80),(-.3,1.1,-.60),8,(1,.75,.55),.66)
+# Only actual interior fixtures; no portal, world light, sun or exterior contribution.
+light('Living opal','POINT',(-.58,2.184,.61),None,45 if evening else 108,(1,.78,.62) if evening else (1,.87,.74),.105)
+light('Kitchen opal','POINT',(.89,2.122,-1.272),None,43 if evening else 94,(1,.72,.54) if evening else (1,.84,.69),.10)
+light('Under-cabinet strip','AREA',(.527,1.473,-2.496),(.527,.88,-2.46),8 if evening else 14,(1,.70,.49) if evening else (1,.84,.69),1.18,.031)
+if evening:light('Warm desk practical','SPOT',(.25,1.08,1.66),(.56,.752,1.65),25,(1,.64,.34),.035,angle=92)
 if view=='kitchen':eye=(.77,1.57,.96);aim=(.57,1.12,-2.62);lens=21
 elif view=='seat':eye=(.65,1.20,1.00);aim=(.57,1.09,2.01);lens=20
 elif view=='window':eye=(-1.51,1.5,-1.28);aim=(1.74,1.22,1.65);lens=22

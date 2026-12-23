@@ -55,24 +55,8 @@ def window():
   box(z,'Convection slots',(2.304,.741,.875+i*.040),(.079,.003,.018),'Ink',.001)
  for zz in [.795,2.182]:
   tube(z,'Radiator service pipe',[(2.32,.39,zz),(2.32,.21,zz),(2.36,.18,zz),(2.39,.18,zz)],.013,'Ivory')
- tube(z,'Curtain rail',[(2.241,2.47,.36),(2.241,2.47,2.67)],.014,'Steel',18)
- # Tailored, parted linen drapes with gravity folds and a slight hem flare. Keep the daylight aperture open.
- for i,(l,r) in enumerate([(.38,.66),(2.33,2.61)]):
-  verts=[];faces=[];nx=40;ny=14
-  for j in range(ny+1):
-   t=j/ny
-   for k in range(nx+1):
-    q=k/nx;zz=l+(r-l)*q+(q-.5)*t*.11;xx=2.232+(.026+.014*t)*sin(q*9*pi+t*.42)+.007*t*cos(3*q*pi);yy=2.445-t*2.15+.009*t*sin(9*q*pi)
-    verts.append(bpos((xx,yy,zz)))
-  for j in range(ny):
-   for k in range(nx):
-    a=j*(nx+1)+k;faces.append((a,a+nx+1,a+nx+2,a+1))
-  ob=mesh_obj('Parted linen, '+str(i),verts,faces);tag(ob,z,'Linen',1)
-  for p in ob.data.polygons:p.use_smooth=True
-  solid=ob.modifiers.new('Physical hem','SOLIDIFY');solid.thickness=.0025
-  for k in range(6):
-   zz=l+(r-l)*k/5
-   tube(z,'Curtain tape loop',[(2.232,2.445,zz),(2.239,2.47,zz),(2.25,2.448,zz)],.003,'Linen',7)
+ tube(z,'Blackout track',[(2.16,2.553,.305),(2.16,2.553,2.695)],.014,'Steel',18)
+ for zz in [.355,1.50,2.643]:tube(z,'Track wall bracket',[(2.392,2.494,zz),(2.367,2.507,zz),(2.189,2.552,zz),(2.16,2.552,zz)],.009,'Steel',12)
 def kitchenette():
  z='Kitchen'
  # South stretch: 60cm modules with separate face gaps, low plinth and reveal at worktop.
@@ -101,6 +85,9 @@ def kitchenette():
  for x in [.0,.63,1.26]:
   box(z,'Upper cupboard',(x,1.824,-2.624),(.622,.643,.347),'Ivory',.006)
   box(z,'Inset door',(x,1.816,-2.437),(.612,.621,.024),'Ivory',.004)
+ for x in [.22,.83]:
+  box(z,'Counter task strip housing',(x,1.491,-2.496),(.602,.015,.037),'Steel',.003)
+  box(z,'Counter task diffuser',(x,1.481,-2.496),(.582,.005,.028),'GlobeGlass',.002)
  for x in [1.035,-.145]:
   box(z,'Socket plate',(x,1.092,-2.747),(.081,.081,.013),'Outlet',.005)
   for dx in [-.010,.010]:tube(z,'Socket pin',[(x+dx,1.092,-2.738),(x+dx,1.092,-2.732)],.0028,'Ink')
@@ -118,7 +105,7 @@ def life():
  ob=mesh_obj('Signal composition / 01',v,[(0,1,2,3)]);tag(ob,z,'Poster',0);uv=ob.data.uv_layers.new()
  for j,p in enumerate([(0,0),(1,0),(1,1),(0,1)]):uv.data[j].uv=p
  # Shallow shelf on accent wall away from workstation and one finely detailed switch plate.
- box(z,'Wall shelf',(-1.27,1.18,2.657),(1.03,.026,.26),'Wood',.004)
+ box(z,'Wall shelf',(-1.225,1.18,2.657),(.935,.026,.26),'Wood',.004)
  for x in [-1.63,-.92]:tube(z,'Shelf support',[(x,1.02,2.785),(x,1.158,2.58),(x,1.16,2.755)],.010,'Ink')
  for i in range(7):
   w=.026+(i%3)*.008;h=.175+(i%4)*.021;zz=2.633+(i%2)*.012;x=-1.67+i*.048

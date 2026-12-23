@@ -19,7 +19,7 @@ The Poly Haven material and model files are [CC0](https://polyhaven.com/license)
 |Stand|(0,0,.65)|Safe dismount left of chair|
 |DeliverySpot|(-2.00,.76,-1.85)|Top of low entry console; parcel belongs to gameplay|
 |Door|(-1.10,0,-2.80)|Closed entry door; no city navigation|
-|Window|(2.40,1.60,1.50)|Right-side daylight; no real-world location|
+|Window|(2.40,1.60,1.50)|Position behind permanently closed opaque blackout curtains; no exterior content|
 |Lamp|(.25,1.08,1.66)|Local warm desk-light position, not lamp geometry|
 
 ApartmentFactory.Build(Transform parent) returns an ApartmentLayout. It supplies the anchors above and an ApartmentLighting controller accepting SetEvening(evening, immediate). Stand and seat positions do not include eye height.
@@ -31,3 +31,11 @@ All five following model and texture sets are CC0 1.0 from Poly Haven. Adaptatio
 - [Pot Enamel 01](https://polyhaven.com/a/pot_enamel_01), Kuutti Siitonen.
 - [Modern Ceiling Lamp 01](https://polyhaven.com/a/modern_ceiling_lamp_01), James Ray Cock.
 - [Drawer Cabinet](https://polyhaven.com/a/drawer_cabinet), Ulan Cabanilla. Free-standing cabinet by the far wall; the small delivery console is a separate fitted item.
+
+## Architectural finishes
+- [Rough Linen](https://polyhaven.com/a/rough_linen), colormass (photography), Rico Cilliers (processing), CC0. Re-dyed neutral while preserving actual thread structure.
+- [Dirty Carpet](https://polyhaven.com/a/dirty_carpet), Rohit Seervi, CC0. Desaturated and adapted to a muted flatwoven rug.
+- [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer), Jenelle van Heerden, CC0. Used on the door, console, picture frame and shelf.
+
+## Window decision
+Opaque blackout drapes are sewn shut across the opening in this vertical slice. No toggle, no save field, no exterior geometry or outdoor photograph. Natural-looking daytime and evening light is provided by the apartment fixtures.

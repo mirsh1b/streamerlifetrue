@@ -4,21 +4,21 @@ from mathutils import Vector,Matrix
 from math import sin,cos,pi
 def bpos(p):return Vector((p[0],p[2],p[1]))
 PALETTE={
-'OakFloor':('#ffffff',.54,0),'Plaster':('#fff5df',.85,0),'Accent':('#879d92',.88,0),
+
+'OakFloor':('#ffffff',.54,0),'Plaster':('#fffdf7',.85,0),'Accent':('#a0b7ad',.88,0),
 'Ceiling':('#eeeae0',.91,0),'Ivory':('#e2e4de',.47,0),'Trim':('#cfcec2',.60,0),
-'Cabinet':('#616e66',.45,0),'Counter':('#b8b2a1',.58,0),'Wood':('#aa8060',.46,0),
-'Walnut':('#775645',.42,0),'Ink':('#303333',.46,0),'Black':('#26292a',.51,.05),
+'Cabinet':('#616e66',.45,0),'Counter':('#b8b2a1',.58,0),'Wood':('#efe1d0',.46,0),
+'Walnut':('#c7a687',.42,0),'Ink':('#303333',.46,0),'Black':('#26292a',.51,.05),
 'Steel':('#aab0af',.27,.85),'Brass':('#a48a61',.39,.72),'Enamel':('#e5dfcb',.32,0),
-'Tile':('#dedbd1',.25,0),'Grout':('#afafa4',.83,0),'Linen':('#c7bca9',.91,0),
-'Rug':('#7a7267',.96,0),'RugBorder':('#635b51',.93,0),'RugYarn':('#8d8579',.94,0),
+'Tile':('#dedbd1',.25,0),'Grout':('#afafa4',.83,0),'Linen':('#eeebe3',.91,0),
+'Rug':('#e9e2d4',.96,0),'RugBorder':('#635b51',.93,0),'RugYarn':('#8d8579',.94,0),
 'Rust':('#ae634d',.79,0),'Paper':('#dfd5ba',.87,0),'Poster':('#ffffff',.8,0),
 'BookCream':('#d0c7ac',.72,0),'BookOlive':('#79897a',.82,0),'BookWine':('#875c51',.79,0),
 'Sofa':('#70837d',.79,0),'SofaLeg':('#302e2a',.50,0),'SofaFeet':('#a88e64',.36,.74),
 'Plant':('#ffffff',.58,0),'Stove':('#ffffff',.54,.12),'StoveGlass':('#39464a',.19,.18),
 'Pot':('#ffffff',.45,.20),'Kettle':('#ffffff',.41,.4),'Globe':('#ffffff',.42,.10),
 'GlobeGlass':('#eee5d3',.31,0),'Console':('#ffffff',.58,0),
-'Facade':('#c6bcaa',.85,0),'FacadeDark':('#938b7c',.84,0),'DistantWindow':('#647681',.38,.14),
-'DistantWarm':('#cbb48d',.50,0),'GlassTrace':('#6b858a',.28,.2),'Outlet':('#e1ded1',.50,0)
+'Outlet':('#e1ded1',.50,0)
 }
 def srgb(c):
  i=int(c,16)/255;return i/12.92 if i<=.04045 else ((i+.055)/1.055)**2.4
@@ -45,9 +45,16 @@ def box(zone,name,pos,size,key,b=.0,metric=0):
 def tube(zone,name,points,rad,key,verts=12):
  # closed ring sweep of connected, rounded profile; end caps included.
  pts=[bpos(p) for p in points];out=[];faces=[]
+ # A sharp welded return is two sections, not a backwards-folded ring of zero area.
+ for j in range(1,len(pts)-1):
+  a=(pts[j]-pts[j-1]).normalized();b=(pts[j+1]-pts[j]).normalized()
+  if a.dot(b)<-.50:
+   first=tube(zone,name+' leg',points[:j+1],rad,key,verts);tube(zone,name+' return',points[j:],rad,key,verts);return first
+ previous=None
  for i,p in enumerate(pts):
   f=(pts[min(len(pts)-1,i+1)]-pts[max(i-1,0)]).normalized()
-  ref=Vector((1,0,0)) if abs(f.x)<.90 else Vector((0,1,0));side=f.cross(ref).normalized();up=f.cross(side).normalized()
+  ref=Vector((1,0,0)) if abs(f.x)<.90 else Vector((0,1,0))
+  side=(previous-f*previous.dot(f)).normalized() if previous is not None and abs(previous.dot(f))<.998 else f.cross(ref).normalized();up=f.cross(side).normalized();previous=side
   for j in range(verts):out.append(p+rad*(cos(2*pi*j/verts)*side+sin(2*pi*j/verts)*up))
   if i:
    for j in range(verts):
