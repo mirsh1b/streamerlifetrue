@@ -27,6 +27,7 @@ internal static partial class SimulationSmoke
             BrowserChecks();
             DeskMatDeliveryChecks();
             VerifiedPurchaseFixture();
+            VerifiedDualPurchaseFixture();
             if (args.Contains("--long")) { RunCareerPacing(); MatureAudienceStress(); }
             if (args.Contains("--cohorts")) RunBroadCohorts();
             if (args.Contains("--mat-cohort")) RunMatCohort();

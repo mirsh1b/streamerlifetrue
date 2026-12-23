@@ -81,19 +81,7 @@ internal static partial class SimulationSmoke
         var store = new CareerStore(directory);
         var c = new CareerService(store);
         Check(c.StartNewCareer(false) && c.MarkSatAtDesk(), "fresh seed fixture");
-        foreach (int seed in new[] {403, 5001})
-        {
-            Check(c.StartStream(seed) && c.SetMicGain(.55), "QA stream real methods");
-            for (int step=0; step<1500 && c.ActiveSession != null; step++)
-            {
-                c.Advance(.1); var s = c.ActiveSession;
-                if (s == null) break;
-                if (step%5 == 0) c.RecordFpsShot(true,step%15==0,step%25==0);
-                if ((step+1)%350==0) c.RecordFpsRound(true,0);
-                if (s.ActiveQuestion != null) c.AnswerQuestion();
-            }
-            Check(c.ActiveSession == null, "QA full stream actually settled");
-        }
+        foreach (int seed in new[] {403, 5001}) PlayQaSeed(c, seed);
         Check(c.Profile.PendingDonations == 176 && c.Profile.TotalGrossDonations == 200 &&
             c.Profile.Balance == 1850 && c.WithdrawDonations() && c.Profile.Balance == 2003,
             "known legitimate fixture earns enough for real mic purchase");
@@ -105,4 +93,42 @@ internal static partial class SimulationSmoke
             c.Profile.PendingDeliveryKind == DeliveryKind.None && c.Profile.EquippedDeskMatId == DeskMatCatalog.StarterId,
             "generic mic pipeline does not affect starter mat");
     }
+    private static void VerifiedDualPurchaseFixture()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "stream-dual-purchase-" + Guid.NewGuid().ToString("N"));
+        var store = new CareerStore(directory);
+        var c = new CareerService(store);
+        Check(c.StartNewCareer(false) && c.MarkSatAtDesk(), "fresh dual-order QA only fixture");
+        foreach (int seed in new[] {403, 7674, 10498, 15007}) PlayQaSeed(c, seed);
+        Check(c.Profile.TotalGrossDonations == 680 && c.Profile.TotalPlatformFees == 82 &&
+            c.Profile.PendingDonations == 598 && c.WithdrawDonations() && c.Profile.Balance == 2417,
+            "actual enough funds for both products with paid fees");
+        Check(c.PurchaseMicrophone() && c.Profile.Balance == 418 && c.Profile.PendingDeliveryKind == DeliveryKind.Microphone,
+            "paid mic leaves enough for real mat");
+        Check(!c.PurchaseDeskMat("mat_small_ink") && c.LastError.Contains("текущую доставку") && c.Profile.Balance == 418,
+            "second order explicitly blocked even with sufficient cash");
+        Check(c.PickUpDelivery() && c.InstallDelivery() && c.PurchaseDeskMat("mat_small_ink") &&
+            c.Profile.Balance == 19 && c.Profile.PendingDeliveryKind == DeliveryKind.DeskMat,
+            "existing delivery complete allows next real paid order");
+        Check(c.PickUpDelivery() && c.InstallDelivery(), "physically complete following mat");
+        var saved = new CareerService(store);
+        Check(saved.Profile.OrderStatus == OrderStatus.Installed && saved.Profile.EquippedDeskMatId == "mat_small_ink" &&
+            saved.Profile.PendingDeliveryKind == DeliveryKind.None && saved.Profile.Balance == 19,
+            "both actual goods and exact debits survive reload");
+    }
+
+    private static void PlayQaSeed(CareerService c, int seed)
+    {
+        Check(c.StartStream(seed) && c.SetMicGain(.55), "QA stream real methods");
+        for (int step=0; step<1500 && c.ActiveSession != null; step++)
+        {
+            c.Advance(.1); var s = c.ActiveSession;
+            if (s == null) break;
+            if (step%5 == 0) c.RecordFpsShot(true,step%15==0,step%25==0);
+            if ((step+1)%350==0) c.RecordFpsRound(true,0);
+            if (s.ActiveQuestion != null) c.AnswerQuestion();
+        }
+        Check(c.ActiveSession == null, "QA full stream actually settled");
+    }
+
 }
