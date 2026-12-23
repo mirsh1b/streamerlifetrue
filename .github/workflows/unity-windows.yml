@@ -100,7 +100,10 @@ jobs:
         with:
           path: Library/ShaderCache
           key: ${{ steps.cache_keys.outputs.shader_key }}
-          restore-keys: ${{ steps.cache_keys.outputs.shader_prefix }}
+          # Exact profile key first; same inputs from the other profile next, then older assets.
+          restore-keys: |
+            ${{ steps.cache_keys.outputs.shader_source_prefix }}
+            ${{ steps.cache_keys.outputs.shader_prefix }}
       - name: Restore only compatible imported content and its database
         id: import_cache
         if: inputs.build_cache != 'cold' && steps.cache_keys.outcome == 'success'

@@ -71,10 +71,28 @@ class CachePolicyTests(unittest.TestCase):
 
     def test_shipping_development_caches_differ(self):
         a, b = keys(self.root), keys(self.root, profile="development")
-        for group in GROUPS:
-            self.assertNotEqual(a[group + "_prefix"], b[group + "_prefix"])
+        self.assertNotEqual(a["shader_key"], b["shader_key"])
+        self.assertEqual(a["shader_prefix"], b["shader_prefix"])
+        self.assertEqual(a["shader_source_prefix"], b["shader_source_prefix"])
+        self.assertTrue(a["shader_key"].startswith(b["shader_source_prefix"]))
+        self.assertTrue(b["shader_key"].startswith(a["shader_source_prefix"]))
+        self.assertNotEqual(a["import_prefix"], b["import_prefix"])
+        self.assertNotEqual(a["import_key"], b["import_key"])
         with self.assertRaises(ValueError):
             keys(self.root, profile="arbitrary")
+
+    def test_shader_fallback_prefers_same_assets_before_older_sources(self):
+        shipping = keys(self.root)
+        development = keys(self.root, profile="development")
+        self.put("Assets/Room.mat", b"changed material")
+        later = keys(self.root)
+        self.assertTrue(development["shader_key"].startswith(shipping["shader_source_prefix"]))
+        self.assertFalse(later["shader_key"].startswith(shipping["shader_source_prefix"]))
+        self.assertTrue(later["shader_key"].startswith(shipping["shader_prefix"]))
+        # An engine/pipeline/lockfile change cannot fall back to either profile.
+        self.put("Packages/packages-lock.json", b"different package")
+        incompatible = keys(self.root, profile="development")
+        self.assertFalse(incompatible["shader_key"].startswith(shipping["shader_prefix"]))
 
     def test_ignored_docs_launcher_tests_and_generated_files_dont_invalidate(self):
         a = keys(self.root)

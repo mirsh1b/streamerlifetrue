@@ -77,10 +77,18 @@ def keys(root: Path, files: list[str] | None = None, profile: str = "shipping") 
     configuration_hash = digest(root, config)
     assets_hash = digest(root, assets)
     result = {}
-    for group in GROUPS:
-        prefix = f"{PREFIX}-{profile}-{group}-{configuration_hash}-"
-        result[group + "_prefix"] = prefix
-        result[group + "_key"] = prefix + assets_hash
+    # The compiler's content-addressed ShaderCache keys the actual shader snippet
+    # and compilation inputs. Development and shipping still save separate exact
+    # archives; compatible bytecode can warm the other profile, and Unity compiles
+    # every missing/different variant. No player/script/import database is shared.
+    shader_prefix = f"{PREFIX}-shader-{configuration_hash}-"
+    result["shader_prefix"] = shader_prefix
+    result["shader_source_prefix"] = shader_prefix + assets_hash + "-"
+    result["shader_key"] = result["shader_source_prefix"] + profile
+    # Imported artifacts depend on the target/profile context, so NEVER cross it.
+    import_prefix = f"{PREFIX}-{profile}-import-{configuration_hash}-"
+    result["import_prefix"] = import_prefix
+    result["import_key"] = import_prefix + assets_hash
     return result
 
 
