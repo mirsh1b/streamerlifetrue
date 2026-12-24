@@ -1,0 +1,31 @@
+# Update 03 — студийное оборудование, локальные устройства и виртуальные сцены
+
+Карьерная песочница без обязательных титулов. Классы техники — выбор товара, не уровни игрока. Реальные цены РФ (наблюдения 23.12.2026) использованы как ориентиры вымышленного игрового каталога: никаких настоящих покупок, платежей, камеры ОС, real-time external video или гарантированного заработка. Сравнимые характеристики описывают класс техники, а не лицензию на чужие логотипы/модели. Конкретное железо и магазин не утверждаются принадлежащими игроку.
+
+| SKU | ₽ в игре | Рыночная опора (временное предложение, может измениться) |
+| --- | ---: | --- |
+| pc_starter | 0 | реально существующая исходная вещь, не продажа |
+| pc_creator | 119 900 | [GamerComp Core X2 i5-12400F / RTX5060 / 16 GB](https://gamercomp.shop/products/gpc-pk-core-x2-1177269), обычная цена 119 900, показанная акция 107 910 |
+| pc_performance | 327 500 | [GamerComp SHIFT X5 7800X3D / 5070 Ti / 32 GB](https://gamercomp.shop/products/gpc-pk-shift-x5-188805), 327 500 обычная, 294 750 акция |
+| pc_flagship | 2 049 900 | агент наблюдал [DigitalRazor 9950X3D / RTX5090 / 96 GB](https://digital-razor.ru/game-computers/detail/?productId=1159524) около 2 046 700; карточка динамически перенаправляет. Независимый пример [HYPERPC Concept 9 RTX5090](https://hyperpc.ru/catalog/computers/3051731) 2 374 500. Игровая цена округлена, не потолок рынка |
+| camera_none | 0 | отсутствие устройства |
+| camera_hd | 6 990 | [TechnoPark, класс Logitech C920](https://spb.technopark.ru/veb-kamery-logitech-hd-pro-c920-chernyy-960-001062/) |
+| camera_4k | 16 990 | [Garage812, класс Insta360 Link 2](https://garage812.com/category/komplektuyushchie-dlya-pk/periferiya/veb-kamery/) |
+| camera_cinema | 99 900 | [ClickCamera Sony ZV-E10 II + kit](https://clickcamera.ru/product/sony-zv-e10-ii-kit-16-50mm-ii) 81 690; игровой комплект включает оценочный запас захвата/крепежа, округлённая цена |
+| mic_budget | 0 | реальный исходный старый микрофон |
+| mic_mk02 | 1 999 | прежний проверенный игровой микрофон, сохраняем цену и все старые чеки |
+| mic_broadcast | 39 900 | [SKIFMUSIC Shure MV7+](https://skifmusic.ru/product/560425-usb-mikrofon-shure-mv7) 37 790, округлённый комплект |
+| controller_none | 0 | отсутствие пульта, software controls доступны |
+| controller_compact | 18 900 | [Яндекс Маркет Stream Deck MK2](https://market.yandex.ru/card/panel-dlya-striminga-elgato-stream-deck-mk2-10gba9901/103195757839) наблюдался от 18 838 |
+
+Дорогие цены не подразумевают, что прежняя ограниченная early-audience модель уже обеспечит их за определённое время. Следующая самостоятельная работа — масштаб непрерывной аудитории, рост/спады и монетизация без фальшивых рубежей.
+
+## Функциональный контракт
+- EquipmentCatalog.Items/Get, EquipmentCategory PC/Camera/Microphone/Controller, реальные ID покупок/оборудования, tier как класс товара. `Profile.OwnedEquipmentIds/IsEquipmentOwned/IsEquipmentPurchased/EquipmentPaidRubles/EquippedEquipmentId`. Default none — допустимое состояние отсутствия, не реальная коробка. `PurchaseEquipment/EquipEquipment` и существующий единый `PickUpDelivery/InstallDelivery`: один оплаченный заказ любого вида, у двери → в руках → установка, право экипировки после установки. Уже купленное выбирается бесплатно.
+- MK-02 остаётся прежней единственной legacy записью OrderStatus/MicrophonePaidRubles; generic магазин направляет покупку туда и никогда не создаёт вторую запись. Остальные устройства — Kit records и DeliveryKind.Equipment. Mat records независимы, но физическая коробка одна. Старые цены записываются при оплате. Все изменения — один CareerStore lock/revision/checksum/atomic replace, не дублированный кошелёк.
+- `Profile.CameraFeed` возвращает Width/Height/FramesPerSecond как минимум виртуального источника камеры и encoder cap установленного PC. Отсутствие камеры даёт ноль. Камеры в игре не обращаются к ОС или реальному человеку; физический источник — настоящая внутриигровая сцена. PC GameRenderWidth/Height/GameFramesPerSecond — **верхние локальные пределы встраиваемого игрового RenderTexture**, не обещанный FPS, бенчмарк конкретной видеокарты или сетевой профиль. Starter 768×432/30; Creator 960×540/45; Performance 1280×720/60; Flagship 1600×900/60. Webcam caps: 256×144/15, 320×180/20, 384×216/24, 512×288/30 у PC; 256×144/15, 384×216/24, 512×288/30 у камер.
+- `BroadcastScene Game/PictureInPicture/Room`, Profile.SceneSelection, CameraEnabled, HasSceneController; SetScene и SetCameraEnabled сохраняются между выпусками и в живом эфире; software команды доступны без пульта, аппаратный пульт вызывает тот же SetSceneFromController и требует собственно установленный пульт. Нет камеры — Game; выключение/снятие камеры возвращает Game. Смена реального сохранённого состояния в эфире записывается в diary; не создаёт подписки/донаты.
+- Микрофон: budget 46–66%, MK-02 31–80%, Broadcast 22–86% как диапазон нормального уровня в локальной симуляции. `StreamRules.MicLow/High/EvaluateMic/SignalLevel(string micSku)`, ActiveSession.MicrophoneProductId и StreamResult.AppliedMicrophoneId фиксируют действительную установленную модель. Микрофон влияет на реальный domain sound quality и не создаёт гарантии удержания/денег. Legacy bool API остаётся совместимым.
+
+## Сохранение и тесты
+Profile schema v5; v4 со старым купленным МК-02 получает этот же реально установленный микрофон и исходный PC, без созданной камеры/пульта/новых покупок; старые pending mic/mats остаются. Старые результаты без явного mic SKU получают прежнюю модель из записанного UpgradedMicrophone. Проверены single delivery разных категорий, недоступные/повторные покупки, failed lock/retry pickup/scene, оплаченные цены и бесплатная переэкипировка, настоящий PC/camera min cap, actual mic range/исторический result, mid-stream hardware guard и scene changes, migration v4→v5. High-wallet тест — явно изолированный синтетический fixture для дорогих товаров, не реальная или гарантированная экономика игрока. C#9/std2.1 0 ошибок/предупреждений; полный чистый harness PASS (95 810 assertions на конкретном прогоне). Фактические физические модели и рендер UI требуют отдельной проверки агента #2/#4/#6. Не показывать недоделанный SKU на пользовательском меню без физической и функциональной интеграции.

@@ -56,7 +56,7 @@ namespace StreamerLifeTrue
         {
             return WeekIndex>0&&FirstStreamId>0&&LastStreamId>=FirstStreamId&&
                 CompletedStreams==LastStreamId-FirstStreamId+1&&
-                _activeTicks>=0&&_activeTicks<=(long)CompletedStreams*StreamRules.DurationSeconds*StreamRules.TickRate&&
+                StreamRules.ValidCareerTicks(_activeTicks,CompletedStreams)&&
                 PeakViewers>=0&&PeakViewers<=StreamRules.MaxViewers&&_viewerTicks>=0&&
                 _viewerTicks<=_activeTicks*PeakViewers&&GrossDonationsRubles>=0&&
                 PlatformFeeRubles>=0&&PlatformFeeRubles<=GrossDonationsRubles&&

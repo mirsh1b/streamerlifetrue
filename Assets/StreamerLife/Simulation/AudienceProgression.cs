@@ -73,7 +73,7 @@ namespace StreamerLifeTrue
 
         public static double AfterStream(double previous, StreamResult result)
         {
-            double elapsed = result.ElapsedSeconds / StreamRules.DurationSeconds;
+            double elapsed = Math.Min(1,result.ElapsedSeconds / StreamRules.DurationSeconds);
             if (result.ElapsedSeconds < StreamRules.MinimumFollowerSeconds)
                 return StreamRules.Clamp(previous - 0.35, 0, 100);
 

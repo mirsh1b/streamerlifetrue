@@ -86,9 +86,9 @@ namespace StreamerLifeTrue
                     // This is a separate deterministic selection, never an invented user.
                     _nextQuestionOfferTick=_tick+2*StreamRules.TickRate;
                     int viewer=_audience.SelectActive(_formatRandom);
-                    if(viewer>=0&&_audience.IsActive(viewer)&&
+                    if(viewer>=0&&_audience.IsActive(viewer)&&!_chat.IsBanned(viewer)&&
                         _formatQuestions.TryOffer(viewer,AudienceModel.Nick(viewer),_audience.IsReturning(viewer)))
-                        _chat.FormatQuestion(_tick,AudienceModel.Nick(viewer),_formatQuestions.Current.Prompt);
+                        _chat.FormatQuestion(_tick,viewer,_formatQuestions.Current.Prompt);
                 }
             }
             RecordActivityOutcomes();

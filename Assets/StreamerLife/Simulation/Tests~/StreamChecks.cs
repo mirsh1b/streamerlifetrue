@@ -154,7 +154,7 @@ internal static partial class SimulationSmoke
                     profile.Balance + profile.PendingDonations - StreamRules.WithdrawalFee(profile.PendingDonations) >= StreamRules.MicrophonePrice)
                 {
                     Check(profile.Withdraw() && profile.Purchase(), "saved + organic donation purchase");
-                    profile.OrderStatus = OrderStatus.Installed;
+                    Check(profile.PickUpDelivery()&&profile.InstallDelivery(),"actual legacy microphone delivery/install");
                     firstMic = i;
                 }
                 if (profile.Tier != last)

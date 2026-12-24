@@ -91,7 +91,7 @@ namespace StreamerLifeTrue
                 _broadcastWeeks.Count>BroadcastRules.WeeksLimit||_viewerLedger==null||_viewerLedger.Length!=ViewerLedgerBytes||
                 _diaryIntroducedAfterStream<0||_diaryIntroducedAfterStream>CompletedStreams||_diaryIntroducedAtTick<0||
                 _diaryIntroducedAtTick>TotalStreamTicks||
-                _diaryIntroducedAtTick>(long)_diaryIntroducedAfterStream*StreamRules.DurationSeconds*StreamRules.TickRate||
+                !StreamRules.ValidCareerTicks(_diaryIntroducedAtTick,_diaryIntroducedAfterStream)||
                 _viewerHistoryComplete!=(_diaryIntroducedAfterStream==0)||
                 _history.Count!=ExpectedDiaryHistoryCount)return false;
             foreach(int id in _known)if(!HasObservedViewer(id))return false;

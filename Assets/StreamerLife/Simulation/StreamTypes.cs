@@ -14,6 +14,11 @@ namespace StreamerLifeTrue
     {
         public const int TickRate = 20;
         public const int DurationSeconds = 150;
+        // Room for deadline arithmetic, even at the representational limit of a single session.
+        internal const int MaxRecordedTicks = int.MaxValue - 4095;
+        internal const long MaxCareerTicks = 6000000000000L;
+        internal static bool ValidCareerTicks(long ticks,int streams) =>
+            ticks>=0 && ticks<=MaxCareerTicks && ticks<=(long)streams*MaxRecordedTicks;
         public const int MinimumFollowerSeconds = 30;
         public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
@@ -67,6 +72,23 @@ namespace StreamerLifeTrue
             // The gauge represents only the simulated test tone, not actual microphone input.
             return Clamp(gain * (upgraded ? 1.1 : 1.28), 0, 1);
         }
+
+        // Mic-specific overloads are authoritative for installed studio equipment, while the
+        // earlier bool methods retain identical behavior for older callers and replay fixtures.
+        private static EquipmentProduct Mic(string id)
+        {
+            var item=EquipmentCatalog.Get(id);
+            return item!=null&&item.Category==EquipmentCategory.Microphone?item:EquipmentCatalog.Get(EquipmentCatalog.StarterMic);
+        }
+        public static double MicLow(string id)=>Mic(id).MicLow;
+        public static double MicHigh(string id)=>Mic(id).MicHigh;
+        public static double MicClarity(string id)=>Mic(id).MicClarity;
+        public static MicQuality EvaluateMic(double gain,string id)
+        {
+            var mic=Mic(id);
+            return gain<mic.MicLow?MicQuality.Quiet:gain>mic.MicHigh?MicQuality.Clipping:MicQuality.Normal;
+        }
+        public static double SignalLevel(double gain,string id)=>Clamp(gain*Mic(id).MicSignalScale,0,1);
 
         // December 2026 small-creator donation/withdrawal reference. Integer rubles, midpoint away from zero.
         public static int PlatformFee(int gross) => PlatformFeeAtRate(gross, PlatformFeePercent);
@@ -139,9 +161,10 @@ namespace StreamerLifeTrue
 
     public sealed class ChatMessage
     {
-        internal ChatMessage(int id, string nick, string text, double seconds)
+        internal ChatMessage(int id, int viewerId, string nick, string text, double seconds)
         {
             Id = id;
+            ViewerId = viewerId;
             Nick = nick;
             Text = text;
             Seconds = seconds;
@@ -150,6 +173,8 @@ namespace StreamerLifeTrue
         public string Nick { get; }
         public string Text { get; }
         public double Seconds { get; }
+        // -1 is the broadcaster, never a moderation target.
+        public int ViewerId { get; }
     }
 
     public sealed class StreamQuestion
@@ -201,6 +226,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int AudioComplaints { get; internal set; }
         [DataMember(IsRequired = true)] public int AudioRecoveries { get; internal set; }
         [DataMember(IsRequired = true)] public bool UpgradedMicrophone { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public string MicrophoneProductIdAtSettlement { get; internal set; }
+        public string AppliedMicrophoneId=>MicrophoneProductIdAtSettlement??(UpgradedMicrophone?EquipmentCatalog.LegacyMic:EquipmentCatalog.StarterMic);
         // Optional additions keep previous unreleased profile format readable.
         [DataMember] public int FpsShots { get; internal set; }
         [DataMember] public int FpsHits { get; internal set; }
@@ -212,6 +239,7 @@ namespace StreamerLifeTrue
         [DataMember] public int ArenaCreditsSpent { get; internal set; }
         public double FpsAccuracy => FpsShots == 0 ? 0 : FpsHits / (double)FpsShots;
         [DataMember(IsRequired = true)] public string Summary { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public bool IsFreeBroadcast { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public BroadcastRecap Recap { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int FormatAnswered { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int FormatCorrect { get; internal set; }
@@ -222,7 +250,7 @@ namespace StreamerLifeTrue
         internal bool IsValid()
         {
             return Id > 0 && StreamRules.IsFinite(ElapsedSeconds) &&
-                ElapsedSeconds >= 0 && ElapsedSeconds <= StreamRules.DurationSeconds &&
+                ElapsedSeconds >= 0 && ElapsedSeconds <= (IsFreeBroadcast ? StreamRules.MaxRecordedTicks/(double)StreamRules.TickRate : StreamRules.DurationSeconds) && (Recap==null || IsFreeBroadcast==(Recap.FormatId=="free_studio")) &&
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
@@ -233,18 +261,20 @@ namespace StreamerLifeTrue
                 PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles, AppliedPlatformFeePercent) &&
                 PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
                 CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&
-                BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= 30 &&
-                MissedQuestions >= 0 && MissedQuestions <= 30 &&
+                BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
+                MissedQuestions >= 0 && MissedQuestions <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
                 StreamRules.IsFinite(NormalSoundFraction) && NormalSoundFraction >= 0 &&
-                NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= 30 &&
+                NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
                 AudioRecoveries >= 0 && AudioRecoveries <= AudioComplaints &&
-                FpsShots >= 0 && FpsShots <= 2000 &&
+                FpsShots >= 0 && FpsShots <= (IsFreeBroadcast ? Math.Max(2000,ElapsedSeconds*StreamRules.TickRate) : 2000) &&
                 FpsHits >= 0 && FpsHits <= FpsShots && FpsKills >= 0 && FpsKills <= FpsHits &&
                 FpsHeadshots >= 0 && FpsHeadshots <= FpsHits &&
                 FpsRounds >= 0 && FpsRounds <= ElapsedSeconds / ArenaRules.MinimumValidRoundSeconds && FpsWins >= 0 && FpsWins <= FpsRounds &&
                 ArenaCreditsEarned >= FpsWins * ArenaRules.RoundReward(0) &&
                 ArenaCreditsEarned <= FpsWins * ArenaRules.RoundReward(ArenaRules.HighestLobby) &&
                 ArenaCreditsSpent >= 0 && ArenaCreditsSpent <= 20000 &&
+                EquipmentCatalog.Get(AppliedMicrophoneId)?.Category==EquipmentCategory.Microphone &&
+                UpgradedMicrophone==(AppliedMicrophoneId!=EquipmentCatalog.StarterMic) &&
                 FormatAnswered >= 0 && FormatCorrect >= 0 && FormatMissed >= 0 &&
                 FormatAnswered + FormatMissed <= 4 && FormatCorrect <= FormatAnswered &&
                 FormatQuestionAnswers >= 0 && FormatQuestionAnswers <= FormatAnswered &&

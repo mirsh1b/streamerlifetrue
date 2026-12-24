@@ -7,7 +7,7 @@ namespace StreamerLifeTrue
     [DataContract]
     public sealed partial class CareerProfile
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
         [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
         [DataMember(IsRequired = true)] public long Revision { get; internal set; }
@@ -47,6 +47,17 @@ namespace StreamerLifeTrue
 
         [DataMember(Name = "ArenaWallet")] private ArenaWallet _arenaWallet = new ArenaWallet();
 
+        // Optional v5 member: older careers have never blocked a viewer.
+        [DataMember(Name="ChatBans",EmitDefaultValue=false)] private List<int> _chatBans;
+        public bool IsChatBanned(int viewerId) => _chatBans != null && _chatBans.Contains(viewerId);
+        public IReadOnlyList<int> BannedChatViewerIds => _chatBans==null?(IReadOnlyList<int>)System.Array.Empty<int>():_chatBans.AsReadOnly();
+        internal void ChangeChatBan(int viewerId,bool banned)
+        {
+            if(_chatBans==null)_chatBans=new List<int>();
+            if(banned){if(!_chatBans.Contains(viewerId))_chatBans.Add(viewerId);}
+            else _chatBans.Remove(viewerId);
+        }
+
         [OnDeserialized]
         private void RestoreArenaWallet(StreamingContext context)
         {
@@ -58,7 +69,8 @@ namespace StreamerLifeTrue
                 LifetimeFollows = _followers.Count;
             RestoreDiary();
             RestoreEntertainment();
-            if(Version==3)Version=CurrentVersion; // optional format evidence, legacy results stay unchanged
+            if(Version==3)Version=4; // optional format evidence, legacy results stay unchanged
+            RestoreEquipment();
         }
 
         public int ArenaCredits => _arenaWallet.Credits;
@@ -75,7 +87,7 @@ namespace StreamerLifeTrue
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
         internal IEnumerable<int> KnownViewerIds => _known;
         internal IEnumerable<int> FollowerIds => _followers;
-        public bool UpgradedMicrophone => OrderStatus == OrderStatus.Installed;
+        public bool UpgradedMicrophone => EquippedEquipmentId(EquipmentCategory.Microphone)!=EquipmentCatalog.StarterMic;
 
         internal static CareerProfile New()
         {
@@ -86,7 +98,7 @@ namespace StreamerLifeTrue
                 OrderStatus = OrderStatus.Available, MicGain = StreamRules.DefaultMicGain,
                 _history = new List<StreamResult>(), _known = new List<int>(), _followers = new List<int>()
             };
-            profile.NewDiary();profile.NewEntertainment();return profile;
+            profile.NewDiary();profile.NewEntertainment();profile.NewEquipment();return profile;
         }
 
         internal CareerProfile Copy()
@@ -94,19 +106,22 @@ namespace StreamerLifeTrue
             var candidate = (CareerProfile)MemberwiseClone();
             candidate._history = new List<StreamResult>(_history);
             candidate._historyView = null;
+            candidate._chatBans=_chatBans==null?null:new List<int>(_chatBans);
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();
             CopyDeskMatState(candidate);
             CopyDiaryState(candidate);
             CopyEntertainmentState(candidate);
+            CopyEquipmentState(candidate);
             return candidate;
         }
 
         internal bool ApplyFinished(StreamSession stream, StreamResult result)
         {
             if (stream == null || result == null || result.Id != CompletedStreams + 1 ||
-                !result.IsValid() || result.UpgradedMicrophone != UpgradedMicrophone)
+                !result.IsValid() || result.UpgradedMicrophone != UpgradedMicrophone ||
+                result.AppliedMicrophoneId!=EquippedEquipmentId(EquipmentCategory.Microphone))
                 return false;
 
             long pending = (long)PendingDonations + result.PayoutRubles;
@@ -148,7 +163,7 @@ namespace StreamerLifeTrue
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
                 Evening = true;
-                if (UpgradedMicrophone && result.ElapsedSeconds >= StreamRules.DurationSeconds) GoalComplete = true;
+                if (OrderStatus==OrderStatus.Installed&&UpgradedMicrophone&&result.ElapsedSeconds>=StreamRules.DurationSeconds) GoalComplete=true;
             }
             return true;
         }
@@ -190,7 +205,7 @@ namespace StreamerLifeTrue
                 TotalCashTransferred > StreamRules.WealthLimit * 100L ||
                 TotalTransferFees > TotalGrossDonations - TotalPlatformFees ||
                 LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
-                TotalStreamTicks < 0 || TotalStreamTicks > (long)CompletedStreams * StreamRules.DurationSeconds * StreamRules.TickRate ||
+                !StreamRules.ValidCareerTicks(TotalStreamTicks,CompletedStreams) ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
                 !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
                 !InteriorRules.IsValidFinish(WallPaintIndex) || !InteriorRules.IsValidFinish(DeskFinishIndex) ||
@@ -201,11 +216,12 @@ namespace StreamerLifeTrue
                 _history == null || _known == null || _followers == null ||
                 _history.Count != ExpectedDiaryHistoryCount ||
                 LifetimeFollows - LifetimeUnfollows != _followers.Count ||
-                _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
+                _arenaWallet == null || !_arenaWallet.IsValid() || (_chatBans!=null&&!ValidIds(_chatBans,4096)) || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
-            if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState()) return false;
-            long spend = MicrophonePaidRubles + paidMats;
+            if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState() ||
+                !ValidateEquipmentState(out long paidEquipment)) return false;
+            long spend = MicrophonePaidRubles + paidMats + paidEquipment;
             if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
                 PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
