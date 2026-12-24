@@ -11,7 +11,7 @@ namespace StreamerLifeTrue
     {
         private IEnumerator VerifyMatCheckout()
         {
-            int before=service.Profile.Balance;
+            long before=service.Profile.Balance;
             yield return Click("Лавка");yield return Click("К коврикам");Page("Mats");
             if(DeskMatCatalog.Get(desktop.ProbeMat).Size!=DeskMatSize.Large)yield return Click("Размер Large");
             if(desktop.ProbeMat!="mat_desk_amber")yield return Click("Товар mat_desk_amber");
@@ -34,6 +34,42 @@ namespace StreamerLifeTrue
             var loadedCareer=new CareerService(new CareerStore(directory));
             Check("installed chosen mat and paid ledger reload",loadedCareer.Profile.EquippedDeskMatId==product.Id && loadedCareer.Profile.DeskMatPaidRubles(product.Id)==product.PriceRubles);
         }
+        private IEnumerator VerifyWideWithdrawal(Transform anchor,Camera cam)
+        {
+            // Explicit synthetic boundary only in this disposable developer slot; no normal play gift.
+            const long initial=1000000000L,pending=3000000000L,gross=2147483648L;
+            var store=new CareerStore(Path.Combine(directory,"wide-wallet-transfer"));
+            var profile=CareerProfile.New();profile.Balance=initial;profile.PendingDonations=pending;
+            profile.TotalCashTransferred=initial-profile.InitialSavingsRubles;
+            profile.TotalGrossDonations=profile.TotalCashTransferred+pending;
+            Check("valid synthetic numeric boundary",profile.IsValid()&&store.Commit(profile,null,CareerLoadStatus.Missing,true,out _));
+            service=new CareerService(store);desktop.Initialize(service,anchor,cam);desktop.SetSeated(true);
+            desktop.SetViewMode(ComputerViewMode.Focus);desktop.SetTextScale(1.3f);
+            yield return Click("Журнал");
+            Check("journal shows exact separate billion-ruble wallet and platform balances",TextContains(StreamRules.Rubles(initial))&&TextContains(StreamRules.Rubles(pending)));
+            yield return Click("Перевод средств");Page("TransferReview");
+            InputField AmountField(){foreach(var f in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(f.name=="Сумма для перевода")return f;throw new System.InvalidOperationException("No wide amount field.");}
+            var amount=AmountField();Check("all currently available amount selected",amount.text==pending.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            amount.text="149";Check("minimum-ruble rule enforced",!ButtonNamed("Принять перевод").IsInteractable());
+            amount.text="3000000001";Check("never overdraw account",!ButtonNamed("Принять перевод").IsInteractable());
+            amount.text="9223372036854775808";Check("reject overflow rather than wrap",!ButtonNamed("Принять перевод").IsInteractable());
+            amount.text=gross.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            long fee=StreamRules.WithdrawalFee(gross),net=gross-fee;
+            Check("actual fee and net quote remain exact beyond Int32",ButtonNamed("Принять перевод").IsInteractable()&&TextContains(StreamRules.Rubles(fee))&&TextContains(StreamRules.Rubles(net)));
+            long old=service.Profile.Revision;Check("real revision change during visible confirmation",service.SetMicGain(.55)&&service.Profile.Revision!=old);
+            yield return Click("Принять перевод");Page("TransferReview");
+            Check("stale rendered quote cannot spend or double-spend",service.Profile.Balance==initial&&service.Profile.PendingDonations==pending&&TextContains("Счёт изменился"));
+            amount=AmountField();amount.text=gross.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            yield return Click("Принять перевод");Page("Journal");
+            var reloaded=new CareerService(store);
+            Check("real partial withdrawal persists exact wide remainder, fee and cash",reloaded.Profile.Balance==initial+net&&reloaded.Profile.PendingDonations==pending-gross&&reloaded.Profile.TotalTransferFees==fee);
+            Check("stale completed button intent replay cannot debit again",!service.WithdrawDonations(gross,old)&&service.Profile.Balance==initial+net);
+            yield return Click("Перевод средств");yield return Click("Вся доступная сумма");
+            long rest=pending-gross,restFee=StreamRules.WithdrawalFee(rest);
+            yield return Click("Принять перевод");Page("Journal");reloaded=new CareerService(store);
+            Check("all available remainder persists independently",reloaded.Profile.Balance==initial+net+rest-restFee&&reloaded.Profile.PendingDonations==0&&reloaded.Profile.TotalTransferFees==fee+restFee);
+            Check("exact final large wallet is still readable in journal",TextContains(StreamRules.Rubles(reloaded.Profile.Balance)));
+        }
         private IEnumerator VerifyEarnedMicrophone(Transform anchor,Camera cam)
         {
             // Different test slot. These deterministic viewer donations are real results of the
@@ -41,9 +77,9 @@ namespace StreamerLifeTrue
             var earned=Path.Combine(directory,"earned-microphone");
             service=new CareerService(new CareerStore(earned));
             Check("new earned-only test career",service.StartNewCareer(false)&&service.MarkSatAtDesk());
-            int startingCash=service.Profile.Balance,micPrice=StreamRules.MicrophonePrice,
+            long startingCash=service.Profile.Balance;int micPrice=StreamRules.MicrophonePrice,
                 matPrice=DeskMatCatalog.Get("mat_small_ink").PriceRubles;
-            int required=StreamRules.MinimumPendingForPrice(startingCash,micPrice+matPrice);
+            long required=StreamRules.MinimumPendingForPrice(startingCash,micPrice+matPrice);
             long recordedPayout=0;int[] seeds={403,7674,10498,15007};
             for(int run=0;run<24&&service.Profile.PendingDonations<required;run++){
                 Check("start real seeded broadcast",service.StartStream(unchecked(seeds[run%seeds.Length]+run/seeds.Length*7919))&&service.SetMicGain(.55));
@@ -57,7 +93,7 @@ namespace StreamerLifeTrue
                 var recorded=service.Profile.History[0];recordedPayout+=recorded.PayoutRubles;
                 Check("real earned balance reconciles actual broadcast receipts",service.Profile.PendingDonations==recordedPayout&&service.Profile.Balance==startingCash);
             }
-            int platformMoney=service.Profile.PendingDonations,expectedCash=startingCash+platformMoney-StreamRules.WithdrawalFee(platformMoney);
+            long platformMoney=service.Profile.PendingDonations,expectedCash=startingCash+platformMoney-StreamRules.WithdrawalFee(platformMoney);
             Check("actual hard-core earnings can cover planned equipment",platformMoney>=required&&expectedCash>=micPrice+matPrice&&recordedPayout==platformMoney);
             report.AppendLine("Earned equipment fixture: actually recorded "+platformMoney+" platform ₽; expected wallet after transfer "+expectedCash+" ₽.");
             desktop.Initialize(service,anchor,cam);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);

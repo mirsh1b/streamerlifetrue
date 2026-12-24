@@ -79,7 +79,7 @@ namespace StreamerLifeTrue
             systemLive=ui.Label(pageRoot,"Время станции",528,0,109,30,"",12,true,DeskPalette.Soft,TextAnchor.MiddleCenter);
             standButton=ui.Button(pageRoot,"Встать из-за ПК",641,3,85,24,"",()=>{if(MayStandFromKeyboard)StandRequested?.Invoke();});
             ui.Label(standButton.transform,"Выход",2,0,81,24,"Встать E",12,true,DeskPalette.White,TextAnchor.MiddleCenter);standButton.interactable=MayStandFromKeyboard;
-            balance=ui.Label(pageRoot,"Кошелёк",731,0,165,30,"",17,true,DeskPalette.White,TextAnchor.MiddleRight);
+            balance=MoneyValue(pageRoot,"Кошелёк",731,0,165,30,"",17);
             var toggle=ui.Button(pageRoot,"Вид монитора",915,3,220,24,"",ToggleMonitor);
             var tone=toggle.colors;tone.normalColor=DeskPalette.Panel;toggle.colors=tone;
             var full=DeskWidgets.Box(toggle.transform,"Вид",9,3,18,18).gameObject.AddComponent<DeskSymbol>();

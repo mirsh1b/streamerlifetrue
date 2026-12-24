@@ -37,7 +37,7 @@ namespace StreamerLifeTrue
                 if(i==0)service.AdvanceWorldTime(44);
             }
             desktop.Initialize(service,anchor,view);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
-            int cash=service.Profile.Balance;yield return Click("Платформа Волна");yield return Click("Платформа Предложения");
+            long cash=service.Profile.Balance;yield return Click("Платформа Волна");yield return Click("Платформа Предложения");
             var offer=service.Profile.StudioOffer;
             Check("earned invitation reads actual domain terms and no reward for viewing",offer!=null&&offer.Stage==StudioDealStage.Offered&&service.Profile.Balance==cash&&TextContains(offer.Partner));
             yield return Click("Выбрать второе окно");Check("window agreement saved",new CareerService(store).Profile.StudioOffer.Slot==2&&!service.IsBroadcastLive);

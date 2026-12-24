@@ -193,7 +193,7 @@ namespace StreamerLifeTrue
         private void Refresh()
         {
             using var scope=DesktopRefreshMarker.Auto();
-            DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
+            DeskWidgets.Set(balance,StationWallet(career.Profile.Balance));
             if(Time.unscaledTime>=footerUntil){string owner=career.HostConditionNotice;DeskWidgets.Set(footer,timingFeedback?.Invoke()??(string.IsNullOrEmpty(owner)?footerDefault:owner));}
             updatePage?.Invoke();
             if(seated&&!suspended&&career.ActiveSession==null&&page==Page.Studio&&arenaStage!=null&&career.Profile.BroadcastDraft.FormatId=="contour")RefreshArena();

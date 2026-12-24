@@ -29,7 +29,7 @@ namespace StreamerLifeTrue
             internal Cosmetic(string id,string name,string detail,int tier){Id=id;Name=name;Detail=detail;Tier=tier;}
         }
         internal long Revision,ExpectedId;
-        internal int WalletRubles;
+        internal long WalletRubles;
         internal string Choice,SelectedLabel,Title,Subtitle,Rules,FullRules,ChoiceLabel,StakeLabel,BalanceLine,SummaryLine,TotalsLine,
             AvailabilityLine,ConfirmationLine,CommitLabel,OutcomeTitle,OutcomeDetail,CollectionLine,CosmeticId;
         internal int Stake;

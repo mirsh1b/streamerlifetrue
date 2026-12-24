@@ -48,12 +48,15 @@ namespace StreamerLifeTrue
             var right=DeskWidgets.Box(body,"Счёт студии",703,88,409,410);
             ui.Fill(right,"Фон",0,0,409,410,DeskPalette.Base);
             Section(right,"СЧЁТ ПЛАТФОРМЫ",15,10,379);
-            ui.Label(right,"Резерв",15,47,379,68,StreamRules.Rubles(p.PendingDonations),34,true);
-            ui.Label(right,"Средства",15,119,379,53,"Донаты уже за вычетом комиссии платформы.",15,false,DeskPalette.Soft);
-            bool ready=p.PendingDonations>=StreamRules.MinimumWithdrawalRubles;
-            int withdraw=ready?p.PendingDonations-StreamRules.WithdrawalFee(p.PendingDonations):0;
-            ui.Label(right,"Вывод сейчас",15,180,379,65,ready?"Доступно к переводу: "+StreamRules.Rubles(withdraw):"Минимум для перевода: "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles),18,true);
-            ui.Label(right,"Разница",15,258,379,73,"Кошелёк отдельно. Дневник не начисляет деньги.",15,false,DeskPalette.Soft);
+            MoneyValue(right,"Резерв",15,41,379,54,StreamRules.Rubles(p.PendingDonations),29);
+            ui.Label(right,"Средства",15,101,379,46,"После комиссии платформы. Кошелёк отдельно.",15,false,DeskPalette.Soft);
+            long max=p.MaximumWithdrawalRubles;bool available=max>=StreamRules.MinimumWithdrawalRubles,ready=available&&career.ActiveSession==null;
+            long withdraw=available?max-StreamRules.WithdrawalFee(max):0;
+            ui.Label(right,"Вывод сейчас",15,151,379,34,career.ActiveSession!=null?"После завершения эфира":available?"Доступно после комиссии":"Сейчас вывод недоступен",16,true);
+            MoneyValue(right,"Чистый вывод",15,188,379,43,available?StreamRules.Rubles(withdraw):"—",22,true);
+            ui.Fill(right,"Линия",15,240,379,1,DeskPalette.Rim);
+            ui.Label(right,"Кошелёк отдельно",15,249,379,28,"КОШЕЛЁК",15,true,DeskPalette.Soft);
+            MoneyValue(right,"Точный кошелёк",15,283,379,54,StreamRules.Rubles(p.Balance),23);
             var transfer=ui.Button(right,"Перевод средств",15,351,379,45,"Перевести в кошелёк",()=>{Cue("click");Show(Page.TransferReview);},ready);
             transfer.interactable=ready;
             footerDefault="Последние 20 завершённых выпусков. Забытые подробности прошлых версий не восстанавливаются выдуманными данными.";
@@ -105,8 +108,8 @@ namespace StreamerLifeTrue
         }
         private void RecapMoney(Transform p,string label,string value,float y,bool highlight=false)
         {
-            ui.Label(p,label,15,y,260,43,label,16,false,DeskPalette.Soft);
-            ui.Label(p,"Сумма",276,y,155,43,value,18,true,highlight?DeskPalette.Mint:DeskPalette.White,TextAnchor.MiddleRight);
+            ui.Label(p,label,15,y,159,43,label,15,false,DeskPalette.Soft);
+            MoneyValue(p,"Сумма",174,y,257,43,value,18,highlight);
             ui.Fill(p,"Граница",15,y+45,416,1,DeskPalette.Rim);
         }
     }

@@ -17,7 +17,7 @@ namespace StreamerLifeTrue
         {
             yield return click("Открыть браузер");page("Browser");
             var b=lastMountedProbeView;if(b==null||b.host==null||!b.address)throw new InvalidOperationException("Real browser address bar did not mount.");
-            var service=b.host.Career;int wallet=service.Profile.Balance;
+            var service=b.host.Career;long wallet=service.Profile.Balance;
             b.address.text="микрофон";yield return click("Открыть введённый адрес");
             if(b.session.Now.Kind!=VisitKind.Search)throw new InvalidOperationException("Address submit did not open local search.");
             const string uri="lavka.local/mic";

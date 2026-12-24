@@ -192,7 +192,7 @@ namespace StreamerLifeTrue
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
             Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
             yield return VerifySettledDiary();
-            int balance=service.Profile.Balance;yield return Click("Журнал");Page("Journal");yield return Click("Выпуск 1");Page("Result");
+            long balance=service.Profile.Balance;yield return Click("Журнал");Page("Journal");yield return Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
             yield return Click("Студия");yield return Click("Подготовить черновик");yield return Click("Запустить черновик");Page("Live");
@@ -205,6 +205,7 @@ namespace StreamerLifeTrue
             yield return Click("Повторить сохранение");Page("Result");Check("retry commits once after releasing lock",!service.HasPendingSettlement&&service.Profile.CompletedStreams==settled+1);
             yield return VerifyMatCheckout();
             yield return VerifyEarnedMicrophone(anchor,view);
+            yield return VerifyWideWithdrawal(anchor,view);
             yield return VerifyDiaryPagination(anchor,view);
             yield return VerifyEntertainment(anchor,view);
             yield return VerifyEntertainmentLive(anchor,view);

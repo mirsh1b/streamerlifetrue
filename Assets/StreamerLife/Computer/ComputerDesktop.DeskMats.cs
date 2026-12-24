@@ -96,7 +96,7 @@ namespace StreamerLifeTrue
             },true);
             accept.interactable=DeskMatOffer.For(p,item).Kind==DeskMatOfferKind.Available;
             preferredFocus=accept;
-            int cashAfter=Math.Max(0,p.Balance-item.PriceRubles),micGap=StreamRules.MicrophonePrice-cashAfter;
+            long cashAfter=Math.Max(0L,p.Balance-item.PriceRubles),micGap=StreamRules.MicrophonePrice-cashAfter;
             if(p.OrderStatus==OrderStatus.Available && micGap>0)
                 ui.Label(body,"Цена выбора",10,464,1089,34,"Коврик меняет только вид стола. После покупки до микрофона не хватит "+StreamRules.Rubles(micGap)+".",16,false,DeskPalette.Peach);
             ui.Button(body,"Отмена коврика",835,385,264,57,"Отмена",()=>{Cue("click");Show(Page.Mats);});

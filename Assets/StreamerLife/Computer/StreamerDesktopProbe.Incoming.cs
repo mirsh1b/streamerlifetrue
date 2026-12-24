@@ -18,7 +18,7 @@ namespace StreamerLifeTrue
             Check("actual local acquaintance",service.SendCreatorMessage("nika","Как насчёт игры на неделе?"));
             for(int i=0;i<300&&service.Profile.GetCreatorInvite("nika")!=CreatorInviteStage.IncomingPlay;i++)service.AdvanceWorldTime(30);
             Check("NPC genuinely sends an inbound invitation based on game time",service.Profile.GetCreatorInvite("nika")==CreatorInviteStage.IncomingPlay&&service.Profile.CreatorInviteUntil("nika")>service.WorldMinutes&&!service.IsBroadcastLive);
-            long ticket=service.Profile.CreatorInviteNumber("nika");int originalMoney=service.Profile.Balance;
+            long ticket=service.Profile.CreatorInviteNumber("nika");long originalMoney=service.Profile.Balance;
             desktop.Initialize(service,anchor,view);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
             yield return Click("Уведомления станции");Check("real incoming invitation in taskbar notifications",TextContains("Приглашения и встречи: 1"));
             yield return Click("Связь из уведомлений");Check("actual sender's message and offer controls",TextContains("Друг предлагает командный Контур.")&&TextContains("Принять"));

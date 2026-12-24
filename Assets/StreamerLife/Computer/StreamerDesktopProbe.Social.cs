@@ -14,7 +14,7 @@ namespace StreamerLifeTrue
             var store=new CareerStore(Path.Combine(directory,"social-app"));service=new CareerService(store);
             Check("isolated social app career",service.StartNewCareer(false));
             desktop.Initialize(service,anchor,cam);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
-            int balance=service.Profile.Balance;yield return Click("Лавка");yield return Click("Продукты из магазина");Page("Groceries");
+            long balance=service.Profile.Balance;yield return Click("Лавка");yield return Click("Продукты из магазина");Page("Groceries");
             int food=service.Profile.FridgePortions;yield return Click("Заказать одну порцию");var check=new CareerService(store);
             Check("PC order pays once and stocks actual home fridge",check.Profile.FridgePortions==food+1&&check.Profile.Balance==balance-CareerProfile.FridgePortionPriceRubles);
             balance=service.Profile.Balance;

@@ -11,7 +11,7 @@ namespace StreamerLifeTrue
     {
         private IEnumerator VerifyOptionalDraft()
         {
-            int wallet=service.Profile.Balance;int before=service.Profile.CompletedStreams;
+            long wallet=service.Profile.Balance;int before=service.Profile.CompletedStreams;
             Check("no required planning milestone in new profile",service.Profile.BroadcastDraft.GoalId=="none");
             yield return Click("Подготовить черновик");Page("Draft");
             var editor=desktop.ProbeCanvas.GetComponentInChildren<InputField>();
@@ -29,7 +29,7 @@ namespace StreamerLifeTrue
         }
         private IEnumerator VerifySettledDiary()
         {
-            var profile=service.Profile;int before=profile.Balance,pending=profile.PendingDonations;
+            var profile=service.Profile;long before=profile.Balance,pending=profile.PendingDonations;
             var result=profile.History[0];var recap=result.Recap;
             Check("actual settled immutable recap/title",recap!=null&&recap.Title=="Вечер, проверяем звук"&&recap.GoalId=="none");
             Check("only real timeline includes start and end",recap.Events.Count>=2&&recap.Events[0].Kind==BroadcastEventKind.Started&&recap.Events[recap.Events.Count-1].Kind==BroadcastEventKind.Ended);
@@ -60,7 +60,7 @@ namespace StreamerLifeTrue
             yield return Click("Выпуск 22");yield return Click("Подробности эфира");Check("details preserve every character of long title",TextContains(longest));yield return Click("Журнал");Page("Journal");
             for(int i=0;i<3;i++)yield return Click("Дальше в журнале");
             Check("last page displays the true retained oldest result",ButtonNamed("Выпуск 3")!=null&&!ButtonNamed("Дальше в журнале").IsInteractable());
-            int before=profile.Balance;yield return Click("Выпуск 3");Page("Result");yield return Click("Подробности эфира");Page("ResultDetail");
+            long before=profile.Balance;yield return Click("Выпуск 3");Page("Result");yield return Click("Подробности эфира");Page("ResultDetail");
             Check("oldest retained result has real recorded title",TextContains("Запись 3"));
             Check("opening a prior result cannot settle or debit again",service.Profile.Balance==before&&service.Profile.CompletedStreams==22);
             var reloaded=new CareerService(new CareerStore(location));
