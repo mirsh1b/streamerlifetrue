@@ -45,8 +45,9 @@ namespace StreamerLifeTrue
         {
             portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,1010,490,false);
             portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p,this);
-            ChromeButton(portal,"Развернуть платформу",884,3,48,25,15,portal.GetComponent<DeskWindowPose>().Toggle);
-            ChromeButton(portal,"Свернуть платформу",938,3,62,25,14,()=>{portalWanted=false;SyncPortal();});
+            ChromeButton(portal,"Развернуть платформу",841,3,46,25,15,portal.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(portal,"Свернуть платформу",894,3,46,25,14,()=>{portalWanted=false;SyncPortal();});
+            ChromeButton(portal,"Закрыть платформу",947,3,53,25,16,()=>{DropPortal();Deselect();RefreshWindowGates();});
             ui.Fill(portal,"Навигация",1,33,145,456,DeskPalette.Hex(0x201b27));
             ui.Label(portal,"Марка платформы",12,42,123,42,"ВОЛНА",22,true,DeskPalette.Hex(0xc8b3e8));
             ui.Fill(portal,"Линия раздела",13,89,119,1,DeskPalette.Rim);

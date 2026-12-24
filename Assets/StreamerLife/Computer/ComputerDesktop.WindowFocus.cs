@@ -8,9 +8,11 @@ namespace StreamerLifeTrue
     {
         // Four actual movable windows. Covered controls may remain in their app state, but
         // cannot receive keyboard/controller submit through a window the player cannot see.
+        bool primaryBeforePage;
         readonly RectTransform[] stackBeforePage=new RectTransform[3];
         void RememberFloatingStack()
         {
+            primaryBeforePage=TopWindow()==appWindow&&IsDisplayed(appWindow);
             stackBeforePage[0]=chatWindow;stackBeforePage[1]=portal;stackBeforePage[2]=messenger;
             for(int i=0;i<stackBeforePage.Length;i++)for(int j=i+1;j<stackBeforePage.Length;j++)
                 if(stackBeforePage[i]==null||(stackBeforePage[j]!=null&&stackBeforePage[j].GetSiblingIndex()<stackBeforePage[i].GetSiblingIndex()))
@@ -19,6 +21,7 @@ namespace StreamerLifeTrue
         void RestoreFloatingStack()
         {
             foreach(var win in stackBeforePage)if(IsDisplayed(win))win.SetAsLastSibling();
+            if(primaryBeforePage&&IsDisplayed(appWindow))appWindow.SetAsLastSibling();
             for(int i=0;i<stackBeforePage.Length;i++)stackBeforePage[i]=null;
         }
         bool IsDisplayed(RectTransform win)=>win!=null&&win.gameObject.activeInHierarchy&&win.parent==pageRoot;

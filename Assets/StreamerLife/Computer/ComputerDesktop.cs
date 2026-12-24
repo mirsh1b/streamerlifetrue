@@ -30,7 +30,7 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && !IsTyping && page==Page.Studio && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated && !suspended && !IsTyping && (page==Page.Studio||primaryClosed) && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -71,7 +71,7 @@ namespace StreamerLifeTrue
         {
             if(career==null||seated==value)return;
             FlushGain();seated=value;lookingAway=false;
-            if(!value){Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
+            if(!value){CloseAppMenu(false);Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
             GateInput();
             if(value) { ApplyCanvasMode();Show(page); }
             else { Deselect();SyncChatWindow(); }
@@ -109,7 +109,7 @@ namespace StreamerLifeTrue
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(career.ActiveSession==null?Page.Studio:Page.Live);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio&&career.ActiveSession==null)return false;
-            if(appMinimized){RestorePrimary();return true;}
+            if(appMinimized){if(primaryClosed&&career.ActiveSession==null)return false;RestorePrimary();return true;}
             if(page==Page.RetrySave)return true;
             if(page==Page.EquipmentReview){Show(Page.Equipment);return true;}
             if(page==Page.Equipment){Show(Page.Shop);return true;}
@@ -130,7 +130,12 @@ namespace StreamerLifeTrue
             Show(career.ActiveSession!=null?Page.Live:Page.Studio);return true;
         }
 
-        private bool IsTyping=>EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&EventSystem.current.currentSelectedGameObject.TryGetComponent<InputField>(out var field)&&field.isFocused;
+        private bool IsTyping
+        {
+            get{var selected=EventSystem.current!=null?EventSystem.current.currentSelectedGameObject:null;
+                return selected!=null&&selected.TryGetComponent<InputField>(out var field)&&field.isFocused&&
+                    ((overlay!=null&&field.transform.IsChildOf(overlay.transform))||(sideCanvas!=null&&field.transform.IsChildOf(sideCanvas.transform)));}
+        }
 
         private void Update()
         {
@@ -191,7 +196,7 @@ namespace StreamerLifeTrue
         {
             virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();DropGearPreview();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
-            overlay=null;pageRoot=null;
+            overlay=null;pageRoot=null;appWindow=null;primaryClosed=false;appMinimized=false;
         }
         private void OnDestroy()=>TearDown();
         private void Cue(string id)=>ApartmentAudio.Instance?.PlayInterface(id);

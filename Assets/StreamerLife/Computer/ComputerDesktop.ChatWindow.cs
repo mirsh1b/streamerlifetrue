@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         private RectTransform chatWindow;
-        private StreamSession chatOwner;
+        private StreamSession chatOwner,chatClosedFor;
         private StreamChatView chatFeed;
         private Action refreshChat;
         private bool chatWanted=true;
@@ -16,14 +16,14 @@ namespace StreamerLifeTrue
         private void ToggleChatWindow()
         {
             if(career.ActiveSession==null)return;
-            chatWanted=!chatWanted;SyncChatWindow();RefreshWindowGates();Cue("click");
+            if(ReferenceEquals(chatClosedFor,career.ActiveSession)){chatClosedFor=null;chatWanted=true;}else chatWanted=!chatWanted;SyncChatWindow();RefreshWindowGates();Cue("click");
         }
         private void DropChatWindow()
         {
             if(chatWindow!=null){
                 RemoveChatFocus();chatWindow.gameObject.SetActive(false);Destroy(chatWindow.gameObject);
             }
-            chatWindow=null;chatOwner=null;chatFeed=null;refreshChat=null;chatWanted=true;
+            chatWindow=null;chatOwner=null;chatClosedFor=null;chatFeed=null;refreshChat=null;chatWanted=true;
         }
         private void RemoveChatFocus()
         {
@@ -34,6 +34,7 @@ namespace StreamerLifeTrue
         {
             var active=career?.ActiveSession;
             if(active==null){DropChatWindow();return;}
+            if(ReferenceEquals(chatClosedFor,active)&&!chatWanted)return;
             if(!ReferenceEquals(chatOwner,active)||chatWindow==null){
                 DropChatWindow();chatOwner=active;BuildChatWindow();
             }
@@ -57,9 +58,10 @@ namespace StreamerLifeTrue
             ui.Fill(chatWindow,"Подложка",1,1,418,482,DeskPalette.Ink);
             var top=ui.Fill(chatWindow,"Перемещение чата",1,1,418,30,DeskPalette.Panel);top.raycastTarget=true;
             top.gameObject.AddComponent<DeskWindowDrag>().Configure(chatWindow,p=>chatPosition=p,this);
-            ui.Label(top.transform,"Имя окна",12,0,285,30,"ЧАТ  /  ЗРИТЕЛИ В ЭФИРЕ",14,true);
-            ChromeButton(top.transform,"Развернуть чат",307,3,47,24,15,chatWindow.GetComponent<DeskWindowPose>().Toggle);
-            ChromeButton(top.transform,"Свернуть чат",359,3,49,24,14,()=>{chatWanted=false;SyncChatWindow();});
+            ui.Label(top.transform,"Имя окна",12,0,230,30,"ЧАТ  /  ЗРИТЕЛИ В ЭФИРЕ",14,true);
+            ChromeButton(top.transform,"Развернуть чат",255,3,47,24,15,chatWindow.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(top.transform,"Свернуть чат",307,3,47,24,14,()=>{chatWanted=false;SyncChatWindow();});
+            ChromeButton(top.transform,"Закрыть чат",359,3,49,24,16,()=>{var active=career.ActiveSession;DropChatWindow();chatClosedFor=active;chatWanted=false;Deselect();RefreshWindowGates();});
             ui.Fill(chatWindow,"Линия",1,31,418,1,DeskPalette.Rim);
             var chat=DeskWidgets.Box(chatWindow,"Лента и звук",5,33,410,448);
             ui.Fill(chat,"Фон",0,0,410,448,DeskPalette.Base);

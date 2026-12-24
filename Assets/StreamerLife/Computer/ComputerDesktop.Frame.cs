@@ -24,12 +24,12 @@ namespace StreamerLifeTrue
             BuildDesktopBar(next);
             BuildTaskbar(next);
             bool livePanel=next==Page.Live;
-            appMinimized=false;
+            appMinimized=false;primaryClosed=false;
             appWindow=BuildAppWindow(pageRoot,AppTitle(next),10,39,livePanel?708:1132,546,true);
             body=DeskWidgets.Box(appWindow,"Содержание",10,33,livePanel?688:1112,505);
             string backText=browserReturnFrom.HasValue&&browserReturnFrom.Value==next?"В браузер":next==Page.Studio?"Встать · E":next==Page.Live?"Пауза · Esc":next==Page.Pause?"Вернуться":"Назад";
             float appWidth=livePanel?708:1132;
-            back=ui.Button(appWindow,"Назад",appWidth-251,3,131,25,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
+            back=ui.Button(appWindow,"Назад",appWidth-315,3,130,25,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
             if(next==Page.RetrySave)back.gameObject.SetActive(false);
             ui.Fill(pageRoot,"Строка состояния",0,585,1152,25,DeskPalette.Base);
             footer=ui.Label(pageRoot,"Подсказка",14,585,1124,25,"",13,false,DeskPalette.Soft);

@@ -216,6 +216,7 @@ namespace StreamerLifeTrue
             yield return VerifyPartnershipJourneys(anchor,view);
             yield return VerifyCreatorIncoming(anchor,view);
             yield return VerifyHostCondition(anchor,view);
+            yield return VerifyWindowLifecycle(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface(string name="arena-probe.png")

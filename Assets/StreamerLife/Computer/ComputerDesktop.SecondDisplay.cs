@@ -32,7 +32,7 @@ namespace StreamerLifeTrue
         {
             bool side=HasSide&&center==sideAnchor;
             if(!side&&(center==null||center!=screenAnchor))return false;
-            selectedSide=side;
+            if(selectedSide!=side)CloseAppMenu(false);selectedSide=side;
             if(IsDirectMonitor){Capture(false);ApplyCanvasMode();Deselect();}
             return true;
         }

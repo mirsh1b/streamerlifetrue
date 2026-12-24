@@ -36,6 +36,7 @@ namespace StreamerLifeTrue
                 case 13: Edge(5,16,19,16);Edge(6,16,8,7);Edge(8,7,12,4);Edge(12,4,16,7);Edge(16,7,18,16);Edge(10,20,14,20);break;
                 case 14: Edge(5,15,19,15,2);break;
                 case 15: Outline(5,5,14,14);break;
+                case 16: Edge(6,6,18,18,1.8f);Edge(18,6,6,18,1.8f);break;
                 default: Edge(3,9,3,4);Edge(3,4,9,4);Edge(15,4,21,4);Edge(21,4,21,10);Edge(21,15,21,20);Edge(21,20,15,20);Edge(9,20,3,20);Edge(3,20,3,15);mesh.Quad(8*sx,10*sy,8*sx,4*sy,muted);break;
             }
         }

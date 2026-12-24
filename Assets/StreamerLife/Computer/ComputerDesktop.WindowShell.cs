@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         private RectTransform appWindow;
-        private bool appMinimized,liveGameOpen;
+        private bool appMinimized,primaryClosed,liveGameOpen;
         private Text systemLive,trayClock,trayNotice,conditionCaption;
         readonly Dictionary<string,Image> taskMarkers=new Dictionary<string,Image>();
         private Vector2 liveWindowPosition=new Vector2(10,-39);
@@ -54,26 +54,43 @@ namespace StreamerLifeTrue
             var mark=DeskWidgets.Box(chrome.transform,"Знак приложения",9,6,20,20).gameObject.AddComponent<DeskSymbol>();
             var accent=DeskShellSkin.Accent(title);mark.Kind=DeskShellSkin.Icon(title);mark.Tint=accent;mark.raycastTarget=false;
             ui.Fill(chrome.transform,"Акцент окна",0,0,3,30,accent);
-            ui.Label(chrome.transform,"Имя окна",36,0,width-290,30,title,13,true,DeskPalette.White);
+            ui.Label(chrome.transform,"Имя окна",36,0,width-(primary?360:290),30,title,13,true,DeskPalette.White);
             ui.Fill(frame,"Граница заголовка",1,31,width-2,1,DeskPalette.Rim);
             if(primary){
-                ChromeButton(frame,"Развернуть окно",width-112,3,49,25,15,pose.Toggle);
-                ChromeButton(frame,"Свернуть окно",width-58,3,49,25,14,()=>{
-                    if(page==Page.RetrySave)return;
+                bool closable=page!=Page.Pause&&page!=Page.RetrySave;
+                ChromeButton(frame,"Развернуть окно",width-165,3,49,25,15,pose.Toggle);
+                ChromeButton(frame,"Свернуть окно",width-110,3,49,25,14,()=>{
+                    if(page==Page.RetrySave||page==Page.Pause)return;
                     Capture(false);appMinimized=true;frame.gameObject.SetActive(false);if(page==Page.Live)arenaStage?.Sleep();
                     Deselect();RefreshWindowGates();Hint("Окно свёрнуто. Нажми его значок на панели задач.");
-                });
+                },closable);
+                ChromeButton(frame,"Закрыть окно",width-55,3,49,25,16,ClosePrimary,closable);
             }
             return frame;
         }
-        private void ChromeButton(Transform parent,string id,float x,float y,float width,float h,int icon,Action action)
+        private void ChromeButton(Transform parent,string id,float x,float y,float width,float h,int icon,Action action,bool enabled=true)
         {
-            var button=ui.Button(parent,id,x,y,width,h,"",action);
+            var button=ui.Button(parent,id,x,y,width,h,"",action);button.interactable=enabled;
             var mark=DeskWidgets.Box(button.transform,"Управление окном",(width-16)*.5f,(h-16)*.5f,16,16).gameObject.AddComponent<DeskSymbol>();
             mark.Kind=icon;mark.raycastTarget=false;
         }
+        private void ClosePrimary()
+        {
+            if(appWindow==null||page==Page.RetrySave||page==Page.Pause)return;
+            // Closing a presentation is not a career action. Preserve the broadcast, saved
+            // equipment, browser session, etc. Explicitly release hidden render/UI work.
+            if(page==Page.Draft&&draftDirty&&!CommitDraft())return;
+            FlushGain();Capture(false);DropGearPreview();DropFormatView();
+            if(page==Page.Browser)browser?.Unmount();
+            if(page==Page.Entertainment)entertainment?.Unmount();
+            browserReturnFrom=null;arenaStage?.Sleep();primaryClosed=true;appMinimized=true;
+            var frame=appWindow;frame.gameObject.SetActive(false);ui.FocusOrder.RemoveAll(v=>!v||v.transform.IsChildOf(frame));Destroy(frame.gameObject);appWindow=null;body=null;
+            updatePage=null;scrollPage=null;timingFeedback=null;preferredFocus=null;Deselect();RefreshWindowGates();
+            Hint(career.ActiveSession==null?"Приложение закрыто. Открыть можно из меню.":"Приложение закрыто. Эфир продолжает идти.");
+        }
         private void RestorePrimary()
         {
+            if(primaryClosed){Show(page==Page.Live&&career.ActiveSession==null?Page.Studio:page);RaisePrimary();return;}
             if(appWindow==null)return;
             appMinimized=false;appWindow.gameObject.SetActive(true);RaisePrimary();
             if(page==Page.Live&&liveGameOpen){if(career.ActiveSession!=null)arenaClock=career.ActiveSession.ElapsedSeconds;RefreshArena();}
@@ -90,6 +107,8 @@ namespace StreamerLifeTrue
             var marker=DeskShellSkin.RoundedPanel(ui.Fill(button.transform,"Метка окна",width*.5f-10,32,20,2,accent??DeskPalette.White));marker.gameObject.SetActive(current);taskMarkers[id]=marker;
             button.interactable=enabled;
         }
+        bool ShopWindow(Page p)=>p==Page.Shop||p==Page.OrderReview||p==Page.Mats||p==Page.MatReview||p==Page.Equipment||p==Page.EquipmentReview||p==Page.Groceries;
+        bool JournalWindow(Page p)=>p==Page.Journal||p==Page.DiaryWeek;
         private void BuildTaskbar(Page next)
         {
             taskMarkers.Clear();bool live=career.ActiveSession!=null;
@@ -101,11 +120,11 @@ namespace StreamerLifeTrue
             float X(int i)=>dockStart+i*(dockWidth+dockGap);
             Task("Приложения","Пуск",X(0),dockWidth,12,false,OpenApplications,canSwitch);
             Task("Студия","Пульт",X(1),dockWidth,0,studio,()=>{
-                if(next==Page.Live||next==Page.Studio)RestorePrimary();else {Show(live?Page.Live:Page.Studio);RaisePrimary();}
+                if(next==Page.Live||next==Page.Studio||appMinimized&&studio)RestorePrimary();else {Show(live?Page.Live:Page.Studio);RaisePrimary();}
             },canSwitch||next==Page.Pause);
             Task("Режиссёрская","Студия",X(2),dockWidth,11,next==Page.Director,()=>{if(next==Page.Director)RestorePrimary();else {Show(Page.Director);RaisePrimary();}},canSwitch,DeskPalette.Hex(0xc7d4da));
             Task("Окно игры","Контур",X(3),dockWidth,9,liveGameOpen&&live||next==Page.Practice,()=>{
-                if(live){OpenLiveGame();RaisePrimary();}else if(InPractice)RestorePrimary();else {OpenOfflinePractice();RaisePrimary();}
+                if(live){if(page==Page.Live&&liveGameOpen)RestorePrimary();else{OpenLiveGame();RaisePrimary();}}else if(InPractice)RestorePrimary();else {OpenOfflinePractice();RaisePrimary();}
             },canSwitch,DeskPalette.Hex(0xa8cc9d));
             Task("Платформа Волна","Волна",X(4),dockWidth,7,portalWanted,OpenPortal,canSwitch,DeskPalette.Hex(0xc8b3e8));
             Task("Связь с авторами","Связь",X(5),dockWidth,8,messengerWanted,()=>OpenMessenger(),canSwitch,DeskPalette.Hex(0xa6b9ee));
@@ -113,9 +132,9 @@ namespace StreamerLifeTrue
             Task("Браузер","Тракт",X(7),dockWidth,10,next==Page.Browser,()=>{
                 if(next==Page.Browser)RestorePrimary();else {OpenBrowser();RaisePrimary();}
             },canSwitch&&DeskBrowserBridge.Create!=null,DeskPalette.Hex(0x9fbdce));
-            Task("Лавка","Лавка",X(8),dockWidth,1,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview||next==Page.Equipment||next==Page.Groceries,()=>{Show(Page.Shop);RaisePrimary();},!live&&canSwitch,DeskPalette.Hex(0xd8c3a0));
-            Task("Журнал","Дневник",X(9),dockWidth,2,next==Page.Journal||next==Page.DiaryWeek,()=>{Show(Page.Journal);RaisePrimary();},canSwitch);
-            Task("Интерьер","Дом",X(10),dockWidth,3,next==Page.Interior,()=>{OpenInterior();RaisePrimary();},!live&&canSwitch,DeskPalette.Hex(0xc4b0a6));
+            Task("Лавка","Лавка",X(8),dockWidth,1,ShopWindow(next),()=>{if(ShopWindow(next))RestorePrimary();else{Show(Page.Shop);RaisePrimary();}},!live&&canSwitch,DeskPalette.Hex(0xd8c3a0));
+            Task("Журнал","Дневник",X(9),dockWidth,2,JournalWindow(next),()=>{if(JournalWindow(next))RestorePrimary();else{Show(Page.Journal);RaisePrimary();}},canSwitch);
+            Task("Интерьер","Дом",X(10),dockWidth,3,next==Page.Interior,()=>{if(next==Page.Interior)RestorePrimary();else{OpenInterior();RaisePrimary();}},!live&&canSwitch,DeskPalette.Hex(0xc4b0a6));
             ui.Label(pageRoot,"Станция",10,615,157,27,"ТИХАЯ ВОЛНА",12,true,DeskPalette.Soft);
             ui.Fill(pageRoot,"Разделитель трея",975,614,1,27,DeskPalette.Rim);
             trayClock=ui.Label(pageRoot,"Часы станции",985,612,73,34,"",15,true,DeskPalette.White,TextAnchor.MiddleCenter);
@@ -142,6 +161,13 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(trayClock,clock);DeskWidgets.Set(systemLive,s==null?"Рабочая станция":"ЭФИР   "+Timecode(s.ElapsedSeconds));
             int notifications=NotificationCount();DeskWidgets.Set(trayNotice,notifications==0?"":notifications.ToString());
             Mark("Платформа Волна",portalWanted);Mark("Связь с авторами",messengerWanted);Mark("Окно чата",s!=null&&chatWanted);
+            bool open=!primaryClosed;
+            Mark("Студия",open&&(page==Page.Studio||page==Page.Live||page==Page.Draft||page==Page.Career));
+            Mark("Режиссёрская",open&&page==Page.Director);
+            Mark("Окно игры",liveGameOpen&&s!=null||open&&page==Page.Practice);
+            Mark("Браузер",open&&page==Page.Browser);
+            Mark("Лавка",open&&(page==Page.Shop||page==Page.OrderReview||page==Page.Mats||page==Page.MatReview||page==Page.Equipment||page==Page.EquipmentReview||page==Page.Groceries));
+            Mark("Журнал",open&&(page==Page.Journal||page==Page.DiaryWeek));Mark("Интерьер",open&&page==Page.Interior);
             void Mark(string key,bool on){if(taskMarkers.TryGetValue(key,out var marker)&&marker!=null)marker.gameObject.SetActive(on);}
             bool strained=!string.IsNullOrEmpty(career.HostConditionNotice);
             DeskWidgets.Set(conditionCaption,strained?"Самочувствие !":"Самочувствие");

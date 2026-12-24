@@ -55,8 +55,9 @@ namespace StreamerLifeTrue
         {
             messenger=BuildAppWindow(pageRoot,"СВЯЗЬ   /   СТРИМЕРЫ",messagePosition.x,-messagePosition.y,928,510,false);
             messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p,this);
-            ChromeButton(messenger,"Развернуть связь",806,3,46,25,15,messenger.GetComponent<DeskWindowPose>().Toggle);
-            ChromeButton(messenger,"Свернуть связь",858,3,60,25,14,()=>{messengerWanted=false;SyncMessenger();});
+            ChromeButton(messenger,"Развернуть связь",760,3,46,25,15,messenger.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(messenger,"Свернуть связь",813,3,46,25,14,()=>{messengerWanted=false;SyncMessenger();});
+            ChromeButton(messenger,"Закрыть связь",866,3,52,25,16,()=>{DropMessenger();Deselect();RefreshWindowGates();});
             var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Hex(0x1f2531));
             Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];contactRows=new Button[CreatorDirectory.All.Length];
             for(int i=0;i<CreatorDirectory.All.Length;i++){
