@@ -4,7 +4,7 @@ namespace StreamerLifeTrue
 {
     // Commands update a candidate profile, then publish it in memory only after an atomic save.
     // Do not call Advance while paused or unfocused. No real-world clock is used.
-    public sealed class CareerService
+    public sealed partial class CareerService
     {
         private readonly CareerStore _store;
         private bool _autoFinalizeAttempted;
@@ -35,7 +35,7 @@ namespace StreamerLifeTrue
             CareerProfile candidate = CareerProfile.New();
             if (!_store.Commit(candidate, HasSave ? Profile : null, LoadStatus, true, out string error))
                 return Fail(error);
-            Profile = candidate;
+            Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
             LoadStatus = CareerLoadStatus.Loaded;
             LastError = null;
             return true;
@@ -425,9 +425,10 @@ namespace StreamerLifeTrue
 
         private bool Save(CareerProfile candidate)
         {
+            candidate.PrepareWorld(Profile,_pendingWorldMinutes);
             candidate.Revision = Profile.Revision + 1;
             if (!_store.Commit(candidate, Profile, LoadStatus, false, out string error)) return Fail(error);
-            Profile = candidate;
+            candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
             LoadStatus = CareerLoadStatus.Loaded;
             return Success();
         }

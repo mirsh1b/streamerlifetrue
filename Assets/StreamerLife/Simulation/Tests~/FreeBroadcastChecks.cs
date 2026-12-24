@@ -7,6 +7,16 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        string home=Path.Combine(Path.GetTempPath(),"streamer-meal-"+Guid.NewGuid().ToString("N"));
+        var hs=new CareerStore(home);var life=new CareerService(hs);Check(life.StartNewCareer(false),"start household");
+        double e0=life.Energy01,h0=life.Hunger01,w0=life.WorldMinutes;int cash=life.Profile.Balance;
+        life.AdvanceWorldTime(10);life.AdvanceWorldTime(double.NaN);life.AdvanceWorldTime(-5);
+        Check(life.WorldMinutes==w0+6&&life.Energy01<e0&&life.Hunger01>h0,"only valid active gameplay advances household");
+        Check(life.TakeFridgePortion()&&!life.TakeFridgePortion()&&life.Profile.FridgePortions==2&&life.Profile.HoldingFood,"take one actual portion; no double hand");
+        life=new CareerService(hs);Check(life.Profile.HoldingFood&&life.WorldMinutes==w0+6&&!life.SleepHours(8)&&life.EatHeldPortion()&&!life.EatHeldPortion()&&life.Hunger01<h0,"held food survives reset, eating callback works once");
+        long order=life.Profile.NextFoodPurchaseId;Check(life.BuyFridgePortion(order)&&life.BuyFridgePortion(order)&&life.Profile.FridgePortions==3&&life.Profile.Balance==cash-85,"idempotent grocery order and household ledger");
+        double beforeSleep=life.WorldMinutes;Check(life.StartFreeStream(74)&&!life.SleepHours(8)&&life.FinishStream()&&!life.SleepHours(1)&&life.SleepHours(6),"sleep only outside stream with actual durations");
+        var morning=new CareerService(hs);Check(morning.WorldMinutes==beforeSleep+360&&morning.Energy01>e0&&morning.Profile.FridgePortions==3&&morning.Profile.FoodEaten==1,"morning persists time, needs, stock; no offline elapsed time");
         var pass=new PaidMemberships(null);
         Check(pass.Join(8,0)&&!pass.Join(8,1)&&pass.Count(PaidMemberships.TermTicks-1)==1&&pass.Count(PaidMemberships.TermTicks)==0,"a membership lasts thirty simulated days, never renews or charges twice by itself");
         var mdir=Path.Combine(Path.GetTempPath(),"streamer-member-"+Guid.NewGuid().ToString("N"));
