@@ -13,7 +13,7 @@ namespace StreamerLifeTrue
         public Transform Subject {get;private set;}
         readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        float clock;OriginalStudioHost original;
+        float clock,seatPitch;OriginalStudioHost original;
         Transform Joint(string name)=>joints.TryGetValue(name,out var t)?t:null;
         static Vector3 Vec(float[] f)=>new Vector3(f[0],f[1],f[2]);
         static byte[] LoadLocal(string path)
@@ -36,7 +36,10 @@ namespace StreamerLifeTrue
             if(data==null)
             {
                 var asset=Resources.Load<TextAsset>("StudioAvatar/Presenter");
-                if(!asset)return null;data=StudioActorData.Parse(asset.bytes);
+                if(!asset)return null;
+                try{data=StudioActorData.Parse(asset.bytes);}
+                catch(Exception ex) when(ex is InvalidDataException||ex is IOException||ex is ArgumentException)
+                {Debug.LogWarning("Модель студии повреждена; используется стандартный ведущий.");}
             }
             cached=data;return data;
         }
@@ -81,9 +84,12 @@ namespace StreamerLifeTrue
                 var sr=go.AddComponent<SkinnedMeshRenderer>();sr.sharedMesh=mesh;sr.sharedMaterial=mat;sr.bones=bones;sr.rootBone=Joint("Hips");
                 sr.localBounds=new Bounds(Vector3.up*.80f,new Vector3(2f,2.3f,2.2f));sr.updateWhenOffscreen=false;sr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
-            var hips=Joint("Hips");hips.localPosition=new Vector3(0,.585f,-.742f);
+            var fit=StudioDeskFit.Solve(data);seatPitch=fit.Pitch;
+            var hips=Joint("Hips");hips.localPosition=new Vector3(0,StudioDeskFit.SeatY,StudioDeskFit.SeatZ+fit.Slide);
+            if(fit.Spine!=null)Joint(fit.Spine).localRotation=Quaternion.AngleAxis(seatPitch,Vector3.right);
+            var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(-.85f*seatPitch,0,0);
             SeatLeg("Left",-1);SeatLeg("Right",1);
-            SeatArm("Left",new Vector3(-.160f,.775f,-.208f));SeatArm("Right",new Vector3(.261f,.779f,-.188f));
+            SeatArm("Left",Vec(StudioDeskFit.Left));SeatArm("Right",Vec(StudioDeskFit.Right));
             var head=Joint("Head");Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(head,false);Subject.gameObject.layer=PortraitLayer;
             // Head joints are near the base of the skull; this targets the eyes instead of the hair.
             Subject.localPosition=new Vector3(0,.095f,.055f);
@@ -116,7 +122,7 @@ namespace StreamerLifeTrue
         public void Animate(float dt,bool live)
         {
             if(dt<=0)return;if(original){original.Animate(dt,live);return;}clock+=Mathf.Min(dt,.1f);
-            var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(2f+Mathf.Sin(clock*.90f)*.65f,Mathf.Sin(clock*.43f)*(live?8f:3f),0);
+            var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(-.85f*seatPitch+2f+Mathf.Sin(clock*.90f)*.65f,Mathf.Sin(clock*.43f)*(live?8f:3f),0);
             var head=Joint("Head");if(head)head.localRotation=Quaternion.Euler(Mathf.Sin(clock*.73f)*1.2f,Mathf.Sin(clock*.28f)*2f,0);
         }
         void OnDestroy(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}

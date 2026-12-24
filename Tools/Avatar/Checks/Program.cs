@@ -10,6 +10,10 @@ foreach(string file in args)
     }
     Check(c["Head"].Y>c["Hips"].Y+.30f,"head above chair");Check(c["LeftHand"].X<c["RightHand"].X,"sides not exchanged");
     foreach(var side in new[]{"Left","Right"}){float arm=Vector3.Distance(c[side+"Arm"],c[side+"ForeArm"])+Vector3.Distance(c[side+"ForeArm"],c[side+"Hand"]);Check(arm>.43f&&arm<.85f,"human arm reach");}
+    var fit=StudioDeskFit.Solve(data);Check(fit.Spine!=null,"torso root, independent of the bone naming convention");
+    Check(fit.Slide>=0&&fit.Slide<=.09f&&fit.Pitch>=0&&fit.Pitch<=25f,"hips stay on chair");
+    Check(fit.LeftReach>.65&&fit.LeftReach<=.92&&fit.RightReach>.65&&fit.RightReach<=.92,"keyboard and mouse reachable without locked elbows or stretching");
+    Console.WriteLine($"Chair: {fit.Pitch:F1} deg forward, pelvis {fit.Slide:F3} m forward, arm reaches {fit.LeftReach:P0}/{fit.RightReach:P0}.");
     foreach(var p in data.Parts){Check(p.Vertices.Length==30*p.VertexCount,"vertex packet");Check(p.Triangles.Length==2*p.IndexCount,"index packet");triangles+=p.IndexCount/3;vertices+=p.VertexCount;}
     foreach(bool right in new[]{false,true}){int extracted=0;foreach(var s in data.Parts){var ix=StudioHandSelection.Indices(data,s,right,out int wrist,out int elbow);Check(wrist>=0&&elbow>=0,"wrist found");extracted+=ix.Length/3;}Check(extracted>=100&&extracted<triangles/2,"Actual hand triangles only");Console.WriteLine((right?"R":"L")+" forearm: "+extracted+" triangles.");}
     var truncated=bytes[..^1];Reject(truncated,"truncation");var wrong=(byte[])bytes.Clone();wrong[0]^=1;Reject(wrong,"wrong signature");
