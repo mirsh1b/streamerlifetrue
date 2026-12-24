@@ -1,0 +1,16 @@
+# Arena lighting: actual RC2 findings and calibrated correction
+
+**Evidence, not a render prediction.** Native Windows runner [51651245214](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51651245214), exact Development source 14f22e16be020d52efa98edb9620eeabb31acddf (Unity build 51649321397). Raw evidence artifact 17795640609. Its actual 960×540 `arena-probe.png` shows a physical skinned sports opponent, PBR concrete and structures, but strongly compressed pale highlights. The full image luma median is 192.9/255; the far wall is 231/255, the sampled raw concrete floor median is 184/255 and the sampled neutral part of the fictional sports prop has 71.17% pixels with at least one channel ≥245. This is a genuine HDRP frame, not a frame drawn by another renderer; do not claim hardware performance from WARP.
+
+The old camera asks for 6.85 EV with local key 310–890k cd and unshadowed fill 98–190k cd. This explains excessive scene luminance relative to camera exposure, subject to measuring the actual blended HDRP volume. The old solid background also passes authored sRGB channels straight into the HDRP linear color buffer. The new recipe increases fixed station exposure by 0.65–1.45 stops, retains all six authored key colors and intensities, reduces the unshadowed fill by 28% and uses the correctly linearized backdrop (with a 0.72 subdued factor). The darker late station receives the smallest EV change. The tone mapper, view FOV, textures, skinned geometry, material batches, actual simulation, resolution, UI, and real shadows are unchanged. Show case mode keeps its old 6.85 EV and background; transient disabled render states do not change active camera clock. This is an isolated change; no room light is touched.
+
+The Development log now reports `STL_CONTOUR_LIGHT` from the **rendered camera's own HDRP volume stack**, with expected/actual EV, mode, compensation, tonemapper, actual ExposureControl/Postprocess frame flags, exact key and fill candelas, tier and showroom state. It logs on station changes only. If the selected camera stack does not report Fixed and the matching EV, investigate volume isolation before further calibration; do not infer a pass from source alone.
+
+## Visual comparison gate
+Use the same native Windows workflow and same early station (same view/capture, not the 1280×720 physical glass composite). Save the original actual PNG. The prior artifact remains unmodified; run:
+```
+python Tools/ContourArt/compare_native_arena.py old/arena-probe.png new/arena-probe.png
+```
+Inspect opponent readability, concrete detail, floor/grid/score, shadow definition, backdrop and absence of pink materials; consider the measured suggestions, and check the other five stations and showroom on actual player where possible. Do not darken the GUI or claim a visual improvement without seeing the next real screenshot. The dark station should remain playable; if surface contrast goes too low, adjust its EV or light, not gameplay.
+
+A PlayMode test verifies that an actual independent volume anchor samples the calibrated EV from the correct station, including a second distant station on the same layer and showroom restoration. Managed compile is only source verification; a native Unity run is required to execute the PlayMode test or see the new result.
