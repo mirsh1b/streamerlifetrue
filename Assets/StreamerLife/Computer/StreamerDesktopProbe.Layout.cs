@@ -22,13 +22,17 @@ namespace StreamerLifeTrue
             foreach(var b in window.GetComponentsInChildren<Button>())if(b.name==name)return b;
             throw new InvalidOperationException("No active button in "+id+": "+name);
         }
-        void DragWindow(string id,float x,float y)
+        IEnumerator DragWindow(string id,float x,float y)
         {
+            yield return null;Canvas.ForceUpdateCanvases();
             var window=desktop.ProbeWindow(id);var header=(RectTransform)window.Find("Перемещение окна");var item=header.GetComponent<DeskWindowDrag>();
             Canvas.ForceUpdateCanvases();
             var src=RectTransformUtility.WorldToScreenPoint(EventCamera(),header.TransformPoint(header.rect.center));
             var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=PointerEventData.InputButton.Left};
-            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.pointerDownHandler);
+            var hits=new System.Collections.Generic.List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(ev,hits);
+            Check("real window header top hit",hits.Count>0&&hits[0].gameObject.GetComponentInParent<DeskWindowDrag>()==item);
+            ev.pointerCurrentRaycast=ev.pointerPressRaycast=hits[0];
+            var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,ev,ExecuteEvents.pointerDownHandler);Check("actual window drag pointer press",pressed==item.gameObject);
             ev.position=src+new Vector2(x,y);
             ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.beginDragHandler);ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.dragHandler);
             Canvas.ForceUpdateCanvases();
@@ -80,40 +84,40 @@ namespace StreamerLifeTrue
                 else report.AppendLine("Actual window size "+pixels+" verified.");
                 foreach(float scale in new[]{1f,1.15f,1.3f}){
                     string label=pixels+" at "+Mathf.RoundToInt(scale*100)+"%";
-                    desktop.SetTextScale(scale);desktop.ProbeRefresh();Click("Платформа Волна");Click("Платформа Каталог");Click("Категория 0");Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
-                    ProbeVisibleButtonTypography(label+" platform");
-                    var first=desktop.ProbeWindow("Portal");Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
+                    desktop.SetTextScale(scale);desktop.ProbeRefresh();yield return Click("Платформа Волна");yield return Click("Платформа Каталог");yield return Click("Категория 0");yield return Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
+                    yield return null;ProbeVisibleButtonTypography(label+" platform");
+                    var first=desktop.ProbeWindow("Portal");yield return Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
                     Check("newer window is foreground",desktop.ProbeTopWindow==second);
                     var blocked=WindowButton("Portal","Смотреть выбранный канал");
                     Check("covered target cannot be submitted",!blocked.IsInteractable());int oldId=service.Profile.Subscribers;
                     ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
                     Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
-                    ProbeVisibleButtonTypography(label+" messenger");
-                    Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
-                    Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
+                    yield return null;ProbeVisibleButtonTypography(label+" messenger");
+                    yield return Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                    yield return Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
                     var dm=second.GetComponentInChildren<InputField>();
                     Check("messenger real text input remains focusable",dm!=null&&dm.interactable);
                     dm.text="Проверка масштабирования";
-                    var before=second.anchoredPosition;DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
+                    var before=second.anchoredPosition;yield return DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
                     Check("window drag changes position",Vector2.Distance(second.anchoredPosition,before)>1);
-                    Click("Журнал");Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
-                    before=second.anchoredPosition;DragWindow("Messenger",45,-7);
+                    yield return Click("Журнал");yield return Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
+                    before=second.anchoredPosition;yield return DragWindow("Messenger",45,-7);
                     Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
-                    DragWindow("Messenger",-5000,5000);
+                    yield return DragWindow("Messenger",-5000,5000);
                     Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
                     Check("Escape dismisses top actual app",desktop.HandleEscape()&&!second.gameObject.activeSelf);
-                    Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));Click("Свернуть платформу");
-                    Click("Лавка");Click("Витрина электроники");Page("Equipment");
+                    yield return Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));yield return Click("Свернуть платформу");
+                    yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
                     // PC catalog's category controls reflect actual server-model-free products.
-                    ProbeVisibleButtonTypography(label+" shop");
+                    yield return null;ProbeVisibleButtonTypography(label+" shop");
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
-                    Click("Студия");Click("Приложения");
+                    yield return Click("Студия");yield return Click("Приложения");
                     InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
                     Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";
                     Check("search has an honest empty result",TextContains("Ничего не найдено"));
-                    find.text="журнал";Click("Открыть из меню Журнал");Page("Journal");Click("Студия");
-                    Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));Click("Закрыть уведомления");
+                    find.text="журнал";yield return Click("Открыть из меню Журнал");Page("Journal");yield return Click("Студия");
+                    yield return Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));yield return Click("Закрыть уведомления");
                 }
             }
             Screen.SetResolution(oldWidth,oldHeight,oldFullscreen);desktop.SetTextScale(1);

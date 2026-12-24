@@ -1,4 +1,7 @@
 using System;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System.Collections;
+#endif
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -30,7 +33,7 @@ namespace StreamerLifeTrue
         internal static bool Has(string id)=>!string.IsNullOrEmpty(id)&&Factories.ContainsKey(id);
         internal static IDeskFormatView Create(string id)=>Has(id)?Factories[id]():null;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal static Action<DeskFormatProbeContext> ProbeJourney {get;set;}
+        internal static Func<DeskFormatProbeContext,IEnumerator> ProbeJourney {get;set;}
 #endif
     }
     public sealed partial class ComputerDesktop

@@ -37,16 +37,16 @@ namespace StreamerLifeTrue
                 var shader=Shader.Find("HDRP/Unlit");Check("test chart has HDRP unlit shader",shader!=null);
                 chartInk=new Material(shader);chartInk.SetColor("_UnlitColor",new Color(1,.02f,.02f));marker.GetComponent<Renderer>().sharedMaterial=chartInk;
                 desktop.SetStudioCamera(chart.transform,marker.transform);
-                Click("Режиссёрская");Click("Режиссёрская сцена 2");Check("actual installed virtual camera selected",service.Profile.CameraEnabled&&service.Profile.SceneSelection==BroadcastScene.Room);
-                Click("Пуск или остановка трансляции");var live=service.ActiveSession;
+                yield return Click("Режиссёрская");yield return Click("Режиссёрская сцена 2");Check("actual installed virtual camera selected",service.Profile.CameraEnabled&&service.Profile.SceneSelection==BroadcastScene.Room);
+                yield return Click("Пуск или остановка трансляции");var live=service.ActiveSession;
                 Check("program starts real free broadcast without a game",live!=null&&live.IsFreeBroadcast&&!live.UsesFps);
-                Click("Платформа Волна");Click("Платформа Канал");
+                yield return Click("Платформа Волна");yield return Click("Платформа Канал");
                 for(int i=0;i<150;i++){desktop.ProbeRefresh();var image=ProgramLayer("Ведущий в эфире канала");if(image!=null&&image.enabled&&image.texture is RenderTexture)break;yield return null;}
                 var viewer=ProgramLayer("Ведущий в эфире канала");var desk=ProgramLayer("Виртуальная вебкамера");
                 Check("studio and channel use precisely the same rendered texture",viewer!=null&&desk!=null&&viewer.enabled&&desk.enabled&&viewer.texture!=null&&viewer.texture==desk.texture);
                 var surface=(RenderTexture)viewer.texture;var before=ChartCenter(surface,captureDashboard?"public-program-test-chart.png":null);
                 Check("private virtual test chart reached the public channel output",before.r>before.g+12);
-                Click("Журнал");Page("Journal");Click("Платформа Волна");var tick=desktop.ProbeWebcamFrames;chartInk.SetColor("_UnlitColor",new Color(.02f,1,.02f));
+                yield return Click("Журнал");Page("Journal");yield return Click("Платформа Волна");var tick=desktop.ProbeWebcamFrames;chartInk.SetColor("_UnlitColor",new Color(.02f,1,.02f));
                 for(int i=0;i<150&&desktop.ProbeWebcamFrames<=tick+1;i++)yield return null;
                 desktop.ProbeRefresh();viewer=ProgramLayer("Ведущий в эфире канала");
                 Check("public output stays active with a different primary application",viewer!=null&&viewer.enabled&&desktop.ProbeWebcamFrames>tick&&ReferenceEquals(live,service.ActiveSession));
@@ -56,11 +56,11 @@ namespace StreamerLifeTrue
                 desktop.SetCompanionScreen(secondary.transform);desktop.SelectPhysicalMonitor(secondary.transform);desktop.SetViewMode(ComputerViewMode.Focus);
                 Button select=null;foreach(var b in desktop.ProbeSideOutput.GetComponentsInChildren<Button>())if(b.name=="Открыть эфир на втором")select=b;
                 Check("secondary program is a real selectable on the focused purchased screen",select!=null&&select.IsInteractable()&&service.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.SecondMonitor);
-                UnityEngine.EventSystems.ExecuteEvents.Execute<UnityEngine.EventSystems.ISubmitHandler>(select.gameObject,new UnityEngine.EventSystems.BaseEventData(UnityEngine.EventSystems.EventSystem.current),UnityEngine.EventSystems.ExecuteEvents.submitHandler);
+                yield return ClickCompanion("Открыть эфир на втором");
                 desktop.ProbeRefresh();RawImage side=null;foreach(var image in desktop.ProbeSideOutput.GetComponentsInChildren<RawImage>())if(image.name=="Камера на втором")side=image;
                 Check("companion monitor uses exactly the channel feed without an extra camera",side!=null&&side.enabled&&side.texture==viewer.texture);
                 desktop.SetCompanionScreen(null);desktop.SetViewMode(ComputerViewMode.Focus);
-                Click("Свернуть платформу");yield return null;yield return null;int dormant=desktop.ProbeWebcamFrames;
+                yield return Click("Свернуть платформу");yield return null;yield return null;int dormant=desktop.ProbeWebcamFrames;
                 for(int i=0;i<6;i++)yield return null;
                 Check("hidden program needs no camera passes",dormant==desktop.ProbeWebcamFrames);
             }finally{
