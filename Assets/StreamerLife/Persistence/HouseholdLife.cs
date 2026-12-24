@@ -27,6 +27,7 @@ namespace StreamerLifeTrue
             _homeMinutes=baseline.SavedWorldMinutes+minutes;
             _rest=Unit(baseline.SavedEnergy-minutes/960.0);
             _appetite=Unit(baseline.SavedHunger+minutes/720.0);
+            AgePasses(baseline.SavedMembershipClock+minutes*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream);
             WorldPrepared=true;
         }
         internal bool TakeFood(){if(HoldingFood||FridgePortions<=0)return false;_stock=FridgePortions-1;HoldingFood=true;return true;}
@@ -44,6 +45,7 @@ namespace StreamerLifeTrue
         {
             _homeMinutes=SavedWorldMinutes+hours*60;_rest=Unit(SavedEnergy+hours*.12);
             _appetite=Unit(SavedHunger+hours*.035);
+            AgePasses(SavedMembershipClock+hours*60.0*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream);
         }
         internal bool ValidHousehold() => StreamRules.IsFinite(SavedWorldMinutes)&&SavedWorldMinutes>=0&&SavedWorldMinutes<=1e12 &&
             StreamRules.IsFinite(SavedEnergy)&&SavedEnergy>=0&&SavedEnergy<=1&&StreamRules.IsFinite(SavedHunger)&&SavedHunger>=0&&SavedHunger<=1&&

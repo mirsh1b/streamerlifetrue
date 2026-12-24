@@ -7,9 +7,41 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        var millionStore=new CareerStore(Path.Combine(Path.GetTempPath(),"streamer-crowd-"+Guid.NewGuid().ToString("N")));
+        var big=CareerProfile.New();big.AnonymousFollowers=5000000;big.LifetimeFollows=5000000;big.Reputation=85;
+        Check(big.IsValid()&&millionStore.Commit(big,null,CareerLoadStatus.Missing,true,out _),"compact mature-population fixture");
+        var star=new CareerService(millionStore);Check(star.StartFreeStream(601)&&star.ActiveSession.Viewers==0,"even a multi-million channel starts gradually");
+        star.Advance(180);var show=star.ActiveSession;Check(show.Viewers>10000&&show.NewSubscribers==0&&show.GrossDonationsRubles==0&&show.Chat.Count<=22,"large organic live viewership without generating millions of chat accounts or idle rewards");
+        Check(star.SetFreeStreamGame(true),"a real arena is manually selected");for(int i=0;i<160;i++){star.Advance(1);star.RecordFpsShot(true,true);}
+        Check(show.GrossPaidSubscriptionsRubles>0&&show.GrossDonationsRubles>0&&show.NewSubscribers>0&&star.FinishStream(),"active performance can cause anonymous follows, single settlement");
+        var afterStar=new CareerService(millionStore);var rec=afterStar.Profile.History[0];
+        Check(afterStar.Profile.Subscribers==5000000+rec.NewSubscribers-rec.LostSubscribers&&rec.AnonymousPeakViewers>10000&&rec.Recap.DistinctViewers<rec.PeakViewers&&new FileInfo(millionStore.SavePath).Length<200000,"millions survive reload; named diary remains honest and bounded");
+        Check(rec.AnonymousPaidSignups>0&&rec.AnonymousDonorCount>0&&afterStar.Profile.PaidSubscribers==rec.NewPaidSubscriptions&&afterStar.Profile.PendingDonations==rec.PayoutRubles,"aggregate support from actual live cohort; one net settlement plus named membership, no fake message IDs");
+        Check(afterStar.Profile.FoodPurchases==0&&afterStar.Profile.TotalGrossPaidSubscriptions==rec.GrossPaidSubscriptionsRubles,"separate paid, donation and spending totals");
+        int originalPaid=afterStar.Profile.PaidSubscribers;long beforeIncome=afterStar.Profile.TotalGrossPaidSubscriptions;
+        Check(afterStar.StartStream(13)&&afterStar.ActiveSession.PaidSubscribers==originalPaid&&afterStar.FinishStream(),"planned show does not hide existing cohort memberships");
+        var aged=afterStar.Profile.Copy();aged.PrepareWorld(afterStar.Profile,31*24*60);aged.Revision++;
+        Check(aged.PaidSubscribers==0&&aged.TotalGrossPaidSubscriptions==beforeIncome&&millionStore.Commit(aged,afterStar.Profile,afterStar.LoadStatus,false,out _),"one month of actual simulated calendar expires existing passes without renewal, new charge or duplicate late income");
+        Console.WriteLine("Large-channel fixture: 5,000,000 initial followers; peak "+rec.PeakViewers+", new follows "+rec.NewSubscribers+", local memberships "+rec.NewPaidSubscriptions+", donations "+rec.GrossDonationsRubles+" RUB. Not default starting stats or a pacing benchmark.");
+        var expiryTest=new PaidMemberships(null);Check(expiryTest.Join(11,0)&&expiryTest.Count(30L*24*60*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream)==0,"month passes are measured in simulated time");
+        var organic=new ChannelReach(515,0,0,70);long proof=0;
+        for(int t=100;t<=18000;t+=100)organic.Tick(t,8,++proof,MicQuality.Normal);
+        Check(organic.Followers>0,"new channels can organically reach anonymous audiences without a tier or hours gate");
+        string install=Path.Combine(Path.GetTempPath(),"streamer-portable-game-"+Guid.NewGuid().ToString("N"));
+        string dataPath=Path.Combine(install,"Game","StreamerLifeTrue_Data"),saveDir=Path.Combine(install,"Save");
+        Check(PortableCareerPaths.Resolve(Array.Empty<string>(),dataPath)==null&&PortableCareerPaths.Resolve(new[]{"-streamerSaveRoot",saveDir},dataPath)==saveDir,"regular launch stays legacy; portable locates sibling Save");
+        foreach(var args in new[]{new[]{"-streamerSaveRoot"},new[]{"-streamerSaveRoot","Save"},new[]{"-streamerSaveRoot",Path.Combine(install,"Other")},new[]{"-streamerSaveRoot",saveDir,"-streamerSaveRoot",saveDir}})
+        {bool rejected=false;try{PortableCareerPaths.Resolve(args,dataPath);}catch(ArgumentException){rejected=true;}Check(rejected,"reject malformed, repeated and unrelated roots");}
+        var pres=new PortablePresentation{Look=1.5f,Scale=1.2f,Master=.9f,Room=.6f,Ui=.8f,Calm=true,Contrast=true,Screen=1,Pixels=2,Frames=2};
+        Check(pres.Write(saveDir)&&PortablePresentation.Load(saveDir).Look==1.5f,"portable presentation round-trip");
+        pres.Look=2.2f;Check(pres.Write(saveDir),"alternate settings persisted");File.WriteAllText(Path.Combine(saveDir,"settings.json"),"truncated");
+        Check(PortablePresentation.Load(saveDir).Look==1.5f&&pres.Write(saveDir)&&PortablePresentation.Load(saveDir).Look==2.2f,"recover backup and repair primary without destroying good backup");
+        var psave=new CareerService(new CareerStore(saveDir));Check(psave.StartNewCareer(false)&&File.Exists(Path.Combine(saveDir,"career.json")),"career beside portable preferences");
         string socials=Path.Combine(Path.GetTempPath(),"streamer-npc-"+Guid.NewGuid().ToString("N"));
         var socialStore=new CareerStore(socials);var npc=new CareerService(socialStore);
         Check(npc.StartNewCareer(false)&&npc.GetCreatorPresence("nika")==CreatorPresence.Available&&npc.GetCreatorPresence("sova")==CreatorPresence.Offline,"local creator schedules differ on one clock");
+        int socialCash=npc.Profile.Balance;Check(npc.SetFollowedCreator("grom",true)&&npc.Profile.FollowsCreator("grom")&&!npc.Profile.IsCreatorFriend("grom")&&npc.Profile.PaidSubscribers==0&&npc.Profile.Subscribers==0&&npc.Profile.Balance==socialCash,"following another local channel is not friendship, audience or money");
+        npc=new CareerService(socialStore);Check(npc.Profile.FollowsCreator("grom")&&npc.SetFollowedCreator("grom",false)&&!npc.Profile.FollowsCreator("grom")&&!npc.SetFollowedCreator("real-external-id",true),"channel bookmarks survive reload, unfollow is free, unknown channels rejected");
         Check(!npc.SendCreatorInvite("nika",false)&&!npc.AddCreatorFriend("arbitrary")&&npc.AddCreatorFriend("nika")&&npc.AddCreatorFriend("sova")&&npc.AddCreatorFriend("nika"),"only local known friends receive invites");
         Check(npc.SendCreatorMessage("sova","Привет, когда игра?")&&npc.Profile.CreatorMessages("sova").Count==1&&!npc.PollCreatorReply("sova"),"offline NPC does not immediately reply or fake presence");
         Check(npc.SendCreatorMessage("nika","Зайдёшь в игру?")&&npc.Profile.CreatorMessages("nika").Count==2&&!npc.SendCreatorMessage("nika","<tag>"),"text and offline reply policy, no markup");

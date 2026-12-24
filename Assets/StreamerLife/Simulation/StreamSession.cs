@@ -27,6 +27,9 @@ namespace StreamerLifeTrue
         private readonly bool _usesPracticeFormat;
         private readonly AudienceModel _audience;
         private readonly ChatFeed _chat;
+        private readonly ChannelReach _reach;
+        private readonly Dictionary<long,int> _inheritedGroups;
+        private int _combinedPeak;
         private readonly BroadcastTimeline _diaryTimeline;
         private int _entertainmentComments;
         private int _lastEntertainmentCommentTick=-20*StreamRules.TickRate;
@@ -40,8 +43,19 @@ namespace StreamerLifeTrue
         private readonly Action<int> _onFollow;
         private readonly Action<int> _onMembership;
         private readonly long _membershipStart;
-        public int PaidSubscribers=>_audience.Memberships.Count(_membershipStart+_tick);
-        public int NewPaidSubscriptions=>_audience.Memberships.Joined;
+        public int PaidSubscribers
+        {
+            get
+            {
+                long now=_membershipStart+_tick;int n=_audience.Memberships.Count(now);
+                if(_reach!=null)return n+_reach.PaidAt(now);
+                if(_inheritedGroups!=null)foreach(var b in _inheritedGroups)if(b.Key>now)n+=b.Value;
+                return n;
+            }
+        }
+        internal long MembershipEndTick=>_membershipStart+_tick;
+        internal Dictionary<long,int> GroupMembershipSnapshot()=>_reach?.MembershipSnapshot(MembershipEndTick);
+        public int NewPaidSubscriptions=>_audience.Memberships.Joined+(_reach?.NewPaid??0);
         public int GrossPaidSubscriptionsRubles=>NewPaidSubscriptions*PaidMemberships.PriceRubles;
         internal Dictionary<int,long> MembershipSnapshot()=>_audience.Memberships.Snapshot(_membershipStart+_tick);
 
@@ -49,7 +63,7 @@ namespace StreamerLifeTrue
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null, Dictionary<int,long> memberships = null, long membershipStart=0)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null, Dictionary<int,long> memberships = null, long membershipStart=0, int anonymousFollowers=0,Dictionary<long,int> groupMemberships=null)
         {
             Id = id;
             Seed = seed;
@@ -63,7 +77,8 @@ namespace StreamerLifeTrue
             _usesPracticeFormat = BroadcastRules.IsPracticeFormat(Draft.FormatId);
             _useFps = !IsFreeBroadcast&&useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
-            _membershipStart=membershipStart;
+            _membershipStart=membershipStart;_inheritedGroups=groupMemberships;
+            if(IsFreeBroadcast)_reach=new ChannelReach(seed,subscribers,anonymousFollowers,reputation,groupMemberships,membershipStart);
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast,memberships:memberships,membershipStart:membershipStart);
             _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast, bans:chatBans);
             InitializeFormats(seed,history);
@@ -83,8 +98,9 @@ namespace StreamerLifeTrue
         // Free broadcasts have no gameplay countdown. The bound only protects integer tick arithmetic.
         public double DurationSeconds => IsFreeBroadcast ? double.PositiveInfinity : StreamRules.DurationSeconds;
         private int LastTick => IsFreeBroadcast ? StreamRules.MaxRecordedTicks : StreamRules.DurationSeconds * StreamRules.TickRate;
-        public int Viewers => _audience.Count;
-        public int PeakViewers => _audience.Peak;
+        public int Viewers => _audience.Count+(_reach?.Watching??0);
+        public int AnonymousViewers=>_reach?.Watching??0;
+        public int PeakViewers => _reach==null?_audience.Peak:_combinedPeak;
         public double AverageViewers => _tick == 0 ? 0 : _viewerTicks / (double)_tick;
         public IReadOnlyList<ChatMessage> Chat => _chat.Messages;
         internal bool CanModerateChatAuthor(int viewerId)=>_chat.HasVisibleAuthor(viewerId);
@@ -118,10 +134,10 @@ namespace StreamerLifeTrue
         public string MicrophoneProductId { get; }
         public MicQuality MicQuality => StreamRules.EvaluateMic(MicGain, MicrophoneProductId);
         public double MicLevel => StreamRules.SignalLevel(MicGain, MicrophoneProductId);
-        public int GrossDonationsRubles => _audience.GrossDonations;
-        public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers : 0;
+        public int GrossDonationsRubles => _audience.GrossDonations+(_reach?.Donations??0);
+        public int NewSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.NewSubscribers+(_reach?.New??0) : 0;
         public bool IsComplete => _result != null || _tick >= LastTick;
-        public int LostSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.LostSubscribers : 0;
+        public int LostSubscribers => ElapsedSeconds >= StreamRules.MinimumFollowerSeconds ? _audience.LostSubscribers+(_reach?.Lost??0) : 0;
         internal IEnumerable<int> LostFollowerIds => _audience.LostFollowerIds;
         internal IEnumerable<int> SeenIds => _audience.SeenIds;
         internal IEnumerable<int> NewFollowerIds => _audience.NewFollowerIds;
@@ -147,6 +163,7 @@ namespace StreamerLifeTrue
                         (_chat.Answers>0||_fps.Kills>0||_fps.Rounds>0),membership:_onMembership);
                 _chat.Tick(_tick, _audience, MicQuality);
                 AdvanceActivity();
+                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
             }
         }
 
@@ -234,12 +251,12 @@ namespace StreamerLifeTrue
             int fee = StreamRules.PlatformFee(gross+GrossPaidSubscriptionsRubles);
             var results = new StreamResult
             {
-                IsFreeBroadcast = IsFreeBroadcast, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
+                IsFreeBroadcast = IsFreeBroadcast, PaidPriceAtSettlement=NewPaidSubscriptions>0?(int?)PaidMemberships.PriceRubles:null, AnonymousPeakViewers=_reach?.Peak??0, NewAnonymousFollowers=_reach?.New??0, LostAnonymousFollowers=_reach?.Lost??0, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,
                 PayoutRubles = gross + GrossPaidSubscriptionsRubles - fee, NewPaidSubscriptions=NewPaidSubscriptions, GrossPaidSubscriptionsRubles=GrossPaidSubscriptionsRubles,
-                DonorCount = _audience.DonorCount,
+                DonorCount = _audience.DonorCount+(_reach?.Donors??0), AnonymousDonorCount=_reach?.Donors??0, AnonymousPaidSignups=_reach?.NewPaid??0,
                 CorrectSorts = !UsesParcelGame ? 0 : _game.Score, Misses = !UsesParcelGame ? 0 : _game.Misses,
                 FpsShots = _fps.Shots, FpsHits = _fps.Hits, FpsKills = _fps.Kills,
                 FpsHeadshots = _fps.Headshots, FpsRounds = _fps.Rounds, FpsWins = _fps.Wins,

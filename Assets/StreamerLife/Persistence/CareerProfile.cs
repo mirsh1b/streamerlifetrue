@@ -101,17 +101,46 @@ namespace StreamerLifeTrue
         public IReadOnlyList<StreamResult> History => _historyView ?? (_historyView = _history.AsReadOnly());
         [DataMember(Name="LocalMemberships",EmitDefaultValue=false)] private Dictionary<int,long> _memberships;
         [DataMember(EmitDefaultValue=false)] public long TotalGrossPaidSubscriptions {get;private set;}
-        public int PaidSubscribers=>_memberships?.Count??0;
+        [DataMember(Name="SubscriptionGroups",EmitDefaultValue=false)] private Dictionary<long,int> _groupPasses;
+        [DataMember(Name="MembershipClock",EmitDefaultValue=false)] private double? _membershipClock;
+        internal double SavedMembershipClock=>_membershipClock??TotalStreamTicks;
+        internal Dictionary<long,int> GroupPassSnapshot()=>_groupPasses==null?null:new Dictionary<long,int>(_groupPasses);
+        public int PaidSubscribers
+        {
+            get
+            {
+                long n=_memberships?.Count??0;if(_groupPasses!=null)foreach(var b in _groupPasses)n+=b.Value;
+                return (int)Math.Max(0,Math.Min(int.MaxValue,n));
+            }
+        }
+        private void AgePasses(double clock)
+        {
+            _membershipClock=Math.Max(SavedMembershipClock,clock);long now=(long)SavedMembershipClock;
+            if(_memberships!=null)
+            {
+                List<int> dead=null;foreach(var b in _memberships)if(b.Value<=now)(dead??(dead=new List<int>())).Add(b.Key);
+                if(dead!=null){_memberships=new Dictionary<int,long>(_memberships);foreach(int id in dead)_memberships.Remove(id);}
+            }
+            if(_groupPasses!=null)
+            {
+                List<long> dead=null;foreach(var b in _groupPasses)if(b.Key<=now)(dead??(dead=new List<long>())).Add(b.Key);
+                if(dead!=null){_groupPasses=new Dictionary<long,int>(_groupPasses);foreach(long id in dead)_groupPasses.Remove(id);}
+            }
+        }
         internal Dictionary<int,long> MembershipsSnapshot()=>_memberships==null?null:new Dictionary<int,long>(_memberships);
         private bool ValidMemberships()
         {
             if(TotalGrossPaidSubscriptions<0||TotalGrossPaidSubscriptions>StreamRules.WealthLimit*100L ||
-                PaidSubscribers>StreamRules.MaxViewerIdentity||PaidSubscribers*(long)PaidMemberships.PriceRubles>TotalGrossPaidSubscriptions)return false;
+                PaidSubscribers>ChannelReach.FollowingLimit+StreamRules.MaxViewerIdentity||PaidSubscribers>TotalGrossPaidSubscriptions||
+                !StreamRules.IsFinite(SavedMembershipClock)||SavedMembershipClock<0||SavedMembershipClock>StreamRules.MaxCareerTicks||(_memberships?.Count??0)>StreamRules.MaxViewerIdentity||(_groupPasses?.Count??0)>722)return false;
+            if(_groupPasses!=null)foreach(var b in _groupPasses)
+                if(b.Value<=0||b.Value>ChannelReach.FollowingLimit||b.Key<=(long)SavedMembershipClock||b.Key>(long)SavedMembershipClock+PaidMemberships.TermTicks+PaidMemberships.TermTicks/(30*24))return false;
             if(_memberships!=null)foreach(var p in _memberships)
-                if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=TotalStreamTicks||p.Value>TotalStreamTicks+PaidMemberships.TermTicks)return false;
+                if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=(long)SavedMembershipClock||p.Value>(long)SavedMembershipClock+PaidMemberships.TermTicks)return false;
             return true;
         }
-        public int Subscribers => _followers.Count;
+        [DataMember(EmitDefaultValue=false)] public int AnonymousFollowers{get;internal set;}
+        public int Subscribers=>_followers.Count+AnonymousFollowers;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
         internal IEnumerable<int> KnownViewerIds => _known;
@@ -166,9 +195,10 @@ namespace StreamerLifeTrue
                 foreach (int id in stream.NewFollowerIds)
                     if (existing.Add(id)) { _followers.Add(id); added++; }
             }
-            if (result.NewSubscribers != added || result.LostSubscribers != lost) return false;
-            LifetimeFollows += added;
-            LifetimeUnfollows += lost;
+            long an=(long)AnonymousFollowers+result.NewAnonymousFollowers-result.LostAnonymousFollowers;
+            if(an<0||an>ChannelReach.FollowingLimit||result.NewSubscribers!=added+result.NewAnonymousFollowers||
+                result.LostSubscribers!=lost+result.LostAnonymousFollowers)return false;
+            AnonymousFollowers=(int)an;LifetimeFollows+=result.NewSubscribers;LifetimeUnfollows+=result.LostSubscribers;
             var known = new HashSet<int>(_known);
             foreach (int id in stream.SeenIds)
                 if (known.Add(id)) _known.Add(id);
@@ -181,7 +211,7 @@ namespace StreamerLifeTrue
             if (_history.Count > StreamRules.HistoryLimit)
                 _history.RemoveAt(_history.Count - 1);
 
-            _memberships=stream.MembershipSnapshot();
+            _memberships=stream.MembershipSnapshot();if(stream.IsFreeBroadcast)_groupPasses=stream.GroupMembershipSnapshot();AgePasses(stream.MembershipEndTick);
             TotalGrossPaidSubscriptions+=result.GrossPaidSubscriptionsRubles;
             TotalGrossDonations += result.GrossDonationsRubles;
             TotalPlatformFees += result.PlatformFeeRubles;
@@ -246,7 +276,7 @@ namespace StreamerLifeTrue
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||
                 _history.Count != ExpectedDiaryHistoryCount ||
-                LifetimeFollows - LifetimeUnfollows != _followers.Count ||
+                AnonymousFollowers<0||AnonymousFollowers>ChannelReach.FollowingLimit||LifetimeFollows - LifetimeUnfollows != Subscribers ||
                 _arenaWallet == null || !_arenaWallet.IsValid() || (_chatBans!=null&&!ValidIds(_chatBans,4096)) || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
@@ -260,8 +290,8 @@ namespace StreamerLifeTrue
             int expected = CompletedStreams;
             long recentGross = 0;
             long recentFees = 0, recentPaid=0;
-            int recentSubscribers = 0;
-            int recentUnfollows = 0;
+            long recentSubscribers = 0;
+            long recentUnfollows = 0;
             foreach (StreamResult entry in _history)
             {
                 if (entry == null || !entry.IsValid() || entry.Id != expected--) return false;
