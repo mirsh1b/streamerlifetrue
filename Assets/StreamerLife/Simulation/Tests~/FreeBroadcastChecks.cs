@@ -20,6 +20,8 @@ internal static partial class SimulationSmoke
         string socials=Path.Combine(Path.GetTempPath(),"streamer-npc-"+Guid.NewGuid().ToString("N"));
         var socialStore=new CareerStore(socials);var npc=new CareerService(socialStore);
         Check(npc.StartNewCareer(false)&&npc.GetCreatorPresence("nika")==CreatorPresence.Available&&npc.GetCreatorPresence("sova")==CreatorPresence.Offline,"local creator schedules differ on one clock");
+        int socialCash=npc.Profile.Balance;Check(npc.SetFollowedCreator("grom",true)&&npc.Profile.FollowsCreator("grom")&&!npc.Profile.IsCreatorFriend("grom")&&npc.Profile.PaidSubscribers==0&&npc.Profile.Subscribers==0&&npc.Profile.Balance==socialCash,"following another local channel is not friendship, audience or money");
+        npc=new CareerService(socialStore);Check(npc.Profile.FollowsCreator("grom")&&npc.SetFollowedCreator("grom",false)&&!npc.Profile.FollowsCreator("grom")&&!npc.SetFollowedCreator("real-external-id",true),"channel bookmarks survive reload, unfollow is free, unknown channels rejected");
         Check(!npc.SendCreatorInvite("nika",false)&&!npc.AddCreatorFriend("arbitrary")&&npc.AddCreatorFriend("nika")&&npc.AddCreatorFriend("sova")&&npc.AddCreatorFriend("nika"),"only local known friends receive invites");
         Check(npc.SendCreatorMessage("sova","Привет, когда игра?")&&npc.Profile.CreatorMessages("sova").Count==1&&!npc.PollCreatorReply("sova"),"offline NPC does not immediately reply or fake presence");
         Check(npc.SendCreatorMessage("nika","Зайдёшь в игру?")&&npc.Profile.CreatorMessages("nika").Count==2&&!npc.SendCreatorMessage("nika","<tag>"),"text and offline reply policy, no markup");

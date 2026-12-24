@@ -36,6 +36,9 @@ namespace StreamerLifeTrue
     {
         // Fixed local story characters; no real account lookup or presence service.
         private static readonly string[] CreatorIds={"nika","kub","sova","grom","lenta","senya"};
+        [DataMember(Name="FollowedCreators",EmitDefaultValue=false)] private int _followedCreatorMask;
+        public bool FollowsCreator(string id){int i=CreatorIndex(id);return i>=0&&(_followedCreatorMask&(1<<i))!=0;}
+        internal void ChangeCreatorFollow(string id,bool yes){int bit=1<<CreatorIndex(id);if(yes)_followedCreatorMask|=bit;else _followedCreatorMask&=~bit;}
         internal static int CreatorIndex(string id)=>Array.IndexOf(CreatorIds,id);
         [DataMember(Name="CreatorFriends",EmitDefaultValue=false)] private List<CreatorThread> _creatorThreads;
         internal CreatorThread Creator(string id)=>_creatorThreads?.Find(x=>x.Id==id);
@@ -57,6 +60,7 @@ namespace StreamerLifeTrue
         }
         internal bool ValidCreators()
         {
+            if(_followedCreatorMask<0||_followedCreatorMask>=1<<CreatorIds.Length)return false;
             if(_creatorThreads==null)return true;if(_creatorThreads.Count>6)return false;
             var ids=new HashSet<string>();int started=0;
             foreach(var c in _creatorThreads)
@@ -99,6 +103,12 @@ namespace StreamerLifeTrue
             return CreatorPresence.Available;
         }
         private bool CanUseMessenger=>HasSave&&!HasPendingSettlement;
+        public bool SetFollowedCreator(string id,bool followed)
+        {
+            if(!CanUseMessenger||CareerProfile.CreatorIndex(id)<0)return Fail("Неизвестный канал.");
+            if(Profile.FollowsCreator(id)==followed)return Success();
+            var c=Profile.Copy();c.ChangeCreatorFollow(id,followed);return Save(c);
+        }
         public bool AddCreatorFriend(string id)
         {
             if(!CanUseMessenger||CareerProfile.CreatorIndex(id)<0)return Fail("Неизвестный канал.");
