@@ -4,10 +4,11 @@ import subprocess
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from unity_build_cache import (
     FREE_BUDGET, GROUPS, MIB, choose_saves, digest, git_assets,
-    inspect, keys, verify_restored,
+    inspect, keys, verify_restored, evaluate_saves, tree_size,
 )
 
 
@@ -179,6 +180,56 @@ class CachePolicyTests(unittest.TestCase):
         self.valid()
         self.assertEqual(choose_saves(self.root, 0, set()), {"shader": False, "import": False})
         self.assertEqual(choose_saves(self.root, 0, {"import"}), {"shader": False, "import": True})
+
+    def test_single_inspection_and_no_scan_on_cache_hit(self):
+        self.valid()
+        with patch("unity_build_cache.inspect", wraps=inspect) as calls:
+            choices, report = evaluate_saves(self.root, 0, {"shader", "import"})
+            self.assertEqual([call.args[1] for call in calls.call_args_list], ["shader", "import"])
+            self.assertEqual(choices, {"shader": True, "import": True})
+            self.assertEqual(len(report), 2)
+        with patch("unity_build_cache.inspect", wraps=inspect) as calls:
+            choices, report = evaluate_saves(self.root, 0, {"import"})
+            self.assertEqual([call.args[1] for call in calls.call_args_list], ["import"])
+            self.assertIn("no inspection/upload", report[0])
+        with patch("unity_build_cache.inspect", wraps=inspect) as calls:
+            evaluate_saves(self.root, -1, {"shader", "import"})
+            calls.assert_not_called()
+
+    def test_diagnostics_distinguish_missing_empty_oversized_and_budget(self):
+        self.valid()
+        (self.root / "Library/SourceAssetDB").unlink()
+        choices, report = evaluate_saves(self.root, 0, {"import"})
+        self.assertFalse(choices["import"])
+        self.assertIn("missing SourceAssetDB", report[1])
+        self.put("Library/SourceAssetDB", b"")
+        self.assertIn("empty import database", evaluate_saves(self.root, 0, {"import"})[1][1])
+        self.put("Library/SourceAssetDB", b"db")
+        with (self.root / "Library/ShaderCache/large.bin").open("wb") as big:
+            big.truncate(GROUPS["shader"][1] + 1)
+        self.assertIn("exceeds uncompressed byte limit", evaluate_saves(self.root, 0, {"shader"})[1][0])
+        self.assertIn("budget unavailable/full", evaluate_saves(self.root, -1, {"shader"})[1][0])
+
+    def test_reason_never_prints_sensitive_path_or_exception_data(self):
+        self.valid()
+        self.put("Library/ShaderCache/credentials.json", b"not a credential")
+        report = evaluate_saves(self.root, 0, {"shader"})[1][0]
+        self.assertIn("unexpected sensitive file name", report)
+        self.assertNotIn("credentials.json", report)
+        with patch("unity_build_cache.inspect", side_effect=PermissionError("private fixture path")):
+            report = evaluate_saves(self.root, 0, {"shader"})[1][0]
+            self.assertIn("cache inspection failed", report)
+            self.assertNotIn("private fixture path", report)
+
+    def test_single_tree_walk_enforces_combined_byte_and_count_caps(self):
+        folder=self.root / "Library/ShaderCache"
+        self.put("Library/ShaderCache/a", b"a")
+        self.put("Library/ShaderCache/b", b"bb")
+        self.assertEqual(tree_size(folder, max_bytes=3, max_files=2), (3, 2))
+        with self.assertRaisesRegex(ValueError, "byte limit"):
+            tree_size(folder, max_bytes=2, max_files=2)
+        with self.assertRaisesRegex(ValueError, "file count limit"):
+            tree_size(folder, max_bytes=3, max_files=1)
 
     def test_output_scope_is_independent_of_personal_files(self):
         self.valid()

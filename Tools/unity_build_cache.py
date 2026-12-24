@@ -96,56 +96,93 @@ def exists(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
-def tree_size(path: Path) -> tuple[int, int]:
-    """Fail closed on links, special files, and misplaced sensitive/debug artifacts."""
-    mode = path.lstat().st_mode
-    if stat.S_ISLNK(mode):
-        raise ValueError("linked cache entry")
-    if stat.S_ISREG(mode):
-        name = path.name.lower()
-        if (name in {"career.json", "career.json.bak", "career.lock"} or
-                name.endswith((".ulf", ".lic", ".pem", ".pfx", ".key", ".token")) or
-                name in {"credentials", "credentials.json", "auth.json", "access_token"}):
-            raise ValueError("unexpected sensitive file name in cache")
-        return path.stat().st_size, 1
-    if not stat.S_ISDIR(mode):
-        raise ValueError("special cache entry")
+class CacheProblem(ValueError):
+    """Stable diagnostic code only. Never include a generated/sensitive filename."""
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(code)
+
+
+def tree_size(path: Path, max_bytes: int | None = None,
+              max_files: int | None = None) -> tuple[int, int]:
+    """Single no-follow traversal; stop as soon as a conservative cap is exceeded."""
     size = count = 0
-    for child in path.iterdir():
-        b, n = tree_size(child)
-        size += b
-        count += n
+
+    def visit(child: Path, info: os.stat_result) -> None:
+        nonlocal size, count
+        mode = info.st_mode
+        if stat.S_ISLNK(mode):
+            raise CacheProblem("linked cache entry")
+        if stat.S_ISREG(mode):
+            name = child.name.lower()
+            if (name in {"career.json", "career.json.bak", "career.lock"} or
+                    name.endswith((".ulf", ".lic", ".pem", ".pfx", ".key", ".token")) or
+                    name in {"credentials", "credentials.json", "auth.json", "access_token"}):
+                raise CacheProblem("unexpected sensitive file name")
+            size += info.st_size
+            count += 1
+            if max_bytes is not None and size > max_bytes:
+                raise CacheProblem("exceeds uncompressed byte limit")
+            if max_files is not None and count > max_files:
+                raise CacheProblem("exceeds file count limit")
+        elif stat.S_ISDIR(mode):
+            # Iterate lazily: no second directory listing and no full frontier of entries.
+            # A byte/count limit aborts even a single extremely wide artifact directory.
+            with os.scandir(child) as entries:
+                for entry in entries:
+                    visit(Path(entry.path), entry.stat(follow_symlinks=False))
+        else:
+            raise CacheProblem("special cache entry")
+
+    try:
+        visit(path, path.lstat())
+    except RecursionError:
+        raise CacheProblem("cache directory nesting limit") from None
     return size, count
 
 
 def inspect(root: Path, group: str) -> tuple[int, int]:
     library = root / "Library"
-    if exists(library) and (library.is_symlink() or not library.is_dir()):
-        raise ValueError("unsafe Library root")
+    try:
+        lib_mode = library.lstat().st_mode
+    except FileNotFoundError:
+        return 0, 0
+    if not stat.S_ISDIR(lib_mode):
+        raise CacheProblem("unsafe Library root")
     names, limit = GROUPS[group]
-    paths = [library / name for name in names]
-    present = [p for p in paths if exists(p)]
+    present = {}
+    for name in names:
+        path = library / name
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            raise CacheProblem("linked cache entry")
+        present[name] = (path, info)
     if not present:
         return 0, 0
     if group == "import":
-        if (not all(exists(library / name) for name in IMPORT_REQUIRED) or
-                not (library / "Artifacts").is_dir() or
-                not (library / "ArtifactDB").is_file() or
-                not (library / "SourceAssetDB").is_file() or
-                not (library / "ArtifactDB").stat().st_size or
-                not (library / "SourceAssetDB").stat().st_size):
-            raise ValueError("incomplete import DB/artifact group")
-    elif not (library / "ShaderCache").is_dir():
-        raise ValueError("invalid shader directory")
+        for required in IMPORT_REQUIRED:
+            if required not in present:
+                raise CacheProblem("missing " + required + (" directory" if required == "Artifacts" else ""))
+        if not stat.S_ISDIR(present["Artifacts"][1].st_mode):
+            raise CacheProblem("invalid Artifacts directory")
+        for database in ("ArtifactDB", "SourceAssetDB"):
+            info = present[database][1]
+            if not stat.S_ISREG(info.st_mode):
+                raise CacheProblem("invalid import database type")
+            if not info.st_size:
+                raise CacheProblem("empty import database")
+    elif not stat.S_ISDIR(present["ShaderCache"][1].st_mode):
+        raise CacheProblem("invalid ShaderCache directory")
     size = count = 0
-    for path in present:
-        b, n = tree_size(path)
+    for name, (path, _info) in present.items():
+        b, n = tree_size(path, limit - size, 300_000 - count)
         size += b
         count += n
-        if size > limit or count > 300_000:
-            raise ValueError("cache exceeds conservative per-group limit")
-    if group == "import" and (not any((library / "Artifacts").iterdir())):
-        raise ValueError("empty artifact group")
+        if group == "import" and name == "Artifacts" and n == 0:
+            raise CacheProblem("empty artifact group")
     return size, count
 
 
@@ -164,40 +201,60 @@ def discard(root: Path, group: str) -> None:
             p.unlink()
 
 
+def safe_reason(problem: Exception) -> str:
+    # Never expose OSError filenames or arbitrary exception strings.
+    return problem.code if isinstance(problem, CacheProblem) else "cache inspection failed"
+
+
 def verify_restored(root: Path) -> list[str]:
     reports = []
     for group in GROUPS:
         try:
             size, count = inspect(root, group)
-            reports.append(f"{group}: {count} files, {size/MIB:.1f} MiB restored")
-        except (ValueError, OSError):
-            # Cache corruption/partial extraction must not prevent a clean Unity import.
+            reports.append(f"{group}: {count} files, {size/MIB:.1f} MiB restored" if count else
+                           f"{group}: absent/empty; cold regeneration")
+        except (ValueError, OSError) as problem:
+            # Do not traverse unsafe Library roots; discard retains its fail-closed behavior.
             discard(root, group)
-            reports.append(f"{group}: invalid/incomplete cache discarded; cold regeneration")
+            reports.append(f"{group}: invalid/incomplete ({safe_reason(problem)}) cache discarded; cold regeneration")
     return reports
 
 
-def choose_saves(root: Path, repository_used: int, misses: set[str]) -> dict[str, bool]:
-    """Use raw size plus per-file/archive margin as a conservative storage upper bound."""
-    report = {name: False for name in GROUPS}
-    # Refuse unknown or invalid usage rather than risk paid storage.
-    if repository_used < 0 or repository_used >= FREE_BUDGET:
-        return report
+def evaluate_saves(root: Path, repository_used: int,
+                   misses: set[str]) -> tuple[dict[str, bool], list[str]]:
+    """Inspect each missing group at most once; reuse the exact decision in its diagnostic."""
+    choices = {name: False for name in GROUPS}
+    reports = []
     used = repository_used
     for group in GROUPS:
         if group not in misses:
+            reports.append(f"{group}: immutable cache hit; no inspection/upload; save=False")
+            continue
+        if repository_used < 0 or repository_used >= FREE_BUDGET:
+            reports.append(f"{group}: repository cache budget unavailable/full; save=False")
             continue
         try:
             size, count = inspect(root, group)
-        except (ValueError, OSError):
+        except (ValueError, OSError) as problem:
+            reports.append(f"{group}: {safe_reason(problem)}; save=False")
             continue
+        summary = f"{group}: {count} files ({size/MIB:.1f} MiB)"
         if size <= 0 or count <= 0:
+            reports.append(summary + "; absent/empty; save=False")
             continue
+        # Same raw bytes plus margin and unchanged free-budget/developer limits.
         upper = size + count * 4096 + 16 * MIB
         if used + upper <= FREE_BUDGET:
-            report[group] = True
+            choices[group] = True
             used += upper
-    return report
+            reports.append(summary + "; save=True")
+        else:
+            reports.append(summary + "; conservative repository budget would be exceeded; save=False")
+    return choices, reports
+
+
+def choose_saves(root: Path, repository_used: int, misses: set[str]) -> dict[str, bool]:
+    return evaluate_saves(root, repository_used, misses)[0]
 
 
 def append_output(path: Path, data: dict[str, str]) -> None:
@@ -227,13 +284,8 @@ def main() -> int:
         print("\n".join(verify_restored(root)))
     else:
         misses = {g for g in GROUPS if getattr(args, g + "_miss")}
-        choices = choose_saves(root, args.repository_used, misses)
-        for group, chosen in choices.items():
-            try:
-                size, count = inspect(root, group)
-                print(f"{group}: {count} files ({size/MIB:.1f} MiB); save={chosen}")
-            except (ValueError, OSError):
-                print(f"{group}: absent/unsafe/oversized; save=False")
+        choices, reports = evaluate_saves(root, args.repository_used, misses)
+        print("\n".join(reports))
         append_output(args.github_output, {g: str(v).lower() for g, v in choices.items()})
     return 0
 
