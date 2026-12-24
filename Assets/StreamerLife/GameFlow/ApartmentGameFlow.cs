@@ -57,8 +57,10 @@ namespace StreamerLifeTrue
             app.spawn = spawn; app.rig = rig; app.roomAudio = audio; app.desktop = desktop;
             // Integration harnesses can supply their own career directory. In that case do not even read
             // the normal PlayerPrefs, let alone overwrite the owner's screen/audio/access preferences.
-            app.prefs = isolatedSaveDirectory == null ? ApartmentPreferences.Read() : ApartmentPreferences.Isolated();
-            string careerDirectory = isolatedSaveDirectory ?? Path.Combine(Application.persistentDataPath, "career");
+            // The launcher may choose the exact sibling Save; never silently fall back if it is invalid.
+            string portableRoot=isolatedSaveDirectory==null?PortableCareerPaths.Resolve(Environment.GetCommandLineArgs(),Application.dataPath):null;
+            app.prefs = isolatedSaveDirectory == null ? ApartmentPreferences.Read(portableRoot) : ApartmentPreferences.Isolated();
+            string careerDirectory = isolatedSaveDirectory ?? portableRoot ?? Path.Combine(Application.persistentDataPath, "career");
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
             // The former desk-light arguments remain accepted while old composition calls migrate.
@@ -78,7 +80,11 @@ namespace StreamerLifeTrue
             app.menus = new ApartmentMenus(app, app.overlay, app.prefs);
             app.prefs.ApplyFrameBudget();
             if (!Application.isEditor) app.prefs.ApplyDisplay();
-            if (audio != null) { app.prefs.Master=audio.MasterVolume; app.prefs.Room=audio.RoomVolume; app.prefs.Interface=audio.UiVolume; }
+            if (audio != null)
+            {
+                if(portableRoot!=null)audio.UsePortableVolumes(app.prefs.Master,app.prefs.Room,app.prefs.Interface);
+                else {app.prefs.Master=audio.MasterVolume;app.prefs.Room=audio.RoomVolume;app.prefs.Interface=audio.UiVolume;}
+            }
             app.ApplyPresentationSettings();
             app.focused = Application.isFocused;
             app.initialized = true;
@@ -440,7 +446,11 @@ namespace StreamerLifeTrue
             if (AudioListener.pause != paused) AudioListener.pause = paused;
         }
         void SuppressThisFrame() { skipUntilFrame = Time.frameCount; }
-        internal void ApplyVolumes() => roomAudio?.SetVolumes(prefs.Master, prefs.Room, prefs.Interface);
+        internal void ApplyVolumes()
+        {
+            roomAudio?.SetVolumes(prefs.Master,prefs.Room,prefs.Interface);
+            if(prefs.IsPortable)prefs.Save();
+        }
         internal void ApplyDisplaySettings() { if (!Application.isEditor) prefs.ApplyDisplay(); prefs.Save(); }
         internal void ApplyLookSensitivity() => desktop.SetLookSensitivity(prefs.Sensitivity);
         internal void ApplyPresentationSettings()
