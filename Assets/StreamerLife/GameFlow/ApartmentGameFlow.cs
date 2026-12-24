@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     // Sole owner of input mode, focus, camera and the career clock. The PC may issue commands;
     // it must not tick the same CareerService in a second Update loop.
     [DefaultExecutionOrder(-75)]
-    public sealed class ApartmentGameFlow : MonoBehaviour
+    public sealed partial class ApartmentGameFlow : MonoBehaviour
     {
         public CareerService Career { get; private set; }
         public ApartmentMode Mode { get; private set; }
@@ -128,6 +128,7 @@ namespace StreamerLifeTrue
                     }
                     else if (Mode == ApartmentMode.Computer)
                     {
+                        ReadSeatedLook();
                         if(Input.GetKeyDown(KeyCode.F2))ToggleComputerView();
                         else if(Input.GetKeyDown(KeyCode.E)&&desktop.MayStandFromKeyboard)
                         {
@@ -156,12 +157,13 @@ namespace StreamerLifeTrue
                     Mathf.Abs(Quaternion.Dot(framedScreenRotation,rig.ScreenCenter.rotation))<.99999995f)FrameComputer();
                 if(focused&&!IsPaused)
                 {
+                    PlaceSeatedEyes();seatedAim=SeatedRotation();
                     if(monitorMotion.Active)
                         Player.Eyes.fieldOfView=monitorMotion.Advance(Time.unscaledDeltaTime,prefs.ReducedMotion);
                     var current=Player.Eyes.transform.rotation;
                     if(Mathf.Abs(Quaternion.Dot(current,seatedAim))<.99999995f)
                         Player.Eyes.transform.rotation=prefs.ReducedMotion?seatedAim:
-                            Quaternion.RotateTowards(current,seatedAim,30f*Mathf.Min(.1f,Time.unscaledDeltaTime));
+                            Quaternion.Slerp(current,seatedAim,1-Mathf.Exp(-(inspecting?24f:16f)*Mathf.Min(.1f,Time.unscaledDeltaTime)));
                 }
             }
             SyncAudio();
@@ -258,8 +260,10 @@ namespace StreamerLifeTrue
             if (seating)
             {
                 Mode=ApartmentMode.Computer;framedAspect=-1;framedPixels=-1;
+                seatLook.Reset();currentLean=0;focusAnchor=rig.ScreenCenter;
                 desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Physical);
                 FrameComputer(true);
+                Notify("ПКМ: осмотр стола · колесо: ближе / дальше · F2: монитор");
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
@@ -289,6 +293,7 @@ namespace StreamerLifeTrue
         {
             if(!SeatedViewPolicy.MayToggle(Mode,initialized,focused,IsPaused)||
                 (next!=ComputerViewMode.Physical&&next!=ComputerViewMode.Focus)||next==ComputerView)return false;
+            if(next==ComputerViewMode.Focus){SelectAimedMonitor();SetInspecting(false);}
             desktop.SetViewMode(next);return ComputerView==next;
         }
         void OnComputerViewChanged(ComputerViewMode next)
@@ -299,12 +304,14 @@ namespace StreamerLifeTrue
         {
             framedAspect=Player.Eyes.aspect;framedPixels=Screen.height;
             framedScreenPoint=rig.ScreenCenter.position;framedScreenRotation=rig.ScreenCenter.rotation;
-            Vector3 gaze=ComputerFraming.LookDirection(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect);
-            seatedAim=Quaternion.LookRotation(gaze,Vector3.up);
+            var panel=focusAnchor!=null&&focusAnchor.gameObject.activeInHierarchy?focusAnchor:rig.ScreenCenter;
+            physicalBaseAngles=Quaternion.LookRotation(ComputerFraming.LookDirection(rig.ScreenCenter,rig.SeatEye.position,framedAspect),Vector3.up).eulerAngles;
+            focusRotation=Quaternion.LookRotation(ComputerFraming.LookDirection(panel,Player.Eyes.transform.position,framedAspect,PanelWidth(panel)),Vector3.up);
+            seatedAim=SeatedRotation();
             if(immediate||prefs.ReducedMotion)Player.Eyes.transform.rotation=seatedAim;
             float next=ComputerView==ComputerViewMode.Focus?
-                ComputerFraming.VerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect):
-                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,Player.Eyes.transform.position,framedAspect,framedPixels);
+                ComputerFraming.VerticalFov(panel,Player.Eyes.transform.position,framedAspect,PanelWidth(panel)):
+                ComputerFraming.PhysicalVerticalFov(rig.ScreenCenter,rig.SeatEye.position,framedAspect,framedPixels);
             monitorMotion.Aim(Player.Eyes.fieldOfView,next,immediate||prefs.ReducedMotion);
             Player.Eyes.fieldOfView=monitorMotion.Current;
         }
@@ -365,9 +372,11 @@ namespace StreamerLifeTrue
             syncingInput = true;
             try
             {
+                if(inspecting&&(Mode!=ApartmentMode.Computer||ComputerView!=ComputerViewMode.Physical||!focused||IsPaused||desktop.WantsPointerLock||desktop.HasSystemPopup))
+                {inspecting=false;desktop.SetSeatedLookInput(false);}
                 bool suspend = !Policy().DesktopEnabled;
                 if (desktopSuspended != suspend) { desktopSuspended = suspend; desktop.SetSuspended(suspend); }
-                bool lockPointer = Policy().LockPointer;
+                bool lockPointer = Policy().LockPointer || inspecting;
                 Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
                 Cursor.visible = !lockPointer;
                 SyncAudio();

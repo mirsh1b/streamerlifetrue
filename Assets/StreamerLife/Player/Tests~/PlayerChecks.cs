@@ -58,6 +58,19 @@ namespace StreamerLifeTrue
 
         static int Main()
         {
+            var head=new SeatLookModel();
+            foreach(bool physical in new[]{false,true})foreach(bool captured in new[]{false,true})
+            foreach(bool popup in new[]{false,true})foreach(bool underUi in new[]{false,true})foreach(bool looking in new[]{false,true})
+                Assert(SeatLookModel.MayUseWheel(physical,captured,popup,underUi,looking)==(physical&&!captured&&!popup&&(!underUi||looking)),"wheel has one owner");
+            head.Turn(1000,-1000,4);head.Turn(1000,-1000,4);Assert(head.Yaw==108&&head.Pitch==54,"bounded head turn");
+            head.Turn(float.NaN,0,1);head.Wheel(float.PositiveInfinity);Assert(head.Yaw==108&&head.DesiredLean==0,"ignore nonfinite input");
+            head.Wheel(9999);Assert(head.DesiredLean==SeatLookModel.Near,"physical approach limit");
+            foreach(int hz in new[]{15,30,60,144,300})
+            {float pos=0;for(int i=0;i<hz;i++){float next=head.Step(pos,1f/hz,false);Assert(next>=pos&&next<=head.DesiredLean,"no lean overshoot");pos=next;}
+             Assert(Math.Abs(pos-SeatLookModel.Near)<.00026f,"equivalent real time across frame rates");}
+            head.BlockAt(.04f);Assert(head.Step(.04f,.1f,false)==.04f,"blocked camera does not hammer colliders");
+            head.Wheel(-9999);Assert(head.DesiredLean==SeatLookModel.Far&&head.Step(.04f,.01f,true)==SeatLookModel.Far,"bounded retreat/reduced motion");
+            head.Reset();Assert(head.DesiredLean==0&&head.Pitch==0&&head.Yaw==0,"new seat starts neutral");
             V3[] approaches = {new V3(-.72f,1.675f,-1.2f),new V3(.72f,1.675f,-1.2f),
                 new V3(0,1.675f,-1.55f),new V3(-.92f,1.675f,-.65f),new V3(.92f,1.675f,-.65f)};
             int rounds=0;

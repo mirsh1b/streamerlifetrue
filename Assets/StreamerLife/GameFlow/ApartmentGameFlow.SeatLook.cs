@@ -1,0 +1,79 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace StreamerLifeTrue
+{
+    public sealed partial class ApartmentGameFlow
+    {
+        readonly SeatLookModel seatLook=new SeatLookModel();
+        bool inspecting;
+        float currentLean;
+        Transform focusAnchor;
+        Vector3 physicalBaseAngles;Quaternion focusRotation;
+        void SetInspecting(bool value)
+        {
+            if(inspecting==value)return;
+            inspecting=value;desktop.SetSeatedLookInput(value);SyncInput();
+        }
+        void ReadSeatedLook()
+        {
+            bool available=ComputerView==ComputerViewMode.Physical&&!desktop.WantsPointerLock&&!desktop.HasSystemPopup;
+            bool held=available&&Input.GetMouseButton(1);
+            bool changed=held!=inspecting;
+            if(changed)SetInspecting(held);
+            // Ignore the first input delta after relocking; Windows may have recently warped the cursor.
+            if(held&&!changed)seatLook.Turn(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"),prefs.Sensitivity);
+            float wheel=Input.mouseScrollDelta.y;
+            if(wheel!=0)
+            {
+                bool ui=EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject();
+                if(SeatLookModel.MayUseWheel(available,desktop.WantsPointerLock,desktop.HasSystemPopup,ui,held))seatLook.Wheel(wheel);
+            }
+        }
+        void SelectAimedMonitor()
+        {
+            var cam=Player.Eyes;
+            var ray=inspecting?new Ray(cam.transform.position,cam.transform.forward):cam.ScreenPointToRay(Input.mousePosition);
+            float nearest=float.PositiveInfinity;Transform picked=null;
+            ConsiderGlass(ray,rig.ScreenCenter,MonitorViewport.WidthMeters,ref nearest,ref picked);
+            ConsiderGlass(ray,rig.SecondaryScreenCenter,WorkstationRig.SecondaryPanelWidth,ref nearest,ref picked);
+            if(picked!=null)desktop.SelectPhysicalMonitor(picked);
+            var selected=desktop.SelectedMonitorAnchor;focusAnchor=selected!=null&&selected.gameObject.activeInHierarchy?selected:rig.ScreenCenter;
+        }
+        static void ConsiderGlass(Ray ray,Transform center,float width,ref float nearest,ref Transform picked)
+        {
+            if(center==null||!center.gameObject.activeInHierarchy)return;
+            var plane=new Plane(center.forward,center.position);
+            if(!plane.Raycast(ray,out var t)||t<0||t>=nearest)return;
+            var p=ray.GetPoint(t)-center.position;
+            if(Mathf.Abs(Vector3.Dot(p,center.right))>width*.5f||Mathf.Abs(Vector3.Dot(p,center.up))>width*.5f/MonitorViewport.Aspect)return;
+            if(Physics.Raycast(ray,out var hit,t-.012f,ApartmentWalker.SolidMask,QueryTriggerInteraction.Ignore)&&hit.collider!=null)
+            {
+                // The screen bezel may be a collider a few millimetres in front of the glass.
+                // A nearer parcel/arm or wall is not transparent to a monitor selection.
+                if(t-hit.distance>.045f)return;
+            }
+            nearest=t;picked=center;
+        }
+        void PlaceSeatedEyes()
+        {
+            // The fixed neutral eye is ~0.9 m from the main glass. Dolly only along the desk
+            // axis, away from the player's free head angle. Stop at the first physical obstruction.
+            var cam=Player.Eyes.transform;
+            var direction=Vector3.ProjectOnPlane(rig.ScreenCenter.position-rig.SeatEye.position,Vector3.up).normalized;
+            float next=seatLook.Step(currentLean,Time.unscaledDeltaTime,prefs.ReducedMotion);
+            if(!Mathf.Approximately(next,currentLean))
+            {
+                var pos=rig.SeatEye.position+direction*next;
+                if(SeatTrajectory.SegmentClear(cam.position,pos)){cam.position=pos;currentLean=next;}
+                else seatLook.BlockAt(currentLean);
+            }
+        }
+        Quaternion SeatedRotation()
+        {
+            if(ComputerView==ComputerViewMode.Focus)return focusRotation;
+            return Quaternion.Euler(Mathf.DeltaAngle(0,physicalBaseAngles.x)+seatLook.Pitch,physicalBaseAngles.y+seatLook.Yaw,0);
+        }
+        float PanelWidth(Transform panel)=>panel!=null&&panel==rig.SecondaryScreenCenter?WorkstationRig.SecondaryPanelWidth:MonitorViewport.WidthMeters;
+    }
+}
