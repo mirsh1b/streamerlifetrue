@@ -58,6 +58,10 @@ if($BuildKind -eq 'development'){
             $text=if(Test-Path $probeLog){Get-Content $probeLog -Raw}else{''}
             if($test.ExitCode -eq 2 -or $text.Contains($marker+'_SKIP')){throw "$name SKIP: WARP renderer/runtime capability unavailable; cannot certify."}
             if($test.ExitCode -ne 0 -or -not $text.Contains($marker+'_PASS')){throw "$name failed (exit $($test.ExitCode)); inspect actual Player.log."}
+            # Unity may emit an unhandled exception during teardown AFTER it has logged PASS.
+            # Read the complete file only after exit; neither an early marker nor a pretty PNG can mask that.
+            python (Join-Path $PSScriptRoot 'verify_player_exceptions.py') $probeLog
+            if ($LASTEXITCODE -ne 0) { throw "$name logged an exception or contradictory result; inspect actual Player.log." }
             $pngs=@(Get-ChildItem -LiteralPath $capture -Filter '*.png' -File -ErrorAction SilentlyContinue)
             if($pngs.Count -eq 0){throw "$name has no actual captured Unity PNG evidence."}
             "$name PASS, $($pngs.Count) actual Unity WARP PNG(s)." | Add-Content $summary
