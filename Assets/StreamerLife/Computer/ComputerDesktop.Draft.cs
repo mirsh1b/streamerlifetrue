@@ -35,15 +35,17 @@ namespace StreamerLifeTrue
         {
             if(!CanUseFormat(draftFormat,out string reason)){Hint(reason,5);return;}
             if(!CommitDraft())return;
-            StartQuickStream();
+            BeginDeskStream(false);
         }
-        private void StartQuickStream()
+        private void StartQuickStream()=>BeginDeskStream(true);
+        private void BeginDeskStream(bool free)
         {
             // Optional planning only: the player can always launch with the previously saved
             ///default title and no goal. Preparing an editorial draft is never a requirement.
-            if(!CanUseFormat(career.Profile.BroadcastDraft.FormatId,out string reason)){OpenDraft();Hint(reason,5);return;}
+            if(!free&&!CanUseFormat(career.Profile.BroadcastDraft.FormatId,out string reason)){OpenDraft();Hint(reason,5);return;}
             FlushGain();
-            if(!career.StartStream()){Fail();return;}
+            if(!(free?career.StartFreeStream(title:career.Profile.BroadcastDraft.Title):career.StartStream())){Fail();return;}
+            liveGameOpen=!free&&career.ActiveSession.UsesFps;
             Cue("start");wasLive=true;lastQuestion=-1;ResetArena();Show(Page.Live);
         }
         private static string OptionName(System.Collections.Generic.IReadOnlyList<BroadcastOption> list,string id)

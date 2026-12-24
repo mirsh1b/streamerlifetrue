@@ -36,6 +36,7 @@ namespace StreamerLifeTrue
             footerDefault="Tab: выбрать   •   Enter: нажать   •   Esc: назад   •   F2: вид монитора";
             switch(next) {
                 case Page.Studio:BuildStudio();break;
+                case Page.Director:BuildDirector();break;
                 case Page.Live:BuildLive();break;
                 case Page.Pause:BuildPause();break;
                 case Page.Shop:BuildShop(false);break;

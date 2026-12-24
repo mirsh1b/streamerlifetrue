@@ -119,13 +119,27 @@ namespace StreamerLifeTrue
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
             Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
-            Check("direct start uses saved draft, no forced goal",service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
+            Check("direct start is unrestricted and retains the actual title",service.ActiveSession.IsFreeBroadcast&&!service.ActiveSession.UsesFps&&service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
             var started=service.ActiveSession;
             Check("no automatic match on broadcast",desktop.ProbeRound==null&&!desktop.WantsPointerLock&&ButtonNamed("Открыть КОНТУР")!=null);
             Click("Свернуть окно");Check("independent chat remains visible while Studio minimized",ButtonNamed("Ответ в чат")!=null);
             Click("Студия");
             if(DeskBrowserBridge.Create!=null){Click("Браузер");Page("Browser");Check("same stream while browsing",ReferenceEquals(started,service.ActiveSession)&&ButtonNamed("Ответ в чат")!=null);Click("Студия");Page("Live");}
-            Click("Открыть КОНТУР");
+            // Create a real second world-space canvas in this isolated test scene: the primary
+            // remains on its physical glass while the chosen auxiliary monitor is focused.
+            var aux=new GameObject("Изолированный центр второго экрана");
+            aux.transform.SetParent(desktop.SelectedMonitorAnchor.parent,false);
+            var primary=desktop.SelectedMonitorAnchor;
+            desktop.SetCompanionScreen(aux.transform);Check("auxiliary source cannot select an unrelated transform",!desktop.SelectPhysicalMonitor(desktop.transform));
+            Check("select actual auxiliary monitor",desktop.SelectPhysicalMonitor(aux.transform));
+            desktop.SetViewMode(ComputerViewMode.Focus);
+            Check("F2 selects actual side screen, primary stays in room",desktop.SelectedMonitorAnchor==aux.transform&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace);
+            Check("focus change leaves same broadcast running",ReferenceEquals(started,service.ActiveSession));
+            desktop.SetViewMode(ComputerViewMode.Physical);desktop.SetSeatedLookInput(true);
+            Check("seated look disables primary pointer input",!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
+            desktop.SetSeatedLookInput(false);desktop.SelectPhysicalMonitor(primary);desktop.SetCompanionScreen(null);Destroy(aux);
+            Check("clearing an installed companion preserves primary and active input",desktop.SelectedMonitorAnchor==primary&&desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
+            Click("Открыть КОНТУР");Check("switching source keeps same real session and unlocks FPS",ReferenceEquals(started,service.ActiveSession)&&service.ActiveSession.UsesFps);
             Check("disabled primary match action remains readable",ButtonNamed("Войти в арену").colors.disabledColor.r>=.50f&&ButtonNamed("Войти в арену").GetComponentInChildren<Text>().color.r<.07f);
             double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
             Check("actual live gain control exists",actualFader!=null);
@@ -162,7 +176,7 @@ namespace StreamerLifeTrue
             int balance=service.Profile.Balance;Click("Журнал");Page("Journal");Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
-            Click("Студия");Click("Начать эфир");Page("Live");
+            Click("Студия");Click("Подготовить черновик");Click("Запустить черновик");Page("Live");
             int settled=service.Profile.CompletedStreams;
             using(var guard=new FileStream(Path.Combine(directory,"career.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){
                 service.Advance(StreamRules.DurationSeconds);yield return null;yield return null;

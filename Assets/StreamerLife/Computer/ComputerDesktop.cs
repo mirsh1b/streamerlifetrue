@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay;
@@ -70,7 +70,7 @@ namespace StreamerLifeTrue
         public void SetSeated(bool value)
         {
             if(career==null||seated==value)return;
-            FlushGain();seated=value;
+            FlushGain();seated=value;lookingAway=false;
             if(!value){Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
             GateInput();
             if(value) { ApplyCanvasMode();Show(page); }
@@ -88,14 +88,14 @@ namespace StreamerLifeTrue
         {
             if(reduced==reduceMotion&&largeContrast==highContrast)return;
             reduced=reduceMotion;largeContrast=highContrast;
-            if(ui!=null){ui.HighContrast=highContrast;Show(page);}
+            if(ui!=null){ui.HighContrast=highContrast;if(sideUI!=null){sideUI.HighContrast=highContrast;BuildSidePanel();}Show(page);}
         }
 
         public void SetTextScale(float scale)
         {
             float next=Mathf.Clamp(scale,1,1.3f);
             if(Mathf.Approximately(next,typeScale))return;
-            typeScale=next;if(ui!=null){ui.TextScale=next;Show(page);}
+            typeScale=next;if(ui!=null){ui.TextScale=next;if(sideUI!=null){sideUI.TextScale=next;BuildSidePanel();}Show(page);}
         }
 
         // A false return at the studio means the caller may stand up once. The event is only for
@@ -128,14 +128,15 @@ namespace StreamerLifeTrue
         private void Update()
         {
             if(career==null)return;
+            TickStudioCamera();
             bool live=career.ActiveSession!=null;int newest=NewestId();
             if(wasLive&&!live) OnEnded(newest!=lastResultId);
             wasLive=live;lastResultId=newest;
             if(live && seated && !suspended && career.ActiveSession.IsComplete && page!=Page.RetrySave)Show(Page.RetrySave);
             if(!seated){if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.5f;}return;}
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
-            if(suspended)return;
-            if(!captured&&Input.GetKeyDown(KeyCode.Tab))ui.Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            if(suspended||lookingAway)return;
+            if(!captured&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
             if(live&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
@@ -153,13 +154,14 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
             if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
             updatePage?.Invoke();
-            RefreshSystemBar();
+            RefreshSystemBar();RefreshCompanion();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();
         }
         private void Fit()
         {
             previousWidth=Screen.width;previousHeight=Screen.height;
-            float scale=IsDirectMonitor?Mathf.Min(Screen.width/1152f,Screen.height/648f):1f;
+            if(sideCanvas!=null&&DirectSide)sidePanel.localScale=Vector3.one*Mathf.Max(.01f,Mathf.Min(Screen.width/1152f,Screen.height/648f));
+            float scale=IsDirectMonitor&&!DirectSide?Mathf.Min(Screen.width/1152f,Screen.height/648f):1f;
             viewport.localScale=Vector3.one*Mathf.Max(.01f,scale);
             arenaStage?.SetSurfaceDemand(captured,IsDirectMonitor);
         }
@@ -172,12 +174,13 @@ namespace StreamerLifeTrue
         private void GateInput()
         {
             if(input==null)return;
-            input.interactable=input.blocksRaycasts=seated&&!suspended;
+            input.interactable=input.blocksRaycasts=seated&&!suspended&&!lookingAway&&!DirectSide;
+            if(sideGate!=null)sideGate.interactable=sideGate.blocksRaycasts=seated&&!suspended&&!lookingAway&&(!IsDirectMonitor||DirectSide);
         }
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;
         }

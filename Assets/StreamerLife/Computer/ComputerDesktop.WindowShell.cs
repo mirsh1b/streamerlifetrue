@@ -20,6 +20,7 @@ namespace StreamerLifeTrue
         private string AppTitle(Page p)
         {
             switch(p){
+                case Page.Director:return "ВЕЩАТЕЛЬНАЯ   /   РЕЖИССЁРСКАЯ";
                 case Page.Live:return "ВОЛНА   /   ПУЛЬТ ЭФИРА";
                 case Page.Studio:return "ВОЛНА   /   СТУДИЯ";
                 case Page.Browser:return "ТРАКТ   /   БРАУЗЕР";
@@ -94,15 +95,17 @@ namespace StreamerLifeTrue
             Task("Лавка","Лавка",529,124,1,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview,()=>Show(Page.Shop),!live&&canSwitch);
             Task("Журнал","Дневник",658,151,2,next==Page.Journal||next==Page.DiaryWeek,()=>Show(Page.Journal),canSwitch);
             Task("Интерьер","Интерьер",814,147,3,next==Page.Interior,OpenInterior,!live&&canSwitch);
-            Task("Настольное меню","Приложения",966,179,5,HasSystemPopup,OpenApplications,!live&&canSwitch);
+            Task("Режиссёрская","Режиссёрская",966,179,5,next==Page.Director,()=>{if(next==Page.Director)RestorePrimary();else Show(Page.Director);},canSwitch);
         }
         private void OpenLiveGame()
         {
             if(career.ActiveSession==null)return;
-            if(career.ActiveSession.Draft.FormatId!="contour"){
+            if(career.ActiveSession.IsFreeBroadcast){
+                if(!career.SetFreeStreamGame(true)){Fail();return;}
+            }else if(!career.ActiveSession.UsesFps){
                 Show(Page.Live);Hint("Сейчас в эфире другой источник. Его действия доступны в пульте.");return;
             }
-            liveGameOpen=true;
+            liveGameOpen=true;arenaClock=career.ActiveSession.ElapsedSeconds;
             Show(Page.Live);Cue("click");
         }
         private void RefreshSystemBar()

@@ -35,7 +35,7 @@ namespace StreamerLifeTrue
                 ui.Label(program,"Назначение",18,169,625,111,CanUseFormat(p.BroadcastDraft.FormatId,out string unavailable)?OptionDescription(BroadcastRules.Formats,p.BroadcastDraft.FormatId):unavailable,19,false,DeskPalette.Soft);
             }
             ui.Fill(program,"Таймлайн",0,309,668,1,DeskPalette.Rim);
-            ui.Label(program,"Выпуск",12,316,260,72,"Эфир "+Timecode(StreamRules.DurationSeconds)+"   /   "+(contour?ContourMap.Name(lobby):"другой формат"),18,true);
+            ui.Label(program,"Выпуск",12,316,260,72,"Прямой эфир   /   без таймера",18,true);
             ui.Button(program,"Подготовить черновик",282,328,147,53,"Черновик",OpenDraft);
             preferredFocus=ui.Button(program,"Начать эфир",438,328,213,53,"Начать эфир",StartQuickStream,true);
             var mic=DeskWidgets.Box(body,"Звуковая карта",685,85,427,407);

@@ -13,8 +13,9 @@ namespace StreamerLifeTrue
             if(s==null){Show(Page.Studio);return;}
             var stats=ui.Label(body,"Зрители и таймер",0,0,410,48,"",19,true);
             var funds=ui.Label(body,"Счёт арены",412,0,274,47,"",15,true,DeskPalette.Mint,TextAnchor.MiddleRight);
-            bool contour=s.Draft.FormatId=="contour";
-            bool gameVisible=contour&&liveGameOpen;
+            bool free=s.IsFreeBroadcast;
+            bool contour=free||s.UsesFps;
+            bool gameVisible=s.UsesFps&&liveGameOpen;
             Button play=null,mods=null,mode=null;
             if(gameVisible){
                 ui.Fill(body,"Игровое окно",0,54,688,448,DeskPalette.Panel);
@@ -31,17 +32,24 @@ namespace StreamerLifeTrue
             } else if(contour) {
                 ui.Fill(body,"Свободный эфир",0,54,688,448,DeskPalette.Base);
                 ui.Fill(body,"Метка эфира",17,73,4,36,DeskPalette.Salmon);
-                Section(body,"ЭФИР УЖЕ ИДЁТ",32,79,630);
+                Section(body,"В ЭФИРЕ   /   "+s.Draft.Title,32,79,630);
                 ui.Label(body,"Источник",28,136,631,80,"Общение со зрителями",30,true);
                 ui.Label(body,"Пояснение",30,218,620,114,"Можно читать чат, общаться и открыть игру позже. Матч не начинается сам по себе.",19,false,DeskPalette.Soft);
                 preferredFocus=ui.Button(body,"Открыть КОНТУР",28,398,632,56,"Открыть КОНТУР",OpenLiveGame,true);
                 arenaStage?.Sleep();
             }
-            if(gameVisible){BuildFullAim();preferredFocus=play;}
+            if(gameVisible){
+                if(free)ui.Button(body,"Убрать игровой источник",504,58,177,30,"Убрать игру",()=>{
+                    if(round!=null&&!round.Done){Hint("Сначала закончи раунд, чтобы сохранить его результат.");return;}
+                    if(!career.SetFreeStreamGame(false)){Fail();return;}
+                    liveGameOpen=false;Capture(false);arenaStage?.Sleep();Show(Page.Live);
+                });
+                BuildFullAim();preferredFocus=play;
+            }
             else if(!contour)BuildFormatSource(s.Draft.FormatId);
             updatePage=()=>{
                 var active=career.ActiveSession;if(active==null)return;
-                DeskWidgets.Set(stats,"Зрители: "+active.Viewers+"    /    "+Timecode(active.ElapsedSeconds)+" из "+Timecode(active.DurationSeconds));
+                DeskWidgets.Set(stats,"Зрители: "+active.Viewers+"    /    "+Timecode(active.ElapsedSeconds)+(active.IsFreeBroadcast?"":" из "+Timecode(active.DurationSeconds)));
                 if(gameVisible){
                     DeskWidgets.Set(funds,"КОНТУР   /   "+career.ArenaCredits+" кр.   /   Победы: "+career.ArenaWins);
                     bool inMatch=round!=null&&!round.Done;
@@ -50,7 +58,7 @@ namespace StreamerLifeTrue
                     play.interactable=!stageUnavailable&&(inMatch||active.DurationSeconds-active.ElapsedSeconds>=ArenaRules.RoundSeconds+RoundBuffer);
                     mods.interactable=!inMatch;mode.interactable=!inMatch&&ArenaRules.MaxLobby(career.ArenaWins)>0;
                     DeskWidgets.Set(mode.GetComponentInChildren<Text>(),ArenaRules.MaxLobby(career.ArenaWins)==0?"Лобби: от 3 побед":"Сменить лобби");
-                }else{DeskWidgets.Set(funds,OptionName(BroadcastRules.Formats,active.Draft.FormatId));formatView?.Refresh();}
+                }else{DeskWidgets.Set(funds,active.IsFreeBroadcast?"ОБЩЕНИЕ  /  БЕЗ ТАЙМЕРА":OptionName(BroadcastRules.Formats,active.Draft.FormatId));formatView?.Refresh();}
                 if(gameVisible)ArenaLabels();
             };
             footerDefault=gameVisible?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"F: ответить зрителю   •   Esc: пауза   •   F2: вид монитора.";
