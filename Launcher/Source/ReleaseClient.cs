@@ -58,13 +58,17 @@ namespace StreamerLife.Launcher
         }
     }
 
-    internal sealed class ReleaseClient : IDisposable
+    internal sealed partial class ReleaseClient : IDisposable
     {
         static readonly Uri Releases = new Uri("https://api.github.com/repos/" + Wire.Repo + "/releases?per_page=20");
         readonly HttpClient http;
         public DateTime RetryAfterUtc { get; private set; }
-        public ReleaseClient(HttpMessageHandler handler = null)
+        internal int SignalRequests { get; private set; }
+        internal int RestRequests { get; private set; }
+        internal int AssetRequests { get; private set; }
+        public ReleaseClient(HttpMessageHandler handler=null,string cachePath=null)
         {
+            indexCachePath=cachePath;
             http = new HttpClient(handler ?? new HttpClientHandler
             {
                 AllowAutoRedirect = false,
@@ -72,7 +76,8 @@ namespace StreamerLife.Launcher
                 AutomaticDecompression = DecompressionMethods.None
             });
             http.DefaultRequestHeaders.UserAgent.ParseAdd("StreamerLife-Launcher/"+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
-            http.Timeout = Timeout.InfiniteTimeSpan; // Timeouts cover both response headers and each read below.
+            http.Timeout=Timeout.InfiniteTimeSpan;
+            LoadIndexCache();
         }
         static bool CdnRoute(Uri uri)
         {
@@ -81,7 +86,7 @@ namespace StreamerLife.Launcher
             return (uri.Host == "release-assets.githubusercontent.com" || uri.Host == "objects.githubusercontent.com") &&
                 uri.AbsolutePath.StartsWith("/github-production-release-asset", StringComparison.Ordinal);
         }
-        async Task<HttpResponseMessage> Open(Uri pinnedSource, bool file, CancellationToken token)
+        async Task<HttpResponseMessage> Open(Uri pinnedSource,bool file,CancellationToken token,string etag=null,bool allowNotModified=false)
         {
             Uri current = pinnedSource;
             for (int i = 0; i < 4; ++i)
@@ -93,10 +98,16 @@ namespace StreamerLife.Launcher
                     using (var request=new HttpRequestMessage(HttpMethod.Get,current))
                     {
                         if(current.Host=="api.github.com")request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                        if(etag!=null&&i==0){request.Headers.IfNoneMatch.ParseAdd(etag);request.Headers.CacheControl=new System.Net.Http.Headers.CacheControlHeaderValue{NoCache=true};}
+                        if(current.Host=="api.github.com")RestRequests++;
+                        else if(current.Host=="raw.githubusercontent.com")SignalRequests++;
+                        else AssetRequests++;
                         response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,timeout.Token).ConfigureAwait(false);
                     }
                 }
-                int code = (int)response.StatusCode;
+                int code=(int)response.StatusCode;
+                if(current.Host=="api.github.com")TrackApiBudget(response);
+                if(code==304&&allowNotModified)return response;
                 if (code >= 300 && code < 400)
                 {
                     var redirect = response.Headers.Location; response.Dispose();
@@ -111,11 +122,15 @@ namespace StreamerLife.Launcher
                     {
                         var retry = response.Headers.RetryAfter;
                         var hint = retry?.Date?.UtcDateTime ?? DateTime.UtcNow.Add(retry?.Delta ?? TimeSpan.FromMinutes(3));
-                        if (response.Headers.TryGetValues("X-RateLimit-Reset",out var values) &&
-                            long.TryParse(values.FirstOrDefault(),out var seconds) && seconds>0 && seconds<4102444800L)
-                            hint=DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.AddSeconds(3);
-                        RetryAfterUtc = hint;
+                        if(exhausted&&response.Headers.TryGetValues("X-RateLimit-Reset",out var values)&&
+                            long.TryParse(values.FirstOrDefault(),out var seconds)&&seconds>0&&seconds<4102444800L)
+                        {var reset=DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime.AddSeconds(3);if(reset>hint)hint=reset;}
+                        if(current.Host=="api.github.com"){if(hint>apiHardUtc)apiHardUtc=hint;}
+                        else if(hint>RetryAfterUtc)RetryAfterUtc=hint;
+                        SaveIndexCache();
                     }
+                    if(code==403&&current.Host=="api.github.com"&&!rate)
+                    {var slow=DateTime.UtcNow.AddMinutes(1);if(slow>apiHardUtc)apiHardUtc=slow;SaveIndexCache();}
                     response.Dispose();
                     throw new ReleaseRequestFailure(code,rate,file);
                 }
@@ -136,13 +151,35 @@ namespace StreamerLife.Launcher
         }
         public async Task<List<GitRelease>> ListReleases(CancellationToken token)
         {
-            var releases = Wire.Read<List<GitRelease>>(await Small(Releases,false,3 * 1024 * 1024,token).ConfigureAwait(false));
-            if (releases == null) throw Wire.Bad("Не удалось прочитать список выпусков.");
-            return releases;
+            using(var response=await Open(Releases,false,token,indexETag,indexETag!=null).ConfigureAwait(false))
+            {
+                if(response.StatusCode==HttpStatusCode.NotModified)
+                {
+                    if(indexReleases==null)throw Wire.Bad("GitHub вернул пустой кэш выпусков.");
+                }
+                else
+                {
+                    using(var input=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                    using(var output=new MemoryStream())
+                    {
+                        if(response.Content.Headers.ContentLength>3*1024*1024)throw Wire.Bad("Список выпусков слишком велик.");
+                        await Copy(input,output,3*1024*1024,null,token).ConfigureAwait(false);
+                        var body=output.ToArray();var parsed=Wire.Read<List<GitRelease>>(body);
+                        if(parsed==null)throw Wire.Bad("Не удалось прочитать список выпусков.");
+                        indexReleases=parsed;indexBody=body;
+                        indexETag=SanitizeTag(response.Headers.ETag?.ToString());
+                        foundIndex=null;
+                    }
+                }
+                indexConfirmed=true;nextPeriodicApi=DateTime.UtcNow.AddSeconds(signalAvailable?120:PollPlan.CadenceSeconds);
+                SaveIndexCache();return indexReleases;
+            }
         }
         public async Task<AvailableBuild> Latest(CancellationToken token) => await Find(await ListReleases(token).ConfigureAwait(false),false,token).ConfigureAwait(false);
         public async Task<AvailableBuild> Find(List<GitRelease> releases, bool launcher, CancellationToken token)
         {
+            if(!ReferenceEquals(foundIndex,releases)){foundIndex=releases;foundGame=foundLauncher=null;checkedGame=checkedLauncher=false;}
+            if(launcher?checkedLauncher:checkedGame)return launcher?foundLauncher:foundGame;
             var archiveName=launcher?Wire.LauncherArchive:Wire.Archive;
             var manifestName=launcher?Wire.LauncherManifest:Wire.Manifest;
             foreach (var release in releases.Where(r => r != null && !r.Draft && !r.Prerelease && r.Assets != null)
@@ -159,21 +196,27 @@ namespace StreamerLife.Launcher
                 if (manifest.Size != bundle.Size || (!string.IsNullOrEmpty(bundle.Digest) &&
                     !string.Equals(bundle.Digest, "sha256:" + manifest.Sha256, StringComparison.OrdinalIgnoreCase)))
                     throw Wire.Bad("Сведения GitHub и описание сборки не совпадают.");
-                return new AvailableBuild { Manifest = manifest, ArchiveUri = uri };
+                var available=new AvailableBuild{Manifest=manifest,ArchiveUri=uri,Release=release};
+                if(launcher){foundLauncher=available;checkedLauncher=true;}else{foundGame=available;checkedGame=true;}
+                return available;
             }
+            if(launcher)checkedLauncher=true;else checkedGame=true;
             return null;
         }
-        public async Task Download(AvailableBuild build, string path, IProgress<int> progress, CancellationToken token)
+        public Task Download(AvailableBuild build,string path,IProgress<int> progress,CancellationToken token)
+            => DownloadFile(build.ArchiveUri,build.Manifest.Size,path,progress,token);
+
+        async Task DownloadFile(Uri uri,long size,string path,IProgress<int> progress,CancellationToken token)
         {
-            using (var response = await Open(build.ArchiveUri,true,token).ConfigureAwait(false))
+            using (var response = await Open(uri,true,token).ConfigureAwait(false))
             using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
             using (var output = new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,81920,true))
             {
-                if (response.Content.Headers.ContentLength.HasValue && response.Content.Headers.ContentLength.Value != build.Manifest.Size)
+                if (response.Content.Headers.ContentLength.HasValue && response.Content.Headers.ContentLength.Value != size)
                     throw Wire.Bad("Размер файла выпуска изменился.");
-                var bytes = await Copy(input,output,build.Manifest.Size,
-                    n => progress?.Report((int)(100L*n/build.Manifest.Size)),token).ConfigureAwait(false);
-                if (bytes != build.Manifest.Size) throw Wire.Bad("Файл загрузился не полностью.");
+                var bytes = await Copy(input,output,size,
+                    n => progress?.Report((int)(100L*n/size)),token).ConfigureAwait(false);
+                if (bytes != size) throw Wire.Bad("Файл загрузился не полностью.");
                 output.Flush(true);
             }
         }
