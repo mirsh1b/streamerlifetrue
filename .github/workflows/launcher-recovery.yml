@@ -1,4 +1,4 @@
-name: Publish already verified launcher 1.1.3 (no rebuild)
+name: Recover verified native launcher 1.2.0 (no rebuild)
 on:
   push:
     branches: [main]
@@ -20,10 +20,10 @@ jobs:
       actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      SOURCE: fa3200049659490ec3f808c84d8c2564e3dceecb
-      RUN_ID: '51418100308'
-      TAG: launcher-1.1.3
-      EXPECTED_DIGEST: d875530deeb59d7ba47571c87614881d88dfdfb4ac29f3904e2eb7615f9d92fa
+      SOURCE: 010d9bda7a73a83dd2b88c278486be6a59637bc5
+      RUN_ID: '51644994560'
+      TAG: launcher-1.2.0
+      EXPECTED_DIGEST: c911e1db6900dd917e60436b59e7c56f1d87f6bd384c4d8e959fa816192287f3
     steps:
       - name: Checkout trusted verifier
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -34,9 +34,14 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > trusted-run.json
-          jq -e --arg sha "$SOURCE" --arg repo "$GITHUB_REPOSITORY" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name==$repo and .path==".github/workflows/launcher-release.yml" and .event=="push" and .status=="completed"' trusted-run.json >/dev/null
+          jq -e --arg sha "$SOURCE" --arg repo "$GITHUB_REPOSITORY" '.head_sha==$sha and .head_branch=="main" and .head_repository.full_name==$repo and .path==".github/workflows/launcher-release.yml" and .event=="push" and .status=="completed" and .conclusion=="failure" and .run_attempt==1' trusted-run.json >/dev/null
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" > trusted-jobs.json
-          jq -e 'any(.jobs[]; .name=="build" and .conclusion=="success" and any(.steps[]; .name=="Regression of real Windows NTFS ADS and original game install" and .conclusion=="success") and any(.steps[]; .name=="Actual packaged GUI and automatic install smoke on disposable Windows runner" and .conclusion=="success"))' trusted-jobs.json >/dev/null
+          jq -e 'any(.jobs[]; .id==159636627936 and .name=="build" and .conclusion=="success" and any(.steps[]; .name=="Native CLR upgrade handoff from official 1.1.3 to the exact 1.2.0 candidate" and .conclusion=="success") and any(.steps[]; .name=="Verify and label actual native upgrade outcome before publishing for user testing" and .conclusion=="success") and any(.steps[]; .name=="Regression of real Windows NTFS ADS and original game install" and .conclusion=="success") and any(.steps[]; .name=="Actual packaged GUI and automatic install smoke on disposable Windows runner" and .conclusion=="success"))' trusted-jobs.json >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > source-artifacts.json
+          jq -e 'any(.artifacts[]; .id==17792198276 and .name=="verified-launcher-release-pair" and (.expired|not)) and any(.artifacts[]; .id==17791867413 and .name=="native-launcher-install-evidence" and (.expired|not))' source-artifacts.json >/dev/null
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name native-launcher-install-evidence --dir NativeEvidence
+          jq -e --arg sha "$SOURCE" '.source==$sha and .candidate=="1.2.0" and .actualGame=="0.1.1" and .actualGameArchiveSha256=="8a2cb5714baa647fbf923b4a0d73e253891f738ac9439f0afff7925d656a570d" and .actualInternetZoneVerified and .guiProcessAlive and .actualGameInstallPointerVerified' NativeEvidence/native-install.json >/dev/null
+          jq -e --arg sha "$SOURCE" --arg digest "$EXPECTED_DIGEST" '.source==$sha and .sha256==$digest and .previous=="1.1.3" and .candidate=="1.2.0" and .upgradeMode=="manual-confirmation-required" and .warningTitle=="Open File - Security Warning" and .oldRemainsActive and .internetZoneVerified and .automaticHandoffVerified==false' NativeEvidence/native-upgrade.json >/dev/null
           status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$SOURCE...main" --jq .status)"
           [[ "$status" == identical || "$status" == ahead ]]
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name verified-launcher-release-pair --dir LauncherReleasePair
@@ -49,19 +54,18 @@ jobs:
           check_ref() {
             gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha'
           }
-          if gh api --silent "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>/dev/null; then
-            actual="$(check_ref)"
-          else
-            # Explicitly create an immutable tag from the actual native-test source, not latest main.
-            # If the repository's token cannot create a historical tag, the owner can create this
-            # exact source tag using release-source/launcher-1.1.3; never substitute a different SHA.
-            actual="$(gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SOURCE" --jq '.object.sha')"
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" > tag-candidates.json
+          actual="$(jq -er --arg ref "refs/tags/$TAG" '[.[] | select(.ref==$ref)] | if length==0 then "missing" elif length==1 and .[0].object.type=="commit" then .[0].object.sha else error("Unexpected tag reference") end' tag-candidates.json)"
+          if [[ "$actual" == missing ]]; then
+            echo "Reserving $TAG on the exact qualified source $SOURCE"
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SOURCE" >/dev/null
           fi
+          actual="$(check_ref)"
           [[ "$actual" == "$SOURCE" ]] || { echo "::error::Existing release tag does not match the actual tested source."; exit 1; }
           if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
-              --title "Streamer Life Launcher 1.1.3" \
-              --notes "Windows x64 launcher only. Actual Windows .NET Framework NTFS Internet zone preservation, original game extraction and packaged GUI automatic game installation passed. No game archive in this release."
+            gh release create "$TAG" LauncherReleasePair/StreamerLifeTrue-Launcher-Windows-x64.zip LauncherReleasePair/streamerlifetrue-launcher-win-x64.json --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+              --title "Streamer Life Launcher 1.2.0" \
+              --notes "Для ручного теста: официальный 1.1.3 подготовил 1.2.0, но при переходе Windows может запросить «Открыть файл». Без согласия остаётся 1.1.3; не отключайте защиту Windows. CI did NOT approve the dialog or certify a silent upgrade. Native .NET Framework, retained Internet zone and packaged Windows GUI installation of game 0.1.1 passed. Launcher only; no game files in this ZIP."
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published.json
           python3 - <<'PY' > missing.txt
