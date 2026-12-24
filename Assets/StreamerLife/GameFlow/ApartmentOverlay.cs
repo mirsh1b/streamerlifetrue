@@ -11,7 +11,7 @@ namespace StreamerLifeTrue
         readonly Canvas canvas;
         readonly RectTransform root, hud, shade, card;
         readonly Text objective, hint, toast;
-        readonly Image dot;
+        readonly Image dot,sleepFade;
         readonly ApartmentPreferences prefs;
         Selectable first;
         readonly HudRevision hudRevision=new HudRevision();
@@ -41,6 +41,7 @@ namespace StreamerLifeTrue
             objective = Badge("Цель", hud, new Vector2(0, 1), new Vector2(21, -19), TextAnchor.MiddleLeft);
             hint = Badge("Действие", hud, new Vector2(.5f, 0), new Vector2(0, 40), TextAnchor.MiddleCenter);
             toast = Badge("Сообщение", hud, new Vector2(.5f, 1), new Vector2(0, -23), TextAnchor.MiddleCenter);
+            var cover=Node("Сон",root);Fill(cover);sleepFade=Paint(cover,new Color(0,0,0,0),false);sleepFade.enabled=false;
             shade = Node("Фон меню", root); Fill(shade); Paint(shade, new Color(.012f,.012f,.014f,.51f), true);
             card = Node("Карточка", shade);
             card.anchorMin = card.anchorMax = new Vector2(.05f,.5f); card.pivot = new Vector2(0,.5f);
@@ -64,6 +65,9 @@ namespace StreamerLifeTrue
             if((changes&HudChange.Action)!=0)ShowBadge(hint,walking?action:null,font);
             if((changes&HudChange.Notice)!=0)ShowBadge(toast,message,font);
         }
+        public void SetSleepFade(float opacity)
+        {sleepFade.enabled=opacity>.001f;if(sleepFade.enabled)sleepFade.color=new Color(.012f,.012f,.014f,Mathf.Clamp01(opacity));}
+
         void ShowBadge(Text label, string value,int font)
         {
             var parent = label.transform.parent.gameObject;

@@ -98,6 +98,13 @@ namespace StreamerLifeTrue
             using var measured=ApartmentPerf.Update.Auto();
             string hint=null;
             bool walking = focused && !IsPaused && Mode == ApartmentMode.Walking;
+            if(Career.HasSave&&focused&&!IsPaused&&Time.frameCount>skipUntilFrame&&Time.unscaledDeltaTime<=1f&&
+                (Mode!=ApartmentMode.Computer||!desktop.StreamPaused))
+            {
+                Career.AdvanceWorldTime(Time.unscaledDeltaTime);
+                TickHouseWorld(Time.unscaledDeltaTime);
+            }
+            if(Mode!=ApartmentMode.Walking||IsPaused||!focused)PresentHands(false);
             if (focused && Time.frameCount > skipUntilFrame)
             {
                 if (!IsPaused && Time.unscaledDeltaTime > 1f && Career.ActiveSession != null)
@@ -105,12 +112,13 @@ namespace StreamerLifeTrue
                     // A suspended PC or a blocked window is not a second, unseen streaming session.
                     PausePlay(); SuppressThisFrame(); Notify("Эфир на паузе после перерыва.");
                 }
-                else if (Input.GetKeyDown(KeyCode.Escape)) RouteEscape();
+                else if (Input.GetKeyDown(KeyCode.Escape)){if(IsPaused||!HouseEsc())RouteEscape();}
                 else if (IsPaused && Input.GetKeyDown(KeyCode.Tab))
                     overlay.CycleFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
                 else if (!IsPaused)
                 {
-                    if (Mode == ApartmentMode.Walking)
+                    if(Mode==ApartmentMode.Walking && HouseInput(Time.unscaledDeltaTime,ref hint)){}
+                    else if (Mode == ApartmentMode.Walking)
                     {
                         Player.Move(Time.unscaledDeltaTime, prefs.Sensitivity);
                         if(Input.GetKeyDown(KeyCode.E)){aimHint.Invalidate();TryUseFocusedObject();}
@@ -121,7 +129,7 @@ namespace StreamerLifeTrue
                                 new System.Numerics.Quaternion(r.x,r.y,r.z,r.w),Time.unscaledTimeAsDouble,world.PresentationVersion))
                             {
                                 var target=WorldActionTarget.Aim(Player.Eyes);
-                                aimHint.Hint=target!=null?ApartmentPresentation.Hint(target.Action,Career.Profile):null;
+                                aimHint.Hint=target!=null?HomeHint(target.Action):null;
                             }
                             hint=aimHint.Hint;
                         }
@@ -141,7 +149,8 @@ namespace StreamerLifeTrue
             }
             bool showWalking=walking&&!IsPaused&&Mode==ApartmentMode.Walking;
             if(!showWalking)aimHint.Invalidate();
-            overlay.SetHud(showWalking,world.Goal,hint,Time.unscaledTime<noticeUntil?notice:null);
+            if(showWalking&&hint==null&&Career.Profile.HoldingFood)hint="F   Съесть порцию";
+            overlay.SetHud(showWalking,showWalking?HomeHudGoal(world.Goal):null,hint,Time.unscaledTime<noticeUntil?notice:null);
         }
 
         void LateUpdate()
@@ -182,11 +191,12 @@ namespace StreamerLifeTrue
             if(!initialized || !focused || IsPaused || Mode!=ApartmentMode.Walking || Time.frameCount<=skipUntilFrame ||
                 Time.frameCount==lastWorldUseFrame)return false;
             var target=WorldActionTarget.Aim(Player.Eyes);
-            if(target==null || ApartmentPresentation.Hint(target.Action,Career.Profile)==null)return false;
+            if(target==null || HomeHint(target.Action)==null)return false;
             lastWorldUseFrame=Time.frameCount;
             var point=target.transform.position;
             switch (target.Action)
             {
+                case ApartmentAction.FridgeDoor:case ApartmentAction.FridgeFood:case ApartmentAction.SleepBed:return HomeUse(target.Action,target.transform);
                 case ApartmentAction.Workstation:
                     if(Career.Profile.ActiveDeliveryStatus!=OrderStatus.Carried)return RequestSit();
                     var mat=Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat;
@@ -349,7 +359,7 @@ namespace StreamerLifeTrue
         }
         void EnterRoom(Vector3 floor)
         {
-            Player.Place(floor, spawn.eulerAngles.y); Player.Eyes.fieldOfView = 64f;
+            ResetHousePresentation();Player.Place(floor, spawn.eulerAngles.y); Player.Eyes.fieldOfView = 64f;
             Mode = ApartmentMode.Walking; desktop.SetSeated(false);
             world.Sync(Career); ResumePlay();
         }
@@ -357,7 +367,7 @@ namespace StreamerLifeTrue
         {
             if (Career.ActiveSession != null) { PausePlay(); return; }
             if (!FindStart(out var free)) return;
-            Player.Place(free,spawn.eulerAngles.y); Player.Eyes.fieldOfView=64f; trajectory=null; Mode=ApartmentMode.Walking;
+            ResetHousePresentation();Player.Place(free,spawn.eulerAngles.y); Player.Eyes.fieldOfView=64f; trajectory=null; Mode=ApartmentMode.Walking;
             desktop.SetSeated(false); menus.Title(); prefs.Save(); SyncInput();
         }
 
@@ -404,7 +414,7 @@ namespace StreamerLifeTrue
             focused = value;
             if (!initialized) return;
             SuppressThisFrame(); Player.Stop();
-            if (!value) { prefs.Save(); if (!IsPaused) menus.Pause(); }
+            if (!value) { if(Career.HasSave)Career.FlushWorldTime(); prefs.Save(); if (!IsPaused) menus.Pause(); }
             SyncInput();
         }
         void OnApplicationPause(bool paused)
@@ -428,7 +438,7 @@ namespace StreamerLifeTrue
             Application.Quit();
 #endif
         }
-        void OnApplicationQuit() { if (initialized) prefs.Save(); }
+        void OnApplicationQuit() { if (initialized){if(Career.HasSave)Career.FlushWorldTime();prefs.Save();} }
         void OnDestroy()
         {
             if (detached || !initialized) return;
@@ -437,7 +447,7 @@ namespace StreamerLifeTrue
                 desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
                 desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
             }
-            world?.Dispose();overlay.Dispose();
+            ResetHousePresentation();world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }
