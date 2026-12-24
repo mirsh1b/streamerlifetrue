@@ -16,6 +16,13 @@ namespace StreamerLifeTrue
             Check("offline channel shows genuine status",TextContains("СЕЙЧАС НЕ В ЭФИРЕ"));
             Click("Платформа Каталог");Click("Категория 3");Click("Канал lenta");
             Check("directory displays a specific local creator",TextContains("Лента и паяльник"));
+            int myFollowers=service.Profile.Subscribers;
+            Click("Отслеживать выбранный канал");Click("Категория 4");Click("Канал lenta");
+            Check("following a channel persists and does not grant friendship or own audience",new CareerService(store).Profile.FollowsCreator("lenta")&&!service.Profile.IsCreatorFriend("lenta")&&service.Profile.Subscribers==myFollowers);
+            Click("Смотреть выбранный канал");desktop.ProbeRefresh();
+            Check("watching local creator respects actual on-air schedule without starting own broadcast",!service.IsBroadcastLive&&TextContains(service.GetCreatorPresence("lenta")==CreatorPresence.Streaming?"ПРЯМОЙ ЭФИР":"Автор сейчас не в эфире."));
+            Click("Вернуться к каталогу");Click("Канал lenta");Click("Отслеживать выбранный канал");
+            Check("unfollowing removes creator from favorites without deleting another save",TextContains("Пока нет избранных каналов")&&!new CareerService(store).Profile.FollowsCreator("lenta"));
             Click("Платформа Аналитика");Check("new channel does not invent past streams",TextContains("Истории пока нет"));
             Click("Свернуть платформу");Click("Режиссёрская");Page("Director");
             Click("Размер кадра");Click("Частота кадров");Click("Битрейт");

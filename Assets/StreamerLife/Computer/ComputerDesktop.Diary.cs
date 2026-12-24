@@ -75,8 +75,8 @@ namespace StreamerLifeTrue
             Metric(left,432,41,196,"Подписчики",(result.SubscriberDelta>0?"+":"")+result.SubscriberDelta);
             ui.Fill(left,"Разделитель",16,136,616,1,DeskPalette.Rim);
             string visitors=recap==null?"До ведения журнала: данных о визитах нет":recap.ViewerHistoryComplete?
-                "Новые: "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+"   /   Всего: "+recap.DistinctViewers:
-                "Впервые учтённые: "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+". Старая история неполная.";
+                "По известным зрителям: новые "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+"   /   Всего: "+recap.DistinctViewers:
+                "Из известных: впервые "+recap.NewViewers+"   /   Вернувшиеся: "+recap.ReturningViewers+". Старая история неполная.";
             ui.Label(left,"Визиты",16,144,615,47,visitors,17,true);
             int quality=Mathf.RoundToInt((float)(result.NormalSoundFraction*100));
             ui.Label(left,"Качество звука",16,194,615,31,result.ElapsedSeconds>0?"Звук в норме: "+quality+"% времени":"Звук: нет измеренного времени",17,true);
