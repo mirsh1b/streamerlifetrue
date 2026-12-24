@@ -76,6 +76,7 @@ namespace StreamerLifeTrue
         public BroadcastDraft Draft { get; }
         public IReadOnlyList<BroadcastEvent> DiaryEvents => _diaryTimeline.Events;
         internal List<BroadcastEvent> FinalDiaryEvents()=>_diaryTimeline.Finish(_tick);
+        internal long CreatorEvidence=>(long)_chat.Answers+_fps.Kills+_fps.Rounds+FormatAnswered;
         public int Id { get; }
         public int Seed { get; }
         public double ElapsedSeconds => _tick / (double)StreamRules.TickRate;

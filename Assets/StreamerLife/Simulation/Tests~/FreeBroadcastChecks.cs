@@ -7,6 +7,21 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        string socials=Path.Combine(Path.GetTempPath(),"streamer-npc-"+Guid.NewGuid().ToString("N"));
+        var socialStore=new CareerStore(socials);var npc=new CareerService(socialStore);
+        Check(npc.StartNewCareer(false)&&npc.GetCreatorPresence("nika")==CreatorPresence.Available&&npc.GetCreatorPresence("sova")==CreatorPresence.Offline,"local creator schedules differ on one clock");
+        Check(!npc.SendCreatorInvite("nika",false)&&!npc.AddCreatorFriend("arbitrary")&&npc.AddCreatorFriend("nika")&&npc.AddCreatorFriend("sova")&&npc.AddCreatorFriend("nika"),"only local known friends receive invites");
+        Check(npc.SendCreatorMessage("sova","Привет, когда игра?")&&npc.Profile.CreatorMessages("sova").Count==1&&!npc.PollCreatorReply("sova"),"offline NPC does not immediately reply or fake presence");
+        Check(npc.SendCreatorMessage("nika","Зайдёшь в игру?")&&npc.Profile.CreatorMessages("nika").Count==2&&!npc.SendCreatorMessage("nika","<tag>"),"text and offline reply policy, no markup");
+        Check(npc.SendCreatorInvite("nika",false)&&npc.SendCreatorInvite("sova",true)&&!npc.ResolveCreatorInvite("nika"),"pending is persisted, cannot force response instantly");
+        npc.AdvanceWorldTime(12);Check(npc.ResolveCreatorInvite("nika")&&npc.ResolveCreatorInvite("sova")&&npc.Profile.GetCreatorInvite("sova")==CreatorInviteStage.Declined,"availability matters, no fake universal acceptance");
+        Check(npc.BeginCreatorSession("nika")&&!npc.IsBroadcastLive&&!npc.CompleteCreatorInvite("nika"),"practice invite does not force a stream or fake a result");
+        long inv=npc.Profile.CreatorInviteNumber("nika");Check(!npc.RecordCreatorPracticeRound("nika",inv+1,1,true)&&npc.RecordCreatorPracticeRound("nika",inv,1,false)&&!npc.RecordCreatorPracticeRound("nika",inv,1,false),"actual practice callback keyed to one invite");
+        npc.AdvanceWorldTime(55);Check(npc.SendCreatorInvite("nika",true),"can choose a later co-stream");
+        npc.AdvanceWorldTime(12);Check(npc.ResolveCreatorInvite("nika")&&npc.BeginCreatorSession("nika")&&npc.IsBroadcastLive&&!npc.CompleteCreatorInvite("nika"),"co-stream starts free studio, not completed by opening app");
+        Check(npc.SetFreeStreamGame(true),"same co-stream can show a genuine game event");npc.Advance(10);npc.RecordFpsShot(true,true);npc.Advance(25);
+        Check(npc.FinishStream()&&npc.CompleteCreatorInvite("nika")&&!npc.CompleteCreatorInvite("nika"),"co-stream completion uses settled same-ID real evidence, one closing message");
+        npc=new CareerService(socialStore);Check(npc.Profile.GetCreatorInvite("nika")==CreatorInviteStage.Completed&&npc.Profile.CreatorMessages("nika").Count<=16&&npc.Profile.IsCreatorFriend("sova"),"friends, bounded DM and independent statuses survive reload");
         string home=Path.Combine(Path.GetTempPath(),"streamer-meal-"+Guid.NewGuid().ToString("N"));
         var hs=new CareerStore(home);var life=new CareerService(hs);Check(life.StartNewCareer(false),"start household");
         double e0=life.Energy01,h0=life.Hunger01,w0=life.WorldMinutes;int cash=life.Profile.Balance;
