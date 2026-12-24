@@ -90,6 +90,14 @@ namespace StreamerLifeTrue
             _onFollow = viewer => _chat.Followed(_tick, viewer);
         }
 
+        internal long DisclosedStudioOfferId{get;private set;}
+        internal int ChannelAnswerCount=>_chat.Answers;
+        internal void AnnounceStudioPartner(long offerId,string partner)
+        {
+            if(DisclosedStudioOfferId!=0||offerId<=0||!IsFreeBroadcast||IsComplete)return;
+            DisclosedStudioOfferId=offerId;_chat.AnnounceStudioPartner(_tick,partner);
+            _diaryTimeline.Add(BroadcastEventKind.StudioPartnerDisclosed,_tick,0,offerId);
+        }
         public BroadcastDraft Draft { get; }
         public IReadOnlyList<BroadcastEvent> DiaryEvents => _diaryTimeline.Events;
         internal List<BroadcastEvent> FinalDiaryEvents()=>_diaryTimeline.Finish(_tick);

@@ -349,6 +349,7 @@ namespace StreamerLifeTrue
             return null;
         }
 
+        internal void AnnounceStudioPartner(int tick,string partner)=>Add(tick,-1,"Реклама. Партнёр этого сегмента: "+partner+".",false);
         private void Add(int tick, int viewerId, string text, bool markUsed = true)
         {
             if(IsBanned(viewerId))return;

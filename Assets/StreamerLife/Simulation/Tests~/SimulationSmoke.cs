@@ -19,6 +19,7 @@ internal static partial class SimulationSmoke
         {
             if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
+            if(args.Contains("--deals-only")){StudioDealChecks();Console.WriteLine($"PASS: {_checks} deal checks");return 0;}
             if(args.Contains("--studio-only"))
             {
                 FreeBroadcastChecks();Console.WriteLine($"PASS: {_checks} dedicated free studio/household checks");return 0;
@@ -35,6 +36,7 @@ internal static partial class SimulationSmoke
             AlternativeFormatChecks();
             EquipmentChecks();
             FreeBroadcastChecks();
+            StudioDealChecks();
             BrowserChecks();
             DeskMatDeliveryChecks();
             VerifiedPurchaseFixture();

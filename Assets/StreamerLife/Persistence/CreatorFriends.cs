@@ -191,8 +191,8 @@ namespace StreamerLifeTrue
             if(!CanUseMessenger||row==null||row.Stage!=CreatorInviteStage.AcceptedPlay||!row.Started||row.Number!=inviteNumber||roundNumber!=1)return false;
             return FinishCreator(id,won?"Хорошая партия! Поздравляю с победой.":"Спасибо за партию. В следующий раз отыграемся.");
         }
-        private bool FinishCreator(string id,string text)
-        {var c=HouseholdCandidate();var t=c.Creator(id);t.Stage=CreatorInviteStage.Completed;t.Started=false;t.Add(text,false,WorldMinutes);return Save(c);}
+        private bool FinishCreator(string id,string text,bool live=false)
+        {var c=HouseholdCandidate();var t=c.Creator(id);t.Stage=CreatorInviteStage.Completed;t.Started=false;t.Add(text,false,WorldMinutes);if(live)c.CompleteStudioCollaboration();return Save(c);}
         public bool CompleteCreatorInvite(string id)
         {
             var row=Profile.Creator(id);if(!CanUseMessenger||row==null||!row.Started||row.Stage!=CreatorInviteStage.AcceptedStream)return false;
@@ -201,7 +201,7 @@ namespace StreamerLifeTrue
             {
                 long evidence=(long)b.Answers+b.FpsKills+b.FpsRounds+b.FormatAnswered;
                 if(b.ElapsedSeconds-row.StartSeconds<30||evidence<=row.Evidence)return false;
-                return FinishCreator(id,"Спасибо за совместный эфир. Будет что вспомнить!");
+                return FinishCreator(id,"Спасибо за совместный эфир. Будет что вспомнить!",true);
             }
             return false;
         }

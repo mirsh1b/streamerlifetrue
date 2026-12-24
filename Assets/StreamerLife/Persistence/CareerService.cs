@@ -236,7 +236,7 @@ namespace StreamerLifeTrue
             if (ActiveSession == null) return Fail("Сейчас нет активного эфира.");
             StreamResult result = ActiveSession.Freeze();
             var candidate = Profile.Copy();
-            if (!candidate.ApplyFinished(ActiveSession, result))
+            if (!candidate.ApplyFinished(ActiveSession, result)||!candidate.SettleStudioOffer(ActiveSession,result))
                 return Fail("Не удалось записать результаты эфира.");
             if (!Save(candidate)) return false;
             ActiveSession = null;

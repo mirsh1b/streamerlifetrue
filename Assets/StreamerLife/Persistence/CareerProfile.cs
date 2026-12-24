@@ -171,7 +171,7 @@ namespace StreamerLifeTrue
             CopyDeskMatState(candidate);
             CopyDiaryState(candidate);
             CopyEntertainmentState(candidate);
-            CopyEquipmentState(candidate);CopyCreators(candidate);
+            CopyEquipmentState(candidate);CopyCreators(candidate);CopyStudioPartnership(candidate);
             return candidate;
         }
 
@@ -264,7 +264,7 @@ namespace StreamerLifeTrue
                 TotalPlatformFees < 0 || TotalPlatformFees > TotalGrossDonations + TotalGrossPaidSubscriptions ||
                 TotalTransferFees < 0 || TotalCashTransferred < 0 ||
                 TotalCashTransferred > StreamRules.WealthLimit * 100L ||
-                !ValidMemberships() || TotalTransferFees > TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees ||
+                !ValidStudioPartnership() || !ValidMemberships() || TotalTransferFees > TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees ||
                 LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
                 !StreamRules.ValidCareerTicks(TotalStreamTicks,CompletedStreams) ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
@@ -283,7 +283,7 @@ namespace StreamerLifeTrue
             if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState() ||
                 !ValidateEquipmentState(out long paidEquipment)) return false;
             long spend = MicrophonePaidRubles + paidMats + paidEquipment;
-            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - FoodSpentRubles - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
+            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred + DirectIncomeRubles - DeferredDirectRubles - spend - FoodSpentRubles - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
                 PendingDonations != TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 
