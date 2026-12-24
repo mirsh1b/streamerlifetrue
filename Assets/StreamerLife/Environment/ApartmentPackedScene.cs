@@ -20,11 +20,13 @@ namespace StreamerLifeTrue
             "Window", "ShelfPlant", "CeilingLight", "Blackout"
         };
 
-        internal void Populate()
+        internal void Populate() => Populate(PathPrefix, Zones);
+
+        internal void Populate(string resourceRoot, string[] zones)
         {
-            foreach (string zone in Zones)
+            foreach (string zone in zones)
             {
-                var asset = Resources.Load<TextAsset>(PathPrefix + zone);
+                var asset = Resources.Load<TextAsset>(resourceRoot + zone);
                 if (!asset) throw new InvalidDataException("Нет геометрии квартиры: " + zone);
                 var group = new GameObject(zone);
                 group.transform.SetParent(transform, false);
@@ -37,17 +39,19 @@ namespace StreamerLifeTrue
                     if (reader.ReadUInt32() != 0x31545041u) throw new InvalidDataException("Версия меша: " + zone);
                     int count = reader.ReadInt32();
                     if (count < 1 || count > 128) throw new InvalidDataException(zone);
-                    for (int i = 0; i < count; ++i) ReadBatch(reader, group.transform);
+                    for (int i = 0; i < count; ++i) ReadBatch(reader, group.transform, resourceRoot);
                 }
             }
         }
 
-        private void ReadBatch(BinaryReader input, Transform zone)
+        private void ReadBatch(BinaryReader input, Transform zone, string resourceRoot)
         {
             var key = System.Text.Encoding.ASCII.GetString(input.ReadBytes(input.ReadByte()));
             if (!materials.TryGetValue(key, out Material material))
             {
-                material = Resources.Load<Material>(PathPrefix + "Materials/" + key);
+                material = Resources.Load<Material>(resourceRoot + "Materials/" + key);
+                if (!material && resourceRoot != PathPrefix)
+                    material = Resources.Load<Material>(PathPrefix + "Materials/" + key);
                 if (!material) throw new InvalidDataException("Нет материала квартиры: " + key);
                 materials.Add(key, material);
             }
