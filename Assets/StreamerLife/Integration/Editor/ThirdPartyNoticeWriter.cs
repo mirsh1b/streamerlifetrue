@@ -10,6 +10,7 @@ namespace StreamerLifeTrue
         private static readonly string[] RequiredNotices =
         {
             "Assets/StreamerLife/Environment/ART-SOURCES.md",
+            "Assets/StreamerLife/Environment/StarterDorm/ART-SOURCES.md",
             "Assets/StreamerLife/Environment/Resources/ApartmentArt/ArtCredits.txt",
             "Assets/StreamerLife/Workstation/SOURCE_MODELS.json",
             "Assets/StreamerLife/Audio/SOURCES.json",
