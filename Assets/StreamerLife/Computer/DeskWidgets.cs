@@ -34,6 +34,7 @@ namespace StreamerLifeTrue
         internal static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
         {
             var go = new GameObject(name, typeof(RectTransform));
+            go.layer=parent!=null?parent.gameObject.layer:5;
             var r = (RectTransform)go.transform;
             r.SetParent(parent, false);
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);

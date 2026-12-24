@@ -147,7 +147,7 @@ namespace StreamerLifeTrue
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
             if(live&&!IsTyping&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
-            if(((page==Page.Live&&live&&liveGameOpen)||InPractice)&&!appMinimized)TickArena();
+            if((live&&liveGameOpen)||InPractice)TickArena();
             if(Time.unscaledTime<refreshAt)return;
             refreshAt=Time.unscaledTime+.1f;
             Refresh();
@@ -175,6 +175,7 @@ namespace StreamerLifeTrue
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)
         {
             var o=new GameObject(title,typeof(RectTransform),typeof(Canvas));
+            o.layer=5; // UI: visible to the player, never recursively captured by the virtual lens.
             o.transform.SetParent(parent,false);
             var c=o.GetComponent<Canvas>();c.renderMode=mode;return c;
         }
