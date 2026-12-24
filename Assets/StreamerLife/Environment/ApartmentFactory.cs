@@ -14,6 +14,9 @@ namespace StreamerLifeTrue
         public Transform Lamp { get; internal set; }
         public Transform LightSwitch { get; internal set; }
         public Transform Window { get; internal set; }
+        public Transform BedSide {get; internal set;}
+        public Transform FridgeShelf {get; internal set;}
+        public Transform FridgeDoor {get; internal set;}
         public ApartmentLighting Lighting { get; internal set; }
         internal ApartmentWallPaint Paint { get; set; }
         internal ApartmentSurfaceFinishes Finishes { get; set; }
@@ -55,11 +58,31 @@ namespace StreamerLifeTrue
                 a.Finishes = new ApartmentSurfaceFinishes(root);
                 a.Curtain = new ApartmentCurtainFinish(root);
                 InstallCollision(a);
+                HomeFurniture.FurnishComfort(a);
                 a.Lighting = Child(root,"LightRig", Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
                 a.Lighting.Configure();
                 return a;
             }
             catch { Object.Destroy(root.gameObject); throw; }
+        }
+
+        internal static ApartmentLayout BuildDorm(Transform parent)
+        {
+            var shell=StarterDormShell.Create(parent);
+            var root=shell.transform;
+            try {
+                root.localPosition=new Vector3(16f,0,0); // allow testing destination occupancy before switching
+                var a=new ApartmentLayout{Root=root,Spawn=shell.Spawn,Door=shell.Door,Desk=shell.Desk,
+                    Window=shell.Window,DeliverySpot=shell.Delivery,BedSide=shell.BedSide,
+                    FridgeShelf=shell.FridgeShelf,FridgeDoor=shell.FridgeDoor,
+                    Seat=Child(root,"SeatFloor",new Vector3(.715f,0,-.14f),90f),
+                    Stand=Child(root,"SafeDismount",new Vector3(.33f,0,.51f),90f)};
+                a.Paint=new ApartmentWallPaint(root);
+                a.Finishes=new ApartmentSurfaceFinishes(root);a.Curtain=new ApartmentCurtainFinish(root);
+                a.Lighting=Child(root,"LightRig",Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
+                a.Lighting.Configure(true);
+                return a;
+            } catch {root.gameObject.SetActive(false);Object.Destroy(root.gameObject);throw;}
         }
 
         private static Transform Child(Transform parent, string name, Vector3 position, float yaw = 0)
@@ -87,7 +110,7 @@ namespace StreamerLifeTrue
             Box(t, "South east", new Vector3(.95f,1.34f,-2.886f), new Vector3(3.1f,2.68f,.172f));
             Box(a.Door, "Solid entry panel", new Vector3(0,1.07f,-.027f), new Vector3(.965f,2.14f,.075f));
             Box(t, "Parcel console", new Vector3(-2.085f,.38f,-1.85f), new Vector3(.53f,.76f,.91f));
-            Box(t, "Sofa", new Vector3(-1.842f,.37f,.28f), new Vector3(.99f,.74f,2.18f));
+            // Bed and headboard collisions are on their actual BedSide target (HomeFurniture).
             Box(t, "Cupboard", new Vector3(-1.934f,.808f,2.253f), new Vector3(.42f,1.616f,.981f));
             Box(t, "Kitchen and oven", new Vector3(.874f,.435f,-2.50f), new Vector3(2.406f,.87f,.595f));
             Box(t, "Closed blackout drapes", new Vector3(2.188f,1.29f,1.50f),new Vector3(.087f,2.49f,2.32f));

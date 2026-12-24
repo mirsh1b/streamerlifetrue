@@ -9,10 +9,10 @@ namespace StreamerLifeTrue
         private HDAdditionalReflectionData data;
         private float refreshAfter;
         private bool dirty;
-        internal void Configure()
+        internal void Configure(Vector3 size)
         {
             var probe=gameObject.AddComponent<ReflectionProbe>();
-            probe.size=new Vector3(4.86f,2.72f,5.66f);probe.resolution=128;
+            probe.size=size;probe.resolution=128;
             probe.nearClipPlane=.075f;probe.farClipPlane=7.6f;probe.boxProjection=true;
             data=gameObject.GetComponent<HDAdditionalReflectionData>() ?? gameObject.AddComponent<HDAdditionalReflectionData>();
             data.mode=ProbeSettings.Mode.Realtime;

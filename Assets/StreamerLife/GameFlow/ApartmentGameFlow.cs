@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     // Sole owner of input mode, focus, camera and the career clock. The PC may issue commands;
     // it must not tick the same CareerService in a second Update loop.
     [DefaultExecutionOrder(-75)]
-    public sealed class ApartmentGameFlow : MonoBehaviour
+    public sealed partial class ApartmentGameFlow : MonoBehaviour
     {
         public CareerService Career { get; private set; }
         public ApartmentMode Mode { get; private set; }
@@ -23,6 +23,9 @@ namespace StreamerLifeTrue
         ApartmentAudio roomAudio;
         ComputerDesktop desktop;
         Transform spawn;
+        ApartmentHomes homes;
+        partial void BindHomeLife(Transform bedSide,Transform fridgeShelf,Transform fridgeDoor);
+        internal void ConfigureHomes(ApartmentHomes controller){homes=controller;}
         SeatTrajectory trajectory;
         Vector3 exitFloor, beforeSeatFloor;
         float exitYaw, exitPitch, transitionFov, framedAspect=-1;
@@ -197,6 +200,12 @@ namespace StreamerLifeTrue
                             rig.DeskSurface.TransformPoint(new Vector3(.20f,.75f,-.1f)));
                     else roomAudio?.PlayCue("install",rig.MicrophoneMount.position);
                     Notify(mat?"Новый коврик на столе.":"Новый микрофон установлен.");return true;
+                case ApartmentAction.TestHomeDoor:
+                    if(homes==null || Career.ActiveSession!=null){Notify("Сначала заверши эфир.");return false;}
+                    bool dorm=!homes.InDorm;
+                    if(!ChooseHome(dorm,()=>Saved(Career.SetTestHome(dorm?CareerProfile.StarterHomeId:CareerProfile.ComfortHomeId)),out var entry))return false;
+                    Player.Place(entry,spawn.eulerAngles.y);aimHint.Invalidate();SuppressThisFrame();
+                    Notify(dorm?"Общежитие.":"Квартира.");return true;
                 case ApartmentAction.Delivery:
                     if(!Saved(Career.PickUpDelivery()))return false;
                     roomAudio?.PlayCue("pickup",point);
@@ -333,14 +342,29 @@ namespace StreamerLifeTrue
                 if (ApartmentWalker.TryFreeFloor(p, out free)) return true;
             free = default; Notify("Не удалось найти свободное место у входа."); return false;
         }
+        bool ChooseHome(bool dorm,Func<bool> persist,out Vector3 free)
+        {
+            if(homes==null)return FindStart(out free)&&(persist==null||persist());
+            if(!homes.Choose(dorm,persist,out free,out var reason)){
+                if(reason!=null)Notify(reason);return false;
+            }
+            var home=homes.Active;spawn=home.Spawn;
+            BindHomeLife(home.BedSide,home.FridgeShelf,home.FridgeDoor);
+            world.MoveDeliveryShelf(home.DeliverySpot);roomAudio?.MoveRoomSources(home.Window);
+            var p=Career.Profile;
+            home.SetWallPaint(p.WallPaintIndex);home.SetFloorFinish(p.FloorFinishIndex);
+            home.SetCeilingPaint(p.CeilingPaintIndex);home.SetCurtainFinish(p.CurtainFinishIndex);
+            home.Lighting.SetEvening(p.Evening,true);home.RefreshReflections();
+            Physics.SyncTransforms();return true;
+        }
         internal void StartCareer(bool confirmed)
         {
-            if (!FindStart(out var free) || !Saved(Career.StartNewCareer(confirmed))) return;
+            if (!ChooseHome(true,()=>Saved(Career.StartNewCareer(confirmed)),out var free)) return;
             EnterRoom(free);
         }
         internal void ContinuePlay()
         {
-            if (Career.HasSave && FindStart(out var free)) EnterRoom(free);
+            if (Career.HasSave && ChooseHome(Career.Profile.CurrentHomeId==CareerProfile.StarterHomeId,null,out var free)) EnterRoom(free);
         }
         void EnterRoom(Vector3 floor)
         {
