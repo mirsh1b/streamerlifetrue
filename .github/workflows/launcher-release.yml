@@ -45,6 +45,8 @@ jobs:
           $exe=Join-Path $PWD 'Launcher/bin/Release/net48/StreamerLifeTrue.Launcher.exe'
           dotnet run --project Launcher/Tests/LauncherChecks.csproj -c Release -- $exe
           if ($LASTEXITCODE -ne 0) { throw 'Launcher behavior checks failed.' }
+          dotnet run --project Launcher/Tests/Update120Checks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher 1.2 polling, rate-limit and delta regressions failed.' }
           dotnet build Launcher/Tests/WindowsMotwChecks.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw 'Native .NET Framework ADS test compilation failed.' }
           dotnet run --project Launcher/Packaging/PackageLauncher.csproj -c Release -- $exe $env:GITHUB_SHA (Join-Path $PWD 'LauncherReleasePair')
@@ -74,6 +76,20 @@ jobs:
       - name: Actual packaged GUI and automatic install smoke on disposable Windows runner
         shell: pwsh
         run: Tools/Invoke-LauncherInstallSmoke.ps1 -PairDirectory LauncherReleasePair -EvidenceDirectory LauncherNativeEvidence
+      - name: Native upgrade handoff from official 1.1.3 to the exact 1.2.0 candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Path PreviousLauncher | Out-Null
+          $old='https://github.com/mirsh1b/streamerlifetrue/releases/download/launcher-1.1.3'
+          foreach ($name in @('StreamerLifeTrue-Launcher-Windows-x64.zip','streamerlifetrue-launcher-win-x64.json')) {
+            curl.exe --fail --location --silent --show-error --retry 2 "$old/$name" --output "PreviousLauncher/$name"
+            if ($LASTEXITCODE -ne 0) { throw 'Verified prior launcher is not available.' }
+          }
+          python Tools/verify_release_pair.py --kind launcher --directory PreviousLauncher --expected-commit fa3200049659490ec3f808c84d8c2564e3dceecb
+          if ($LASTEXITCODE -ne 0) { throw 'Actual 1.1.3 pair failed verification.' }
+          powershell.exe -NoProfile -NonInteractive -File Tools/Invoke-LauncherUpgradeSmoke.ps1 -PriorDirectory PreviousLauncher -PairDirectory LauncherReleasePair -EvidenceDirectory LauncherNativeEvidence
+          if ($LASTEXITCODE -ne 0) { throw 'Native previous-version handoff failed.' }
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
