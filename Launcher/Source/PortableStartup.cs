@@ -68,9 +68,30 @@ namespace StreamerLife.Launcher
         }
         internal static bool HasLegacySave(string dir)
         {
+            bool found=false;
             foreach(var name in new[]{"career.json","career.json.bak"})
-            {string f=Path.Combine(dir,name);PortableGameDirectory.NoLinks(f);if(File.Exists(f))return true;}
-            return false;
+            {
+                string file=Path.Combine(dir,name);PortableGameDirectory.NoLinks(file);
+                try
+                {
+                    var attr=File.GetAttributes(file);
+                    if((attr&(FileAttributes.Directory|FileAttributes.ReparsePoint))!=0)
+                        throw Wire.Bad("Вместо прежнего сохранения найден другой объект.");
+                    found=true;
+                }
+                catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
+            }
+            return found;
+        }
+        internal static string FindPriorCareer(string localApplicationData)
+        {
+            string low=Path.GetFullPath(Path.Combine(localApplicationData,"..","LocalLow"));
+            var named=Path.Combine(low,"Streamer Life","Streamer Life","career");
+            var previous=Path.Combine(low,"Streamer Life True","Streamer Life True","career");
+            // Same preference as the actual standalone game: any primary or backup under
+            // the new identity establishes an independent slot, even if it needs repair.
+            // Never combine an older primary with a newer backup or guess from timestamps.
+            return HasLegacySave(named)?named:previous;
         }
         static string SaveDecision(PortableGameDirectory p)=>Path.Combine(p.Data,"save-origin-v1.txt");
         static string SaveImportJournal(PortableGameDirectory p)=>Path.Combine(p.Data,"save-import-v1.json");

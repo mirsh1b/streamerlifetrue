@@ -82,6 +82,19 @@ namespace StreamerLife.Launcher
                 PortableStartup.ChooseNewProfile(decline);PortableStartup.ChooseNewProfile(decline);
                 Check(!PortableStartup.ShouldOfferLegacySave(oldProfile,decline)&&!PortableStartup.HasLegacySave(decline.Save),"choice of fresh profile recorded without copying");
                 Check(File.ReadAllText(Path.Combine(oldProfile,"career.json"))=="profile-1","legacy unchanged after all recovery paths");
+                string local=Path.Combine(scratch,"profile-path-fixture","Local");Directory.CreateDirectory(local);
+                string low=Path.Combine(scratch,"profile-path-fixture","LocalLow");
+                string renamed=Path.Combine(low,"Streamer Life","Streamer Life","career");
+                string prior=Path.Combine(low,"Streamer Life True","Streamer Life True","career");
+                Check(PortableStartup.FindPriorCareer(local)==prior,"no prior slot selected at random");
+                Directory.CreateDirectory(prior);File.WriteAllText(Path.Combine(prior,"career.json"),"original");
+                Check(PortableStartup.FindPriorCareer(local)==prior,"old branded career remains eligible");
+                Directory.CreateDirectory(renamed);File.WriteAllText(Path.Combine(renamed,"settings.json"),"preferences only");
+                Check(PortableStartup.FindPriorCareer(local)==prior,"preferences only in new name do not hide old career");
+                File.WriteAllText(Path.Combine(renamed,"career.json.bak"),"different newer slot");
+                Check(PortableStartup.FindPriorCareer(local)==renamed&&File.ReadAllText(Path.Combine(prior,"career.json"))=="original",
+                    "new backup establishes its own slot; old primary is not merged");
+
 
                 Check(PortableStartup.GameArguments(dest,true).Contains("-streamerSaveRoot \""+dest.Save+"\"")&&!PortableStartup.GameArguments(dest,false).Contains("-streamerSaveRoot"),"quoted paths; older player uses its original save");
                 var sourceExe=Path.Combine(scratch,"test-launcher.exe");File.WriteAllText(sourceExe,"test launcher");
