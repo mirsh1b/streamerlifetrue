@@ -1,0 +1,20 @@
+using StreamerLifeTrue;
+using System.Numerics;
+int checks=0;void Check(bool v,string message){checks++;if(!v)throw new Exception(message);}
+void Reject(byte[] bytes,string name){try{StudioActorData.Parse(bytes);throw new Exception(name+" accepted");}catch(InvalidDataException){checks++;}catch(EndOfStreamException){checks++;}}
+foreach(string file in args)
+{
+    var bytes=File.ReadAllBytes(file);var data=StudioActorData.Parse(bytes);int triangles=0,vertices=0;
+    var c=new Dictionary<string,Vector3>(StringComparer.OrdinalIgnoreCase);for(int i=0;i<data.Bones.Length;i++){
+        var b=data.Bones[i];Check(b.Parent<i,"topological order");c.Add(b.Name,new Vector3(b.Pos[0],b.Pos[1],b.Pos[2]));
+    }
+    Check(c["Head"].Y>c["Hips"].Y+.30f,"head above chair");Check(c["LeftHand"].X<c["RightHand"].X,"sides not exchanged");
+    foreach(var side in new[]{"Left","Right"}){float arm=Vector3.Distance(c[side+"Arm"],c[side+"ForeArm"])+Vector3.Distance(c[side+"ForeArm"],c[side+"Hand"]);Check(arm>.43f&&arm<.85f,"human arm reach");}
+    foreach(var p in data.Parts){Check(p.Vertices.Length==30*p.VertexCount,"vertex packet");Check(p.Triangles.Length==2*p.IndexCount,"index packet");triangles+=p.IndexCount/3;vertices+=p.VertexCount;}
+    var truncated=bytes[..^1];Reject(truncated,"truncation");var wrong=(byte[])bytes.Clone();wrong[0]^=1;Reject(wrong,"wrong signature");
+    var count=(byte[])bytes.Clone();count[8]=255;count[9]=255;Reject(count,"unbounded skeleton");Reject(new byte[StudioActorData.MaxBytes+1],"max file");
+    var extra=new byte[bytes.Length+1];Array.Copy(bytes,extra,bytes.Length);Reject(extra,"trailing data");
+    Console.WriteLine($"{Path.GetFileName(file)}: {data.Bones.Length} joints, {data.Parts.Length} skinned surfaces, {vertices} vertices, {triangles} triangles.");
+}
+if(args.Length==0){Console.Error.WriteLine("Pass one or more privately selected .studioactor paths or the neutral sample.");return 2;}
+Console.WriteLine($"PASS: {checks} data/rig checks. No native rendering claimed.");return 0;

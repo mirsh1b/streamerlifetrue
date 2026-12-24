@@ -40,11 +40,18 @@ namespace StreamerLifeTrue
         private Transform budgetLead, studioLead;
         private bool broadcastKnown,lastBroadcast;
         private DeskFinish finish;
+        private StudioDevices devices;
+        public Transform StudioLens => devices?.Lens;
+        public Transform StudioSubject => devices?.Subject;
+        public void SetStudioEquipment(string cameraSku,string pcSku,string controllerSku)
+            => devices?.Apply(cameraSku,pcSku,controllerSku);
+        public void SetPerformerSeated(bool seated) => devices?.SetPerformerSeated(seated);
         private DeskMatRig deskMat;
         public string EquippedDeskMatId => deskMat?.Current ?? "mat_starter";
         public void SetMousepad(string sku)
         {
             deskMat?.Set(sku);
+            devices?.RefreshContact();
             mechanism?.RefreshSupport();
             RegisterSideDisplay();
         }
@@ -92,7 +99,7 @@ namespace StreamerLifeTrue
         }
         // Shared clock step for this component and deterministic native presentation tests.
         // GameFlow only sets targets; it must not drive a second clock.
-        public void AdvancePresentation(float deltaSeconds) => mechanism?.Tick(deltaSeconds);
+        public void AdvancePresentation(float deltaSeconds){mechanism?.Tick(deltaSeconds);devices?.Tick(deltaSeconds);devices?.Animate(deltaSeconds,lastBroadcast);}
         private void Update() => AdvancePresentation(Time.unscaledDeltaTime);
         private void OnDestroy() => mechanism?.Dispose();
         private const string Root = "Workstation/";
@@ -153,6 +160,7 @@ namespace StreamerLifeTrue
             // Full geometry on the desk; author LODs across the room. No texture swap or generated material.
             DistanceLod(Chair,"Chair",.39f); DistanceLod(Keyboard,"Keyboard",.25f);
             DistanceLod(Mouse,"Mouse",.27f); DistanceLod(items["Headphones"],"Headphones",.135f);
+            devices=new StudioDevices(this);
             SetMicrophoneInstalled(false);
         }
 

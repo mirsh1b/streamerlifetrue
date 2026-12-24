@@ -19,6 +19,7 @@ namespace StreamerLifeTrue
         ApartmentPresentation world;
         ApartmentPreferences prefs;
         WorkstationRig rig;
+        StudioHardwareBinding hardware;
         ApartmentAudio roomAudio;
         ComputerDesktop desktop;
         Transform spawn;
@@ -63,6 +64,7 @@ namespace StreamerLifeTrue
             app.EnsureInputSystem();
             app.desktop.Initialize(app.Career, rig.ScreenCenter, app.Player.Eyes);
             app.desktop.ConfigurePhysicalMonitorOcclusion(rig.Monitor);
+            app.hardware=new StudioHardwareBinding(rig,app.desktop,app.Player.Eyes);
             app.desktop.StandRequested += app.RequestStand;
             app.desktop.PointerLockChanged += app.SyncInput;
             app.desktop.ToggleViewRequested += app.ToggleComputerView;
@@ -77,7 +79,7 @@ namespace StreamerLifeTrue
             app.ApplyPresentationSettings();
             app.focused = Application.isFocused;
             app.initialized = true;
-            app.world.Sync(app.Career);
+            app.world.Sync(app.Career);app.hardware.Sync(app.Career.Profile,false);
             app.menus.Title(); app.SyncInput();
             Application.wantsToQuit += app.OnWantsToQuit;
             return app;
@@ -169,7 +171,7 @@ namespace StreamerLifeTrue
             // so room paint, active mic pose and lighting follow the same frame's saved result.
             if (Policy().AllowStreamTime && Time.frameCount > skipUntilFrame && Career.ActiveSession != null)
                 using(ApartmentPerf.Career.Auto())Career.Advance(Time.unscaledDeltaTime);
-            world.Sync(Career);
+            world.Sync(Career);hardware.Sync(Career.Profile,Mode==ApartmentMode.Computer);
             world.MoveParcel();
         }
 
@@ -428,7 +430,7 @@ namespace StreamerLifeTrue
                 desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
                 desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
             }
-            world?.Dispose();overlay.Dispose();
+            hardware?.Dispose();world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }
