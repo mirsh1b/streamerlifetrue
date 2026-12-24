@@ -39,6 +39,18 @@ namespace StreamerLifeTrue
         int skipUntilFrame, lastWorldUseFrame=-1;
         bool focused, initialized, exitApproved, detached, syncingInput;
         bool? desktopSuspended;
+        ApartmentPauseCause pauseCause;
+        float clockGapSeconds;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        int reportedSlowSession=-1;
+        internal bool IsVerifiedClockGapPause=>IsPaused&&menus.Page==ShellPage.Pause&&pauseCause==ApartmentPauseCause.LongFrameGap&&
+            ApartmentInputPolicy.IsLongFrameGap(clockGapSeconds);
+        internal bool IsSettledComputerView(ComputerViewMode expected)=>initialized&&focused&&!IsPaused&&Mode==ApartmentMode.Computer&&
+            ComputerView==expected&&!enteringMonitor&&!monitorMotion.Active&&Mathf.Approximately(framedAspect,Player.Eyes.aspect)&&framedPixels==Screen.height&&
+            Mathf.Abs(Quaternion.Dot(Player.Eyes.transform.rotation,seatedAim))>=.999999f;
+        internal string ComputerViewDiagnostic()=>System.FormattableString.Invariant(
+            $"mode={Mode}; focused={focused}; osFocused={Application.isFocused}; paused={IsPaused}; pauseCause={pauseCause}; gap={clockGapSeconds:F3}s; currentView={ComputerView}; approach={enteringMonitor}; zoomMotion={monitorMotion.Active}; dt={Time.unscaledDeltaTime:F3}s");
+#endif
         string notice;
         float noticeUntil;
 
@@ -102,20 +114,35 @@ namespace StreamerLifeTrue
             if(!initialized)return;
             using var measured=ApartmentPerf.Update.Auto();
             string hint=null;
+            float frameSeconds=Time.unscaledDeltaTime,activeFrameSeconds=ApartmentInputPolicy.ActiveFrameSeconds(frameSeconds);
             bool walking = focused && !IsPaused && Mode == ApartmentMode.Walking;
-            if(Career.HasSave&&focused&&!IsPaused&&Time.frameCount>skipUntilFrame&&Time.unscaledDeltaTime<=1f&&
+            if(Career.HasSave&&focused&&!IsPaused&&Time.frameCount>skipUntilFrame&&activeFrameSeconds>0f&&
                 (Mode!=ApartmentMode.Computer||!desktop.StreamPaused))
             {
-                Career.AdvanceWorldTime(Time.unscaledDeltaTime);
-                TickHouseWorld(Time.unscaledDeltaTime);
+                Career.AdvanceWorldTime(activeFrameSeconds);
+                TickHouseWorld(activeFrameSeconds);
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(focused&&!IsPaused&&Career.ActiveSession!=null&&activeFrameSeconds>0f&&frameSeconds>ApartmentInputPolicy.MaxSimulatedFrameSeconds&&
+                reportedSlowSession!=Career.ActiveSession.Id)
+            {
+                reportedSlowSession=Career.ActiveSession.Id;
+                Debug.Log(System.FormattableString.Invariant($"STL_ACTIVE_RENDER_FRAME_BOUNDED: real={frameSeconds:F3}s; credited<={activeFrameSeconds:F3}s; session={reportedSlowSession}"));
+            }
+#endif
             if(Mode!=ApartmentMode.Walking||IsPaused||!focused)PresentHands(false);
             if (focused && Time.frameCount > skipUntilFrame)
             {
-                if (!IsPaused && Time.unscaledDeltaTime > 1f && Career.ActiveSession != null)
+                if (!IsPaused && ApartmentInputPolicy.IsLongFrameGap(frameSeconds) && Career.ActiveSession != null &&
+                    (Mode!=ApartmentMode.Computer||!desktop.StreamPaused))
                 {
-                    // A suspended PC or a blocked window is not a second, unseen streaming session.
-                    PausePlay(); SuppressThisFrame(); Notify("Эфир на паузе после перерыва.");
+                    // True discontinuity: do not credit hidden time or catch up audience events.
+                    // Lower FPS alone is not a pause, and an already paused desktop needs no new menu.
+                    clockGapSeconds=frameSeconds;
+                    PausePlay(ApartmentPauseCause.LongFrameGap); SuppressThisFrame(); Notify("Эфир на паузе после длительного перерыва.");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    Debug.Log("STL_STREAM_CLOCK_LONG_GAP_PAUSE: "+ComputerViewDiagnostic());
+#endif
                 }
                 else if (Input.GetKeyDown(KeyCode.Escape)){if(IsPaused||!HouseEsc())RouteEscape();}
                 else if (IsPaused && Input.GetKeyDown(KeyCode.Tab))
@@ -184,7 +211,10 @@ namespace StreamerLifeTrue
             // All button/purchase input has already run. Snapshot the real service *after* its sole tick
             // so room paint, active mic pose and lighting follow the same frame's saved result.
             if (Policy().AllowStreamTime && Time.frameCount > skipUntilFrame && Career.ActiveSession != null)
-                using(ApartmentPerf.Career.Auto())Career.Advance(Time.unscaledDeltaTime);
+            {
+                float activeFrameSeconds=ApartmentInputPolicy.ActiveFrameSeconds(Time.unscaledDeltaTime);
+                if(activeFrameSeconds>0f)using(ApartmentPerf.Career.Auto())Career.Advance(activeFrameSeconds);
+            }
             world.Sync(Career);hardware.Sync(Career.Profile,Mode==ApartmentMode.Computer);
             SyncPhysicalDisplays();world.MoveParcel();
         }
@@ -352,14 +382,16 @@ namespace StreamerLifeTrue
             Player.Eyes.fieldOfView=monitorMotion.Current;
         }
 
-        void PausePlay()
+        void PausePlay(ApartmentPauseCause cause=ApartmentPauseCause.PlayerMenu)
         {
+            pauseCause=cause;
+            if(cause!=ApartmentPauseCause.LongFrameGap)clockGapSeconds=0f;
             Player.Stop(); menus.Pause(); SyncInput();
         }
         internal void ResumePlay()
         {
             if (!focused) return;
-            menus.Close(); SuppressThisFrame(); Player.Stop(); SyncInput();
+            menus.Close(); pauseCause=ApartmentPauseCause.None;clockGapSeconds=0f;SuppressThisFrame(); Player.Stop(); SyncInput();
         }
         internal void FinishAndResume()
         {
@@ -457,7 +489,11 @@ namespace StreamerLifeTrue
             if (!initialized) return;
             SuppressThisFrame(); Player.Stop();
             if(!value&&enteringMonitor){approach.Cancel();desktop.SetSeatedLookInput(false);FrameComputer();}
-            if (!value) { if(Career.HasSave)Career.FlushWorldTime(); prefs.Save(); if (!IsPaused) menus.Pause(); }
+            if (!value)
+            {
+                pauseCause=ApartmentPauseCause.FocusLost;clockGapSeconds=0f;
+                if(Career.HasSave)Career.FlushWorldTime(); prefs.Save(); if (!IsPaused) menus.Pause();
+            }
             SyncInput();
         }
         void OnApplicationPause(bool paused)
