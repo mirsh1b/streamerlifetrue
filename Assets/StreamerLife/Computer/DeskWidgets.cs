@@ -73,7 +73,7 @@ namespace StreamerLifeTrue
             Action action, bool primary = false)
         {
             var bg = Fill(p, id, x, y, w, h, Color.white);
-            bg.raycastTarget = true;
+            bg.raycastTarget = true;DeskShellSkin.RoundedPanel(bg);
             var b = bg.gameObject.AddComponent<Button>();
             var colors = b.colors;
             colors.normalColor = primary ? DeskPalette.Iris : DeskPalette.Deep;

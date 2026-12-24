@@ -26,8 +26,9 @@ namespace StreamerLifeTrue
         private void BuildDirector()
         {
             var canvas=DeskWidgets.Box(body,"Программный выход студии",0,0,664,505);
-            ui.Fill(canvas,"Базовый фон",0,0,664,505,DeskPalette.Base);
-            Section(canvas,"ВЕЩАТЕЛЬНАЯ   /   ВИДЕОМИКШЕР",14,7,630);
+            DeskShellSkin.RoundedPanel(ui.Fill(canvas,"Базовый фон",0,0,664,505,DeskPalette.Hex(0x191e23)));
+            Section(canvas,"ВЕЩАТЕЛЬНАЯ   /   ПРОГРАММНЫЙ ВЫХОД",14,7,490);
+            ui.Label(canvas,"Индикатор программы",493,5,157,34,"ПРОГРАММА",14,true,DeskPalette.Peach,TextAnchor.MiddleRight);
             var monitor=DeskWidgets.Box(canvas,"Предпросмотр композиции",12,46,640,360);
             ui.Fill(monitor,"Чёрный фон",0,0,640,360,DeskPalette.Ink);
             videoState=ui.Label(monitor,"Отсутствие источника",24,138,592,84,"",20,false,DeskPalette.Soft,TextAnchor.MiddleCenter);
@@ -36,7 +37,8 @@ namespace StreamerLifeTrue
             sourceLabel=ui.Label(canvas,"Текущие источники",14,414,620,32,"",16,true);
             studioCounts=ui.Label(canvas,"Сводка эфира",14,452,628,39,"",15,false,DeskPalette.Soft);
             var rack=DeskWidgets.Box(body,"Управление источниками",676,0,436,505);
-            ui.Fill(rack,"Фон",0,0,436,505,DeskPalette.Base);
+            DeskShellSkin.RoundedPanel(ui.Fill(rack,"Фон",0,0,436,505,DeskPalette.Hex(0x23282e)));
+            ui.Fill(rack,"Маркер режиссёрской",0,8,3,30,DeskPalette.Hex(0xc7d4da));
             Section(rack,"СЦЕНЫ   /   ВЫХОД",14,7,401);
             var scenes=new[]{BroadcastScene.Game,BroadcastScene.PictureInPicture,BroadcastScene.Room};
             var names=new[]{"Игра","Игра + камера","Ведущий"};

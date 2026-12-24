@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         RectTransform portal,portalContent;bool portalWanted;int portalTab,moderationPage;
-        Vector2 portalPos=new Vector2(110,-54);
+        Vector2 portalPos=new Vector2(71,-54);
         Action drawPortal;
         static readonly string[] portalTabs={"Канал","Чат","Модерация","Аналитика","Каталог"};
         void OpenPortal()
@@ -43,20 +43,23 @@ namespace StreamerLifeTrue
         }
         void BuildPortal()
         {
-            portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,865,490,false);
+            portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,1010,490,false);
             portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p,this);
-            ui.Button(portal,"Свернуть платформу",796,3,60,25,"−",()=>{portalWanted=false;SyncPortal();});
-            ui.Fill(portal,"Навигация",1,33,863,43,DeskPalette.Base);
+            ChromeButton(portal,"Развернуть платформу",884,3,48,25,15,portal.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(portal,"Свернуть платформу",938,3,62,25,14,()=>{portalWanted=false;SyncPortal();});
+            ui.Fill(portal,"Навигация",1,33,145,456,DeskPalette.Hex(0x201b27));
+            ui.Label(portal,"Марка платформы",12,42,123,42,"ВОЛНА",22,true,DeskPalette.Hex(0xc8b3e8));
+            ui.Fill(portal,"Линия раздела",13,89,119,1,DeskPalette.Rim);
             for(int i=0;i<portalTabs.Length;i++){
                 int tab=i;
-                ui.Button(portal,"Платформа "+portalTabs[i],8+i*170,37,163,32,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
+                ui.Button(portal,"Платформа "+portalTabs[i],9,101+i*51,127,44,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
             }
             RebuildPortal();
         }
         void RebuildPortal()
         {
             StopChannelMedia();if(portalContent!=null){PortalFocus(false);portalContent.gameObject.SetActive(false);Destroy(portalContent.gameObject);}
-            portalContent=DeskWidgets.Box(portal,"Страница платформы",13,85,838,393);
+            portalContent=DeskWidgets.Box(portal,"Страница платформы",157,53,838,393);
             drawPortal=null;
             switch(portalTab){
                 case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
@@ -72,15 +75,15 @@ namespace StreamerLifeTrue
             var game=DeskWidgets.Box(preview.transform,"Игра в эфире канала",0,0,480,270).gameObject.AddComponent<RawImage>();game.raycastTarget=false;
             var host=DeskWidgets.Box(preview.transform,"Ведущий в эфире канала",0,0,480,270).gameObject.AddComponent<RawImage>();host.raycastTarget=false;
             var state=ui.Label(portalContent,"Статус канала",502,49,323,59,"",18,true,DeskPalette.Iris);
-            var counts=ui.Label(portalContent,"Аудитория",502,112,323,112,"",17,true);
-            var money=ui.Label(portalContent,"Донаты отдельно",502,228,323,91,"",16,false,DeskPalette.Soft);
+            var counts=ui.Label(portalContent,"Аудитория",502,112,323,116,"",16,true);
+            var money=ui.Label(portalContent,"Донаты отдельно",502,230,323,89,"",16,false,DeskPalette.Soft);
             ui.Button(portalContent,"Открыть чат канала",3,333,346,46,"Читать чат",()=>{portalTab=1;RebuildPortal();});
             ui.Button(portalContent,"Открыть эфирный пульт",366,333,451,46,"Режиссёрская",()=>{portalWanted=false;SyncPortal();Show(Page.Director);});
             drawPortal=()=>{
                 var s=career.ActiveSession;var p=career.Profile;SyncProgramImage(game,host,note,480,270,true);
                 DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title+(CoHost==null?"":"  ·  соведущий: "+CoHost));
                 DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР    /    "+Timecode(s.ElapsedSeconds)+(s.UsesFps?"   /   Игры":"   /   Студия"));
-                DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"\nПлатные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"  /  Пик: "+s.PeakViewers+"\nФолловеры: +"+s.NewSubscribers+"\nПлатные: "+s.PaidSubscribers);
+                DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"\nПлатные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"\nПик: "+s.PeakViewers+"\nФолловеры: +"+s.NewSubscribers+"\nПлатные: "+s.PaidSubscribers);
                 DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"\nПлатные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
             };
         }

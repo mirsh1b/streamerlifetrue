@@ -73,6 +73,19 @@ for name,text,w,h,size,bold in [
  ('browser navigation','Браузер',96,36,16,True),('materials navigation','Интерьер',105,36,16,True),
  ('coins','1 999 ₽',239,43,23,True),('last delivery','Доставка: коробка у двери',437,38,15,False),
  ]:audit(name,text,w,h,size,bold,True)
+# The centered dock retains readable caption widths at both viewport ratios.
+for text in ['Пуск','Пульт','Студия','Контур','Волна','Связь','Чат','Тракт','Лавка','Дневник','Дом']:
+ audit('centered dock',text,63,16,12,True,True)
+for label,text,w,h,size,bold in [
+ ('million channel','Онлайн: 874321\nПик: 13000000\nФолловеры: +76543210\nПлатные: 712345',323,116,16,True),
+ ('million revenue','Донаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽ (до комиссии)',323,89,16,False),
+ ('directory author','Лента и паяльник • На связи / Чиню старый сетап',815,82,17,False),
+ ('startup search','Найти приложение…',630,41,17,False),
+ ('avatar','Л',41,41,20,True),
+ ('messenger contact','Лента и паяльник',160,27,16,True),
+ ('message state','Не в сети   ·   в друзьях',160,25,12,False),
+ ('store title','3D • оборудование со стола',454,49,17,False),
+ ]:audit(label,text,w,h,size,bold,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

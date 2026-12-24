@@ -143,7 +143,7 @@ namespace StreamerLifeTrue
             if(!seated){if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.5f;}return;}
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
             if(suspended||lookingAway)return;
-            if(!captured&&!IsTyping&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            if(!captured&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
             if(live&&!IsTyping&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();

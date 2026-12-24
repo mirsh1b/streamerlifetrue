@@ -89,6 +89,8 @@ namespace StreamerLifeTrue
                     ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
                     Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
                     ProbeVisibleButtonTypography(label+" messenger");
+                    Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                    Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
                     var dm=second.GetComponentInChildren<InputField>();
                     Check("messenger real text input remains focusable",dm!=null&&dm.interactable);
                     dm.text="Проверка масштабирования";
@@ -106,7 +108,12 @@ namespace StreamerLifeTrue
                     // PC catalog's category controls reflect actual server-model-free products.
                     ProbeVisibleButtonTypography(label+" shop");
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
-                    Click("Студия");
+                    Click("Студия");Click("Приложения");
+                    InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
+                    Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";
+                    Check("search has an honest empty result",TextContains("Ничего не найдено"));
+                    find.text="журнал";Click("Открыть из меню Журнал");Page("Journal");Click("Студия");
+                    Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));Click("Закрыть уведомления");
                 }
             }
             Screen.SetResolution(oldWidth,oldHeight,oldFullscreen);desktop.SetTextScale(1);

@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -14,12 +13,14 @@ namespace StreamerLifeTrue
         bool messengerWanted;float nextInboxCheck;
         int contactIndex;
         InputField outgoing;
-        Text inboxTitle,dialogue,inviteInfo,dmError;
+        Text inboxTitle,inviteInfo,dmError;
+        DeskConversationView conversation;
+        Button[] contactRows;
         Text[] contactsStatus;
         Button[] contactActions;
         string joinedPartner;
         StreamSession joinedSession;
-        readonly StringBuilder dmText=new StringBuilder(1300);
+        
         CreatorChannel Contact=>CreatorDirectory.All[contactIndex];
         string CoHost
         {
@@ -55,26 +56,24 @@ namespace StreamerLifeTrue
         {
             messenger=BuildAppWindow(pageRoot,"СВЯЗЬ   /   СТРИМЕРЫ",messagePosition.x,-messagePosition.y,928,510,false);
             messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p,this);
-            ui.Button(messenger,"Свернуть связь",858,3,60,25,"−",()=>{messengerWanted=false;SyncMessenger();});
-            var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Base);
-            Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];
+            ChromeButton(messenger,"Развернуть связь",806,3,46,25,15,messenger.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(messenger,"Свернуть связь",858,3,60,25,14,()=>{messengerWanted=false;SyncMessenger();});
+            var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Hex(0x1f2531));
+            Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];contactRows=new Button[CreatorDirectory.All.Length];
             for(int i=0;i<CreatorDirectory.All.Length;i++){
                 int index=i;var n=CreatorDirectory.All[i];int y=40+i*65;
                 var b=ui.Button(list.transform,"ЛС "+n.Id,6,y,228,59,"",()=>{if(contactIndex!=index){contactIndex=index;outgoing.text="";DeskWidgets.Set(dmError,"");RefreshMessenger();}});
-                ui.Label(b.transform,"Имя автора",9,1,209,27,n.Handle,16,true);
-                contactsStatus[i]=ui.Label(b.transform,"Наличие",9,29,209,25,"",13,false,DeskPalette.Soft);
+                contactRows[i]=b;
+                var avatar=DeskShellSkin.RoundedPanel(ui.Fill(b.transform,"Инициалы автора",8,8,41,41,DeskPalette.Hex(0x465572)));
+                ui.Label(avatar.transform,"Инициалы",0,0,41,41,n.Handle.Substring(0,1),20,true,DeskPalette.White,TextAnchor.MiddleCenter);
+                ui.Label(b.transform,"Имя автора",60,1,160,27,n.Handle,16,true);
+                contactsStatus[i]=ui.Label(b.transform,"Наличие",60,29,160,25,"",12,false,DeskPalette.Soft);
             }
             var panel=DeskWidgets.Box(messenger,"Диалог",255,39,665,461);
             inboxTitle=ui.Label(panel,"Шапка ЛС",3,0,656,38,"",23,true);
             inviteInfo=ui.Label(panel,"Состояние встречи",3,42,655,44,"",15,false,DeskPalette.Soft);
-            var history=ui.Fill(panel,"Сообщения",2,92,655,178,DeskPalette.Base);
-            history.gameObject.AddComponent<RectMask2D>();history.raycastTarget=true;
-            var content=DeskWidgets.Box(history.transform,"Читаемая переписка",0,0,648,178);
-            dialogue=ui.Label(content,"История ЛС",9,4,632,170,"",16,false,DeskPalette.White,TextAnchor.UpperLeft);
-            dialogue.verticalOverflow=VerticalWrapMode.Overflow;
-            var scroll=history.gameObject.AddComponent<ScrollRect>();scroll.horizontal=false;scroll.vertical=true;scroll.inertia=false;
-            scroll.viewport=history.rectTransform;scroll.content=content;scroll.movementType=ScrollRect.MovementType.Clamped;
-            var bg=ui.Fill(panel,"Текст личного сообщения",2,276,489,37,DeskPalette.Deep);bg.raycastTarget=true;
+            conversation=new DeskConversationView(ui,panel,2,92,655,178);
+            var bg=DeskShellSkin.RoundedPanel(ui.Fill(panel,"Текст личного сообщения",2,276,489,37,DeskPalette.Hex(0x242c3b)));bg.raycastTarget=true;
             var txt=ui.Label(bg.transform,"Ввод",8,1,471,34,"",16);txt.horizontalOverflow=HorizontalWrapMode.Overflow;
             outgoing=bg.gameObject.AddComponent<InputField>();outgoing.textComponent=txt;outgoing.targetGraphic=bg;outgoing.lineType=InputField.LineType.SingleLine;outgoing.characterLimit=160;
             outgoing.customCaretColor=true;outgoing.caretColor=DeskPalette.White;ui.Add(outgoing);
@@ -128,23 +127,14 @@ namespace StreamerLifeTrue
             var n=Contact;if(Time.unscaledTime>=nextInboxCheck){nextInboxCheck=Time.unscaledTime+2f;career.PollCreatorReply(n.Id);}
             var p=career.Profile;bool friend=p.IsCreatorFriend(n.Id);
             for(int i=0;i<CreatorDirectory.All.Length;i++){
-                var id=CreatorDirectory.All[i].Id;
+                var id=CreatorDirectory.All[i].Id;var tone=contactRows[i].colors;
+                tone.normalColor=i==contactIndex?DeskPalette.Hex(0x3a465e):DeskPalette.Hex(0x292f3c);contactRows[i].colors=tone;
                 DeskWidgets.Set(contactsStatus[i],PresenceWord(career.GetCreatorPresence(id))+(p.IsCreatorFriend(id)?"   ·   в друзьях":""));
             }
             var status=p.GetCreatorInvite(n.Id);
             DeskWidgets.Set(inboxTitle,n.Handle+"   /   "+PresenceWord(career.GetCreatorPresence(n.Id)));
             DeskWidgets.Set(inviteInfo,StageWord(status)+(friend?"":"   Добавь автора в друзья для личных сообщений."));
-            var messages=p.CreatorMessages(n.Id);dmText.Clear();string clock="";
-            foreach(var msg in messages){
-                int minute=(int)(msg.AtMinute%1440);clock=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
-                if(dmText.Length>0)dmText.Append('\n');dmText.Append(clock).Append("   ").Append(msg.FromPlayer?"Ты":n.Handle).Append(": ").Append(msg.Text);
-            }
-            string history=dmText.Length>0?dmText.ToString():"В этой переписке ещё нет сообщений.";
-            if(dialogue.text!=history){
-                var sc=dialogue.GetComponentInParent<ScrollRect>();bool follow=sc==null||sc.content.rect.height<=180||sc.verticalNormalizedPosition<.10f;
-                dialogue.text=history;float height=Mathf.Max(178,dialogue.preferredHeight+12);
-                var c=(RectTransform)dialogue.transform.parent;c.sizeDelta=new Vector2(648,height);dialogue.rectTransform.sizeDelta=new Vector2(632,height-8);if(sc!=null&&follow)sc.verticalNormalizedPosition=0;
-            }
+            conversation.Sync(n.Id,n.Handle,p.CreatorMessages(n.Id));
             bool pending=status==CreatorInviteStage.PendingPlay||status==CreatorInviteStage.PendingStream;
             bool accepted=status==CreatorInviteStage.AcceptedPlay||status==CreatorInviteStage.AcceptedStream;
             outgoing.interactable=friend;contactActions[0].interactable=friend&&!string.IsNullOrWhiteSpace(outgoing.text);contactActions[1].interactable=!friend;
