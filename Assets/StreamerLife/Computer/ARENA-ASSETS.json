@@ -122,5 +122,16 @@
     "source": "https://polyhaven.com/a/concrete_floor_02",
     "licenseURL": "https://polyhaven.com/license",
     "transform": "Repack exact source albedo and tangent-space normal at 512px. Linear HDRP mask: R 0 (dielectric), G 255, B 255, A inverted source roughness. Plaster shared by reference with ApartmentArt/Materials/Plaster; no duplicate sources. Separate PBR surface classes retain physical texture scale. See courtDetail.originalSHA256 above."
+  },
+  "sportingParticipants": {
+    "author": "Grab3D; fictional club uniform, mesh and animation adaptation by Streamer Life",
+    "asset": "Man in T-Shirt and Jeans (rigged), generic model, not a real individual.",
+    "source": "https://grab3d.com/models/characters/man-in-t-shirt/",
+    "file": "https://grab3d.com/dl/man-in-t-shirt-rigged/man-in-t-shirt-rigged.glb",
+    "license": "CC0 1.0 Universal",
+    "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sourceSHA256": "fd28741177f5dda9942aa444b3035d11d07d80f7b70044445ececb1586d98d5f",
+    "originDisclosure": "Publisher: AI-assisted base mesh and textures (Meshy), cleaned and rigged in Blender. Retain for distribution questionnaires.",
+    "derivation": "4,900 and 1,340 triangle game LODs; 24 weighted bones; fictional teal jersey/chevrons, licensed 1-second walk sampled to 16 poses plus an average resting stance. Runtime reads only the shipped arena resources, never the studio’s optional personal override."
   }
 }

@@ -19,6 +19,8 @@ namespace StreamerLifeTrue
         private bool showcaseLens;
         private readonly RenderTexture surface;
         private readonly ContourMeshBank bank;
+        private readonly ContourRivalBank rivals;
+        private readonly List<ContourRivalBank.Display> athletes=new List<ContourRivalBank.Display>();
         private readonly Material atlas,tubeFinish;
         private readonly ContourLighting lighting;
         private readonly ContourPulseFx fx;
@@ -36,6 +38,7 @@ namespace StreamerLifeTrue
         private bool disposed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int RenderedFrames {get;private set;}
+        internal int ProbeVisibleSportBodies {get {int n=0;foreach(var a in athletes)if(a.VisibleBody)n++;return n;}}
 #endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
@@ -49,7 +52,7 @@ namespace StreamerLifeTrue
             root.transform.position=new Vector3(2176,spectator?-8192:-4096,2176);
             root.layer=Layer;
             try {
-            bank=new ContourMeshBank();
+            bank=new ContourMeshBank();rivals=ContourRivalBank.Borrow();
             var seed=Resources.Load<Material>("Volna/ContourCeramic");
             if(seed==null)throw new InvalidOperationException("Не найден материал КОНТУРА.");
             atlas=new Material(seed){name="КОНТУР • палитра Kenney"};
@@ -162,7 +165,7 @@ namespace StreamerLifeTrue
         {
             if(map.Tier==tier)return;tier=map.Tier;
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
-            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();
+            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();
             shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
@@ -172,7 +175,7 @@ namespace StreamerLifeTrue
             // No floating cloud, isolated stone columns or decorative trophy renderers.
             for(int i=0;i<map.BotCount;i++){
                 var a=Node(stage,"Соперник "+(i+1)).transform;
-                Model(a,"opponent",new Vector3(0,1.13f,0),new Vector3(1.03f,1.19f,.86f),atlas).localRotation=Quaternion.Euler(0,180,0);
+                athletes.Add(new ContourRivalBank.Display(rivals,a,i));
                 var light=Block(a,"Индикатор",new Vector3(0,1.95f,0),new Vector3(.58f,.077f,.15f),0xff8a94);
                 actors.Add(a);lamps.Add(light.GetComponent<Renderer>());
             }
@@ -198,10 +201,12 @@ namespace StreamerLifeTrue
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
             tube.gameObject.SetActive(!preview);
             if(!preview){tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler)+Vector3.left*(reduced?0:(float)r.PulseFlash*5));fx.Tick(r,reduced);}
+            var eye=V(r.Eye);
             for(int i=0;i<actors.Count;i++){
-                var bot=r.Bots[i];var a=actors[i];a.gameObject.SetActive(bot.Active);if(!bot.Active)continue;
-                a.localPosition=new Vector3((float)bot.Position.X, reduced?0:Mathf.Sin((float)r.Elapsed*2+i)*.035f,(float)bot.Position.Z);
+                var bot=r.Bots[i];var a=actors[i];if(a.gameObject.activeSelf!=bot.Active)a.gameObject.SetActive(bot.Active);if(!bot.Active){athletes[i].Hide();continue;}
+                a.localPosition=new Vector3((float)bot.Position.X, 0,(float)bot.Position.Z);
                 a.localRotation=Quaternion.Euler(0,(float)bot.Heading,0);
+                athletes[i].Pose(a.localPosition,(float)bot.Heading,r.Elapsed,(eye-a.localPosition).sqrMagnitude);
                 lamps[i].sharedMaterial=Solid(bot.Flash>.1?0xffffff:bot.TagCharge>.5?0xffdf82:0xf88395);
             }
         }
@@ -215,7 +220,7 @@ namespace StreamerLifeTrue
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}
-            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();shell?.Dispose();lighting?.Dispose();
+            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();rivals?.Release();shell?.Dispose();lighting?.Dispose();
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
             foreach(var m in swatches.Values)UnityEngine.Object.Destroy(m);
         }
