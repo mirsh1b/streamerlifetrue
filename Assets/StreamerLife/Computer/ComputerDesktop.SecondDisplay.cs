@@ -35,15 +35,15 @@ namespace StreamerLifeTrue
             if(IsDirectMonitor){Capture(false);ApplyCanvasMode();Deselect();}
             return true;
         }
-        public void SetCompanionScreen(Transform center)
+        public void SetCompanionScreen(Transform center,Transform physicalPanel=null)
         {
-            if(sideAnchor==center&&sideCanvas!=null)return;
+            if(sideAnchor==center&&sideCanvas!=null){sideCanvas.GetComponent<PhysicalMonitorRaycaster>().ExemptMonitor=physicalPanel!=null?physicalPanel:center;return;}
             ClearCompanion();sideAnchor=center;
             if(center==null||ui==null||overlay==null){if(overlay!=null)ApplyCanvasMode();return;}
             sideCanvas=NewCanvas(center,"Экран второго монитора",RenderMode.WorldSpace);
             sideGate=sideCanvas.gameObject.AddComponent<CanvasGroup>();
             var caster=sideCanvas.gameObject.AddComponent<PhysicalMonitorRaycaster>();
-            caster.ExemptMonitor=center.parent;
+            caster.ExemptMonitor=physicalPanel!=null?physicalPanel:center;
             sideUI=new DeskWidgets{HighContrast=largeContrast,TextScale=typeScale};
             sideMatte=sideUI.Fill(sideCanvas.transform,"Поля второго экрана",0,0,1,1,Color.black);
             sideMatte.rectTransform.anchorMin=Vector2.zero;sideMatte.rectTransform.anchorMax=Vector2.one;

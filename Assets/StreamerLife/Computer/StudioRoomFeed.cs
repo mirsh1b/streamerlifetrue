@@ -33,7 +33,8 @@ namespace StreamerLifeTrue
             next=Time.unscaledTime+1f/fps;camera.transform.position=lens.position;
             var dir=subject!=null&&subject.gameObject.activeInHierarchy?subject.position-lens.position:lens.forward;
             camera.transform.rotation=dir.sqrMagnitude>1e-6f?Quaternion.LookRotation(dir.normalized,lens.up):lens.rotation;
-            camera.cullingMask=(room!=null?room.cullingMask:~0)&~((1<<5)|(1<<30)|(1<<31));
+            // Layer 29 is the desk-camera portrait. It is deliberately excluded from first-person eyes.
+            camera.cullingMask=((room!=null?room.cullingMask:~0)|(1<<29))&~((1<<5)|(1<<30)|(1<<31));
             camera.enabled=true;
         }
         internal void Sleep(){if(camera!=null)camera.enabled=false;}
