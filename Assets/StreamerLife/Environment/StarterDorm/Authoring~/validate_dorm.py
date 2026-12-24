@@ -37,6 +37,20 @@ cur=tris('Blackout')
 for x in np.linspace(.14,.94,9):
     for y in np.linspace(.87,1.96,9):
         p=np.array([x,y,-1.4]);assert hit(cur,p,np.array([0,0,-1]))<.55
+# Real mattress vs real woven duvet, not just a nominal bounding box. A previous
+# low-frequency fold intersected the mattress leaving obvious islands on the sleep surface.
+top=groups['Bedding']['Rug'];mattress=groups['Bed']['Linen'];down=np.array([0.,-1.,0.])
+bedchecks=0
+for x in np.linspace(-1.27,-.30,26):
+    for z in np.linspace(-1.18,.355,39):
+        origin=np.array([x,1.,z]);duvet=hit(top,origin,down);bed=hit(mattress,origin,down)
+        assert bed<1. and duvet<1. and bed-duvet>.009,(x,z,bed-duvet)
+        bedchecks+=1
+# Ensure hanging sides face out; unlike the offline DCC material, HDRP normally
+# culls the back of a one-sided duvet when viewed from the entrance.
+span=np.ptp(top[:,:,1],axis=1)>.085;centers=top.mean(axis=1);outward=np.cross(top[:,1]-top[:,0],top[:,2]-top[:,0])
+for flag,axis,sign,count in [(span&(centers[:,0]<-1.307),0,-1,48),(span&(centers[:,0]>-.266),0,1,48),(span&(centers[:,2]>.385),2,1,32)]:
+    assert flag.sum()==count and np.all(outward[flag,axis]*sign>0),(flag.sum(),count)
 # Functional bedside approach, safe entry and direct desk path in physical space. Clearance
 # radius includes controller skin (.255 + .018); furniture bounds checked at body height.
 obstacles=[(-1.31,-.27,-1.89,.42),(1.19,1.92,.75,1.96),(-.25,1.92,-1.91,-1.21),
@@ -51,4 +65,4 @@ for route in [[(-.35,1.2),(.2,.88),(.34,.51)],[(.34,.51),(.035,.24),(.035,-.47)]
 assert 'Linen' in groups['Blackout'] and 'GlobeGlass' in groups['CeilingLight']
 assert {'Accent','Plaster','OakFloor','Ceiling'}<=set(groups['Shell'])
 assert set(groups)>={'FridgeDoor','FridgeBody','Bed','Bedding','Wardrobe','WritingDesk'}
-print(f'PASS: {len(groups)} authored regions / {faces} triangles, {rays} closed-shell rays, 81 blackout rays, routes incl. capsule skin. CPU geometry only.')
+print(f'PASS: {len(groups)} authored regions / {faces} triangles, {rays} closed-shell rays, 81 blackout rays, {bedchecks} duvet clearances, routes incl. capsule skin. CPU geometry only.')

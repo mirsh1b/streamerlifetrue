@@ -89,15 +89,29 @@ def complete():
     box('Window','Steel',.535,2.185,-1.847,1.29,.035,.042)
     # Fitted blanket with a hanging foot and soft directional creases; the pillow
     # has an actual gusset and seam, not a box painted white.
+    # Measured textile top on the retained source mattress: Y=.534476 m; previous
+    # low ripples crossed it and revealed large amoeba-shaped patches in both renders.
+    # Top, hanging sides and foot are separate contiguous strips: do not drape down
+    # inside the mattress perimeter. Slightly asymmetric creases break symmetry.
+    def cover(c,r):
+        u,v=c/16,r/24
+        xx=-1.307+1.041*u;zz=-1.19+1.575*v
+        yy=.561+.007*math.sin(v*12+u*5)+.006*math.cos(v*23-u*4)
+        yy+=.013*math.exp(-((v-.07)/.048)**2)*(1+.2*math.sin(u*9))
+        return (xx,yy,zz)
     for row in range(24):
         for col in range(16):
-            def cover(c,r):
-                u,v=c/16,r/24
-                xx=-1.31+1.04*u;zz=-1.2+1.55*v
-                yy=.542+.013*math.sin(v*12+u*5)+.012*math.cos(v*23-u*4)
-                yy-=.081*abs(2*u-1)**9+.053*max(0,(v-.92)/.08)
-                return (xx,yy,zz)
             quad('Bedding','Rug',[cover(col,row),cover(col,row+1),cover(col+1,row+1),cover(col+1,row)],.72)
+    for c,ex in ((0,-1),(16,1)):
+        for r in range(24):
+            def hem(j):
+                x,y,z=cover(c,j);return (x+ex*(.010+.003*math.cos(j*.9)),y-.11-.012*math.sin(.41*j+c*.19),z)
+            side=[cover(c,r),hem(r),hem(r+1),cover(c,r+1)]
+            quad('Bedding','Rug',side if c==0 else side[::-1],.72)
+    for c in range(16):
+        def foot(j):
+            x,y,z=cover(j,24);return (x,y-.12+.008*math.cos(j*.71),z+.014)
+        quad('Bedding','Rug',[cover(c,24),foot(c),foot(c+1),cover(c+1,24)],.72)
     for layer in range(5):
         for i in range(32):
             def pillow(r,i):
