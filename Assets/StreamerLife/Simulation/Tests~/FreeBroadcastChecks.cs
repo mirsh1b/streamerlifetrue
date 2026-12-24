@@ -24,6 +24,15 @@ internal static partial class SimulationSmoke
         var reloaded=new CareerService(store);
         var last=reloaded.Profile.History.First();
         Check(reloaded.HasSave&&last.IsFreeBroadcast&&last.Recap.Title=="Вечер без плана"&&last.Recap.FormatId=="free_studio"&&last.ElapsedSeconds==182&&last.FpsKills==1&&last.Misses==0&&last.CorrectSorts==0,"long free broadcast round trips through real save and diary");
+        Check(reloaded.StartFreeStream(163,"Модерация"),"open a live chat for moderation");
+        var mod=reloaded.ActiveSession;reloaded.Advance(180);
+        var line=mod.Chat.First(m=>m.ViewerId>=0);
+        Check(!reloaded.SetChatBan(-1,true)&&!reloaded.SetChatBan(StreamRules.MaxViewerIdentity-1,true),"cannot ban owner or fabricated viewer");
+        Check(reloaded.SetChatBan(line.ViewerId,true)&&reloaded.SetChatBan(line.ViewerId,true)&&reloaded.Profile.BannedChatViewerIds.Count==1,"ban author by actual stable viewer identity, idempotent");
+        Check(!mod.Chat.Any(m=>m.ViewerId==line.ViewerId)&&mod.ActiveQuestion?.Viewer!=line.ViewerId,"remove old messages and pending question without a miss");
+        reloaded.Advance(150);Check(!mod.Chat.Any(m=>m.ViewerId==line.ViewerId),"muted viewer cannot send subsequent lines");
+        Check(reloaded.FinishStream(),"finish moderated stream");
+        reloaded=new CareerService(store);Check(reloaded.Profile.IsChatBanned(line.ViewerId)&&reloaded.SetChatBan(line.ViewerId,false)&&!reloaded.Profile.IsChatBanned(line.ViewerId),"ban survives reload, unban works offline");
         Check(reloaded.Profile.BroadcastDraft.Title=="На потом"&&reloaded.StartStream()&&reloaded.ActiveSession.UsesFormatActivity&&!reloaded.SetFreeStreamGame(true),"legacy planned format and draft unaffected");
     }
 }

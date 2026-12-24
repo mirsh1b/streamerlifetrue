@@ -47,6 +47,17 @@ namespace StreamerLifeTrue
 
         [DataMember(Name = "ArenaWallet")] private ArenaWallet _arenaWallet = new ArenaWallet();
 
+        // Optional v5 member: older careers have never blocked a viewer.
+        [DataMember(Name="ChatBans",EmitDefaultValue=false)] private List<int> _chatBans;
+        public bool IsChatBanned(int viewerId) => _chatBans != null && _chatBans.Contains(viewerId);
+        public IReadOnlyList<int> BannedChatViewerIds => _chatBans==null?(IReadOnlyList<int>)System.Array.Empty<int>():_chatBans.AsReadOnly();
+        internal void ChangeChatBan(int viewerId,bool banned)
+        {
+            if(_chatBans==null)_chatBans=new List<int>();
+            if(banned){if(!_chatBans.Contains(viewerId))_chatBans.Add(viewerId);}
+            else _chatBans.Remove(viewerId);
+        }
+
         [OnDeserialized]
         private void RestoreArenaWallet(StreamingContext context)
         {
@@ -95,6 +106,7 @@ namespace StreamerLifeTrue
             var candidate = (CareerProfile)MemberwiseClone();
             candidate._history = new List<StreamResult>(_history);
             candidate._historyView = null;
+            candidate._chatBans=_chatBans==null?null:new List<int>(_chatBans);
             candidate._known = new List<int>(_known);
             candidate._followers = new List<int>(_followers);
             candidate._arenaWallet = _arenaWallet.Copy();
@@ -204,7 +216,7 @@ namespace StreamerLifeTrue
                 _history == null || _known == null || _followers == null ||
                 _history.Count != ExpectedDiaryHistoryCount ||
                 LifetimeFollows - LifetimeUnfollows != _followers.Count ||
-                _arenaWallet == null || !_arenaWallet.IsValid() || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
+                _arenaWallet == null || !_arenaWallet.IsValid() || (_chatBans!=null&&!ValidIds(_chatBans,4096)) || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
             if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState() ||

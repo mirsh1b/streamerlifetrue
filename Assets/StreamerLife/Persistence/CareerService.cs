@@ -83,6 +83,21 @@ namespace StreamerLifeTrue
             var candidate=Profile.Copy();candidate.ChangeBroadcastDraft(draft);return Save(candidate);
         }
 
+        // Can block only a visible, real chat author; cannot target the owner or imaginary ID.
+        // Save the change first, so failed disk writes never silently change moderation.
+        public bool SetChatBan(int viewerId,bool banned)
+        {
+            if(!HasSave || viewerId<0 || viewerId>=StreamRules.MaxViewerIdentity || HasPendingSettlement)
+                return Fail("Не удалось изменить список блокировок.");
+            if(Profile.IsChatBanned(viewerId)==banned) return banned?Success():Fail("Этот зритель не заблокирован.");
+            if(banned && (!IsBroadcastLive || !ActiveSession.CanModerateChatAuthor(viewerId) || Profile.BannedChatViewerIds.Count>=4096))
+                return Fail("Выберите зрителя в чате эфира.");
+            var candidate=Profile.Copy();candidate.ChangeChatBan(viewerId,banned);
+            if(!Save(candidate))return false;
+            ActiveSession?.ApplyChatBan(viewerId,banned);
+            return Success();
+        }
+
         public bool StartStream(int? seed = null) => BeginBroadcast(seed,false);
         public bool StartFreeStream(int? seed = null,string title = null) => BeginBroadcast(seed,true,title);
         public bool SetFreeStreamGame(bool enabled)
@@ -104,7 +119,7 @@ namespace StreamerLifeTrue
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
                 Profile.ArenaSnapshot(), draft: free ? BroadcastRules.FreeDraft(freeTitle) : Profile.BroadcastDraft, history: Profile.History,
-                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone));
+                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds);
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;

@@ -161,9 +161,10 @@ namespace StreamerLifeTrue
 
     public sealed class ChatMessage
     {
-        internal ChatMessage(int id, string nick, string text, double seconds)
+        internal ChatMessage(int id, int viewerId, string nick, string text, double seconds)
         {
             Id = id;
+            ViewerId = viewerId;
             Nick = nick;
             Text = text;
             Seconds = seconds;
@@ -172,6 +173,8 @@ namespace StreamerLifeTrue
         public string Nick { get; }
         public string Text { get; }
         public double Seconds { get; }
+        // -1 is the broadcaster, never a moderation target.
+        public int ViewerId { get; }
     }
 
     public sealed class StreamQuestion

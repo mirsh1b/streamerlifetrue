@@ -42,7 +42,7 @@ namespace StreamerLifeTrue
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null)
         {
             Id = id;
             Seed = seed;
@@ -57,7 +57,7 @@ namespace StreamerLifeTrue
             _useFps = !IsFreeBroadcast&&useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast);
-            _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast);
+            _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast, bans:chatBans);
             InitializeFormats(seed,history);
             _onJoin = viewer => _chat.Joined(_tick, _audience, viewer);
             _onDonate = (viewer, amount) => _chat.Donation(_tick, viewer, amount);
@@ -77,6 +77,12 @@ namespace StreamerLifeTrue
         public int PeakViewers => _audience.Peak;
         public double AverageViewers => _tick == 0 ? 0 : _viewerTicks / (double)_tick;
         public IReadOnlyList<ChatMessage> Chat => _chat.Messages;
+        internal bool CanModerateChatAuthor(int viewerId)=>_chat.HasVisibleAuthor(viewerId);
+        internal void ApplyChatBan(int viewerId,bool banned)
+        {
+            _chat.ChangeBan(viewerId,banned);
+            if(banned && _formatQuestions?.CurrentViewerId==viewerId)_formatQuestions.WithdrawViewer(viewerId);
+        }
         public StreamQuestion ActiveQuestion => _chat.Question;
         public IReadOnlyList<Parcel> Parcels => _game.Parcels;
         public bool UsesFps => _useFps;

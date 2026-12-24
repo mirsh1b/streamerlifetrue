@@ -67,6 +67,17 @@ namespace StreamerLifeTrue
             {"Есть ли настоящая запись трансляции?","Нет, работаю с фактическим локальным контекстом."},
             {"Можно выбрать другой формат позже?","Да, эфиры свободные."},
             {"А результат гарантирован?","Нет, всё зависит от фактических действий."}};
+        private readonly HashSet<int> _banned;
+        internal bool IsBanned(int id)=>_banned.Contains(id);
+        internal bool HasVisibleAuthor(int id)=>id>=0 && _messages.Exists(m=>m.ViewerId==id);
+        internal void ChangeBan(int viewerId,bool banned)
+        {
+            if(!banned){_banned.Remove(viewerId);return;}
+            _banned.Add(viewerId);
+            _messages.RemoveAll(m=>m.ViewerId==viewerId);
+            // Moderation is not an ignored chat question and must not penalize engagement.
+            if(Question!=null && Question.Viewer==viewerId)Question=null;
+        }
         private readonly StreamRandom _rng;
         private bool _fps;
         private readonly bool _free;
@@ -96,8 +107,9 @@ namespace StreamerLifeTrue
         public int AudioComplaints { get; private set; }
         public int AudioRecoveries { get; private set; }
 
-        public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null,bool free=false)
+        public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null,bool free=false,IEnumerable<int> bans=null)
         {
+            _banned=bans==null?new HashSet<int>():new HashSet<int>(bans);
             _free=free;_fps = fps;_entertainment=entertainment;_practice=practiceFormat!=null;_suppressQuestions=practiceFormat=="channel_questions";
             _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
             _view = _messages.AsReadOnly();
@@ -126,6 +138,7 @@ namespace StreamerLifeTrue
             if (tick >= _nextQuestionTick && (_free || tick < StreamRules.DurationSeconds * StreamRules.TickRate - 220))
             {
                 int viewer = audience.SelectActive(_rng);
+                if(IsBanned(viewer)){_nextQuestionTick=tick+50;return;}
                 string text = null;
                 string reply = null;
                 bool audio = false;
@@ -160,7 +173,7 @@ namespace StreamerLifeTrue
                     Question = new StreamQuestion(_nextId, viewer, AudienceModel.Nick(viewer),
                         text, reply, audio, tick + 140 + _rng.Next(41));
                     Question.SecondsLeft = (Question.Deadline - tick) / (double)StreamRules.TickRate;
-                    Add(tick, Question.Nick, text);
+                    Add(tick, viewer, text);
                     _nextQuestionTick = Question.Deadline + 140;
                 }
                 else _nextQuestionTick = tick + 200;
@@ -172,7 +185,7 @@ namespace StreamerLifeTrue
         public bool Answer(int tick, AudienceModel audience)
         {
             if (Question == null || tick >= Question.Deadline || !audience.IsActive(Question.Viewer)) return false;
-            Add(tick, "Вы", Question.Reply, false);
+            Add(tick, -1, Question.Reply, false);
             Question = null;
             Answers++;
             audience.AddEngagement(0.22);
@@ -185,7 +198,7 @@ namespace StreamerLifeTrue
             if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
             string line = ChooseUnused(audience.IsReturning(viewer) ?
                 (_entertainment||_practice?EntertainmentReturning:_fps ? FpsReturning : _free ? StudioReturning : Returning) : (_entertainment||_practice?EntertainmentHello:_fps ? FpsHello : _free ? StudioHello : Hello));
-            if (line != null) Add(tick, AudienceModel.Nick(viewer), line);
+            if (line != null) Add(tick, viewer, line);
         }
 
         public void Sorted(int tick, AudienceModel audience, bool success, int streak)
@@ -212,17 +225,17 @@ namespace StreamerLifeTrue
             if (audience.Count > 0 && tick - _lastLineTick >= 60)
             {
                 string message = "Посмотрим, как работает «" + ArenaRules.UpgradeName(upgrade) + "».";
-                if (!_used.Contains(message)) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), message);
+                if (!_used.Contains(message)) Add(tick, audience.SelectActive(_rng), message);
             }
         }
 
-        public void FormatQuestion(int tick,string nick,string text)
+        public void FormatQuestion(int tick,int viewerId,string text)
         {
-            if(!string.IsNullOrEmpty(nick)&&!string.IsNullOrEmpty(text))Add(tick,nick,text,false);
+            if(viewerId>=0&&!string.IsNullOrEmpty(text))Add(tick,viewerId,text,false);
         }
         public void FormatReply(int tick,string text)
         {
-            if(!string.IsNullOrEmpty(text))Add(tick,"Вы",text,false);
+            if(!string.IsNullOrEmpty(text))Add(tick,-1,text,false);
         }
 
         public void Entertainment(int tick,AudienceModel audience,EntertainmentReceipt receipt)
@@ -233,7 +246,7 @@ namespace StreamerLifeTrue
                 receipt.ReturnRubles==0?"По таблице возврата нет.":
                 receipt.ReturnRubles==receipt.StakeRubles?"В этот раз просто вернулась игровая сумма.":
                     "Результат по таблице учтён в игровом кошельке.";
-            if(!_used.Contains(line))Add(tick,AudienceModel.Nick(audience.SelectActive(_rng)),line);
+            if(!_used.Contains(line))Add(tick,audience.SelectActive(_rng),line);
         }
 
         public void OnAudioChanged(int tick, AudienceModel audience, MicQuality old, MicQuality current)
@@ -248,21 +261,21 @@ namespace StreamerLifeTrue
         public void Donation(int tick, int viewer, int amount)
         {
             // Donation occurs only from an active simulated watcher and the amount comes from economy.
-            Add(tick, AudienceModel.Nick(viewer), "Поддержал эфир на " + StreamRules.Rubles(amount), false);
+            Add(tick, viewer, "Поддержал эфир на " + StreamRules.Rubles(amount), false);
         }
 
         public void Followed(int tick, int viewer)
         {
             // Follow messages are also real, but throttle ordinary lines to avoid burying a question.
             if (tick - _lastLineTick >= 60)
-                Add(tick, AudienceModel.Nick(viewer), "Подписался", false);
+                Add(tick, viewer, "Подписался", false);
         }
 
         private void Comment(int tick, AudienceModel audience, string[] pool, bool urgent = false)
         {
             if (audience.Count == 0 || (!urgent && tick - _lastLineTick < 90)) return;
             string line = ChooseUnused(pool);
-            if (line != null) Add(tick, AudienceModel.Nick(audience.SelectActive(_rng)), line);
+            if (line != null) Add(tick, audience.SelectActive(_rng), line);
         }
 
         private string ChooseUnused(string[] pool)
@@ -276,10 +289,11 @@ namespace StreamerLifeTrue
             return null;
         }
 
-        private void Add(int tick, string nick, string text, bool markUsed = true)
+        private void Add(int tick, int viewerId, string text, bool markUsed = true)
         {
+            if(IsBanned(viewerId))return;
             if (markUsed) _used.Add(text);
-            _messages.Add(new ChatMessage(_nextId++, nick, text, tick / (double)StreamRules.TickRate));
+            _messages.Add(new ChatMessage(_nextId++, viewerId,viewerId<0?"Вы":AudienceModel.Nick(viewerId), text, tick / (double)StreamRules.TickRate));
             if (_messages.Count > 22) _messages.RemoveAt(0);
             _lastLineTick = tick;
         }
