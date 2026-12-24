@@ -27,13 +27,13 @@ namespace StreamerLifeTrue
         public void SetCurtainFinish(int index) { if (Curtain.Apply(index) && Lighting) Lighting.RefreshSurfaces(); }
         public int FloorFinishIndex => Finishes.FloorIndex;
         public int CeilingPaintIndex => Finishes.CeilingIndex;
-        public void SetFloorFinish(int index) { if (Finishes.ApplyFloor(index) && Lighting) Lighting.RefreshSurfaces(); }
-        public void SetCeilingPaint(int index) { if (Finishes.ApplyCeiling(index) && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn); }
+        public void SetFloorFinish(int index) { if (Finishes.ApplyFloor(index) && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn,Finishes.FloorDiffuseReturn); }
+        public void SetCeilingPaint(int index) { if (Finishes.ApplyCeiling(index) && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn,Finishes.FloorDiffuseReturn); }
         public int WallPaintIndex => Paint.Index;
         public void SetWallPaint(int index)
         {
             int before = Paint.Index; Paint.Apply(index);
-            if (Paint.Index != before && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn);
+            if (Paint.Index != before && Lighting) Lighting.UpdateDiffuseReturns(Paint.DiffuseReturn,Finishes.CeilingDiffuseReturn,Finishes.FloorDiffuseReturn);
         }
     }
 
@@ -78,7 +78,7 @@ namespace StreamerLifeTrue
                     Seat=Child(root,"SeatFloor",new Vector3(.715f,0,-.14f),90f),
                     Stand=Child(root,"SafeDismount",new Vector3(.33f,0,.51f),90f)};
                 a.Paint=new ApartmentWallPaint(root);
-                a.Finishes=new ApartmentSurfaceFinishes(root);a.Curtain=new ApartmentCurtainFinish(root);
+                a.Finishes=new ApartmentSurfaceFinishes(root,true);a.Curtain=new ApartmentCurtainFinish(root);
                 a.Lighting=Child(root,"LightRig",Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
                 a.Lighting.Configure(true);
                 return a;

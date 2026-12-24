@@ -8,7 +8,8 @@ namespace StreamerLifeTrue
     public sealed class ApartmentLighting : MonoBehaviour
     {
         private Light living, kitchen, taskStrip, bounce, ceilingReturn;
-        private float wallReflectance=1f,ceilingReflectance=1f;
+        private float wallReflectance=1f,ceilingReflectance=1f,floorReflectance=1f;
+        private bool starterDorm;
         private VolumeProfile ownedProfile;
         private Exposure exposure;
         private ApartmentReflection reflections;
@@ -21,6 +22,7 @@ namespace StreamerLifeTrue
 
         internal void Configure(bool dorm = false)
         {
+            starterDorm=dorm;
             var volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.priority = 12f;
@@ -40,13 +42,23 @@ namespace StreamerLifeTrue
 
             // Point units are candelas; rectangle units are nits. Put the emitting points at
             // the measured centres of the opal diffusers, not beneath opaque shadow discs.
-            living = Make("Living room opal pendant",LightType.Point,
-                dorm ? new Vector3(0,2.437f,-.08f) : new Vector3(-.58f,2.292f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
-            living.shapeRadius=.085f;
-            kitchen = Make("Kitchen opal pendant",LightType.Point,
-                dorm ? new Vector3(-.68f,2.32f,-1.16f) : new Vector3(.89f,2.239f,-1.272f),Vector3.down,LightUnit.Candela,true,4.9f);
+            // WARP 51647251001 showed a hard rectangular self-shadow/contact hotspot
+            // from the point inside the flush dorm fixture. Its physical diffuser emits
+            // downward, unlike the comfort pendant which hangs clear of the ceiling.
+            // A wide cone below the actual diffuser retains furniture shadows without
+            // six-point shadow projections or a second visible lamp.
+            living = Make("Living room opal pendant",dorm?LightType.Spot:LightType.Point,
+                dorm ? new Vector3(0,2.385f,-.08f) : new Vector3(-.58f,2.292f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
+            living.shapeRadius=dorm?.105f:.085f;
+            if(dorm){living.spotAngle=166f;living.innerSpotAngle=145f;}
+            // The other room's real kitchen pendant is replaced in the dorm by bounded
+            // *reflected* floor luminance, not a lamp. It softly illuminates ceiling and
+            // upper plaster where the down-facing luminaire should not emit directly.
+            kitchen = Make(dorm?"Dorm diffuse floor return":"Kitchen opal pendant",dorm?LightType.Rectangle:LightType.Point,
+                dorm ? new Vector3(0,.12f,-.04f) : new Vector3(.89f,2.239f,-1.272f),dorm?Vector3.up:Vector3.down,
+                dorm?LightUnit.Nits:LightUnit.Candela,!dorm,4.9f);
             kitchen.shapeRadius=.095f;
-            if (dorm) kitchen.enabled=false; // This room has one real ceiling fixture, no pretend second lamp.
+            if(dorm)kitchen.areaSize=new Vector2(3.25f,3.15f);
             taskStrip=Make("Undercabinet working light",LightType.Rectangle,
                 new Vector3(.527f,1.473f,-2.496f),Vector3.down,LightUnit.Nits,false,2f);
             taskStrip.areaSize=new Vector2(1.18f,.031f);
@@ -89,10 +101,11 @@ namespace StreamerLifeTrue
 
         internal void RefreshSurfaces() { if (reflections) reflections.Request(.28f); }
 
-        internal void UpdateDiffuseReturns(float wall, float ceiling)
+        internal void UpdateDiffuseReturns(float wall, float ceiling,float floor = 1f)
         {
             wallReflectance=Mathf.Clamp(wall,.08f,1.18f);
             ceilingReflectance=Mathf.Clamp(ceiling,.08f,1.18f);
+            floorReflectance=Mathf.Clamp(floor,.08f,1.65f);
             Apply();RefreshSurfaces();
         }
 
@@ -133,8 +146,8 @@ namespace StreamerLifeTrue
             // Day 290/175 cd = about 3640/2200 lm; evening 180/110 cd = 2260/1380 lm.
             // The broad ceiling return adds only ~930 lm / ~620 lm at neutral finish,
             // approximating indirect light that is absent without realtime/baked diffuse GI.
-            living.intensity=Mathf.Lerp(290f,180f,t);living.colorTemperature=Mathf.Lerp(4250f,3550f,t);
-            kitchen.intensity=Mathf.Lerp(175f,110f,t);kitchen.colorTemperature=Mathf.Lerp(4100f,3450f,t);
+            living.intensity=starterDorm?Mathf.Lerp(308f,192f,t):Mathf.Lerp(290f,180f,t);living.colorTemperature=Mathf.Lerp(4250f,3550f,t);
+            kitchen.intensity=starterDorm?floorReflectance*Mathf.Lerp(9.5f,6.3f,t):Mathf.Lerp(175f,110f,t);kitchen.colorTemperature=Mathf.Lerp(4100f,3450f,t);
             taskStrip.intensity=Mathf.Lerp(1650f,1090f,t);taskStrip.colorTemperature=Mathf.Lerp(4200f,3550f,t);
             bounce.intensity=wallReflectance*Mathf.Lerp(21f,14f,t);bounce.colorTemperature=Mathf.Lerp(4200f,3650f,t);
             ceilingReturn.intensity=ceilingReflectance*Mathf.Lerp(18f,12f,t);ceilingReturn.colorTemperature=Mathf.Lerp(4200f,3600f,t);

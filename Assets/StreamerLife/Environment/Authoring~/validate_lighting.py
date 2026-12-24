@@ -70,5 +70,5 @@ assert 5<black<white;print('Dark surfaces return lux estimate',round(black,1),'v
 # Bind the paper-model assumptions to the actual authored source, rather than silently testing alternatives.
 for pattern in ('290f,180f','175f,110f','21f,14f','18f,12f','3.8f,3.1f','2.292f','2.239f','ShadowCastingMode.Off'):
  assert pattern in source, pattern
-assert 'LightType.Directional' not in source and 'LightType.Spot' not in source
+assert 'LightType.Directional' not in source and source.count('LightType.Spot')==1 and 'dorm?LightType.Spot:LightType.Point' in source
 print('PASS: physically plausible direct/bounded diffuse room return, neutral/dark reflection scaling, measured opal diffuser shadow removal. Native capture required.')
