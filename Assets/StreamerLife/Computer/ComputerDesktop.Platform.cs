@@ -74,7 +74,7 @@ namespace StreamerLifeTrue
             ui.Button(portalContent,"Открыть эфирный пульт",366,333,451,46,"Режиссёрская",()=>{portalWanted=false;SyncPortal();Show(Page.Director);});
             drawPortal=()=>{
                 var s=career.ActiveSession;var p=career.Profile;
-                DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title);
+                DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title+(CoHost==null?"":"  ·  соведущий: "+CoHost));
                 DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР    /    "+Timecode(s.ElapsedSeconds)+(s.UsesFps?"   /   Игры":"   /   Студия"));
                 DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"     •     Платные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"     •     Пик: "+s.PeakViewers+"     •     Фолловеры: +"+s.NewSubscribers+"     •     Платные: "+s.PaidSubscribers);
                 DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"     •     Платные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
@@ -138,11 +138,12 @@ namespace StreamerLifeTrue
         int category;int selectedCreator=-1;
         void BuildChannelDirectory()
         {
-            var detail=ui.Label(portalContent,"Профиль автора",4,270,815,103,"",17,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+            var detail=ui.Label(portalContent,"Профиль автора",4,256,815,82,"",17,false,DeskPalette.Soft,TextAnchor.UpperLeft);
             for(int i=0;i<CreatorDirectory.Categories.Length;i++){
                 int which=i;
                 ui.Button(portalContent,"Категория "+i,3+i*204,3,196,36,CreatorDirectory.Categories[i],()=>{category=which;selectedCreator=-1;RebuildPortal();},category==i);
             }
+            var dm=ui.Button(portalContent,"Написать автору",4,346,408,38,"Открыть личные сообщения",()=>{if(selectedCreator>=0)OpenMessenger(selectedCreator);});
             int row=0;
             foreach(var npc in CreatorDirectory.All){
                 if(category!=0&&category!=npc.Category)continue;
@@ -151,8 +152,8 @@ namespace StreamerLifeTrue
                 ui.Button(portalContent,"Канал "+n.Id,4+col*415,y,400,55,n.Handle+"    ·    "+CreatorDirectory.Categories[n.Category],()=>{selectedCreator=n.Index;drawPortal?.Invoke();});
             }
             drawPortal=()=>{
-                var n=CreatorDirectory.ByIndex(selectedCreator);
-                DeskWidgets.Set(detail,n==null?"Открой канал, чтобы посмотреть автора и его формат. Все авторы существуют внутри игры.":n.Handle+"   /   "+n.Title+"\n"+n.Bio);};
+                var n=CreatorDirectory.ByIndex(selectedCreator);dm.interactable=n!=null;
+                DeskWidgets.Set(detail,n==null?"Открой канал, чтобы посмотреть автора и его формат. Все авторы существуют внутри игры.":n.Handle+"   •   "+PresenceWord(career.GetCreatorPresence(n.Id))+"   /   "+n.Title+"\n"+n.Bio);};
         }
     }
     internal sealed class CreatorChannel

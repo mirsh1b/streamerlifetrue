@@ -4,12 +4,12 @@ namespace StreamerLifeTrue
     internal sealed class ContourLobbyFeed
     {
         private int lastLine, reactedToTags;
-        private double nextLine;
+        private double nextLine;private string displayName;
         internal string Latest {get;private set;}
         internal void Reset(){lastLine=-1;reactedToTags=0;nextLine=0;Latest="";}
-        internal void Begin(ContourRound r,int lobby)
+        internal void Begin(ContourRound r,int lobby,string partner=null)
         {
-            Reset();
+            Reset();displayName=string.IsNullOrEmpty(partner)?"Бот «Скоба»":partner;
             Say(lobby%2==0?0:1,lobby%2==0?"Я на связи. До сигнала?":"Слышу. Лобби готово.",r.Elapsed);
         }
         internal void Pulse(ContourRound r,ContourPulse p)
@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
         private void Say(int key,string text,double now)
         {
             if(key==lastLine)return;lastLine=key;nextLine=now+4;
-            Latest="Бот «Скоба»: "+text;
+            Latest=displayName+": "+text;
         }
     }
 }

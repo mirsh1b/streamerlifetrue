@@ -20,6 +20,8 @@ namespace StreamerLifeTrue
         private string AppTitle(Page p)
         {
             switch(p){
+                case Page.Groceries:return "ЛАВКА   /   ДОМ И ПРОДУКТЫ";
+                case Page.Practice:return "КОНТУР   /   ТРЕНИРОВКА";
                 case Page.Director:return "ВЕЩАТЕЛЬНАЯ   /   РЕЖИССЁРСКАЯ";
                 case Page.Live:return "ВОЛНА   /   ПУЛЬТ ЭФИРА";
                 case Page.Studio:return "ВОЛНА   /   СТУДИЯ";
@@ -86,7 +88,7 @@ namespace StreamerLifeTrue
                 if(next==Page.Live||next==Page.Studio)RestorePrimary();else Show(live?Page.Live:Page.Studio);
             },canSwitch||next==Page.Pause);
             Task("Окно игры","Контур",142,130,0,liveGameOpen&&live,()=>{
-                if(live)OpenLiveGame();else{Show(Page.Studio);Hint("Игровой источник можно открыть во время эфира.");}
+                if(live)OpenLiveGame();else if(InPractice)RestorePrimary();else OpenOfflinePractice();
             },canSwitch);
             Task("Окно чата","Чат",277,112,4,live&&chatWanted,ToggleChatWindow,live&&canSwitch);
             Task("Браузер","Тракт",394,130,4,next==Page.Browser,()=>{

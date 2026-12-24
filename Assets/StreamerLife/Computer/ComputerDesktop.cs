@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director, Practice, Groceries }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay;
@@ -30,7 +30,7 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && !HasSystemPopup && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -103,13 +103,16 @@ namespace StreamerLifeTrue
         public bool HandleEscape()
         {
             if(!seated||suspended)return false;
-            if(TryDismissTopLayer()||DismissTopPortal())return true;
+            if(IsTyping){EventSystem.current.SetSelectedGameObject(null);return true;}
+            if(TryDismissTopLayer()||DismissTopMessenger()||DismissTopPortal())return true;
             if(page==Page.Entertainment){Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(career.ActiveSession==null?Page.Studio:Page.Live);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio&&career.ActiveSession==null)return false;
             if(appMinimized){RestorePrimary();return true;}
             if(page==Page.RetrySave)return true;
+            if(page==Page.Groceries){Show(Page.Shop);return true;}
+            if(InPractice){if(captured){Capture(false);return true;}Show(Page.Studio);return true;}
             if(page==Page.Finishes){Show(Page.Modules);return true;}
             if(page==Page.Modules){Show(showModsFromLive&&career.ActiveSession!=null?Page.Live:Page.Studio);return true;}
             if(page==Page.Live){Show(Page.Pause);return true;}
@@ -125,6 +128,8 @@ namespace StreamerLifeTrue
             Show(career.ActiveSession!=null?Page.Live:Page.Studio);return true;
         }
 
+        private bool IsTyping=>EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&EventSystem.current.currentSelectedGameObject.TryGetComponent<InputField>(out var field)&&field.isFocused;
+
         private void Update()
         {
             if(career==null)return;
@@ -139,8 +144,8 @@ namespace StreamerLifeTrue
             if(!captured&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
-            if(live&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
-            if(page==Page.Live&&live&&liveGameOpen&&!appMinimized)TickArena();
+            if(live&&!IsTyping&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
+            if(((page==Page.Live&&live&&liveGameOpen)||InPractice)&&!appMinimized)TickArena();
             if(Time.unscaledTime<refreshAt)return;
             refreshAt=Time.unscaledTime+.1f;
             Refresh();
@@ -154,7 +159,7 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
             if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
             updatePage?.Invoke();
-            RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();
+            RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();if(messenger!=null&&messenger.gameObject.activeInHierarchy)RefreshMessenger();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();
         }
         private void Fit()
@@ -180,7 +185,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;
         }
