@@ -13,9 +13,8 @@ namespace StreamerLifeTrue
         {
             readonly V3 min,max;
             public Box(V3 center,V3 half) { min=center-half;max=center+half; }
-            public bool Blocks(V3 a,V3 b)
+            public bool Blocks(V3 a,V3 b,float guard=.095f)
             {
-                const float guard=.095f;
                 V3 d=b-a; float t0=0,t1=1;
                 return Axis(a.X,d.X,min.X-guard,max.X+guard,ref t0,ref t1)&&
                     Axis(a.Y,d.Y,min.Y-guard,max.Y+guard,ref t0,ref t1)&&
@@ -56,8 +55,50 @@ namespace StreamerLifeTrue
             Assert(Math.Abs(sum-length)<.00001f,"distance follows actual emitted path");return true;
         }
 
+        static void FridgeReachChecks()
+        {
+            // Exact authored cabinet slab/side bounds in HomeFurniture.BindFridge. The pure
+            // ray check has no 95 mm eye-collider guard: it's the actual first-hit sight line.
+            var solids=new List<Box>{
+                new Box(new V3(-1.854f,.41f,1.35f),new V3(.0175f,.41f,.255f)),
+                new Box(new V3(-1.61f,.41f,1.102f),new V3(.26f,.41f,.0185f)),
+                new Box(new V3(-1.61f,.41f,1.598f),new V3(.26f,.41f,.0185f))};
+            foreach(float y in new[]{.065f,.32f,.55f,.795f})solids.Add(new Box(new V3(-1.61f,y,1.35f),new V3(.25f,.013f,.235f)));
+            var hinge=new V3(-1.369f,0,1.095f);var panel=new Box(new V3(.030f,.431f,.255f),new V3(.0275f,.3675f,.259f));
+            var inverse=Quaternion.Inverse(Quaternion.CreateFromAxisAngle(V3.UnitY,85f*(float)Math.PI/180));
+            // Reproduce the dead ray from the old deeper slot, then prove the physical row
+            // is accessible from standing positions inside the same one-metre reach.
+            var old=new V3(-1.55f,.590f,1.35f);
+            var oldEye=old+new V3(.72f,1.675f-old.Y,0);
+            Assert(solids.Exists(b=>b.Blocks(oldEye,old,0)),"old deep slot ray intersects an authored shelf");
+            var shelf=new V3(FridgeAccessGeometry.ShelfX,FridgeAccessGeometry.ShelfY,FridgeAccessGeometry.ShelfZ);
+            for(int i=0;i<3;i++)
+            {
+                var target=shelf+new V3(FridgeAccessGeometry.PortionDepth(i),FridgeAccessGeometry.PortionY,-FridgeAccessGeometry.PortionLateral(i));
+                Assert(target.X+.09f<-1.3665f&&target.X-.055f>-1.8365f,"visual tray and utensil fit inside closed chamber");
+                int viable=0;
+                foreach(float depth in new[]{.64f,.74f,.84f,.94f})
+                    foreach(float off in new[]{0f,-.12f,.12f,-.24f,.24f})
+                    {
+                        var eye=shelf+new V3(depth,1.675f-shelf.Y,-off);
+                        if(!FridgeAccessGeometry.WithinReach(eye.X-shelf.X,eye.Z-shelf.Z)||V3.Distance(eye,target)>1.8f)continue;
+                        if(solids.Exists(b=>b.Blocks(eye,target,0)))continue;
+                        if(panel.Blocks(V3.Transform(eye-hinge,inverse),V3.Transform(target-hinge,inverse),0))continue;
+                        // Conservatively reject stand poses whose 255mm body would touch the open
+                        // leaf in plan. Actual floor/wall capsule casts stay in the native gate.
+                        var body=V3.Transform(new V3(eye.X,.431f,eye.Z)-hinge,inverse);
+                        if(panel.Blocks(body,body,.255f))continue;
+                        viable++;
+                    }
+                Assert(viable>=2,"each real portion has more than one unoccluded reachable standing ray in the authored cabinet");
+            }
+            Assert(FridgeAccessGeometry.WithinReach(.8f,.6f)&&!FridgeAccessGeometry.WithinReach(1.001f,0),
+                "no acceptance-distance relaxation");
+        }
+
         static int Main()
         {
+            FridgeReachChecks();
             var focusApproach=new SeatedMonitorApproach();
             foreach(int rate in new[]{12,30,60,144,300})
             {

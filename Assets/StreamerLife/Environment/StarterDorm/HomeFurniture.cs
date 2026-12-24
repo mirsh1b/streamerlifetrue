@@ -20,7 +20,7 @@ namespace StreamerLifeTrue
         internal static void BindFridge(Transform packedRoot,out Transform shelf,out Transform hinge)
         {
             hinge=packedRoot.Find("FridgeDoor");hinge.localPosition=new Vector3(-1.369f,0,1.095f);
-            shelf=Node(packedRoot,"FoodShelf",new Vector3(-1.55f,.563f,1.35f));
+            shelf=Node(packedRoot,"FoodShelf",new Vector3(FridgeAccessGeometry.ShelfX,FridgeAccessGeometry.ShelfY,FridgeAccessGeometry.ShelfZ));
             shelf.localRotation=Quaternion.Euler(0,90,0);
             var body=packedRoot.Find("FridgeBody");
             Box(body,"Fridge back",new Vector3(-1.854f,.41f,1.35f),new Vector3(.035f,.82f,.51f));

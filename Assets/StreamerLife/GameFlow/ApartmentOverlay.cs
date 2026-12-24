@@ -66,7 +66,11 @@ namespace StreamerLifeTrue
             if((changes&HudChange.Notice)!=0)ShowBadge(toast,message,font);
         }
         public void SetSleepFade(float opacity)
-        {sleepFade.enabled=opacity>.001f;if(sleepFade.enabled)sleepFade.color=new Color(.012f,.012f,.014f,Mathf.Clamp01(opacity));}
+        {
+            // Canvas is a separate scene root; Unity can destroy its Image before GameFlow.OnDestroy.
+            if(!sleepFade)return;
+            sleepFade.enabled=opacity>.001f;if(sleepFade.enabled)sleepFade.color=new Color(.012f,.012f,.014f,Mathf.Clamp01(opacity));
+        }
 
         void ShowBadge(Text label, string value,int font)
         {
