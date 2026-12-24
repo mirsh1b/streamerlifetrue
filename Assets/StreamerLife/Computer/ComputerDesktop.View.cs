@@ -31,7 +31,7 @@ namespace StreamerLifeTrue
             if(overlay==null || viewMode==mode || (!seated&&mode==ComputerViewMode.Focus))return;
             // Captured mouse belongs ONLY to an explicit arena play request. No accidental shot or
             // hidden mouse after switching to another projection. Preserve round, session and controls.
-            Capture(false);viewMode=mode;ApplyCanvasMode();UpdateViewCaption();
+            Capture(false);lookingAway=false;viewMode=mode;ApplyCanvasMode();UpdateViewCaption();
             MonitorViewChanged?.Invoke(mode);
         }
         private void ToggleMonitor()
@@ -44,7 +44,7 @@ namespace StreamerLifeTrue
         private void ApplyCanvasMode()
         {
             var root=(RectTransform)overlay.transform;
-            if(IsDirectMonitor){
+            if(IsDirectMonitor&&!DirectSide){
                 root.SetParent(null,false);
                 overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.worldCamera=null;
                 root.localRotation=Quaternion.identity;root.localScale=Vector3.one;overlay.sortingOrder=30;
@@ -55,7 +55,7 @@ namespace StreamerLifeTrue
                 root.localPosition=new Vector3(0,0,-.002f);root.localRotation=Quaternion.identity;
                 root.localScale=Vector3.one*(.578f/1152f);overlay.sortingOrder=0;
             }
-            matte.gameObject.SetActive(IsDirectMonitor);
+            matte.gameObject.SetActive(IsDirectMonitor&&!DirectSide);ArrangeCompanion();GateInput();
             Fit();Canvas.ForceUpdateCanvases();
         }
         private void UpdateViewCaption()=>DeskWidgets.Set(modeCaption,IsDirectMonitor?"К монитору   F2":"Во весь экран   F2");

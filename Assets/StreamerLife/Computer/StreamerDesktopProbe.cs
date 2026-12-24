@@ -125,6 +125,20 @@ namespace StreamerLifeTrue
             Click("Свернуть окно");Check("independent chat remains visible while Studio minimized",ButtonNamed("Ответ в чат")!=null);
             Click("Студия");
             if(DeskBrowserBridge.Create!=null){Click("Браузер");Page("Browser");Check("same stream while browsing",ReferenceEquals(started,service.ActiveSession)&&ButtonNamed("Ответ в чат")!=null);Click("Студия");Page("Live");}
+            // Create a real second world-space canvas in this isolated test scene: the primary
+            // remains on its physical glass while the chosen auxiliary monitor is focused.
+            var aux=new GameObject("Изолированный центр второго экрана");
+            aux.transform.SetParent(desktop.SelectedMonitorAnchor.parent,false);
+            var primary=desktop.SelectedMonitorAnchor;
+            desktop.SetCompanionScreen(aux.transform);Check("auxiliary source cannot select an unrelated transform",!desktop.SelectPhysicalMonitor(desktop.transform));
+            Check("select actual auxiliary monitor",desktop.SelectPhysicalMonitor(aux.transform));
+            desktop.SetViewMode(ComputerViewMode.Focus);
+            Check("F2 selects actual side screen, primary stays in room",desktop.SelectedMonitorAnchor==aux.transform&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace);
+            Check("focus change leaves same broadcast running",ReferenceEquals(started,service.ActiveSession));
+            desktop.SetViewMode(ComputerViewMode.Physical);desktop.SetSeatedLookInput(true);
+            Check("seated look disables primary pointer input",!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
+            desktop.SetSeatedLookInput(false);desktop.SelectPhysicalMonitor(primary);desktop.SetCompanionScreen(null);Destroy(aux);
+            Check("clearing an installed companion preserves primary and active input",desktop.SelectedMonitorAnchor==primary&&desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
             Click("Открыть КОНТУР");Check("switching source keeps same real session and unlocks FPS",ReferenceEquals(started,service.ActiveSession)&&service.ActiveSession.UsesFps);
             Check("disabled primary match action remains readable",ButtonNamed("Войти в арену").colors.disabledColor.r>=.50f&&ButtonNamed("Войти в арену").GetComponentInChildren<Text>().color.r<.07f);
             double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
