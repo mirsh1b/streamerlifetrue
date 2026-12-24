@@ -78,7 +78,7 @@ internal static partial class SimulationSmoke
             // the interactive order transition itself is independently exercised in PersistenceChecks.
             if (outcome.MicSession == 0)
             {
-                int target = StreamRules.MinimumPendingForPrice(profile.Balance, StreamRules.MicrophonePrice);
+                long target = StreamRules.MinimumPendingForPrice(profile.Balance, StreamRules.MicrophonePrice);
                 if (target > 0 && profile.PendingDonations >= target)
                 {
                     if (profile.Withdraw() && profile.Purchase())

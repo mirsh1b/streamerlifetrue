@@ -44,7 +44,7 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired=true)] public string SelectionId { get; private set; }
         [DataMember(IsRequired=true)] public int StakeRubles { get; private set; }
         [DataMember(IsRequired=true)] public int ReturnRubles { get; private set; }
-        [DataMember(IsRequired=true)] public int BalanceAfterRubles { get; private set; }
+        [DataMember(IsRequired=true)] public long BalanceAfterRubles { get; private set; }
         [DataMember(IsRequired=true)] public int RouletteNumber { get; private set; }
         [DataMember(IsRequired=true)] public int SlotA { get; private set; }
         [DataMember(IsRequired=true)] public int SlotB { get; private set; }
@@ -90,7 +90,7 @@ namespace StreamerLifeTrue
             }
             return receipt;
         }
-        internal void FinalizeReceipt(int balance,long count,bool live)
+        internal void FinalizeReceipt(long balance,long count,bool live)
         {BalanceAfterRubles=balance;CosmeticCountAfter=count;DuringBroadcast=live;}
         internal bool SameRequest(string productId,string selectionId,int stake)=>
             ProductId==productId&&SelectionId==selectionId&&StakeRubles==stake;
@@ -99,7 +99,7 @@ namespace StreamerLifeTrue
             var product=EntertainmentCatalog.Get(ProductId);
             if(Id<=0||RulesVersion!=EntertainmentCatalog.RulesVersion||product==null||
                 !product.IsChoice(SelectionId)||!product.IsStake(StakeRubles)||
-                ReturnRubles<0||BalanceAfterRubles<0||BalanceAfterRubles>StreamRules.WealthLimit||
+                ReturnRubles<0||BalanceAfterRubles<0||
                 (product.Kind==EntertainmentKind.Cases?CosmeticCountAfter<=0:CosmeticCountAfter!=0))
                 return false;
             var expected=Resolve(careerId,Id,product,SelectionId,StakeRubles);

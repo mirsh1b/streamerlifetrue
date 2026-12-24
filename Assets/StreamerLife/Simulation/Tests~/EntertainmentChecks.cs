@@ -57,7 +57,7 @@ internal static partial class SimulationSmoke
         Check(c.StartNewCareer(false)&&c.Profile.EntertainmentTransactions==0&&
             c.Profile.EntertainmentHistory.Count==0&&c.Profile.EntertainmentCollection.Count==0,
             "new career has empty fictional ledger/collection");
-        int cash=c.Profile.Balance;long revision=c.Profile.Revision;
+        long cash=c.Profile.Balance;long revision=c.Profile.Revision;
         Check(!c.CanPlayEntertainment("missing","spin",10,out _)&&
             !c.CanPlayEntertainment("roulette","number_37",10,out _)&&
             !c.CanPlayEntertainment("roulette","red",11,out _)&&
@@ -101,7 +101,7 @@ internal static partial class SimulationSmoke
             !live.RecordFpsShot(true,true)&&!live.RecordFpsRound(true,0)&&!live.Sort(ParcelShape.Circle),
             "real shared session for optional virtual entertainment, no fictional arena/parcel commands");
         var session=live.ActiveSession;
-        long tx=live.Profile.NextEntertainmentId;int before=live.Profile.Balance;
+        long tx=live.Profile.NextEntertainmentId;long before=live.Profile.Balance;
         var slots=live.PlayEntertainment(tx,"slot_machine","spin",10);
         Check(slots!=null&&slots.DuringBroadcast&&slots.ReturnRubles==10*EntertainmentCatalog.SlotMultiplier(slots.SlotA,slots.SlotB,slots.SlotC)&&
             live.Profile.Balance==before+slots.NetRubles&&

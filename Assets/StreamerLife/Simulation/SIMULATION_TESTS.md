@@ -69,3 +69,8 @@ Mouse pads / desk mats, lamp removal: 58,228 focused assertions PASS, repo Std2.
 Offline shop detail integration: 58,271 focused assertions PASS, repo Std2.1 C#9 0 warnings/errors. Eight additional real local `lavka.local/mats/<SKU>` pages, product search, exact SKU-only `AppAction=deskmat`/ProductId callback, every link resolved, no sale route/proxy for starter or unknown SKU, product page reflects actual paid/pending/owned/installed/equipped state. Reading/searching remains read-only. Generic physical purchase commands remain sole transactional path.
 
 Premium mat economy test: 12 paired learner seeds ×720 full streams (starter vs actual 1,599 ₽ mat purchase before streaming), 110,125 assertions PASS. Mic median 2.9→10.1 active h; all12/12 still afford mic, Legend by30h 12/12 vs9/12. Meaningful optional expenditure, no permanent softlock or boost. See BALANCE_COHORTS_2026.md and --mat-cohort; production behavior unchanged.
+
+
+## Post-0.1.2 future aggregate, not a released game
+
+The independently verified source domains for [organic reach](../../../Docs/ORGANIC_CAREER.md), [optional partnerships](../../../Docs/STUDIO_PARTNERSHIPS.md), [actual viewer memories](../../../Docs/CHANNEL_REGULARS.md), [local inbound creator invitations](../../../Docs/LOCAL_CREATOR_INVITATIONS.md), [needs](../../../Docs/PRESENTER_NEEDS.md), [live movement](../../../Docs/LIVE_STUDIO_BREAKS.md), [real market audit](../../../Docs/ECONOMY_MARKET_AUDIT_2026.md) and [v6 money](../../../Docs/WIDE_CAREER_WALLET.md) are collected in one RC3-based source delta. Previous legacy grading examples above are historical tests, not a required 30-hour milestone. Do not treat this as a native or public release until exact PC/art/player integration and Windows verification.

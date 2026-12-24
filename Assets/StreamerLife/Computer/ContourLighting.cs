@@ -11,6 +11,7 @@ namespace StreamerLifeTrue
         private readonly GameObject room;
         private readonly VolumeProfile profile;
         private readonly Light key,fill,kicker;
+        private bool hasState,lastRunning,lastShowcase;
         internal ContourLighting(Transform parent,int layer)
         {
             room=new GameObject("КОНТУР • освещение станции");room.layer=layer;room.transform.SetParent(parent,false);
@@ -45,7 +46,8 @@ namespace StreamerLifeTrue
         }
         internal void Set(bool running,bool showcase)
         {
-            if(key==null)return;
+            if(key==null||hasState&&running==lastRunning&&showcase==lastShowcase)return;
+            hasState=true;lastRunning=running;lastShowcase=showcase;
             key.enabled=running&&!showcase;fill.enabled=running&&!showcase;kicker.enabled=running&&showcase;
         }
         public void Dispose()

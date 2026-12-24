@@ -33,12 +33,18 @@ namespace StreamerLifeTrue
         private Transform stage,tube,showcase;
         private Material sampleFinish;
         private readonly List<Transform> actors=new List<Transform>();
+        private Transform friendActor;
+        private ContourRivalBank.Display friendDisplay;
+        private ContourFriendVisual friendVisual;
+        private string shownFriendId;
         private readonly List<Renderer> lamps=new List<Renderer>();
         private int tier=-1;
         private bool disposed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int RenderedFrames {get;private set;}
         internal int ProbeVisibleSportBodies {get {int n=0;foreach(var a in athletes)if(a.VisibleBody)n++;return n;}}
+        internal bool ProbeFriendVisible(string id)=>shownFriendId==id&&friendActor!=null&&friendActor.gameObject.activeInHierarchy&&friendDisplay!=null&&friendDisplay.VisibleGeometry&&friendVisual!=null&&friendVisual.MarkerVisible;
+        internal bool ProbeFriendBandVisible(string id)=>ProbeFriendVisible(id)&&friendVisual.BandVisible;
 #endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
@@ -164,8 +170,8 @@ namespace StreamerLifeTrue
         internal void Map(ContourMap map)
         {
             if(map.Tier==tier)return;tier=map.Tier;
-            if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
-            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();
+            if(stage!=null){friendVisual?.Dispose();stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
+            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();friendActor=null;friendDisplay=null;friendVisual=null;shownFriendId=null;
             shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
@@ -179,6 +185,27 @@ namespace StreamerLifeTrue
                 var light=Block(a,"Индикатор",new Vector3(0,1.95f,0),new Vector3(.58f,.077f,.15f),0xff8a94);
                 actors.Add(a);lamps.Add(light.GetComponent<Renderer>());
             }
+        }
+        private void PresentFriend(ContourRound round,bool reduced)
+        {
+            var f=round.Teammate;
+            if(f==null){
+                if(friendActor!=null){friendActor.gameObject.SetActive(false);friendDisplay.Hide();shownFriendId=null;}
+                return;
+            }
+            if(friendActor==null){
+                friendActor=Node(stage,"Союзный участник КОНТУРА").transform;
+                friendDisplay=new ContourRivalBank.Display(rivals,friendActor,19);
+                // Peer-authored verified cloth cuff and volumetric double mark. Bind *after*
+                // Display creates the real weighted mesh and bones, never an avatar override.
+                friendVisual=new ContourFriendVisual(friendActor);
+            }
+            if(shownFriendId!=f.FriendId){shownFriendId=f.FriendId;friendActor.gameObject.name="Союзник • "+shownFriendId;}
+            if(friendActor.gameObject.activeSelf!=f.Active)friendActor.gameObject.SetActive(f.Active);
+            if(!f.Active){friendDisplay.Hide();return;}
+            friendActor.localPosition=V(f.Position);friendActor.localRotation=Quaternion.Euler(0,(float)f.Heading,0);
+            friendDisplay.Pose(friendActor.localPosition,(float)f.Heading,round.Elapsed,(V(round.Eye)-friendActor.localPosition).sqrMagnitude);
+            friendVisual.Tick(reduced?0f:(float)f.PulseFlash);
         }
         internal void Present(ContourRound r,bool preview,bool reduced,bool controlling=false)
         {
@@ -194,12 +221,12 @@ namespace StreamerLifeTrue
             frozenPreview=rest?r:null;freezeAfterRender=rest||!controlling;
             lightsOffAfterRender=rest;
             if(!surface.IsCreated())surface.Create();
-            Map(r.Map);stage.gameObject.SetActive(true);
-            if(showcase!=null)showcase.gameObject.SetActive(false);
-            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}camera.enabled=true;lighting.Set(true,false);
+            Map(r.Map);if(!stage.gameObject.activeSelf)stage.gameObject.SetActive(true);
+            if(showcase!=null&&showcase.gameObject.activeSelf)showcase.gameObject.SetActive(false);
+            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}if(!camera.enabled)camera.enabled=true;lighting.Set(true,false);
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
-            tube.gameObject.SetActive(!preview);
+            if(tube.gameObject.activeSelf==preview)tube.gameObject.SetActive(!preview);
             if(!preview){tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler)+Vector3.left*(reduced?0:(float)r.PulseFlash*5));fx.Tick(r,reduced);}
             var eye=V(r.Eye);
             for(int i=0;i<actors.Count;i++){
@@ -209,6 +236,7 @@ namespace StreamerLifeTrue
                 athletes[i].Pose(a.localPosition,(float)bot.Heading,r.Elapsed,(eye-a.localPosition).sqrMagnitude);
                 lamps[i].sharedMaterial=Solid(bot.Flash>.1?0xffffff:bot.TagCharge>.5?0xffdf82:0xf88395);
             }
+            PresentFriend(r,reduced);
         }
         internal void Pulse(ContourRound r,ContourPulse result,bool reduced)
         {
@@ -220,7 +248,7 @@ namespace StreamerLifeTrue
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}
-            if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();rivals?.Release();shell?.Dispose();lighting?.Dispose();
+            friendVisual?.Dispose();if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();rivals?.Release();shell?.Dispose();lighting?.Dispose();
             if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
             foreach(var m in swatches.Values)UnityEngine.Object.Destroy(m);
         }

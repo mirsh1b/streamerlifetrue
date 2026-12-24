@@ -95,25 +95,42 @@ namespace StreamerLifeTrue
         public static int PlatformFee(int gross) => PlatformFeeAtRate(gross, PlatformFeePercent);
         internal static int PlatformFeeAtRate(int gross, int ratePercent) =>
             (int)(((long)Math.Max(0, gross) * ratePercent + 50) / 100);
-        public static int WithdrawalFee(int pending)
+        // Preserve the historical rate and rounding in whole rubles. Quotient/remainder
+        // arithmetic avoids overflow even when pending is Int64.MaxValue.
+        public static int WithdrawalFee(int pending) => (int)WithdrawalFee((long)pending);
+        public static long WithdrawalFee(long pending)
         {
-            return pending < MinimumWithdrawalRubles ? 0 : WithdrawalFixedRubles +
-                (int)(((long)pending * WithdrawalFeePermille + 500) / 1000);
+            if(pending<MinimumWithdrawalRubles)return 0;
+            return WithdrawalFixedRubles+(pending/1000)*WithdrawalFeePermille+
+                ((pending%1000)*WithdrawalFeePermille+500)/1000;
         }
-
-        // Fee-aware target for planned purchase; showing it is advice, never an automatic transfer.
-        public static int MinimumPendingForPrice(int cash, int price)
+        public static long MinimumPendingForPrice(long cash,long price)
         {
-            if (cash < 0 || price < 0 || cash > WealthLimit || price > WealthLimit) return -1;
-            if (cash >= price) return 0;
-            long needed = (long)price - cash;
-            if (WealthLimit - WithdrawalFee(WealthLimit) < needed) return -1;
-            int lo = MinimumWithdrawalRubles, hi = WealthLimit;
-            while (lo < hi)
+            if(cash<0||price<0)return -1;
+            if(cash>=price)return 0;
+            long needed=price-cash;
+            if(long.MaxValue-WithdrawalFee(long.MaxValue)<needed)return -1;
+            long lo=MinimumWithdrawalRubles,hi=long.MaxValue;
+            while(lo<hi)
             {
-                int mid = lo + (hi - lo) / 2;
-                if (mid - WithdrawalFee(mid) >= needed) hi = mid;
-                else lo = mid + 1;
+                long mid=lo+(hi-lo)/2;
+                if(mid-WithdrawalFee(mid)>=needed)hi=mid;else lo=mid+1;
+            }
+            return lo;
+        }
+        // Amount refers to gross funds removed from the platform, including fee.
+        public static long MaximumWithdrawal(long cash,long pending,long transferred=0,long fees=0)
+        {
+            if(cash<0||pending<MinimumWithdrawalRubles||transferred<0||fees<0)return 0;
+            long room=Math.Min(long.MaxValue-cash,long.MaxValue-transferred),feeRoom=long.MaxValue-fees;
+            bool Fits(long amount){long fee=WithdrawalFee(amount);return amount-fee<=room&&fee<=feeRoom;}
+            if(Fits(pending))return pending;
+            if(!Fits(MinimumWithdrawalRubles))return 0;
+            long lo=MinimumWithdrawalRubles,hi=pending;
+            while(lo<hi)
+            {
+                long gap=hi-lo,mid=lo+gap/2+gap%2;
+                if(Fits(mid))lo=mid;else hi=mid-1;
             }
             return lo;
         }
@@ -208,6 +225,10 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int Seed { get; internal set; }
         [DataMember(IsRequired = true)] public double ElapsedSeconds { get; internal set; }
         // Statistical viewers/follows are reported separately from known interactive chat identities.
+        [DataMember(EmitDefaultValue=false)] public string GuestCreatorId{get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public long GuestInviteNumber{get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public long RecommendedVisits { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public int RecommendationFollows { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int AnonymousPeakViewers{get;internal set;}
         [DataMember(EmitDefaultValue=false)] public int NewAnonymousFollowers{get;internal set;}
         [DataMember(EmitDefaultValue=false)] public int LostAnonymousFollowers{get;internal set;}
@@ -265,7 +286,9 @@ namespace StreamerLifeTrue
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers+(IsFreeBroadcast?ChannelReach.AudienceLimit:0) &&
                 AnonymousPeakViewers>=0&&AnonymousPeakViewers<=ChannelReach.AudienceLimit&&AnonymousPeakViewers<=PeakViewers&&
                 NewAnonymousFollowers>=0&&NewAnonymousFollowers<=ChannelReach.FollowingLimit&&LostAnonymousFollowers>=0&&LostAnonymousFollowers<=ChannelReach.FollowingLimit&&
-                (IsFreeBroadcast||AnonymousPeakViewers==0&&NewAnonymousFollowers==0&&LostAnonymousFollowers==0) &&
+                (GuestCreatorId==null?GuestInviteNumber==0:IsFreeBroadcast&&CareerProfile.CreatorIndex(GuestCreatorId)>=0&&GuestInviteNumber>0&&GuestInviteNumber<=1000000000)&&
+                RecommendedVisits>=0&&RecommendedVisits<=((long)StreamRules.MaxRecordedTicks/100+1)*ChannelReach.AudienceLimit&&RecommendationFollows>=0&&RecommendationFollows<=RecommendedVisits&&RecommendationFollows<=NewAnonymousFollowers&&
+                (IsFreeBroadcast||RecommendedVisits==0&&RecommendationFollows==0&&AnonymousPeakViewers==0&&NewAnonymousFollowers==0&&LostAnonymousFollowers==0) &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
                 NewSubscribers>=NewAnonymousFollowers && NewSubscribers-NewAnonymousFollowers<=StreamRules.MaxViewerIdentity &&

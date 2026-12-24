@@ -24,7 +24,7 @@ internal static class FormatHistoryChecks
             career.Advance(1.0);Check(career.FinishStream(),"real domain settles once");
             var result=career.Profile.History[0];Check(result.Recap!=null&&result.Recap.Events.Count>=4,"stored event source");
             Check(ResultReviewRun.IsAvailable(career.Profile.History),"review real record unlocked");
-            int wallet=career.Profile.Balance, pending=career.Profile.PendingDonations;long revision=career.Profile.Revision;
+            long wallet=career.Profile.Balance, pending=career.Profile.PendingDonations;long revision=career.Profile.Revision;
             var eventIds=new HashSet<int>(result.Recap.Events.Select(e=>e.Id));
             for(int seed=1;seed<=64;seed++)
             {

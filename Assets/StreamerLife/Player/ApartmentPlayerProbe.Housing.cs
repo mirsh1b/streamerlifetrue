@@ -79,7 +79,7 @@ namespace StreamerLifeTrue
         private IEnumerator HousingJourney()
         {
             var career=Career;var rig=Rig;var eye=Flow.Player.Eyes;
-            string careerId=career.Profile.CareerId;int balance=career.Profile.Balance;
+            string careerId=career.Profile.CareerId;long balance=career.Profile.Balance;
             Check(career.Profile.CurrentHomeId==CareerProfile.StarterHomeId,"new profile lives in the actual starter dorm");
             Check(apartment.Layout.Root.GetComponent<StarterDormShell>()!=null,"active interior is Warm Dorm geometry");
             yield return Capture("dorm-entry");

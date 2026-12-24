@@ -60,12 +60,16 @@ namespace StreamerLifeTrue
             if(!ReadyStage()){Hint("Не удалось загрузить 3D-арену. Проверь ресурсы игры.",5);return;}
             var s=career.ActiveSession;if(s==null&&!InPractice)return;
             if(InPractice&&invitedPlayer!=null&&round!=null&&round.Done){SavePracticeReceipt();return;}
+            if(InPractice&&invitedPlayer!=null&&(career.Profile.GetCreatorInvite(invitedPlayer)!=CreatorInviteStage.AcceptedPlay||
+                career.Profile.CreatorInviteNumber(invitedPlayer)!=invitedTicket||!career.Profile.CreatorSessionStarted(invitedPlayer))){
+                Hint("Совместная заявка уже не активна. Открой переписку.");return;
+            }
             if(round==null||round.Done){
                 if(s!=null&&s.DurationSeconds-s.ElapsedSeconds<ArenaRules.RoundSeconds+RoundBuffer){
                     Hint("До конца эфира меньше одного раунда. Новый матч можно начать в следующем эфире.",4);return;
                 }
                 lobby=Mathf.Clamp(lobby,0,ArenaRules.MaxLobby(career.ArenaWins));
-                round=new ContourRound(unchecked((s==null?(int)(12527+invitedTicket):s.Seed)+4513*(++roundCount)),lobby,career.ArenaLevel);
+                round=new ContourRound(unchecked((s==null?(int)(12527+invitedTicket):s.Seed)+4513*(++roundCount)),lobby,career.ArenaLevel,InPractice?invitedPlayer:null,InPractice?invitedTicket:0);
                 lobbyFeed.Begin(round,lobby,InPractice?PracticePartnerName:null);
                 posted=false;arenaClock=s?.ElapsedSeconds??0;matchNotice="";Cue("click");
             }
@@ -73,16 +77,21 @@ namespace StreamerLifeTrue
         }
 
         // GameFlow advances the stream once. Consume its active-time change, never wall clock.
-        private void TickArena()
+        private void TickArena(bool acceptInput=true)
         {
             var s=career.ActiveSession;
-            if((s==null&&!InPractice)||(page!=Page.Live&&!InPractice)||suspended)return;
+            if((s==null&&!InPractice)||suspended||page==Page.Pause||page==Page.RetrySave)return;
+            bool playingHere=(page==Page.Live||InPractice)&&!appMinimized;
+            bool previewHere=ArenaFrameRequested;
+            // Keep logical actions tied to the real broadcast clock even with another app on top.
+            // A hidden app never captures input or renders unless a visible program monitor needs it.
+            if(InPractice&&!playingHere)return;
             var r=round;
-            bool letGo=Input.GetKeyDown(KeyCode.Tab)&&captured;
+            bool letGo=acceptInput&&Input.GetKeyDown(KeyCode.Tab)&&captured;
             if(letGo)Capture(false);
-            if(r==null||(r.Done&&posted)){RefreshArena();return;}
+            if(r==null||(r.Done&&posted)){if(previewHere)RefreshArena();else arenaStage?.Sleep();return;}
             double elapsed=InPractice?Math.Min(.1,Time.unscaledDeltaTime):Math.Max(0,s.ElapsedSeconds-arenaClock);if(s!=null)arenaClock=s.ElapsedSeconds;
-            if(captured&&Time.frameCount!=focusFrame){
+            if(acceptInput&&playingHere&&captured&&Time.frameCount!=focusFrame){
                 r.Look(Input.GetAxisRaw("Mouse X")*lookSensitivity,Input.GetAxisRaw("Mouse Y")*lookSensitivity);
                 if(Input.GetMouseButton(1))r.AssistFocus(Math.Min(.08,elapsed));
                 if(Input.GetKeyDown(KeyCode.R))r.ReloadNow();
@@ -105,7 +114,8 @@ namespace StreamerLifeTrue
             }else r.Advance(elapsed,0,0);
             if(r.Done&&!posted){
                 if(InPractice){
-                    posted=true;matchNotice=(r.Won?"Победа":r.Tags==r.RivalTags?"Ничья":"Поражение")+"   "+r.Tags+":"+r.RivalTags;
+                    posted=true;matchNotice=r.Teammate==null?(r.Won?"Победа":r.Tags==r.RivalTags?"Ничья":"Поражение")+"   "+r.Tags+":"+r.RivalTags:
+                        (r.TeamWon?"Победа команды":r.TeamTags==r.RivalTags?"Ничья команды":"Команда уступила")+"  "+r.TeamTags+":"+r.RivalTags+"\nТы: "+r.PlayerTags+" · Союзник: "+r.FriendTags+" · Действий: "+r.PartnerActions;
                     SavePracticeReceipt();lobbyFeed.End(r);Capture(false);Cue(r.Won?"round-win":"round-loss");RefreshArena();return;
                 }
                 posted=true;int before=career.ArenaCredits,priorFinish=ArenaRules.UnlockedFinish(career.ArenaWins);bool ok=career.RecordFpsRound(r.Won,lobby);
@@ -115,12 +125,13 @@ namespace StreamerLifeTrue
                 if(ok&&afterFinish>priorFinish)matchNotice+="   /   Открыто: "+FinishNames[afterFinish];
                 lobbyFeed.End(r);Capture(false);Cue(r.Won?"round-win":"round-loss");Hint(matchNotice,5);
             }
-            RefreshArena();
+            if(previewHere)RefreshArena();else arenaStage?.Sleep();
         }
 
         private void RefreshArena()
         {
-            if(!seated||suspended||arenaStage==null)return;
+            if(suspended||arenaStage==null)return;
+            if(!ArenaFrameRequested||(!seated&&career.ActiveSession==null)){arenaStage.Sleep();return;}
             var r=CurrentMap();arenaStage.SetFinish(career.ArenaFinish);arenaStage.Present(r,round==null,reduced,captured);
             if(smallSight!=null)smallSight.Sync(arenaStage,r,captured,reduced);
             if(fullSight!=null&&captured)fullSight.Sync(arenaStage,r,true,reduced);
@@ -129,16 +140,17 @@ namespace StreamerLifeTrue
         {
             var s=career.ActiveSession;if(s==null&&!InPractice)return;
             string info=round==null?"Лобби: "+ContourMap.Name(lobby)+"   /   Боты: "+CurrentMap().Map.BotCount
-                :round.Done?matchNotice:"Счёт "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с   /   Заряд: "+round.Cells;
+                :round.Done?matchNotice:round.Teammate!=null?"Команда: "+round.TeamTags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+"\nТы: "+round.PlayerTags+" · Союзник: "+round.FriendTags+" · Действий: "+round.PartnerActions:
+                "Счёт "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с   /   Заряд: "+round.Cells;
             DeskWidgets.Set(arenaStats,info);
             if(captured){
                 DeskWidgets.Set(lobbyComment,lobbyFeed.Latest);
-                DeskWidgets.Set(fullStats,"КОНТУР    "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+(InPractice?"   /   Тренировка":"   /   Зрители: "+s.Viewers));
+                DeskWidgets.Set(fullStats,round.Teammate!=null?"КОМАНДА   "+round.TeamTags+":"+round.RivalTags+"   ·   Ты: "+round.PlayerTags+"   ·   Друг: "+round.FriendTags+"   ·   "+Mathf.CeilToInt((float)round.Remaining)+" с":"КОНТУР    "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+(InPractice?"   /   Тренировка":"   /   Зрители: "+s.Viewers));
                 fullMeter?.Sync(round);
                 string energy=round.Reload>0?"Зарядка: "+round.Reload.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" с":round.Cells==0?"R: зарядить":"Заряд: "+round.Cells+"/"+round.CellCapacity;
                 DeskWidgets.Set(fullEnergy,energy+"    /    Щит: "+round.Shield+"%");
                 var q=s?.ActiveQuestion;
-                DeskWidgets.Set(fullQuestion,InPractice?(PracticePartnerName==null?"Локальная игра без эфира.":"Совместная игра с "+PracticePartnerName):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   [F] ответить");
+                DeskWidgets.Set(fullQuestion,InPractice?(round.Teammate==null?"Локальная игра без эфира.":PracticePartnerName+" · "+(round.Teammate.Active?"в игре, щит "+round.Teammate.Shield+"%":"возрождается")+" · Действий: "+round.PartnerActions):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   "+AnswerCaption(s,"[F] ответить"));
             }
         }
         private ContourReticle Display(Transform p,string name,float x,float y,float width,float height,bool clickable,bool overlayAim)
@@ -147,7 +159,7 @@ namespace StreamerLifeTrue
             float w=Mathf.Min(width,height*(16f/9)),h=w*9f/16f;
             var box=DeskWidgets.Box(holder.transform,"Изображение", (width-w)*.5f,(height-h)*.5f,w,h);
             var view=box.gameObject.AddComponent<RawImage>();view.raycastTarget=clickable;
-            if(ReadyStage()){view.texture=arenaStage.Surface;arenaStage.Present(CurrentMap(),round==null,reduced);}
+            if(ReadyStage()){view.texture=arenaStage.Surface;if(ArenaFrameRequested)arenaStage.Present(CurrentMap(),round==null,reduced);else arenaStage.Sleep();}
             else {
                 view.color=DeskPalette.Base;
                 if(stageUnavailable)ui.Label(box,"Нет 3D",10,8,w-20,h-16,"3D-арена недоступна: проверь ресурсы игры.",17,true);

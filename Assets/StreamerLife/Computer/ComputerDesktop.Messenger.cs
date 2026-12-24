@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -14,17 +13,18 @@ namespace StreamerLifeTrue
         bool messengerWanted;float nextInboxCheck;
         int contactIndex;
         InputField outgoing;
-        Text inboxTitle,dialogue,inviteInfo,dmError;
+        Text inboxTitle,inviteInfo,dmError;
+        DeskConversationView conversation;
+        Button[] contactRows;
         Text[] contactsStatus;
         Button[] contactActions;
-        string joinedPartner;
-        StreamSession joinedSession;
-        readonly StringBuilder dmText=new StringBuilder(1300);
+        string incomingShown;long incomingTicketShown;
+        
         CreatorChannel Contact=>CreatorDirectory.All[contactIndex];
         string CoHost
         {
-            get{if(career?.ActiveSession==null||!ReferenceEquals(joinedSession,career.ActiveSession))return null;
-                foreach(var c in CreatorDirectory.All)if(c.Id==joinedPartner)return c.Handle;return null;}
+            get{string guest=career?.ActiveSession?.ActualCreatorId;if(string.IsNullOrEmpty(guest))return null;
+                foreach(var c in CreatorDirectory.All)if(c.Id==guest)return c.Handle;return null;}
         }
         static string PresenceWord(CreatorPresence state)
         {
@@ -37,11 +37,6 @@ namespace StreamerLifeTrue
             if(index>=0&&index<CreatorDirectory.All.Length){if(contactIndex!=index&&outgoing!=null)outgoing.text="";contactIndex=index;}
             messengerWanted=true;if(messenger==null)BuildMessenger();SyncMessenger();Cue("click");
         }
-        bool DismissTopMessenger()
-        {
-            if(messenger==null||!messenger.gameObject.activeInHierarchy||messenger.GetSiblingIndex()!=messenger.parent.childCount-1)return false;
-            messengerWanted=false;SyncMessenger();Deselect();return true;
-        }
         void SyncMessenger()
         {
             if(messenger==null)return;
@@ -49,36 +44,36 @@ namespace StreamerLifeTrue
             bool visible=messengerWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;messenger.gameObject.SetActive(visible);
             ui.FocusOrder.RemoveAll(v=>!v||v.transform.IsChildOf(messenger));
             if(visible){messenger.SetAsLastSibling();foreach(var c in messenger.GetComponentsInChildren<Selectable>())ui.Add(c);RefreshMessenger();}
+            RefreshWindowGates();
         }
         void DropMessenger()
         {
             if(messenger!=null){ui.FocusOrder.RemoveAll(v=>!v||v.transform.IsChildOf(messenger));messenger.gameObject.SetActive(false);Destroy(messenger.gameObject);}
-            messenger=null;messengerWanted=false;contactIndex=0;joinedSession=null;joinedPartner=null;
+            messenger=null;messengerWanted=false;contactIndex=0;incomingShown=null;incomingTicketShown=0;
         }
         void BuildMessenger()
         {
             messenger=BuildAppWindow(pageRoot,"СВЯЗЬ   /   СТРИМЕРЫ",messagePosition.x,-messagePosition.y,928,510,false);
-            messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p);
-            ui.Button(messenger,"Свернуть связь",858,3,60,25,"−",()=>{messengerWanted=false;SyncMessenger();});
-            var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Base);
-            Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];
+            messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p,this);
+            ChromeButton(messenger,"Развернуть связь",760,3,46,25,15,messenger.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(messenger,"Свернуть связь",813,3,46,25,14,()=>{messengerWanted=false;SyncMessenger();});
+            ChromeButton(messenger,"Закрыть связь",866,3,52,25,16,()=>{DropMessenger();Deselect();RefreshWindowGates();});
+            var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Hex(0x1f2531));
+            Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];contactRows=new Button[CreatorDirectory.All.Length];
             for(int i=0;i<CreatorDirectory.All.Length;i++){
                 int index=i;var n=CreatorDirectory.All[i];int y=40+i*65;
                 var b=ui.Button(list.transform,"ЛС "+n.Id,6,y,228,59,"",()=>{if(contactIndex!=index){contactIndex=index;outgoing.text="";DeskWidgets.Set(dmError,"");RefreshMessenger();}});
-                ui.Label(b.transform,"Имя автора",9,1,209,27,n.Handle,16,true);
-                contactsStatus[i]=ui.Label(b.transform,"Наличие",9,29,209,25,"",13,false,DeskPalette.Soft);
+                contactRows[i]=b;
+                var avatar=DeskShellSkin.RoundedPanel(ui.Fill(b.transform,"Инициалы автора",8,8,41,41,DeskPalette.Hex(0x465572)));
+                ui.Label(avatar.transform,"Инициалы",0,0,41,41,n.Handle.Substring(0,1),20,true,DeskPalette.White,TextAnchor.MiddleCenter);
+                ui.Label(b.transform,"Имя автора",60,1,160,27,n.Handle,16,true);
+                contactsStatus[i]=ui.Label(b.transform,"Наличие",60,29,160,25,"",12,false,DeskPalette.Soft);
             }
             var panel=DeskWidgets.Box(messenger,"Диалог",255,39,665,461);
             inboxTitle=ui.Label(panel,"Шапка ЛС",3,0,656,38,"",23,true);
             inviteInfo=ui.Label(panel,"Состояние встречи",3,42,655,44,"",15,false,DeskPalette.Soft);
-            var history=ui.Fill(panel,"Сообщения",2,92,655,178,DeskPalette.Base);
-            history.gameObject.AddComponent<RectMask2D>();history.raycastTarget=true;
-            var content=DeskWidgets.Box(history.transform,"Читаемая переписка",0,0,648,178);
-            dialogue=ui.Label(content,"История ЛС",9,4,632,170,"",16,false,DeskPalette.White,TextAnchor.UpperLeft);
-            dialogue.verticalOverflow=VerticalWrapMode.Overflow;
-            var scroll=history.gameObject.AddComponent<ScrollRect>();scroll.horizontal=false;scroll.vertical=true;scroll.inertia=false;
-            scroll.viewport=history.rectTransform;scroll.content=content;scroll.movementType=ScrollRect.MovementType.Clamped;
-            var bg=ui.Fill(panel,"Текст личного сообщения",2,276,489,37,DeskPalette.Deep);bg.raycastTarget=true;
+            conversation=new DeskConversationView(ui,panel,2,92,655,178);
+            var bg=DeskShellSkin.RoundedPanel(ui.Fill(panel,"Текст личного сообщения",2,276,489,37,DeskPalette.Hex(0x242c3b)));bg.raycastTarget=true;
             var txt=ui.Label(bg.transform,"Ввод",8,1,471,34,"",16);txt.horizontalOverflow=HorizontalWrapMode.Overflow;
             outgoing=bg.gameObject.AddComponent<InputField>();outgoing.textComponent=txt;outgoing.targetGraphic=bg;outgoing.lineType=InputField.LineType.SingleLine;outgoing.characterLimit=160;
             outgoing.customCaretColor=true;outgoing.caretColor=DeskPalette.White;ui.Add(outgoing);
@@ -91,9 +86,9 @@ namespace StreamerLifeTrue
             contactActions[1]=ui.Button(panel,"Добавить стримера",2,324,213,37,"В друзья",()=>{if(!career.AddCreatorFriend(Contact.Id))ChatError();else DeskWidgets.Set(dmError,"");RefreshMessenger();});
             contactActions[2]=ui.Button(panel,"Пригласить поиграть",222,324,214,37,"Сыграть вместе",()=>SendInvite(false));
             contactActions[3]=ui.Button(panel,"Пригласить в эфир",442,324,214,37,"Совместный эфир",()=>SendInvite(true));
-            contactActions[4]=ui.Button(panel,"Узнать ответ автора",2,369,202,37,"Проверить ответ",()=>{if(!career.ResolveCreatorInvite(Contact.Id))ChatError();else DeskWidgets.Set(dmError,"");RefreshMessenger();});
+            contactActions[4]=ui.Button(panel,"Узнать ответ автора",2,369,202,37,"Проверить ответ",()=>{if(IsIncomingStage(career.Profile.GetCreatorInvite(Contact.Id))){ReplyIncoming(true);return;}if(!career.ResolveCreatorInvite(Contact.Id))ChatError();else DeskWidgets.Set(dmError,"");RefreshMessenger();});
             contactActions[5]=ui.Button(panel,"Войти на встречу",212,369,254,37,"Войти на встречу",JoinInvite,true);
-            contactActions[6]=ui.Button(panel,"Отменить встречу",475,369,181,37,"Отменить",()=>{if(!career.CancelCreatorInvite(Contact.Id)){ChatError();return;}if(joinedPartner==Contact.Id){joinedPartner=null;joinedSession=null;}DeskWidgets.Set(dmError,"Приглашение отменено.");RefreshMessenger();});
+            contactActions[6]=ui.Button(panel,"Отменить встречу",475,369,181,37,"Отменить",()=>{if(IsIncomingStage(career.Profile.GetCreatorInvite(Contact.Id))){ReplyIncoming(false);return;}if(!career.CancelCreatorInvite(Contact.Id)){ChatError();return;}DeskWidgets.Set(dmError,"Приглашение отменено.");RefreshMessenger();});
             dmError=ui.Label(panel,"Сообщение о встрече",2,413,651,42,"",14,false,DeskPalette.Soft);
         }
         void ChatError()=>DeskWidgets.Set(dmError,string.IsNullOrEmpty(career.LastError)?"Действие сейчас недоступно.":career.LastError);
@@ -102,7 +97,7 @@ namespace StreamerLifeTrue
         {
             var id=Contact.Id;var stage=career.Profile.GetCreatorInvite(id);
             if(stage==CreatorInviteStage.AcceptedStream&&career.Profile.CreatorSessionStarted(id)){
-                if(!career.CompleteCreatorInvite(id))DeskWidgets.Set(dmError,"Заверши эфир после реального раунда или ответа чату (от 30 секунд).");else{joinedPartner=null;joinedSession=null;DeskWidgets.Set(dmError,"Встреча завершена. Это не останавливает сам эфир.");}
+                if(!career.CompleteCreatorInvite(id))DeskWidgets.Set(dmError,"Заверши эфир после реального раунда или ответа чату (от 30 секунд).");else{DeskWidgets.Set(dmError,"Встреча завершена. Это не останавливает сам эфир.");}
                 RefreshMessenger();return;
             }
             if(stage==CreatorInviteStage.AcceptedPlay&&career.ActiveSession!=null){DeskWidgets.Set(dmError,"Сначала заверши эфир. Совместная тренировка проходит офлайн.");return;}
@@ -112,12 +107,25 @@ namespace StreamerLifeTrue
                 OpenOfflinePractice(id,career.Profile.CreatorInviteNumber(id));return;
             }
             if(stage==CreatorInviteStage.AcceptedStream&&career.ActiveSession!=null){
-                joinedPartner=id;joinedSession=career.ActiveSession;wasLive=true;Show(Page.Director);return;
+                wasLive=true;Show(Page.Director);return;
             }
+        }
+        static bool IsIncomingStage(CreatorInviteStage stage)=>stage==CreatorInviteStage.IncomingPlay||stage==CreatorInviteStage.IncomingStream;
+        string InviteDeadline(double end)
+        {
+            if(end<=0)return "";
+            int minute=(int)(end%1440);return " · До "+(minute/60).ToString("00")+":"+(minute%60).ToString("00");
+        }
+        void ReplyIncoming(bool accept)
+        {
+            if(Contact.Id!=incomingShown||incomingTicketShown<=0||!career.ReplyToCreatorInvitation(incomingShown,incomingTicketShown,accept)){ChatError();return;}
+            DeskWidgets.Set(dmError,accept?"Принято. Встречу запускаешь отдельно.":"Приглашение отклонено.");RefreshMessenger();
         }
         static string StageWord(CreatorInviteStage v)
         {
             switch(v){
+                case CreatorInviteStage.IncomingPlay:return "Друг предлагает командный Контур.";
+                case CreatorInviteStage.IncomingStream:return "Друг зовёт на совместный эфир.";
                 case CreatorInviteStage.PendingPlay:return "Отправлено приглашение на игру.";
                 case CreatorInviteStage.PendingStream:return "Отправлено приглашение на эфир.";
                 case CreatorInviteStage.AcceptedPlay:return "Автор согласился сыграть партию.";
@@ -132,29 +140,33 @@ namespace StreamerLifeTrue
             var n=Contact;if(Time.unscaledTime>=nextInboxCheck){nextInboxCheck=Time.unscaledTime+2f;career.PollCreatorReply(n.Id);}
             var p=career.Profile;bool friend=p.IsCreatorFriend(n.Id);
             for(int i=0;i<CreatorDirectory.All.Length;i++){
-                var id=CreatorDirectory.All[i].Id;
-                DeskWidgets.Set(contactsStatus[i],PresenceWord(career.GetCreatorPresence(id))+(p.IsCreatorFriend(id)?"   ·   в друзьях":""));
+                var id=CreatorDirectory.All[i].Id;var tone=contactRows[i].colors;
+                tone.normalColor=i==contactIndex?DeskPalette.Hex(0x3a465e):DeskPalette.Hex(0x292f3c);contactRows[i].colors=tone;
+                DeskWidgets.Set(contactsStatus[i],IsIncomingStage(p.GetCreatorInvite(id))?"Новое приглашение!":PresenceWord(career.GetCreatorPresence(id))+(p.IsCreatorFriend(id)?"   ·   в друзьях":""));
             }
             var status=p.GetCreatorInvite(n.Id);
             DeskWidgets.Set(inboxTitle,n.Handle+"   /   "+PresenceWord(career.GetCreatorPresence(n.Id)));
-            DeskWidgets.Set(inviteInfo,StageWord(status)+(friend?"":"   Добавь автора в друзья для личных сообщений."));
-            var messages=p.CreatorMessages(n.Id);dmText.Clear();string clock="";
-            foreach(var msg in messages){
-                int minute=(int)(msg.AtMinute%1440);clock=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
-                if(dmText.Length>0)dmText.Append('\n');dmText.Append(clock).Append("   ").Append(msg.FromPlayer?"Ты":n.Handle).Append(": ").Append(msg.Text);
-            }
-            string history=dmText.Length>0?dmText.ToString():"В этой переписке ещё нет сообщений.";
-            if(dialogue.text!=history){
-                var sc=dialogue.GetComponentInParent<ScrollRect>();bool follow=sc==null||sc.content.rect.height<=180||sc.verticalNormalizedPosition<.10f;
-                dialogue.text=history;float height=Mathf.Max(178,dialogue.preferredHeight+12);
-                var c=(RectTransform)dialogue.transform.parent;c.sizeDelta=new Vector2(648,height);dialogue.rectTransform.sizeDelta=new Vector2(632,height-8);if(sc!=null&&follow)sc.verticalNormalizedPosition=0;
-            }
+            bool unread=(status==CreatorInviteStage.PendingPlay||status==CreatorInviteStage.PendingStream)&&career.GetCreatorPresence(n.Id)==CreatorPresence.Offline;
+            bool inbound=IsIncomingStage(status);
+            bool replyable=inbound&&career.WorldMinutes<=p.CreatorInviteUntil(n.Id)&&(career.GetCreatorPresence(n.Id)==CreatorPresence.Available||(status==CreatorInviteStage.IncomingPlay&&career.GetCreatorPresence(n.Id)==CreatorPresence.Playing));
+            incomingShown=inbound?n.Id:null;incomingTicketShown=inbound?p.CreatorInviteNumber(n.Id):0;
+            var result=p.LastCreatorTeamResult(n.Id);
+            string meeting=unread?"Не прочитано. Автор ответит в свою смену.":StageWord(status);
+            if(inbound&&!replyable)meeting="Окно приглашения уже недоступно.";
+            if(inbound||status==CreatorInviteStage.AcceptedPlay||status==CreatorInviteStage.AcceptedStream)meeting+=InviteDeadline(p.CreatorInviteUntil(n.Id));
+            if(status==CreatorInviteStage.Completed&&result!=null&&result.InviteNumber==p.CreatorInviteNumber(n.Id))
+                meeting=(result.TeamWon?"Победа команды":"Команда без победы")+"   ·   Ты: "+result.PlayerPoints+"   ·   Друг: "+result.PartnerPoints+"   ·   Действий: "+result.PartnerActions;
+            DeskWidgets.Set(inviteInfo,meeting+(friend?"":"   Добавь автора в друзья для личных сообщений."));
+            conversation.Sync(n.Id,n.Handle,p.CreatorMessages(n.Id));
             bool pending=status==CreatorInviteStage.PendingPlay||status==CreatorInviteStage.PendingStream;
             bool accepted=status==CreatorInviteStage.AcceptedPlay||status==CreatorInviteStage.AcceptedStream;
             outgoing.interactable=friend;contactActions[0].interactable=friend&&!string.IsNullOrWhiteSpace(outgoing.text);contactActions[1].interactable=!friend;
-            contactActions[2].interactable=contactActions[3].interactable=friend&&!pending&&!accepted;
-            contactActions[4].interactable=pending;contactActions[5].interactable=accepted;contactActions[6].interactable=pending||accepted;
-            DeskWidgets.Set(contactActions[5].GetComponentInChildren<Text>(),status==CreatorInviteStage.AcceptedStream&&p.CreatorSessionStarted(n.Id)?"Завершить встречу":"Войти на встречу");
+            contactActions[2].interactable=contactActions[3].interactable=friend&&!pending&&!accepted&&!inbound;
+            contactActions[4].interactable=pending||replyable;contactActions[5].interactable=accepted;contactActions[6].interactable=pending||accepted||replyable;
+            DeskWidgets.Set(contactActions[4].GetComponentInChildren<Text>(),inbound?"Принять":"Проверить ответ");
+            DeskWidgets.Set(contactActions[6].GetComponentInChildren<Text>(),inbound?"Отклонить":"Отменить");
+            if(status==CreatorInviteStage.AcceptedStream&&p.CreatorSessionStarted(n.Id)&&career.ActiveSession!=null)contactActions[5].interactable=false;
+            DeskWidgets.Set(contactActions[5].GetComponentInChildren<Text>(),status==CreatorInviteStage.AcceptedStream&&p.CreatorSessionStarted(n.Id)?career.ActiveSession!=null?"Эфир ещё идёт":"Подтвердить итог":"Войти на встречу");
         }
     }
 }
