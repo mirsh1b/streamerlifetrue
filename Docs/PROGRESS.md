@@ -1,5 +1,13 @@
 # Ход работ / handoff
 
+## Windows 0.1.2-rc.3: игра не выпущена
+
+Исходник `09e17b63282416fd4dd24e5dc794e656aad217af`, [нативная сборка 51654025869](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654025869) PASS, игровой ZIP SHA256 `c411f1e13edff66909b5729d7843ef9066ec52977a12420a60ea212696a5ed49`. [Реальный Windows WARP 51654996105](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654996105) **FAIL**, [исходные журналы и снимки](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654996105/artifacts/17797535327).
+
+Квартира: PASS (2 снимка). Рабочий стол: PASS (6 снимков). В сценарии игрока реально прошли дверь, холодильник, еда, сон и посадка; кнопка «Начать эфир» запустила эфир. Затем `RequestComputerView(Focus)` вернул false (после 155 успешных проверок, `ApartmentPlayerProbe.Monitor.cs:47`). Тот же переход прошёл в RC2. Проверка выхода из-за компьютера в **новой** карьере происходит позже, поэтому RC3 не подтверждает и не опровергает этот конкретный фикс. Не объявлять причину отказа по одному логу: старый код не записывал состояние защитной паузы и перехода. Нужна адресная диагностика и тот же реальный маршрут целиком, без отключения защиты окна/паузы. Shipping, игровой тег и сигнал заблокированы; в лаунчере стабильная игра 0.1.1.
+
+Отдельно от RC, проверенные исходники отделки, освещения и общих мешей квартир собраны в `integration/post-012-qualified-sources` (`c15765dfe4a62e346677387a91ef856cc34a298a`). Компиляция Release/Development и тесты геометрии пройдены. Это не подтверждение новой картинки на Windows.
+
 ## Windows 0.1.2-rc.2: второй реальный прогон, ещё без релиза
 
 [Unity 51649321397](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51649321397) успешно построил Development Player `14f22e16be020d52efa98edb9620eeabb31acddf`; SHA256 игрового ZIP `fcb2b526df2213ab841c9c7caf4b87660a74ac2915a113ad8a0791552229a770`. [Windows WARP 51651245214](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51651245214), [артефакт 17795640609](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51651245214/artifacts/17795640609), **итог FAIL, не отправлять игрокам**.
