@@ -47,6 +47,12 @@ namespace StreamerLifeTrue
 
         [DataMember(Name = "ArenaWallet")] private ArenaWallet _arenaWallet = new ArenaWallet();
 
+        public const string StarterHomeId="dorm", ComfortHomeId="comfort";
+        [DataMember(Name="CurrentHome",EmitDefaultValue=false)] private string _homeId;
+        // Absence means the player's actual old apartment, never a forced move after updating.
+        public string CurrentHomeId=>_homeId??ComfortHomeId;
+        internal void SetCurrentHome(string id)=>_homeId=id;
+
         // Optional v5 member: older careers have never blocked a viewer.
         [DataMember(Name="ChatBans",EmitDefaultValue=false)] private List<int> _chatBans;
         public bool IsChatBanned(int viewerId) => _chatBans != null && _chatBans.Contains(viewerId);
@@ -93,7 +99,7 @@ namespace StreamerLifeTrue
         {
             var profile = new CareerProfile
             {
-                Version = CurrentVersion, CareerId = Guid.NewGuid().ToString("N"),
+                Version = CurrentVersion, _homeId=StarterHomeId, CareerId = Guid.NewGuid().ToString("N"),
                 Balance = StreamRules.InitialBalance, _initialSavingsRubles = StreamRules.InitialBalance, Reputation = 20,
                 OrderStatus = OrderStatus.Available, MicGain = StreamRules.DefaultMicGain,
                 _history = new List<StreamResult>(), _known = new List<int>(), _followers = new List<int>()
@@ -192,7 +198,7 @@ namespace StreamerLifeTrue
 
         internal bool IsValid()
         {
-            if (Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+            if ((_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
                 Balance < 0 || Balance > StreamRules.WealthLimit || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||
