@@ -14,6 +14,31 @@ $newJson=[IO.File]::ReadAllText([IO.Path]::GetFullPath((Join-Path $PairDirectory
 $previous=$oldJson|ConvertFrom-Json
 $candidate=$newJson|ConvertFrom-Json
 if ($previous.version -ne '1.1.3' -or $candidate.version -ne '1.2.0' -or $candidate.commit -ne $env:GITHUB_SHA) {throw 'Expected official 1.1.3 and candidate 1.2.0 built from this exact SHA.'}
+# The released shell-start call may wait on OS UI before it even returns a Task.
+# Observe the result on a disposable host; never confirm or bypass a security prompt.
+if ($env:STREAMER_UPGRADE_FIXTURE_CHILD -ne 'yes') {
+    $env:STREAMER_UPGRADE_FIXTURE_CHILD='yes'
+    $argsList=@('-NoProfile','-NonInteractive','-File',('"'+$PSCommandPath+'"'),'-PairDirectory',('"'+$PairDirectory+'"'),'-PriorDirectory',('"'+$PriorDirectory+'"'),'-EvidenceDirectory',('"'+$EvidenceDirectory+'"'))
+    $child=Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -ArgumentList $argsList -NoNewWindow -PassThru
+    try {
+        $clock=[Diagnostics.Stopwatch]::StartNew()
+        while(!$child.WaitForExit(10000)) {
+            $readyDirs=@(Get-ChildItem -LiteralPath (Join-Path $storeRoot 'versions') -Directory -ErrorAction SilentlyContinue).Count
+            $tickets=@(Get-ChildItem -LiteralPath $storeRoot -Filter '.handoff-*.json' -Force -ErrorAction SilentlyContinue).Count
+            $gui=@(Get-Process -Name 'StreamerLifeTrue.Launcher' -ErrorAction SilentlyContinue)
+            $windowCount=@($gui | Where-Object {$_.MainWindowHandle -ne [IntPtr]::Zero}).Count
+            Write-Host ("Upgrade observer: {0}s; verified directories={1}; pending ticket={2}; candidate processes={3}; candidate windows={4}" -f [int]$clock.Elapsed.TotalSeconds,$readyDirs,$tickets,$gui.Count,$windowCount)
+            if ($clock.Elapsed.TotalSeconds -ge 100) {
+                $titles=@(Get-Process -Name 'rundll32','smartscreen','consent','explorer','powershell','StreamerLifeTrue.Launcher' -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle} | Select-Object ProcessName,MainWindowTitle)
+                Write-Host ('Disposable test-window titles: '+($titles|ConvertTo-Json -Compress))
+                $child.Kill();$child.WaitForExit()
+                throw 'Published old-to-new shell handoff exceeded 100s. Do not promote or suppress Windows UI.'
+            }
+        }
+        if ($child.ExitCode -ne 0) {throw "Native handoff fixture failed with exit code $($child.ExitCode)."}
+        return
+    } finally {Remove-Item Env:\STREAMER_UPGRADE_FIXTURE_CHILD -ErrorAction SilentlyContinue}
+}
 $candidateExe=$null
 try {
     Expand-Archive -LiteralPath $oldZip -DestinationPath $probe
