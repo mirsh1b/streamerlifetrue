@@ -15,7 +15,19 @@ namespace StreamerLifeTrue
             // represented as a played or rendered FPS match.
             Flow.StartCareer(true);yield return null;yield return Seat();
             Check(Career.Profile.HasSatAtDesk,"physical seat records real persisted milestone");
-            Check(Flow.RequestStandAtComputer(),"player can leave physical monitor");
+            Check(Career.ActiveSession==null&&Career.Profile.History.Count==0,
+                "fresh career after the previous live result has no inherited broadcast");
+            yield return SettleView();
+            Canvas.ForceUpdateCanvases();
+            var fresh=DesktopCanvas();
+            var start=ButtonNamed(fresh,"Начать эфир");
+            var stand=ButtonNamed(fresh,"Назад");
+            Check(start.IsInteractable()&&TopHit(fresh,start,PointerFor(fresh,start)),
+                "new career shows actual clickable Studio start rather than old recap");
+            Check(stand.IsInteractable()&&TopHit(fresh,stand,PointerFor(fresh,stand)),
+                "new career presents actual unoccluded stand action");
+            Check(Flow.RequestStandAtComputer(),"player can leave physical monitor; mode="+Flow.Mode+
+                ", paused="+Flow.IsPaused+", projection="+Flow.ComputerView+", live="+Career.IsBroadcastLive);
             yield return WaitMode(ApartmentMode.Walking);
             foreach(int seed in new[]{403,7674,10498,15007}) EarnFixture(seed);
             Check(Career.WithdrawDonations()&&Career.Profile.Balance>=StreamRules.MicrophonePrice+DeskMatCatalog.Get("mat_small_ink").PriceRubles,
