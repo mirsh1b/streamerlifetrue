@@ -17,6 +17,7 @@ internal static partial class SimulationSmoke
     {
         try
         {
+            if(args.Length==2&&args[0]=="--verify-release-save"){ReleaseSaveChecks(args[1]);return 0;}
             if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
             if(args.Contains("--regulars-only")){ReturningViewerChecks();Console.WriteLine($"PASS: {_checks} regular-viewer checks");return 0;}

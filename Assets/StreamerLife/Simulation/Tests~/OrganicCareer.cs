@@ -69,6 +69,16 @@ internal static partial class SimulationSmoke
                 {lastCheckpoint=clock/18000;Console.WriteLine($"seed={seed} mode={mode} show={duration}s hours={clock/3600.0:F2} followers={p.Subscribers} peak={peak} maxFollowers={maxSubs} lossShows={losing} paidNow={p.PaidSubscribers} spent={spent} cash={p.Balance} supplies={shoppingIndex} shows={p.CompletedStreams} viaFeed={viaFeed} recVisits={visits} meals={p.FoodEaten} sleeps={sleeps}");}
                 if(mode=="idle"&&(p.Subscribers>0||p.TotalCashTransferred>0))throw new Exception("idle mint");
             }
+            if(Array.IndexOf(args,"--persist")>=0)
+            {
+                string dir=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"streamer-organic-late-"+Guid.NewGuid().ToString("N"));
+                var store=new CareerStore(dir);if(!store.Commit(p,null,CareerLoadStatus.Missing,true,out string why))throw new Exception("organic save: "+why);
+                long bytes=new System.IO.FileInfo(store.SavePath).Length;var reloaded=new CareerService(store);
+                if(!reloaded.HasSave||reloaded.Profile.Subscribers!=p.Subscribers||reloaded.Profile.PaidSubscribers!=p.PaidSubscribers||
+                    reloaded.Profile.Balance!=p.Balance||reloaded.Profile.CompletedStreams!=p.CompletedStreams||!reloaded.StartFreeStream(221)||!reloaded.FinishStream())
+                    throw new Exception("organic reload or continuation");
+                Console.WriteLine("ORGANIC-SAVE seed="+seed+" followers="+p.Subscribers+" paid="+p.PaidSubscribers+" bytes="+bytes+" continued=true");
+            }
         }
     }
 }
