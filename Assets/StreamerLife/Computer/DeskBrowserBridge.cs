@@ -37,7 +37,7 @@ namespace StreamerLifeTrue
         private void OpenBrowser()
         {
             browserReturnFrom=null;
-            if(DeskBrowserBridge.Create==null||career.ActiveSession!=null){Hint("Браузер недоступен во время эфира.");return;}
+            if(DeskBrowserBridge.Create==null){Hint("Браузер не установлен.");return;}
             if(browser==null)browser=DeskBrowserBridge.Create();
             Show(Page.Browser);
         }
@@ -54,7 +54,9 @@ namespace StreamerLifeTrue
         }
         private void OpenDesktopLink(Page target)
         {
-            if(page!=Page.Browser||career.ActiveSession!=null)return;
+            if(page!=Page.Browser)return;
+            if(career.ActiveSession!=null&&target==Page.Shop){Hint("Заказы доступны после эфира.");return;}
+            if(career.ActiveSession!=null&&target==Page.Studio)target=Page.Live;
             browserReturnFrom=target;Cue("click");Show(target);
         }
     }

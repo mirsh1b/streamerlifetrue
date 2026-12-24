@@ -63,10 +63,10 @@ namespace StreamerLifeTrue
             anchor.position=new Vector3(40,12,30);view.transform.position=anchor.position+new Vector3(0,0,-.8f);view.transform.rotation=Quaternion.identity;
             view.fieldOfView=36;view.nearClipPlane=.03f;view.farClipPlane=3;view.enabled=false;
             desktop=gameObject.AddComponent<ComputerDesktop>();desktop.Initialize(service,anchor,view);
-            Check("physical glass exists when walking",desktop.ProbeGlass!=null&&desktop.ProbeGlass.gameObject.activeInHierarchy&&!desktop.ProbeCanvas.gameObject.activeSelf);
+            Check("actual desktop visible on glass while walking without stealing input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.transform.parent==anchor&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
             desktop.SetSeated(true);desktop.ProbeCanvas.sortingOrder=900;
             yield return null;yield return null;
-            Check("real physical projection",desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace && desktop.ProbeCanvas.worldCamera==view && desktop.ProbeCanvas.transform.parent==anchor && !desktop.ProbeGlass.gameObject.activeSelf);
+            Check("real physical projection",desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace && desktop.ProbeCanvas.worldCamera==view && desktop.ProbeCanvas.transform.parent==anchor &&desktop.ProbeCanvas.GetComponent<CanvasGroup>().interactable);
             for(int i=0;i<5&&desktop.ProbeRenderedFrames==0;i++)yield return null;
             int frozenFrames=desktop.ProbeRenderedFrames;
             Check("studio preview really rendered",frozenFrames>=1);
@@ -120,6 +120,12 @@ namespace StreamerLifeTrue
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
             Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
             Check("direct start uses saved draft, no forced goal",service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
+            var started=service.ActiveSession;
+            Check("no automatic match on broadcast",desktop.ProbeRound==null&&!desktop.WantsPointerLock&&ButtonNamed("Открыть КОНТУР")!=null);
+            Click("Свернуть окно");Check("independent chat remains visible while Studio minimized",ButtonNamed("Ответ в чат")!=null);
+            Click("Студия");
+            if(DeskBrowserBridge.Create!=null){Click("Браузер");Page("Browser");Check("same stream while browsing",ReferenceEquals(started,service.ActiveSession)&&ButtonNamed("Ответ в чат")!=null);Click("Студия");Page("Live");}
+            Click("Открыть КОНТУР");
             Check("disabled primary match action remains readable",ButtonNamed("Войти в арену").colors.disabledColor.r>=.50f&&ButtonNamed("Войти в арену").GetComponentInChildren<Text>().color.r<.07f);
             double savedGain=service.Profile.MicGain;var actualFader=desktop.ProbeCanvas.GetComponentInChildren<Slider>();
             Check("actual live gain control exists",actualFader!=null);
@@ -170,7 +176,7 @@ namespace StreamerLifeTrue
             VerifyEntertainment(anchor,view);
             VerifyEntertainmentLive(anchor,view);
             VerifyFormatJourneys(anchor,view);
-            desktop.SetSeated(false);Check("standing hides desktop and leaves glass",!desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeGlass.gameObject.activeInHierarchy);
+            desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface()
         {
@@ -238,7 +244,6 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         internal Canvas ProbeCanvas=>overlay;
-        internal Canvas ProbeGlass=>monitor;
         internal ContourRound ProbeRound=>round;
         internal int ProbeRenderedFrames=>arenaStage?.RenderedFrames??0;
         internal RenderTexture ProbeSurface=>arenaStage?.Surface as RenderTexture;
