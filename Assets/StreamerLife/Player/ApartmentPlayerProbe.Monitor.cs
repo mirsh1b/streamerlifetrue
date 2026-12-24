@@ -15,6 +15,7 @@ namespace StreamerLifeTrue
         {
             yield return Seat();
             Vector3 seatedPoint=Flow.Player.Eyes.transform.position;
+            yield return VerifySeatedInput(seatedPoint);
             Check(Flow.ComputerView==ComputerViewMode.Physical,"default seated mode is real physical monitor");
             foreach(var size in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080)})
             {
@@ -66,6 +67,32 @@ namespace StreamerLifeTrue
             deadline=Time.realtimeSinceStartup+4f;
             while(Rig.StreamingMicPose>.12f&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(Rig.StreamingMicPose<=.12f,"real microphone retracts after end");
+        }
+        IEnumerator VerifySeatedInput(Vector3 neutral)
+        {
+            // Not a simulated GPU. These assertions observe actual scene transforms/physics in a Player.
+            var eye=Flow.Player.Eyes.transform;
+            Flow.ApplySeatedControls(false,0,0,1,true);yield return SettleSeatedInput(.25f);
+            Check(Vector3.Distance(eye.position,neutral)<.001f,"scroll over actual desktop leaves camera at neutral");
+            Flow.ApplySeatedControls(false,0,0,1,false);yield return SettleSeatedInput(.85f);
+            float moved=Vector3.Distance(eye.position,neutral);
+            Check(moved>.005f&&moved<=.037f,"one wheel step approaches desk physically without overshoot");
+            Flow.ApplySeatedControls(false,0,0,-1,false);yield return SettleSeatedInput(.85f);
+            Check(Vector3.Distance(eye.position,neutral)<.001f,"reverse wheel returns to the real neutral seat");
+            var facing=eye.rotation;
+            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,8,-2,0,false);
+            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,facing)>2,"seated head may look away without moving the player");
+            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,-8,2,0,false);
+            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,facing)<.8f,"returning head angle leaves the view usable");
+        }
+        IEnumerator SettleSeatedInput(float seconds)
+        {
+            // Damped camera input is intentionally frame-capped. Wait for both the requested
+            // duration and enough actual updates when the native smoke uses a software renderer.
+            float until=Time.realtimeSinceStartup+seconds;int frames=0;
+            while(frames<12||Time.realtimeSinceStartup<until){frames++;yield return null;}
         }
         IEnumerator Resize(Vector2Int requested)
         {
