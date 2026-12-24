@@ -216,6 +216,10 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
         [DataMember] public int LostSubscribers { get; internal set; }
         public int SubscriberDelta => NewSubscribers - LostSubscribers;
+        [DataMember(EmitDefaultValue=false)] internal int? PaidPriceAtSettlement {get;set;}
+        public int AppliedPaidPriceRubles=>PaidPriceAtSettlement??149; // original published basis for old receipts
+        [DataMember(EmitDefaultValue=false)] public int AnonymousPaidSignups {get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public int AnonymousDonorCount {get;internal set;}
         [DataMember(EmitDefaultValue=false)] public int NewPaidSubscriptions {get;internal set;}
         [DataMember(EmitDefaultValue=false)] public int GrossPaidSubscriptionsRubles {get;internal set;}
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
@@ -266,9 +270,10 @@ namespace StreamerLifeTrue
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
                 NewSubscribers>=NewAnonymousFollowers && NewSubscribers-NewAnonymousFollowers<=StreamRules.MaxViewerIdentity &&
                 LostSubscribers>=LostAnonymousFollowers && LostSubscribers-LostAnonymousFollowers<=StreamRules.MaxViewerIdentity &&
-                DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
+                AnonymousDonorCount>=0&&AnonymousDonorCount<=ChannelReach.MaxGroupPayments&&AnonymousPaidSignups>=0&&AnonymousPaidSignups<=ChannelReach.MaxGroupPayments&&
+                (IsFreeBroadcast||AnonymousDonorCount==0&&AnonymousPaidSignups==0)&&DonorCount>=AnonymousDonorCount&&DonorCount-AnonymousDonorCount<=StreamRules.MaxViewerIdentity&&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
-                NewPaidSubscriptions>=0 && NewPaidSubscriptions<=StreamRules.MaxViewerIdentity && GrossPaidSubscriptionsRubles==NewPaidSubscriptions*PaidMemberships.PriceRubles &&
+                NewPaidSubscriptions>=AnonymousPaidSignups && NewPaidSubscriptions-AnonymousPaidSignups<=StreamRules.MaxViewerIdentity && AppliedPaidPriceRubles>=1&&AppliedPaidPriceRubles<=10000&&GrossPaidSubscriptionsRubles==NewPaidSubscriptions*(long)AppliedPaidPriceRubles &&
                 AppliedPlatformFeePercent >= 0 && AppliedPlatformFeePercent <= 100 &&
                 PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles+GrossPaidSubscriptionsRubles, AppliedPlatformFeePercent) &&
                 PayoutRubles == GrossDonationsRubles + GrossPaidSubscriptionsRubles - PlatformFeeRubles &&

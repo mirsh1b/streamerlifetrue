@@ -134,7 +134,7 @@ namespace StreamerLifeTrue
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
                 Profile.ArenaSnapshot(), draft: free ? BroadcastRules.FreeDraft(freeTitle) : Profile.BroadcastDraft, history: Profile.History,
-                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds, memberships:Profile.MembershipsSnapshot(), membershipStart:Profile.TotalStreamTicks,anonymousFollowers:Profile.AnonymousFollowers);
+                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds, memberships:Profile.MembershipsSnapshot(), membershipStart:(long)(Profile.SavedMembershipClock+_pendingWorldMinutes*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream),anonymousFollowers:Profile.AnonymousFollowers,groupMemberships:Profile.GroupPassSnapshot());
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;

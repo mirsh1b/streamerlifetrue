@@ -13,9 +13,17 @@ internal static partial class SimulationSmoke
         var star=new CareerService(millionStore);Check(star.StartFreeStream(601)&&star.ActiveSession.Viewers==0,"even a multi-million channel starts gradually");
         star.Advance(180);var show=star.ActiveSession;Check(show.Viewers>10000&&show.NewSubscribers==0&&show.GrossDonationsRubles==0&&show.Chat.Count<=22,"large organic live viewership without generating millions of chat accounts or idle rewards");
         Check(star.SetFreeStreamGame(true),"a real arena is manually selected");for(int i=0;i<160;i++){star.Advance(1);star.RecordFpsShot(true,true);}
-        Check(show.NewSubscribers>0&&star.FinishStream(),"active performance can cause anonymous follows, single settlement");
+        Check(show.GrossPaidSubscriptionsRubles>0&&show.GrossDonationsRubles>0&&show.NewSubscribers>0&&star.FinishStream(),"active performance can cause anonymous follows, single settlement");
         var afterStar=new CareerService(millionStore);var rec=afterStar.Profile.History[0];
         Check(afterStar.Profile.Subscribers==5000000+rec.NewSubscribers-rec.LostSubscribers&&rec.AnonymousPeakViewers>10000&&rec.Recap.DistinctViewers<rec.PeakViewers&&new FileInfo(millionStore.SavePath).Length<200000,"millions survive reload; named diary remains honest and bounded");
+        Check(rec.AnonymousPaidSignups>0&&rec.AnonymousDonorCount>0&&afterStar.Profile.PaidSubscribers==rec.NewPaidSubscriptions&&afterStar.Profile.PendingDonations==rec.PayoutRubles,"aggregate support from actual live cohort; one net settlement plus named membership, no fake message IDs");
+        Check(afterStar.Profile.FoodPurchases==0&&afterStar.Profile.TotalGrossPaidSubscriptions==rec.GrossPaidSubscriptionsRubles,"separate paid, donation and spending totals");
+        int originalPaid=afterStar.Profile.PaidSubscribers;long beforeIncome=afterStar.Profile.TotalGrossPaidSubscriptions;
+        Check(afterStar.StartStream(13)&&afterStar.ActiveSession.PaidSubscribers==originalPaid&&afterStar.FinishStream(),"planned show does not hide existing cohort memberships");
+        var aged=afterStar.Profile.Copy();aged.PrepareWorld(afterStar.Profile,31*24*60);aged.Revision++;
+        Check(aged.PaidSubscribers==0&&aged.TotalGrossPaidSubscriptions==beforeIncome&&millionStore.Commit(aged,afterStar.Profile,afterStar.LoadStatus,false,out _),"one month of actual simulated calendar expires existing passes without renewal, new charge or duplicate late income");
+        Console.WriteLine("Large-channel fixture: 5,000,000 initial followers; peak "+rec.PeakViewers+", new follows "+rec.NewSubscribers+", local memberships "+rec.NewPaidSubscriptions+", donations "+rec.GrossDonationsRubles+" RUB. Not default starting stats or a pacing benchmark.");
+        var expiryTest=new PaidMemberships(null);Check(expiryTest.Join(11,0)&&expiryTest.Count(30L*24*60*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream)==0,"month passes are measured in simulated time");
         var organic=new ChannelReach(515,0,0,70);long proof=0;
         for(int t=100;t<=18000;t+=100)organic.Tick(t,8,++proof,MicQuality.Normal);
         Check(organic.Followers>0,"new channels can organically reach anonymous audiences without a tier or hours gate");

@@ -101,14 +101,42 @@ namespace StreamerLifeTrue
         public IReadOnlyList<StreamResult> History => _historyView ?? (_historyView = _history.AsReadOnly());
         [DataMember(Name="LocalMemberships",EmitDefaultValue=false)] private Dictionary<int,long> _memberships;
         [DataMember(EmitDefaultValue=false)] public long TotalGrossPaidSubscriptions {get;private set;}
-        public int PaidSubscribers=>_memberships?.Count??0;
+        [DataMember(Name="SubscriptionGroups",EmitDefaultValue=false)] private Dictionary<long,int> _groupPasses;
+        [DataMember(Name="MembershipClock",EmitDefaultValue=false)] private double? _membershipClock;
+        internal double SavedMembershipClock=>_membershipClock??TotalStreamTicks;
+        internal Dictionary<long,int> GroupPassSnapshot()=>_groupPasses==null?null:new Dictionary<long,int>(_groupPasses);
+        public int PaidSubscribers
+        {
+            get
+            {
+                long n=_memberships?.Count??0;if(_groupPasses!=null)foreach(var b in _groupPasses)n+=b.Value;
+                return (int)Math.Max(0,Math.Min(int.MaxValue,n));
+            }
+        }
+        private void AgePasses(double clock)
+        {
+            _membershipClock=Math.Max(SavedMembershipClock,clock);long now=(long)SavedMembershipClock;
+            if(_memberships!=null)
+            {
+                List<int> dead=null;foreach(var b in _memberships)if(b.Value<=now)(dead??(dead=new List<int>())).Add(b.Key);
+                if(dead!=null){_memberships=new Dictionary<int,long>(_memberships);foreach(int id in dead)_memberships.Remove(id);}
+            }
+            if(_groupPasses!=null)
+            {
+                List<long> dead=null;foreach(var b in _groupPasses)if(b.Key<=now)(dead??(dead=new List<long>())).Add(b.Key);
+                if(dead!=null){_groupPasses=new Dictionary<long,int>(_groupPasses);foreach(long id in dead)_groupPasses.Remove(id);}
+            }
+        }
         internal Dictionary<int,long> MembershipsSnapshot()=>_memberships==null?null:new Dictionary<int,long>(_memberships);
         private bool ValidMemberships()
         {
             if(TotalGrossPaidSubscriptions<0||TotalGrossPaidSubscriptions>StreamRules.WealthLimit*100L ||
-                PaidSubscribers>StreamRules.MaxViewerIdentity||PaidSubscribers*(long)PaidMemberships.PriceRubles>TotalGrossPaidSubscriptions)return false;
+                PaidSubscribers>ChannelReach.FollowingLimit+StreamRules.MaxViewerIdentity||PaidSubscribers>TotalGrossPaidSubscriptions||
+                !StreamRules.IsFinite(SavedMembershipClock)||SavedMembershipClock<0||SavedMembershipClock>StreamRules.MaxCareerTicks||(_memberships?.Count??0)>StreamRules.MaxViewerIdentity||(_groupPasses?.Count??0)>722)return false;
+            if(_groupPasses!=null)foreach(var b in _groupPasses)
+                if(b.Value<=0||b.Value>ChannelReach.FollowingLimit||b.Key<=(long)SavedMembershipClock||b.Key>(long)SavedMembershipClock+PaidMemberships.TermTicks+PaidMemberships.TermTicks/(30*24))return false;
             if(_memberships!=null)foreach(var p in _memberships)
-                if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=TotalStreamTicks||p.Value>TotalStreamTicks+PaidMemberships.TermTicks)return false;
+                if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=(long)SavedMembershipClock||p.Value>(long)SavedMembershipClock+PaidMemberships.TermTicks)return false;
             return true;
         }
         [DataMember(EmitDefaultValue=false)] public int AnonymousFollowers{get;internal set;}
@@ -183,7 +211,7 @@ namespace StreamerLifeTrue
             if (_history.Count > StreamRules.HistoryLimit)
                 _history.RemoveAt(_history.Count - 1);
 
-            _memberships=stream.MembershipSnapshot();
+            _memberships=stream.MembershipSnapshot();if(stream.IsFreeBroadcast)_groupPasses=stream.GroupMembershipSnapshot();AgePasses(stream.MembershipEndTick);
             TotalGrossPaidSubscriptions+=result.GrossPaidSubscriptionsRubles;
             TotalGrossDonations += result.GrossDonationsRubles;
             TotalPlatformFees += result.PlatformFeeRubles;
