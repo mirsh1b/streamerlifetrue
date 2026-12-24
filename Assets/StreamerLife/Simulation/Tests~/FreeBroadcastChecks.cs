@@ -7,6 +7,7 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        FrameClockBoundedGapChecks();
         var speechDir=Path.Combine(Path.GetTempPath(),"streamer-ceiling-check-"+Guid.NewGuid().ToString("N"));
         var speaking=new CareerService(new CareerStore(speechDir));Check(speaking.StartNewCareer(false)&&!speaking.SendChannelMessage("Привет")&&speaking.StartFreeStream(991),"public text allowed only while live");
         for(int i=0;i<40&&speaking.ActiveSession.ActiveQuestion==null;i++)speaking.Advance(2);
