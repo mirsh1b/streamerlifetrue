@@ -169,9 +169,22 @@ namespace StreamerLife.Launcher
                 {signalAvailable=false;nextSignalUtc=DateTime.UtcNow.AddSeconds(15);}
             }
             var releases=await PollReleases(token).ConfigureAwait(false);
-            return new ReleasePair{Launcher=await Find(releases,true,token).ConfigureAwait(false),
-                Game=await Find(releases,false,token).ConfigureAwait(false)};
+            // Game and launcher are distinct stable products. One transient or invalid
+            // descriptor must not conceal a separately verified available other product.
+            AvailableBuild game=null,launcher=null;Exception unavailable=null;string notice=null;
+            try{game=await Find(releases,false,token).ConfigureAwait(false);}
+            catch(Exception error) when(IndependentLookupFailure(error,token))
+            {unavailable=error;notice="Не удалось проверить выпуск игры.";}
+            token.ThrowIfCancellationRequested();
+            try{launcher=await Find(releases,true,token).ConfigureAwait(false);}
+            catch(Exception error) when(IndependentLookupFailure(error,token))
+            {unavailable=unavailable??error;notice=notice==null?"Не удалось проверить выпуск лаунчера.":"Не удалось проверить выпуски.";}
+            if(game==null&&launcher==null&&unavailable!=null)throw unavailable;
+            return new ReleasePair{Launcher=launcher,Game=game,DiscoveryNotice=notice};
         }
+        static bool IndependentLookupFailure(Exception e,CancellationToken token)
+            =>!token.IsCancellationRequested&&!(e is ReleaseRequestFailure rate&&rate.RateLimited)&&
+                (e is HttpRequestException||e is InvalidDataException||e is IOException||e is SerializationException||e is OperationCanceledException);
         internal static Uri TaggedAsset(string tag,string name)
             =>Wire.AssetUri(tag,name,"https://github.com/"+Wire.Repo+"/releases/download/"+tag+"/"+name);
         async Task<AvailableBuild> DirectBuild(string tag,bool launcher,CancellationToken token)

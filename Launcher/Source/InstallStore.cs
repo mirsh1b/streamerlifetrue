@@ -71,12 +71,18 @@ namespace StreamerLife.Launcher
             IProgress<string> phase,CancellationToken token)
         {
             build.Manifest.Validate();var basis=Current();
-            if(basis!=null&&basis.Manifest.Sha256!=build.Manifest.Sha256)
+            if(basis!=null&&!PollPlan.IsNewGame(basis.Manifest,build.Manifest))return basis;
+            if(basis!=null)
             {
                 try
                 {
                     var patch=await client.FindPatch(build,basis,token).ConfigureAwait(false);
                     if(patch!=null)return await UpdatePatch(build,basis,patch,client,progress,phase,token).ConfigureAwait(false);
+                }
+                catch(ReleaseRequestFailure e) when(!token.IsCancellationRequested&&e.Code==404&&!e.RateLimited)
+                {
+                    client.DeferOptionalPatch(build);
+                    phase?.Report("Патч недоступен. Загружаем полную проверенную сборку.");
                 }
                 catch(Exception e) when(!token.IsCancellationRequested&&CanFallback(e))
                 {phase?.Report("Патч не подходит. Загружаем полную проверенную сборку.");}
@@ -85,11 +91,13 @@ namespace StreamerLife.Launcher
         }
         static bool CanFallback(Exception error)
         {
-            if(error is ReleaseRequestFailure release&&release.RateLimited)return false;
-            return error is IOException||error is UnauthorizedAccessException||error is InvalidDataException||
-                error is System.Runtime.Serialization.SerializationException||error is ArgumentException||
-                error is FormatException||error is System.Net.Http.HttpRequestException||
-                error is InvalidOperationException||error is OperationCanceledException||error is System.Security.Cryptography.CryptographicException;
+            // Invalid bytes/index may have a genuinely good full alternative. Network loss,
+            // server/auth/rate failures or pending publication are not a reason to immediately
+            // download a larger archive. Keep the verified old generation playable.
+            return !(error is OptionalPatchPending)&&
+                (error is InvalidDataException||error is System.Runtime.Serialization.SerializationException||
+                error is ArgumentException||error is FormatException||
+                error is System.Security.Cryptography.CryptographicException);
         }
         async Task<Installed> UpdatePatch(AvailableBuild build,Installed basis,AvailablePatch patch,ReleaseClient client,
             IProgress<int> progress,IProgress<string> phase,CancellationToken token)

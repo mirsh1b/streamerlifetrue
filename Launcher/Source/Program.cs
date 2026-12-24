@@ -44,6 +44,8 @@ namespace StreamerLife.Launcher
         readonly Image art,brand;
         readonly Icon formIcon;
         LauncherUpdates launcher;
+        SelfUpdateDeferral selfDeferral;
+        bool selfNeedsManual;string attemptedSelf;
         readonly PollPlan schedule=new PollPlan();
         readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer(), tween=new System.Windows.Forms.Timer();
         Process gameProcess;
@@ -90,7 +92,7 @@ namespace StreamerLife.Launcher
             AcceptButton=play;play.Click+=(_,__)=>Launch();
             retry=MakeButton("↻",383,302,40,30,false);retry.TabIndex=1;
             retry.AccessibleName="Повторить проверку";retry.AccessibleDescription="Повторить проверку доступности обновлений";
-            retry.Click+=async (_,__)=>await RefreshBuild();
+            retry.Click+=async (_,__)=>await RefreshBuild(true);
             detail.SetToolTip(retry,"Проверить обновления"); retry.Visible=false;
             play.Enabled=false;
             poll.Interval=PollPlan.CadenceSeconds*1000;poll.Tick+=async (_,__)=>{poll.Stop();await RefreshBuild();};
@@ -125,6 +127,7 @@ namespace StreamerLife.Launcher
                     if(redirected)PortableStartup.EnsureBootstrap(p,exe);
                     layout=p;store=new InstallStore(layout,PlayerIsBusyNow);
                     launcher=new LauncherUpdates(PortableStartup.SelfRoot(p));
+                    selfDeferral=new SelfUpdateDeferral(Path.Combine(p.Data,"deferred-launcher.json"));
                     client=new ReleaseClient(cachePath:Path.Combine(p.Data,"release-index-cache.json"));
                     initialized=true;
                     if(redirected)MessageBox.Show(this,"Открывайте лаунчер из выбранной папки:\n"+Path.Combine(p.Root,PortableStartup.BootstrapName),"Streamer Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
@@ -207,26 +210,52 @@ namespace StreamerLife.Launcher
             paintedPercent=Math.Min(targetPercent,paintedPercent+Math.Max(1,(targetPercent-paintedPercent+3)/4));
             progress.Width=progress.Parent.ClientSize.Width*paintedPercent/100;
         }
-        async Task<bool> HandoffIfNew(LauncherCopy candidate)
+        async Task<bool> HandoffIfNew(LauncherCopy candidate,bool manualRetry)
         {
             if(candidate==null||!LauncherUpdates.Newer(candidate.Manifest,Assembly.GetExecutingAssembly().GetName().Version)||GameRunning())return false;
+            if(attemptedSelf==candidate.Manifest.Sha256||!selfDeferral.Allows(candidate.Manifest,manualRetry))
+            {selfNeedsManual=true;return false;}
+            attemptedSelf=candidate.Manifest.Sha256;
             Status("Открываем обновлённый лаунчер…");play.Enabled=false;installing=true;
-            if(!await UpdateHandoff.Try(launcher,candidate,lifetime.Token))throw Wire.Bad("Новый лаунчер не открылся. Эта версия продолжает работать.");
-            switching=true;Close();return true;
+            try
+            {
+                if(await UpdateHandoff.Try(launcher,candidate,lifetime.Token))
+                {switching=true;Close();return true;}
+                if(lifetime.IsCancellationRequested)return false;
+                selfDeferral.Record(candidate.Manifest);selfNeedsManual=true;
+                return false;
+            }
+            catch(Exception error) when(!lifetime.IsCancellationRequested&&
+                (error is System.ComponentModel.Win32Exception||error is IOException||error is InvalidDataException||
+                 error is UnauthorizedAccessException||error is InvalidOperationException||error is NotSupportedException))
+            {
+                // Do not bypass Windows consent or continuously reopen the same warning.
+                // The installed candidate remains verified, and the user can explicitly retry.
+                selfDeferral.Record(candidate.Manifest);selfNeedsManual=true;return false;
+            }
+            finally
+            {
+                if(!switching&&!IsDisposed&&!confirmedClosing)
+                {installing=false;ShowInstalled(store.Current());}
+            }
         }
-        async Task RefreshBuild()
+        async Task RefreshBuild(bool manualRetry=false)
         {
             if(checking || confirmedClosing || IsDisposed)return;
-            checking=true;poll.Stop();bool success=false;
+            checking=true;poll.Stop();bool success=false;selfNeedsManual=false;attemptedSelf=null;
             try
             {
                 if(!initialized&&!StartPortable())return;
+                selfNeedsManual=selfDeferral.Deferred!=null&&LauncherUpdates.Newer(selfDeferral.Deferred,Assembly.GetExecutingAssembly().GetName().Version);
                 DetectExternalGame();await MigrateGame();if(lifetime.IsCancellationRequested)return;
                 var installed=store.Current();ShowInstalled(installed);
-                if(!offlineStartupChecked)
+                if(!offlineStartupChecked||manualRetry)
                 {
                     offlineStartupChecked=true;
-                    if(await HandoffIfNew(launcher.Current()))return;
+                    // Explicit retry may use the previously downloaded, fully verified
+                    // candidate even when GitHub is currently offline.
+                    var cached=manualRetry&&selfDeferral.Deferred!=null?launcher.Verified(selfDeferral.Deferred):null;
+                    if(await HandoffIfNew(cached??launcher.Current(),manualRetry))return;
                 }
                 if(!hadPoll&&installed==null&&!GameRunning())Status("Проверяем выпуски…");
                 hadPoll=true;
@@ -234,6 +263,8 @@ namespace StreamerLife.Launcher
                 if(lifetime.IsCancellationRequested)return;
                 var self=latest.Launcher;var release=latest.Game;
                 bool needsSelf=self!=null&&LauncherUpdates.Newer(self.Manifest,Assembly.GetExecutingAssembly().GetName().Version);
+                if(needsSelf&&!selfDeferral.Allows(self.Manifest,manualRetry)){selfNeedsManual=true;needsSelf=false;}
+                if(needsSelf&&attemptedSelf==self.Manifest.Sha256){selfNeedsManual=true;needsSelf=false;}
                 bool needsGame=release!=null&&PollPlan.IsNewGame(installed?.Manifest,release.Manifest);
                 DetectExternalGame();
                 if(!PollPlan.MayInstall(GameRunning(),lifetime.IsCancellationRequested))
@@ -245,18 +276,24 @@ namespace StreamerLife.Launcher
                 if(needsSelf)
                 {
                     var copy=await launcher.Stage(self,client,bar,step,lifetime.Token);
-                    if(await HandoffIfNew(copy))return;
+                    if(await HandoffIfNew(copy,manualRetry))return;
                 }
                 if(needsGame)
                 {
+                    DetectExternalGame();
+                    if(GameRunning()){Status("Обновление будет установлено после игры.");success=true;return;}
+                    installing=true;play.Enabled=false;
                     installed=await store.Update(release,client,bar,step,lifetime.Token);
                     if(lifetime.IsCancellationRequested)return;
                     Status("Сборка готова к запуску.");
                 }
                 else if(release==null)Status(installed==null?"Сборка пока недоступна. Проверяем автоматически.":"Установленная версия доступна офлайн.");
                 else Status("Установлена последняя сборка.");
-                success=true;
+                if(selfNeedsManual){Status("Автозапуск обновления лаунчера приостановлен. ↻ — повторить.");retry.Visible=true;}
+                else if(latest.DiscoveryNotice!=null){Status(latest.DiscoveryNotice+(installed==null?"":" Можно играть."));retry.Visible=true;}
+                success=latest.DiscoveryNotice==null;
             }
+            catch(OptionalPatchPending){Status("Патч ещё публикуется. Можно играть в текущую версию.");success=true;}
             catch(OperationCanceledException){if(!lifetime.IsCancellationRequested)Failure("GitHub не ответил вовремя.");}
             catch(InvalidDataException e){Failure(e.Message);}
             catch(System.Net.Http.HttpRequestException e){Failure(ReleaseRequestFailure.Describe(e));}
@@ -275,7 +312,9 @@ namespace StreamerLife.Launcher
                 if(initialized&&!confirmedClosing&&!switching&&!IsDisposed)
                 {
                     tween.Stop();if(progress.Width!=0)progress.Width=0;targetPercent=paintedPercent=0;ShowInstalled(store.Current());
-                    if(success)retry.Visible=false;
+                    if(selfNeedsManual)
+                    {retry.Visible=true;retry.AccessibleDescription="Повторить открытие нового лаунчера; Windows может запросить подтверждение";detail.SetToolTip(retry,"Повторить запуск обновления лаунчера");}
+                    else {if(success)retry.Visible=false;retry.AccessibleDescription="Повторить проверку доступности обновлений";detail.SetToolTip(retry,"Проверить обновления");}
                     poll.Interval=Math.Max(1000,(int)Math.Min(int.MaxValue,schedule.Delay(success,DateTime.UtcNow,client.RetryAfterUtc).TotalMilliseconds));
                     poll.Start();
                 }

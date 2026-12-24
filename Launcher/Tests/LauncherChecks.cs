@@ -41,7 +41,7 @@ namespace StreamerLife.Launcher
         static ReleaseManifest Manifest(byte[] body,char revision)
         {
             string sha;using(var m=new MemoryStream(body))sha=ArchiveInstall.Hash(m);
-            return new ReleaseManifest{Schema=1,Repo=Wire.Repo,Version="0.1."+revision,Commit=new string(revision,40),
+            return new ReleaseManifest{Schema=1,Repo=Wire.Repo,Version="0.1."+(revision-'a'),Commit=new string(revision,40),
                 BuiltUtc="2026-12-23T12:00:00Z",Archive=Wire.Archive,Sha256=sha,Size=body.Length,EntryPoint=Wire.Exe};
         }
         static GitRelease Published(ReleaseManifest data,string tag)=>new GitRelease{Tag=tag,Published=data.BuiltUtc,Draft=false,Prerelease=false,
@@ -70,14 +70,25 @@ namespace StreamerLife.Launcher
                     Check(mock.Agent.StartsWith("StreamerLife-Launcher/")&&mock.Accept.Contains("application/vnd.github+json"),"named launcher and GitHub JSON Accept; no token");
                     foreach(int code in new[]{401,403,404,407,429,503})
                     {
-                        mock.Respond=u=>new HttpResponseMessage((HttpStatusCode)code){Content=new StringContent("PRIVATE-DO-NOT-DISPLAY")};
-                        try{await client.Latest(default);throw new Exception("HTTP failure accepted");}
-                        catch(ReleaseRequestFailure e)
-                        {string note=ReleaseRequestFailure.Describe(e);Check(note.Contains(code.ToString())&&!note.Contains("PRIVATE")&&(e.RateLimited==(code==429)),"HTTP "+code+" distinctly displayed without private payload");}
+                        // Each independent HTTP reason uses a fresh client, rather than
+                        // bypassing the previous client's deliberately retained backoff.
+                        var errorMock=new Mock{Respond=u=>new HttpResponseMessage((HttpStatusCode)code){Content=new StringContent("PRIVATE-DO-NOT-DISPLAY")}};
+                        using(var errorClient=new ReleaseClient(errorMock))
+                        {
+                            try{await errorClient.Latest(default);throw new Exception("HTTP failure accepted");}
+                            catch(ReleaseRequestFailure e)
+                            {string note=ReleaseRequestFailure.Describe(e);Check(note.Contains(code.ToString())&&!note.Contains("PRIVATE")&&(e.RateLimited==(code==429)),"HTTP "+code+" distinctly displayed without private payload");}
+                        }
                     }
-                    mock.Respond=u=>{var r=new HttpResponseMessage(HttpStatusCode.Forbidden);r.Headers.Add("X-RateLimit-Remaining","0");return r;};
-                    try{await client.Latest(default);throw new Exception("rate limit accepted");}
-                    catch(ReleaseRequestFailure e){Check(e.RateLimited&&client.ApiRetryAfterUtc>DateTime.UtcNow,"explicit HTTP 403 rate limit schedules retry");}
+                    int blockedCalls=0;
+                    var blockedMock=new Mock{Respond=u=>{blockedCalls++;var r=new HttpResponseMessage(HttpStatusCode.Forbidden);r.Headers.Add("X-RateLimit-Remaining","0");return r;}};
+                    using(var blockedClient=new ReleaseClient(blockedMock))
+                    {
+                        try{await blockedClient.Latest(default);throw new Exception("rate limit accepted");}
+                        catch(ReleaseRequestFailure e){Check(e.RateLimited&&blockedClient.ApiRetryAfterUtc>DateTime.UtcNow,"explicit HTTP 403 rate limit schedules retry");}
+                        try{await blockedClient.Latest(default);throw new Exception("rate limit bypassed");}
+                        catch(ReleaseRequestFailure e){Check(e.RateLimited&&blockedCalls==1,"immediate manual API request respects existing hard backoff");}
+                    }
                     var dns=new HttpRequestException("private proxy",new WebException("private host",WebExceptionStatus.NameResolutionFailure));
                     var tls=new HttpRequestException("private proxy",new WebException("private cert",WebExceptionStatus.TrustFailure));
                     Check(ReleaseRequestFailure.Describe(dns).Contains("DNS")&&!ReleaseRequestFailure.Describe(dns).Contains("private"),"DNS error reason without local host details");

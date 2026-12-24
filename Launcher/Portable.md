@@ -24,3 +24,17 @@ The Save directory may already exist after a canceled first game launch, migrate
 The Windows evidence captures only the actual verified launcher window with PrintWindow bound to its specific process-owned HWND, after migration and after relocation. A blank or unavailable native window fails the test; never substitute a desktop screenshot or design mock. Each PNG includes a sidecar identifying actual dimensions, candidate version, PNG SHA-256 and EXE SHA-256.
 
 For the future supported product display-name change, the launcher recognizes both exact Unity LocalLow identities (Streamer Life True and Streamer Life). A primary or backup at the new identity selects that complete independent slot even if it needs recovery; preferences-only there do not hide the old career. The migration confirmation names the source, preserves all prior files, and never combines two profiles. This does not itself rename the game or prove NVIDIA catalogue recognition.
+
+## 1.2.1 candidate: safe REST fallback and manual consent retry
+
+The launcher normally follows the exact raw release signal with a 15-second conditional check. Older/missing signals and direct-descriptor failures still fall back to the ordinary GitHub release list; draft/prerelease and incomplete mandatory pairs are never selected. A listed mandatory descriptor that has not reached the CDN yet is retried rather than permanently caching the previous version. A genuinely new full-only ordinary release gets at most a 45-second publication grace; an already advertised partial optional patch or a matching patch file returning 404 gets the same bounded grace. Existing older full-only releases work immediately. Invalid checked patch bytes may still fall back to the verified full archive; network failure and Retry-After do not trigger a redundant larger download. At every deferred/failed attempt the existing installed Play target and separate portable Save remain unchanged. An unchanged/stale release cannot regress or redownload the installed build.
+
+Windows security prompts remain intact. A cancelled or unsuccessful verified launcher self-handoff defers that exact binary digest after the first attempt rather than reopening the same prompt on every timer tick/restart. The explicit retry control may request normal Windows consent again; a newer digest is independently eligible. This does not certify the publisher, disable SmartScreen, remove Internet zone information or change OS settings.
+
+To repeat the directed byte-for-byte transport test against the immutable public game-0.1.0 and game-0.1.1 pairs and the official verified delta, give their three local directories to:
+
+```
+dotnet run --project Launcher/Tests/FallbackReliabilityChecks.csproj -c Release -- base-pair target-pair delta-assets
+```
+
+The test pins both full archives' actual SHA-256, simulates only HTTP discovery/failure responses, installs the actual Windows base archive and applies the published real patch without downloading the full target. It verifies all 189 target files, stable executable path and unchanged save bytes; it does not execute a Windows PE or simulate granting OS consent.
