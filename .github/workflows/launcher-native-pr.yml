@@ -1,0 +1,91 @@
+name: Launcher qualification (PR only, no release)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/launcher-native-pr.yml'
+      - '.github/workflows/launcher-release.yml'
+      - 'Tools/Invoke-Launcher*Smoke.ps1'
+      - 'Tools/LauncherQualification/**'
+      - 'Launcher/**'
+permissions:
+  contents: read
+concurrency:
+  group: native-launcher-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  native-qualification:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout trusted source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Setup official .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compile real Windows x64 .NET Framework launcher and tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          dotnet build Launcher/StreamerLifeTrue.Launcher.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }
+          $exe=Join-Path $PWD 'Launcher/bin/Release/net48/StreamerLifeTrue.Launcher.exe'
+          dotnet run --project Launcher/Tests/LauncherChecks.csproj -c Release -- $exe
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher behavior checks failed.' }
+          dotnet run --project Launcher/Tests/Update120Checks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher 1.2 polling, rate-limit and delta regressions failed.' }
+          dotnet build Launcher/Tests/WindowsMotwChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Native .NET Framework ADS test compilation failed.' }
+          dotnet run --project Launcher/Packaging/PackageLauncher.csproj -c Release -- $exe $env:GITHUB_SHA (Join-Path $PWD 'LauncherReleasePair')
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher package failed.' }
+      - name: Verify the tested release pair
+        id: verify
+        run: python Tools/verify_release_pair.py --kind launcher --directory LauncherReleasePair --expected-commit "${{ github.sha }}" --github-output "$env:GITHUB_OUTPUT"
+      - name: Download exact already published 0.1.0 game for native installer regression
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Path ActualGamePair | Out-Null
+          $base='https://github.com/mirsh1b/streamerlifetrue/releases/download/game-0.1.0'
+          foreach ($file in @('StreamerLifeTrue-Windows-x64.zip','streamerlifetrue-win-x64.json')) {
+            curl.exe --fail --location --silent --show-error --retry 2 "$base/$file" --output "ActualGamePair/$file"
+            if ($LASTEXITCODE -ne 0) { throw 'Official game regression asset unavailable.' }
+          }
+          python Tools/verify_release_pair.py --kind game --directory ActualGamePair --expected-commit d5b3d147c893e370fb3d77565d9f7af709a84b42
+          if ($LASTEXITCODE -ne 0) { throw 'Actual game pair is invalid.' }
+          if ((Get-FileHash ActualGamePair/StreamerLifeTrue-Windows-x64.zip).Hash.ToLowerInvariant() -ne '559e75dd93c569440e0c5aa3c71f6735bed23c6b00b57baf239b7b5bd155b520') { throw 'Fixture is not the exact verified original game release.' }
+      - name: Regression of real Windows NTFS ADS and original game install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          & 'Launcher/Tests/bin/Release/net48/WindowsMotwChecks.exe' 'ActualGamePair/StreamerLifeTrue-Windows-x64.zip' 'ActualGamePair/streamerlifetrue-win-x64.json'
+          if ($LASTEXITCODE -ne 0) { throw 'Native .NET Framework game extraction/Mark-of-the-Web test failed.' }
+      - name: Actual packaged GUI and automatic install smoke on disposable Windows runner
+        shell: pwsh
+        run: Tools/Invoke-LauncherInstallSmoke.ps1 -PairDirectory LauncherReleasePair -EvidenceDirectory LauncherNativeEvidence
+      - name: Native CLR upgrade handoff from official 1.1.3 to the exact 1.2.0 candidate
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Path PreviousLauncher | Out-Null
+          $old='https://github.com/mirsh1b/streamerlifetrue/releases/download/launcher-1.1.3'
+          foreach ($name in @('StreamerLifeTrue-Launcher-Windows-x64.zip','streamerlifetrue-launcher-win-x64.json')) {
+            curl.exe --fail --location --silent --show-error --retry 2 "$old/$name" --output "PreviousLauncher/$name"
+            if ($LASTEXITCODE -ne 0) { throw 'Verified prior launcher is not available.' }
+          }
+          python Tools/verify_release_pair.py --kind launcher --directory PreviousLauncher --expected-commit fa3200049659490ec3f808c84d8c2564e3dceecb
+          if ($LASTEXITCODE -ne 0) { throw 'Actual 1.1.3 pair failed verification.' }
+          powershell.exe -NoProfile -NonInteractive -File Tools/Invoke-LauncherUpgradeSmoke.ps1 -PriorDirectory PreviousLauncher -PairDirectory LauncherReleasePair -EvidenceDirectory LauncherNativeEvidence
+          if ($LASTEXITCODE -ne 0) { throw 'Native previous-version handoff failed.' }
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-launcher-install-evidence
+          path: LauncherNativeEvidence/
+          if-no-files-found: warn
+          retention-days: 7
