@@ -91,7 +91,7 @@ namespace StreamerLifeTrue
         {
             if(career==null)return 0;
             int count=career.Profile.PendingDeliveryKind==DeliveryKind.None?0:1;
-            foreach(var id in CreatorDirectory.All){var v=career.Profile.GetCreatorInvite(id.Id);if(v==CreatorInviteStage.AcceptedPlay||v==CreatorInviteStage.AcceptedStream)count++;}
+            foreach(var id in CreatorDirectory.All){var v=career.Profile.GetCreatorInvite(id.Id);if(v==CreatorInviteStage.AcceptedPlay||v==CreatorInviteStage.AcceptedStream||IsIncomingStage(v))count++;}
             return count;
         }
         void OpenNotifications()
@@ -104,9 +104,9 @@ namespace StreamerLifeTrue
                 ui.Label(panel,"Доставка",18,y,335,70,DeliveryNotice(),18,true);y+=80;
             }
             int invitations=0;
-            foreach(var author in CreatorDirectory.All){var state=career.Profile.GetCreatorInvite(author.Id);if(state==CreatorInviteStage.AcceptedPlay||state==CreatorInviteStage.AcceptedStream)invitations++;}
-            if(invitations>0){ui.Label(panel,"Принятые встречи",18,y,335,62,"Принятые приглашения: "+invitations,18,true);y+=63;
-                ui.Button(panel,"Связь из уведомлений",18,y,335,41,"Открыть переписку",()=>{CloseAppMenu(false);OpenMessenger();});y+=55;}
+            foreach(var author in CreatorDirectory.All){var state=career.Profile.GetCreatorInvite(author.Id);if(state==CreatorInviteStage.AcceptedPlay||state==CreatorInviteStage.AcceptedStream||IsIncomingStage(state))invitations++;}
+            if(invitations>0){ui.Label(panel,"Принятые встречи",18,y,335,62,"Приглашения и встречи: "+invitations,18,true);y+=63;
+                ui.Button(panel,"Связь из уведомлений",18,y,335,41,"Открыть переписку",()=>{CloseAppMenu(false);int selected=-1;foreach(var author in CreatorDirectory.All)if(IsIncomingStage(career.Profile.GetCreatorInvite(author.Id))){selected=author.Index;break;}OpenMessenger(selected);});y+=55;}
             if(NotificationCount()==0){ui.Label(panel,"Пусто",18,y,335,73,"Новых событий нет.",20,true);y+=82;}
             ui.Label(panel,"Состояние канала",18,y,335,64,career.ActiveSession!=null?"Твой эфир продолжается.":"Сейчас ты не в эфире.",17,false,DeskPalette.Soft);
             if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);

@@ -214,10 +214,11 @@ namespace StreamerLifeTrue
             yield return VerifyPublicProgram();
             yield return VerifyWindowUsability(anchor,view);
             yield return VerifyPartnershipJourneys(anchor,view);
+            yield return VerifyCreatorIncoming(anchor,view);
             yield return VerifyHostCondition(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
-        private void ReadSurface()
+        private void ReadSurface(string name="arena-probe.png")
         {
             var surface=desktop.ProbeSurface;var previous=RenderTexture.active;Texture2D frame=null;
             try{
@@ -230,7 +231,7 @@ namespace StreamerLifeTrue
                 }
                 // Save failure frames too: they diagnose an empty render or error material without guessing.
                 // Only isolated graphics from this test; no capture of desktop, personal slot or other apps.
-                File.WriteAllBytes(Path.Combine(directory,"arena-probe.png"),frame.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory,name),frame.EncodeToPNG());
                 report.AppendLine("Captured "+frame.width+"x"+frame.height+"; coarse palette "+inks.Count+" colors.");
                 Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
             }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}

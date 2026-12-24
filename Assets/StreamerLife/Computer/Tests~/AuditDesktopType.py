@@ -98,6 +98,12 @@ for name,text,w,h,size,bold in [
  ('owner state','Самочувствие !',167,24,13,True),
  ('answer delay','Ответ через 28 с',374,42,17,True),
  ]:audit(name,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('team score','Команда: 24:29   /   17 с\nТы: 12 · Союзник: 12 · Действий: 45',437,98,17,True),
+ ('team hud','КОМАНДА 24:29 · Ты: 12 · Друг: 12 · 17 с',628,44,18,True),
+ ('friend state','Ника в кадре · возрождается · Действий: 45',646,64,17,True),
+ ('inbox deadline','Друг предлагает командный Контур. · До 17:24',655,44,15,False),
+ ]:audit(name,text,w,h,size,bold,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

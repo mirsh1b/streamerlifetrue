@@ -69,6 +69,17 @@ namespace StreamerLifeTrue
             try{if(shot!=null)File.WriteAllBytes(Path.Combine(directory,filename),shot.EncodeToPNG());}
             finally{if(shot!=null)Destroy(shot);}
         }
+        IEnumerator CaptureAppOnPhysicalGlass(Camera view,int requestedHeight,int zoom,string name)
+        {
+            if(!captureDashboard)yield break;
+            // Even when a cloud Windows session clamps its actual desktop, this is a real
+            // world-space Canvas rendered by HDRP into the requested physical display pixels.
+            // Report this distinctly from the actual Screen.width/Screen.height capture.
+            ReleasePointerProjection();desktop.SetViewMode(ComputerViewMode.Physical);
+            BeginGlassCapture(view,requestedHeight);yield return null;yield return null;yield return null;
+            SaveGlassCapture(requestedHeight,"layout-"+name+"-"+zoom+"pct-glass");EndGlassCapture();
+            desktop.SetViewMode(ComputerViewMode.Focus);yield return null;
+        }
         IEnumerator VerifyWindowUsability(Transform anchor,Camera view)
         {
             var store=new CareerStore(Path.Combine(directory,"layout-check"));service=new CareerService(store);
@@ -106,12 +117,14 @@ namespace StreamerLifeTrue
                     yield return DragWindow("Messenger",-5000,5000);
                     Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
+                    if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"messenger");
                     Check("Escape dismisses top actual app",desktop.HandleEscape()&&!second.gameObject.activeSelf);
                     yield return Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));yield return Click("Свернуть платформу");
                     yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
                     // PC catalog's category controls reflect actual server-model-free products.
                     yield return null;ProbeVisibleButtonTypography(label+" shop");
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
+                    if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"store");
                     yield return Click("Студия");yield return Click("Приложения");
                     InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
                     Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";

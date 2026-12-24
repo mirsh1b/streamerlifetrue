@@ -60,12 +60,16 @@ namespace StreamerLifeTrue
             if(!ReadyStage()){Hint("Не удалось загрузить 3D-арену. Проверь ресурсы игры.",5);return;}
             var s=career.ActiveSession;if(s==null&&!InPractice)return;
             if(InPractice&&invitedPlayer!=null&&round!=null&&round.Done){SavePracticeReceipt();return;}
+            if(InPractice&&invitedPlayer!=null&&(career.Profile.GetCreatorInvite(invitedPlayer)!=CreatorInviteStage.AcceptedPlay||
+                career.Profile.CreatorInviteNumber(invitedPlayer)!=invitedTicket||!career.Profile.CreatorSessionStarted(invitedPlayer))){
+                Hint("Совместная заявка уже не активна. Открой переписку.");return;
+            }
             if(round==null||round.Done){
                 if(s!=null&&s.DurationSeconds-s.ElapsedSeconds<ArenaRules.RoundSeconds+RoundBuffer){
                     Hint("До конца эфира меньше одного раунда. Новый матч можно начать в следующем эфире.",4);return;
                 }
                 lobby=Mathf.Clamp(lobby,0,ArenaRules.MaxLobby(career.ArenaWins));
-                round=new ContourRound(unchecked((s==null?(int)(12527+invitedTicket):s.Seed)+4513*(++roundCount)),lobby,career.ArenaLevel);
+                round=new ContourRound(unchecked((s==null?(int)(12527+invitedTicket):s.Seed)+4513*(++roundCount)),lobby,career.ArenaLevel,InPractice?invitedPlayer:null,InPractice?invitedTicket:0);
                 lobbyFeed.Begin(round,lobby,InPractice?PracticePartnerName:null);
                 posted=false;arenaClock=s?.ElapsedSeconds??0;matchNotice="";Cue("click");
             }
@@ -110,7 +114,8 @@ namespace StreamerLifeTrue
             }else r.Advance(elapsed,0,0);
             if(r.Done&&!posted){
                 if(InPractice){
-                    posted=true;matchNotice=(r.Won?"Победа":r.Tags==r.RivalTags?"Ничья":"Поражение")+"   "+r.Tags+":"+r.RivalTags;
+                    posted=true;matchNotice=r.Teammate==null?(r.Won?"Победа":r.Tags==r.RivalTags?"Ничья":"Поражение")+"   "+r.Tags+":"+r.RivalTags:
+                        (r.TeamWon?"Победа команды":r.TeamTags==r.RivalTags?"Ничья команды":"Команда уступила")+"  "+r.TeamTags+":"+r.RivalTags+"\nТы: "+r.PlayerTags+" · Союзник: "+r.FriendTags+" · Действий: "+r.PartnerActions;
                     SavePracticeReceipt();lobbyFeed.End(r);Capture(false);Cue(r.Won?"round-win":"round-loss");RefreshArena();return;
                 }
                 posted=true;int before=career.ArenaCredits,priorFinish=ArenaRules.UnlockedFinish(career.ArenaWins);bool ok=career.RecordFpsRound(r.Won,lobby);
@@ -134,16 +139,17 @@ namespace StreamerLifeTrue
         {
             var s=career.ActiveSession;if(s==null&&!InPractice)return;
             string info=round==null?"Лобби: "+ContourMap.Name(lobby)+"   /   Боты: "+CurrentMap().Map.BotCount
-                :round.Done?matchNotice:"Счёт "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с   /   Заряд: "+round.Cells;
+                :round.Done?matchNotice:round.Teammate!=null?"Команда: "+round.TeamTags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+"\nТы: "+round.PlayerTags+" · Союзник: "+round.FriendTags+" · Действий: "+round.PartnerActions:
+                "Счёт "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с   /   Заряд: "+round.Cells;
             DeskWidgets.Set(arenaStats,info);
             if(captured){
                 DeskWidgets.Set(lobbyComment,lobbyFeed.Latest);
-                DeskWidgets.Set(fullStats,"КОНТУР    "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+(InPractice?"   /   Тренировка":"   /   Зрители: "+s.Viewers));
+                DeskWidgets.Set(fullStats,round.Teammate!=null?"КОМАНДА   "+round.TeamTags+":"+round.RivalTags+"   ·   Ты: "+round.PlayerTags+"   ·   Друг: "+round.FriendTags+"   ·   "+Mathf.CeilToInt((float)round.Remaining)+" с":"КОНТУР    "+round.Tags+":"+round.RivalTags+"   /   "+Mathf.CeilToInt((float)round.Remaining)+" с"+(InPractice?"   /   Тренировка":"   /   Зрители: "+s.Viewers));
                 fullMeter?.Sync(round);
                 string energy=round.Reload>0?"Зарядка: "+round.Reload.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" с":round.Cells==0?"R: зарядить":"Заряд: "+round.Cells+"/"+round.CellCapacity;
                 DeskWidgets.Set(fullEnergy,energy+"    /    Щит: "+round.Shield+"%");
                 var q=s?.ActiveQuestion;
-                DeskWidgets.Set(fullQuestion,InPractice?(PracticePartnerName==null?"Локальная игра без эфира.":"Совместная игра с "+PracticePartnerName):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   "+AnswerCaption(s,"[F] ответить"));
+                DeskWidgets.Set(fullQuestion,InPractice?(round.Teammate==null?"Локальная игра без эфира.":PracticePartnerName+" · "+(round.Teammate.Active?"в игре, щит "+round.Teammate.Shield+"%":"возрождается")+" · Действий: "+round.PartnerActions):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   "+AnswerCaption(s,"[F] ответить"));
             }
         }
         private ContourReticle Display(Transform p,string name,float x,float y,float width,float height,bool clickable,bool overlayAim)
