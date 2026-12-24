@@ -32,6 +32,21 @@ namespace StreamerLifeTrue.Tests
             }finally{Object.Destroy(root);}
             yield return null;
         }
+        [UnityTest] public IEnumerator ShippedGoodsCarryTheirOwnSlipAndBounds()
+        {
+            var root=new GameObject("Real SKU carton fixture");try{
+                var rig=WorkstationRig.Create(root.transform);
+                foreach(var sku in new[]{"camera_hd","camera_cinema","pc_flagship","controller_compact","monitor_second_21","mic_broadcast"}){
+                    var parcel=rig.CreateDeliveryBox(root.transform,sku);var spec=DeliveryCard.For(sku);
+                    var c=parcel.GetComponent<BoxCollider>();var size=Vector3.Scale(c.size,parcel.transform.localScale);
+                    Assert.That(size.x,Is.EqualTo(spec.WidthCm*.01f).Within(.00001f));Assert.That(size.y,Is.EqualTo(spec.HeightCm*.01f).Within(.00001f));Assert.That(size.z,Is.EqualTo(spec.DepthCm*.01f).Within(.00001f));
+                    var mats=parcel.GetComponent<Renderer>().sharedMaterials;
+                    var m=System.Array.Find(mats,v=>v.name=="Накладная "+spec.Printed);
+                    Assert.That(m,Is.Not.Null,sku);Assert.That(m.GetTexture("_BaseColorMap").name,Is.EqualTo("Маркировка "+spec.Printed));Object.Destroy(parcel);
+                }
+            }finally{Object.Destroy(root);}
+            yield return null;
+        }
         [UnityTest] public IEnumerator FoodHasIndependentSpoonFoilAndHands()
         {
             var root=new GameObject("Food visual fixture");try{

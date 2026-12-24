@@ -211,7 +211,7 @@ namespace StreamerLifeTrue
                         roomAudio?.PlayCue(item!=null&&item.StartsWith("mat_desk_",StringComparison.Ordinal)?"mat-unroll":"mat-place",
                             rig.DeskSurface.TransformPoint(new Vector3(.20f,.75f,-.1f)));
                     else roomAudio?.PlayCue("install",rig.MicrophoneMount.position);
-                    Notify(mat?"Новый коврик на столе.":"Новый микрофон установлен.");return true;
+                    Notify(DeliveryCard.For(item).Completed);return true;
                 case ApartmentAction.TestHomeDoor:
                     if(homes==null || Career.ActiveSession!=null){Notify("Сначала заверши эфир.");return false;}
                     bool dorm=!homes.InDorm;
@@ -221,8 +221,7 @@ namespace StreamerLifeTrue
                 case ApartmentAction.Delivery:
                     if(!Saved(Career.PickUpDelivery()))return false;
                     roomAudio?.PlayCue("pickup",point);
-                    Notify(Career.Profile.PendingDeliveryKind==DeliveryKind.DeskMat?
-                        "Коврик в посылке. Отнеси его к столу.":"Микрофон в посылке. Отнеси его к столу.");return true;
+                    Notify(DeliveryCard.For(Career.Profile.DeliveryProductId).InHands);return true;
                 default:return false;
             }
         }

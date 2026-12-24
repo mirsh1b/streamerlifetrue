@@ -213,6 +213,11 @@ namespace StreamerLifeTrue
                 if(!label||slot<0)throw new InvalidOperationException("Missing desk mat parcel contents label.");
                 materials[slot]=label;r.sharedMaterials=materials;
             }
+            var card=DeliveryCard.For(productId);
+            if(card.Printed!=null){
+                parcel.transform.localScale=new Vector3(card.WidthCm/37.8f,card.HeightCm/24.8f,card.DepthCm/25.5f);
+                parcel.AddComponent<ParcelShippingSlip>().Stamp(parcel.GetComponent<MeshRenderer>(),card,productId);
+            }
             Box(parcel.transform,new Vector3(0,.125f,0),new Vector3(.378f,.248f,.255f));
             return parcel;
         }
