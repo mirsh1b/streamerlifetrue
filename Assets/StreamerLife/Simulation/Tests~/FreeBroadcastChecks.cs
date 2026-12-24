@@ -79,7 +79,7 @@ internal static partial class SimulationSmoke
         Check(npc.SendCreatorInvite("nika",false)&&npc.SendCreatorInvite("sova",true)&&!npc.ResolveCreatorInvite("nika"),"pending is persisted, cannot force response instantly");
         npc.AdvanceWorldTime(12);Check(npc.ResolveCreatorInvite("nika")&&!npc.ResolveCreatorInvite("sova")&&npc.Profile.GetCreatorInvite("sova")==CreatorInviteStage.PendingStream,"offline invitation remains unread until the actual next online slot");
         Check(npc.BeginCreatorSession("nika")&&!npc.IsBroadcastLive&&!npc.CompleteCreatorInvite("nika"),"practice invite does not force a stream or fake a result");
-        long inv=npc.Profile.CreatorInviteNumber("nika");Check(!npc.RecordCreatorPracticeRound("nika",inv+1,1,true)&&npc.RecordCreatorPracticeRound("nika",inv,1,false)&&!npc.RecordCreatorPracticeRound("nika",inv,1,false),"actual practice callback keyed to one invite");
+        long inv=npc.Profile.CreatorInviteNumber("nika");Check(!npc.RecordCreatorPracticeRound("nika",inv,1,true)&&!npc.RecordCreatorTeamRound("nika",inv+1,1,true,1,1,2)&&npc.RecordCreatorTeamRound("nika",inv,1,false,0,0,2)&&!npc.RecordCreatorTeamRound("nika",inv,1,false,0,0,2),"actual practice callback keyed to one invite");
         npc.AdvanceWorldTime(55);Check(npc.SendCreatorInvite("nika",true),"can choose a later co-stream");
         npc.AdvanceWorldTime(12);Check(npc.ResolveCreatorInvite("nika")&&npc.BeginCreatorSession("nika")&&npc.IsBroadcastLive&&!npc.CompleteCreatorInvite("nika"),"co-stream starts free studio, not completed by opening app");
         Check(npc.SetFreeStreamGame(true),"same co-stream can show a genuine game event");npc.Advance(10);npc.RecordFpsShot(true,true);npc.Advance(25);

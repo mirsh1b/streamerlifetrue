@@ -432,6 +432,8 @@ namespace StreamerLifeTrue
         private bool Save(CareerProfile candidate)
         {
             candidate.PrepareWorld(Profile,_pendingWorldMinutes);
+            if(candidate.SavedWorldMinutes>Profile.SavedWorldMinutes)
+                AdvanceCreatorInitiatives(candidate);
             candidate.Revision = Profile.Revision + 1;
             if (!_store.Commit(candidate, Profile, LoadStatus, false, out string error)) return Fail(error);
             candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;RefreshHostCondition();

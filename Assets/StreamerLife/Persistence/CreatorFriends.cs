@@ -5,7 +5,7 @@ using System.Runtime.Serialization;
 namespace StreamerLifeTrue
 {
     public enum CreatorPresence { Offline, Available, Playing, Streaming }
-    public enum CreatorInviteStage { None, PendingPlay, PendingStream, Declined, AcceptedPlay, AcceptedStream, Completed }
+    public enum CreatorInviteStage { None, PendingPlay, PendingStream, Declined, AcceptedPlay, AcceptedStream, Completed, IncomingPlay, IncomingStream }
 
     [DataContract]
     public sealed class CreatorMessage
@@ -27,6 +27,10 @@ namespace StreamerLifeTrue
         [DataMember] internal int Session;
         [DataMember] internal double StartSeconds;
         [DataMember] internal long Evidence;
+        [DataMember(EmitDefaultValue=false)] internal double MetAt,LastApproach,InviteUntil;
+        [DataMember(EmitDefaultValue=false)] internal int Trust;
+        [DataMember(EmitDefaultValue=false)] internal long LastTrustDay;
+        [DataMember(EmitDefaultValue=false)] internal CreatorTeamResult TeamResult;
         [DataMember] internal List<CreatorMessage> Lines=new List<CreatorMessage>();
         internal CreatorThread Copy(){var n=(CreatorThread)MemberwiseClone();n.Lines=new List<CreatorMessage>(Lines);return n;}
         internal void Add(string text,bool mine,double at){Lines.Add(new CreatorMessage(text,mine,at));if(Lines.Count>16)Lines.RemoveAt(0);}
@@ -71,6 +75,7 @@ namespace StreamerLifeTrue
                     !StreamRules.IsFinite(c.StartSeconds)||c.StartSeconds<0||c.Session<0||c.Evidence<0||
                     !StreamRules.IsFinite(c.LastPlayerLine)||c.LastPlayerLine<0||c.LastPlayerLine>SavedWorldMinutes+.0001||
                     c.Lines==null||c.Lines.Count>16)return false;
+                if(!ValidInitiative(c,SavedWorldMinutes))return false;
                 if(c.Started)
                 {
                     started++;
@@ -113,7 +118,7 @@ namespace StreamerLifeTrue
         {
             if(!CanUseMessenger||CareerProfile.CreatorIndex(id)<0)return Fail("Неизвестный канал.");
             if(Profile.IsCreatorFriend(id))return Success();
-            var c=HouseholdCandidate();c.AddCreator(id);return Save(c);
+            var c=HouseholdCandidate();c.AddCreator(id).MetAt=WorldMinutes;return Save(c);
         }
         private static string ReplyToCreatorDm(string text,CreatorPresence status)
         {
@@ -131,25 +136,25 @@ namespace StreamerLifeTrue
             var c=HouseholdCandidate();var t=c.Creator(id);double now=WorldMinutes;
             t.Add(text,true,now);t.LastPlayerLine=now;var status=GetCreatorPresence(id);
             t.AwaitingReply=status==CreatorPresence.Offline;
-            if(!t.AwaitingReply)t.Add(ReplyToCreatorDm(text,status),false,now);
+            if(!t.AwaitingReply){t.Add(ReplyToCreatorDm(text,status),false,now);StrengthenContact(t,now);}
             return Save(c);
         }
         public bool PollCreatorReply(string id)
         {
             var row=Profile.Creator(id);if(!CanUseMessenger||row==null||!row.AwaitingReply||GetCreatorPresence(id)==CreatorPresence.Offline)return false;
             var last=row.Lines.FindLast(m=>m.FromPlayer);if(last==null)return false;
-            var c=HouseholdCandidate();var t=c.Creator(id);t.Add(ReplyToCreatorDm(last.Text,GetCreatorPresence(id)),false,WorldMinutes);t.AwaitingReply=false;return Save(c);
+            var c=HouseholdCandidate();var t=c.Creator(id);t.Add(ReplyToCreatorDm(last.Text,GetCreatorPresence(id)),false,WorldMinutes);t.AwaitingReply=false;StrengthenContact(t,WorldMinutes);return Save(c);
         }
         public bool SendCreatorInvite(string id,bool coStream)
         {
             var row=Profile.Creator(id);
             if(!CanUseMessenger||row==null||row.Number>=1000000000)return Fail("Сначала добавьте канал в контакты.");
             var s=row.Stage;
-            if(s==CreatorInviteStage.PendingPlay||s==CreatorInviteStage.PendingStream||s==CreatorInviteStage.AcceptedPlay||s==CreatorInviteStage.AcceptedStream)
+            if(IsIncoming(s)||s==CreatorInviteStage.PendingPlay||s==CreatorInviteStage.PendingStream||s==CreatorInviteStage.AcceptedPlay||s==CreatorInviteStage.AcceptedStream)
                 return Fail("Одно приглашение уже открыто.");
             if(s!=CreatorInviteStage.None&&WorldMinutes-row.At<30)return Fail("Дайте собеседнику время перед следующим приглашением.");
             var c=HouseholdCandidate();var t=c.Creator(id);
-            t.Number++;t.At=WorldMinutes;t.Started=false;t.Session=0;t.Evidence=0;t.StartSeconds=0;
+            t.Number++;t.At=WorldMinutes;t.InviteUntil=0;t.Started=false;t.Session=0;t.Evidence=0;t.StartSeconds=0;
             t.Stage=coStream?CreatorInviteStage.PendingStream:CreatorInviteStage.PendingPlay;
             t.Add(coStream?"Приглашаю на совместный эфир.":"Сыграем партию в «Контур»?",true,WorldMinutes);
             return Save(c);
@@ -182,6 +187,8 @@ namespace StreamerLifeTrue
             var row=Profile.Creator(id);
             if(!CanUseMessenger||row==null||row.Stage!=CreatorInviteStage.AcceptedPlay&&row.Stage!=CreatorInviteStage.AcceptedStream)return false;
             bool play=row.Stage==CreatorInviteStage.AcceptedPlay;
+            if(!row.Started&&row.InviteUntil>0&&(WorldMinutes>row.InviteUntil||
+                !IsAvailableForIncoming(id,!play,WorldMinutes)))return Fail("Друг уже занят. Проверьте новое сообщение в личке.");
             if(row.Started && (play||ActiveSession?.Id==row.Session&&ActiveSession.ActualCreatorId==id&&ActiveSession.ActualCreatorInvite==row.Number))return Success();
             foreach(string other in new[]{"nika","kub","sova","grom","lenta","senya"})
                 if(other!=id && Profile.CreatorSessionStarted(other))return Fail("Уже идёт другая совместная сессия.");
@@ -196,12 +203,12 @@ namespace StreamerLifeTrue
         }
         public bool RecordCreatorPracticeRound(string id,long inviteNumber,int roundNumber,bool won)
         {
-            var row=Profile.Creator(id);
-            if(!CanUseMessenger||row==null||row.Stage!=CreatorInviteStage.AcceptedPlay||!row.Started||row.Number!=inviteNumber||roundNumber!=1)return false;
-            return FinishCreator(id,won?"Хорошая партия! Поздравляю с победой.":"Спасибо за партию. В следующий раз отыграемся.");
+            // Older solo clients supplied no companion evidence. They can still run practice,
+            // but cannot mark a team match completed or fabricate a historical teammate.
+            return false;
         }
         private bool FinishCreator(string id,string text,bool live=false)
-        {var c=HouseholdCandidate();var t=c.Creator(id);t.Stage=CreatorInviteStage.Completed;t.Started=false;t.Add(text,false,WorldMinutes);if(live)c.CompleteStudioCollaboration();return Save(c);}
+        {var c=HouseholdCandidate();var t=c.Creator(id);t.Stage=CreatorInviteStage.Completed;t.Started=false;t.Add(text,false,WorldMinutes);StrengthenContact(t,WorldMinutes);if(live)c.CompleteStudioCollaboration();return Save(c);}
         public bool CompleteCreatorInvite(string id)
         {
             var row=Profile.Creator(id);if(!CanUseMessenger||row==null||!row.Started||row.Stage!=CreatorInviteStage.AcceptedStream)return false;
@@ -216,7 +223,8 @@ namespace StreamerLifeTrue
         }
         public bool CancelCreatorInvite(string id)
         {
-            var row=Profile.Creator(id);if(!CanUseMessenger||row==null||row.Stage==CreatorInviteStage.None||row.Stage==CreatorInviteStage.Completed||row.Stage==CreatorInviteStage.Declined)return false;
+            var row=Profile.Creator(id);if(row!=null&&IsIncoming(row.Stage))return ReplyToCreatorInvitation(id,row.Number,false);
+            if(!CanUseMessenger||row==null||row.Stage==CreatorInviteStage.None||row.Stage==CreatorInviteStage.Completed||row.Stage==CreatorInviteStage.Declined)return false;
             var c=HouseholdCandidate();var t=c.Creator(id);t.Started=false;t.Stage=CreatorInviteStage.Declined;t.Add("Отменяю приглашение. В другой раз.",true,WorldMinutes);if(!Save(c))return false;
             if(ActiveSession?.ActualCreatorId==id&&ActiveSession.ActualCreatorInvite==row.Number)ActiveSession.SetActualGuest(null,0);return true;
         }
