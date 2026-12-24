@@ -60,5 +60,28 @@ namespace StreamerLifeTrue.Tests
             // This isolated test deliberately doesn't claim the separate workstation's chair transfer works.
             yield return null;
         }
+        [UnityTest] public IEnumerator DormFlushDiffuserShinesDownAndItsReturnFollowsActualFloorFinish()
+        {
+            parent=new GameObject("Isolated dorm lighting after native fixture hotspot");
+            var room=ApartmentFactory.BuildDorm(parent.transform);
+            Light lamp=null,returned=null;int spots=0;
+            foreach(var light in room.Lighting.GetComponentsInChildren<Light>(true))
+            {
+                Assert.That(light.type,Is.Not.EqualTo(LightType.Directional));
+                if(light.type==LightType.Spot){spots++;lamp=light;}
+                if(light.name=="Dorm diffuse floor return")returned=light;
+            }
+            Assert.That(spots,Is.EqualTo(1));Assert.That(lamp,Is.Not.Null);Assert.That(returned,Is.Not.Null);
+            Assert.That(lamp.transform.localPosition.y,Is.EqualTo(2.385f).Within(.002f));
+            Assert.That(lamp.transform.forward.y,Is.LessThan(-.99f));Assert.That(lamp.spotAngle,Is.GreaterThan(160f));
+            Assert.That(returned.transform.forward.y,Is.GreaterThan(.99f));Assert.That(returned.type,Is.EqualTo(LightType.Rectangle));
+            Assert.That(returned.shadows,Is.EqualTo(LightShadows.None),"bounded return does not allocate a second shadow map");
+            room.Lighting.SetEvening(false,true);float natural=returned.intensity;
+            room.SetFloorFinish(5);Assert.That(returned.intensity,Is.GreaterThan(0f).And.LessThan(natural));
+            room.SetFloorFinish(1);Assert.That(returned.intensity,Is.GreaterThan(natural));
+            room.SetFloorFinish(0);Assert.That(returned.intensity,Is.EqualTo(natural).Within(.001f));
+            room.Lighting.SetEvening(true,true);Assert.That(returned.intensity,Is.GreaterThan(0f).And.LessThan(natural));
+            yield return null;
+        }
     }
 }
