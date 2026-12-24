@@ -9,7 +9,7 @@ using UnityEngine.Rendering.HighDefinition;
 namespace StreamerLifeTrue.EditorAssets
 {
     // One persistent, shared HDRP material per source surface. No Shader.Find in the player.
-    [ScriptedImporter(3, "stmat", 200)]
+    [ScriptedImporter(4, "stmat", 200)]
     public sealed class WorkstationMaterialImporter : ScriptedImporter
     {
         // The serialized surface is populated by Unity JsonUtility.
@@ -19,7 +19,8 @@ namespace StreamerLifeTrue.EditorAssets
             public float[] baseColor;
             public float metal, smooth;
             public string albedo, normal, mask;
-            public bool twoSided;
+            public bool twoSided, transparent;
+            public float[] emissive;
         }
 
 #pragma warning restore CS0649
@@ -56,7 +57,15 @@ namespace StreamerLifeTrue.EditorAssets
                 throw new InvalidDataException("Required HDRP package shader did not import: "+LitPath);
             var material = new Material(shader) {name = Path.GetFileNameWithoutExtension(ctx.assetPath)};
             // Source glTF base-color factors are already linear; do not apply another sRGB transfer.
-            material.SetVector("_BaseColor",new Vector4(s.baseColor[0],s.baseColor[1],s.baseColor[2],1f));
+            material.SetVector("_BaseColor",new Vector4(s.baseColor[0],s.baseColor[1],s.baseColor[2],s.transparent?Mathf.Clamp01(s.baseColor[3]):1f));
+            // Transparent physical panes and separate low emission rings use the real HDRP shader.
+            if(s.transparent)HDMaterial.SetSurfaceType(material,true);
+            if(s.emissive!=null)
+            {
+                if(s.emissive.Length!=3)throw new InvalidDataException("Invalid emissive source "+ctx.assetPath);
+                HDMaterial.SetUseEmissiveIntensity(material,false);
+                material.SetVector("_EmissiveColor",new Vector4(s.emissive[0],s.emissive[1],s.emissive[2],1f));
+            }
             material.SetFloat("_Metallic", s.metal);
             material.SetFloat("_Smoothness", s.smooth);
             if (s.twoSided) material.SetFloat("_DoubleSidedEnable", 1f);
