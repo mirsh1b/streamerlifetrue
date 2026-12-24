@@ -1,0 +1,123 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace StreamerLifeTrue
+{
+    public sealed partial class ComputerDesktop
+    {
+        internal RectTransform ProbeWindow(string id)
+        {switch(id){case "Primary":return appWindow;case "Portal":return portal;case "Messenger":return messenger;default:return chatWindow;}}
+        internal RectTransform ProbeTopWindow=>TopWindow();
+    }
+    public sealed partial class StreamerDesktopProbe
+    {
+        Button WindowButton(string id,string name)
+        {
+            var window=desktop.ProbeWindow(id);if(window==null)throw new InvalidOperationException("No window "+id);
+            foreach(var b in window.GetComponentsInChildren<Button>())if(b.name==name)return b;
+            throw new InvalidOperationException("No active button in "+id+": "+name);
+        }
+        void DragWindow(string id,float x,float y)
+        {
+            var window=desktop.ProbeWindow(id);var header=(RectTransform)window.Find("Перемещение окна");var item=header.GetComponent<DeskWindowDrag>();
+            Canvas.ForceUpdateCanvases();
+            var src=RectTransformUtility.WorldToScreenPoint(EventCamera(),header.TransformPoint(header.rect.center));
+            var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=PointerEventData.InputButton.Left};
+            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.pointerDownHandler);
+            ev.position=src+new Vector2(x,y);
+            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.beginDragHandler);ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.dragHandler);
+            Canvas.ForceUpdateCanvases();
+        }
+        void ProbeVisibleButtonTypography(string label)
+        {
+            Canvas.ForceUpdateCanvases();int visible=0;
+            foreach(var b in desktop.ProbeCanvas.GetComponentsInChildren<Button>()){
+                if(!b.isActiveAndEnabled||!b.IsInteractable())continue;
+                var rect=b.transform as RectTransform;
+                if(rect==null)continue;
+                var text=b.transform.Find("Подпись")?.GetComponent<Text>();
+                if(text==null||string.IsNullOrEmpty(text.text))continue;
+                Check(label+" has visible button "+b.name,FitsViewport(b));
+                // Actual Unity font measurement at the in-use size. Best fitting controls keep
+                // their authored baseline. A wrapped or clipped caption is not accepted.
+                var settings=text.GetGenerationSettings(text.rectTransform.rect.size);
+                if(text.resizeTextForBestFit){
+                    int used=text.cachedTextGenerator.fontSizeUsedForBestFit;
+                    settings.fontSize=used>0?used:text.resizeTextMinSize;
+                    settings.resizeTextForBestFit=false;
+                    Check(label+" baseline "+b.name,settings.fontSize>=text.resizeTextMinSize);
+                }
+                float h=new TextGenerator().GetPreferredHeight(text.text,settings)/text.pixelsPerUnit;
+                Check(label+" text height "+b.name,h<=text.rectTransform.rect.height+2);
+                visible++;
+            }
+            Check(label+" rendered actionable controls",visible>1);
+        }
+        void SaveLayout(string filename)
+        {
+            if(!captureDashboard)return;
+            var shot=ScreenCapture.CaptureScreenshotAsTexture();
+            try{if(shot!=null)File.WriteAllBytes(Path.Combine(directory,filename),shot.EncodeToPNG());}
+            finally{if(shot!=null)Destroy(shot);}
+        }
+        IEnumerator VerifyWindowUsability(Transform anchor,Camera view)
+        {
+            var store=new CareerStore(Path.Combine(directory,"layout-check"));service=new CareerService(store);
+            Check("new isolated layout profile",service.StartNewCareer(false));desktop.Initialize(service,anchor,view);
+            desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
+            Check("layout uses actual game canvas",desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay);
+            var oldWidth=Screen.width;var oldHeight=Screen.height;var oldFullscreen=Screen.fullScreenMode;
+            foreach(var requested in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080)}){
+                Screen.SetResolution(requested.x,requested.y,FullScreenMode.Windowed);
+                for(int n=0;n<45&&(Screen.width!=requested.x||Screen.height!=requested.y);n++)yield return null;
+                string pixels=Screen.width+"x"+Screen.height;
+                if(Screen.width!=requested.x||Screen.height!=requested.y)report.AppendLine("Requested "+requested.x+"x"+requested.y+" unavailable: actual "+pixels+". This is not proof of requested display size.");
+                else report.AppendLine("Actual window size "+pixels+" verified.");
+                foreach(float scale in new[]{1f,1.15f,1.3f}){
+                    string label=pixels+" at "+Mathf.RoundToInt(scale*100)+"%";
+                    desktop.SetTextScale(scale);desktop.ProbeRefresh();Click("Платформа Волна");Click("Платформа Каталог");Click("Категория 0");Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
+                    ProbeVisibleButtonTypography(label+" platform");
+                    var first=desktop.ProbeWindow("Portal");Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
+                    Check("newer window is foreground",desktop.ProbeTopWindow==second);
+                    var blocked=WindowButton("Portal","Смотреть выбранный канал");
+                    Check("covered target cannot be submitted",!blocked.IsInteractable());int oldId=service.Profile.Subscribers;
+                    ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
+                    Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
+                    ProbeVisibleButtonTypography(label+" messenger");
+                    Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                    Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
+                    var dm=second.GetComponentInChildren<InputField>();
+                    Check("messenger real text input remains focusable",dm!=null&&dm.interactable);
+                    dm.text="Проверка масштабирования";
+                    var before=second.anchoredPosition;DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
+                    Check("window drag changes position",Vector2.Distance(second.anchoredPosition,before)>1);
+                    Click("Журнал");Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
+                    before=second.anchoredPosition;DragWindow("Messenger",45,-7);
+                    Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
+                    DragWindow("Messenger",-5000,5000);
+                    Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
+                    if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
+                    Check("Escape dismisses top actual app",desktop.HandleEscape()&&!second.gameObject.activeSelf);
+                    Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));Click("Свернуть платформу");
+                    Click("Лавка");Click("Витрина электроники");Page("Equipment");
+                    // PC catalog's category controls reflect actual server-model-free products.
+                    ProbeVisibleButtonTypography(label+" shop");
+                    if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
+                    Click("Студия");Click("Приложения");
+                    InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
+                    Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";
+                    Check("search has an honest empty result",TextContains("Ничего не найдено"));
+                    find.text="журнал";Click("Открыть из меню Журнал");Page("Journal");Click("Студия");
+                    Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));Click("Закрыть уведомления");
+                }
+            }
+            Screen.SetResolution(oldWidth,oldHeight,oldFullscreen);desktop.SetTextScale(1);
+        }
+    }
+}
+#endif

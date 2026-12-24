@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -9,7 +10,8 @@ namespace StreamerLifeTrue
     {
         private RectTransform appWindow;
         private bool appMinimized,liveGameOpen;
-        private Text systemLive;
+        private Text systemLive,trayClock,trayNotice;
+        readonly Dictionary<string,Image> taskMarkers=new Dictionary<string,Image>();
         private Vector2 liveWindowPosition=new Vector2(10,-39);
         private void BuildDesktopWallpaper()
         {
@@ -39,66 +41,88 @@ namespace StreamerLifeTrue
         private RectTransform BuildAppWindow(Transform parent,string title,float x,float y,float width,float height,bool primary)
         {
             var frame=DeskWidgets.Box(parent,title,x,y,width,height);
+            DeskShellSkin.WindowMask(frame);
+            var pose=frame.gameObject.AddComponent<DeskWindowPose>();pose.Configure(frame,this);
             if(primary&&page==Page.Live)frame.anchoredPosition=liveWindowPosition;
-            ui.Fill(frame,"Рамка окна",0,0,width,height,DeskPalette.Rim).raycastTarget=true;
+            var backing=ui.Fill(frame,"Рамка окна",0,0,width,height,DeskPalette.Rim);backing.raycastTarget=true;
+            backing.gameObject.AddComponent<DeskWindowControl>().Configure(this);
             ui.Fill(frame,"Подложка окна",1,1,width-2,height-2,DeskPalette.Ink);
             var chrome=ui.Fill(frame,"Перемещение окна",1,1,width-2,30,DeskPalette.Panel);
             chrome.raycastTarget=true;
             var movement=chrome.gameObject.AddComponent<DeskWindowDrag>();
-            movement.Configure(frame,primary&&page==Page.Live?(Action<Vector2>)(p=>liveWindowPosition=p):null);
+            movement.Configure(frame,primary&&page==Page.Live?(Action<Vector2>)(p=>liveWindowPosition=p):null,this);
             var mark=DeskWidgets.Box(chrome.transform,"Знак приложения",9,6,20,20).gameObject.AddComponent<DeskSymbol>();
-            mark.Kind=0;mark.raycastTarget=false;
+            var accent=DeskShellSkin.Accent(title);mark.Kind=DeskShellSkin.Icon(title);mark.Tint=accent;mark.raycastTarget=false;
+            ui.Fill(chrome.transform,"Акцент окна",0,0,3,30,accent);
             ui.Label(chrome.transform,"Имя окна",36,0,width-290,30,title,13,true,DeskPalette.White);
             ui.Fill(frame,"Граница заголовка",1,31,width-2,1,DeskPalette.Rim);
             if(primary){
-                ui.Button(frame,"Свернуть окно",width-58,3,49,25,"−",()=>{
+                ChromeButton(frame,"Развернуть окно",width-112,3,49,25,15,pose.Toggle);
+                ChromeButton(frame,"Свернуть окно",width-58,3,49,25,14,()=>{
                     if(page==Page.RetrySave)return;
                     Capture(false);appMinimized=true;frame.gameObject.SetActive(false);if(page==Page.Live)arenaStage?.Sleep();
-                    Deselect();Hint("Окно свёрнуто. Нажми его значок на панели задач.");
+                    Deselect();RefreshWindowGates();Hint("Окно свёрнуто. Нажми его значок на панели задач.");
                 });
             }
             return frame;
         }
+        private void ChromeButton(Transform parent,string id,float x,float y,float width,float h,int icon,Action action)
+        {
+            var button=ui.Button(parent,id,x,y,width,h,"",action);
+            var mark=DeskWidgets.Box(button.transform,"Управление окном",(width-16)*.5f,(h-16)*.5f,16,16).gameObject.AddComponent<DeskSymbol>();
+            mark.Kind=icon;mark.raycastTarget=false;
+        }
         private void RestorePrimary()
         {
             if(appWindow==null)return;
-            appWindow.SetAsLastSibling();
-            appMinimized=false;appWindow.gameObject.SetActive(true);
+            appMinimized=false;appWindow.gameObject.SetActive(true);RaisePrimary();
             if(page==Page.Live&&liveGameOpen){if(career.ActiveSession!=null)arenaClock=career.ActiveSession.ElapsedSeconds;RefreshArena();}
             if(preferredFocus!=null&&preferredFocus.IsInteractable()&&EventSystem.current!=null)
                 EventSystem.current.SetSelectedGameObject(preferredFocus.gameObject);
         }
-        private void Task(string id,string label,float x,float width,int icon,bool current,Action action,bool enabled=true)
+        private void Task(string id,string label,float x,float width,int icon,bool current,Action action,bool enabled=true,Color? accent=null)
         {
-            var button=ui.Button(pageRoot,id,x,611,width,34,"",action);
+            var button=ui.Button(pageRoot,id,x,611,width,35,"",action);
             var colors=button.colors;colors.normalColor=current?DeskPalette.Deep:DeskPalette.Base;button.colors=colors;
-            var glyph=DeskWidgets.Box(button.transform,"Знак приложения",7,7,20,20).gameObject.AddComponent<DeskSymbol>();
-            glyph.Kind=icon;glyph.raycastTarget=false;
-            ui.Label(button.transform,"Имя",32,0,width-36,34,label,14,true,DeskPalette.White);
-            if(current)ui.Fill(button.transform,"Метка окна",5,31,width-10,2,DeskPalette.White);
+            var glyph=DeskWidgets.Box(button.transform,"Знак приложения",(width-19)*.5f,1,19,19).gameObject.AddComponent<DeskSymbol>();
+            glyph.Kind=icon;glyph.Tint=enabled?accent??DeskPalette.White:DeskPalette.Soft;glyph.raycastTarget=false;
+            ui.Label(button.transform,"Имя",2,18,width-4,16,label,12,true,enabled?DeskPalette.White:DeskPalette.Soft,TextAnchor.MiddleCenter);
+            var marker=DeskShellSkin.RoundedPanel(ui.Fill(button.transform,"Метка окна",width*.5f-10,32,20,2,accent??DeskPalette.White));marker.gameObject.SetActive(current);taskMarkers[id]=marker;
             button.interactable=enabled;
         }
         private void BuildTaskbar(Page next)
         {
-            bool live=career.ActiveSession!=null;
+            taskMarkers.Clear();bool live=career.ActiveSession!=null;
             bool canSwitch=next!=Page.Pause&&next!=Page.RetrySave;
-            ui.Fill(pageRoot,"Панель задач",0,610,1152,38,DeskPalette.Base);
+            ui.Fill(pageRoot,"Панель задач",0,610,1152,38,DeskPalette.Hex(0x15171b));
             ui.Fill(pageRoot,"Граница панели задач",0,609,1152,1,DeskPalette.Rim);
             bool studio=next==Page.Studio||next==Page.Live||next==Page.Draft||next==Page.Career;
-            Task("Студия","Пульт",7,130,0,studio,()=>{
-                if(next==Page.Live||next==Page.Studio)RestorePrimary();else Show(live?Page.Live:Page.Studio);
+            const float dockWidth=67,dockGap=4,dockStart=187;
+            float X(int i)=>dockStart+i*(dockWidth+dockGap);
+            Task("Приложения","Пуск",X(0),dockWidth,12,false,OpenApplications,canSwitch);
+            Task("Студия","Пульт",X(1),dockWidth,0,studio,()=>{
+                if(next==Page.Live||next==Page.Studio)RestorePrimary();else {Show(live?Page.Live:Page.Studio);RaisePrimary();}
             },canSwitch||next==Page.Pause);
-            Task("Окно игры","Контур",142,130,0,liveGameOpen&&live,()=>{
-                if(live)OpenLiveGame();else if(InPractice)RestorePrimary();else OpenOfflinePractice();
-            },canSwitch);
-            Task("Окно чата","Чат",277,112,4,live&&chatWanted,ToggleChatWindow,live&&canSwitch);
-            Task("Браузер","Тракт",394,130,4,next==Page.Browser,()=>{
-                if(next==Page.Browser)RestorePrimary();else OpenBrowser();
-            },canSwitch&&DeskBrowserBridge.Create!=null);
-            Task("Лавка","Лавка",529,124,1,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview,()=>Show(Page.Shop),!live&&canSwitch);
-            Task("Журнал","Дневник",658,151,2,next==Page.Journal||next==Page.DiaryWeek,()=>Show(Page.Journal),canSwitch);
-            Task("Интерьер","Интерьер",814,147,3,next==Page.Interior,OpenInterior,!live&&canSwitch);
-            Task("Режиссёрская","Режиссёрская",966,179,5,next==Page.Director,()=>{if(next==Page.Director)RestorePrimary();else Show(Page.Director);},canSwitch);
+            Task("Режиссёрская","Студия",X(2),dockWidth,11,next==Page.Director,()=>{if(next==Page.Director)RestorePrimary();else {Show(Page.Director);RaisePrimary();}},canSwitch,DeskPalette.Hex(0xc7d4da));
+            Task("Окно игры","Контур",X(3),dockWidth,9,liveGameOpen&&live||next==Page.Practice,()=>{
+                if(live){OpenLiveGame();RaisePrimary();}else if(InPractice)RestorePrimary();else {OpenOfflinePractice();RaisePrimary();}
+            },canSwitch,DeskPalette.Hex(0xa8cc9d));
+            Task("Платформа Волна","Волна",X(4),dockWidth,7,portalWanted,OpenPortal,canSwitch,DeskPalette.Hex(0xc8b3e8));
+            Task("Связь с авторами","Связь",X(5),dockWidth,8,messengerWanted,()=>OpenMessenger(),canSwitch,DeskPalette.Hex(0xa6b9ee));
+            Task("Окно чата","Чат",X(6),dockWidth,8,live&&chatWanted,ToggleChatWindow,live&&canSwitch);
+            Task("Браузер","Тракт",X(7),dockWidth,10,next==Page.Browser,()=>{
+                if(next==Page.Browser)RestorePrimary();else {OpenBrowser();RaisePrimary();}
+            },canSwitch&&DeskBrowserBridge.Create!=null,DeskPalette.Hex(0x9fbdce));
+            Task("Лавка","Лавка",X(8),dockWidth,1,next==Page.Shop||next==Page.OrderReview||next==Page.Mats||next==Page.MatReview||next==Page.Equipment||next==Page.Groceries,()=>{Show(Page.Shop);RaisePrimary();},!live&&canSwitch,DeskPalette.Hex(0xd8c3a0));
+            Task("Журнал","Дневник",X(9),dockWidth,2,next==Page.Journal||next==Page.DiaryWeek,()=>{Show(Page.Journal);RaisePrimary();},canSwitch);
+            Task("Интерьер","Дом",X(10),dockWidth,3,next==Page.Interior,()=>{OpenInterior();RaisePrimary();},!live&&canSwitch,DeskPalette.Hex(0xc4b0a6));
+            ui.Label(pageRoot,"Станция",10,615,157,27,"ТИХАЯ ВОЛНА",12,true,DeskPalette.Soft);
+            ui.Fill(pageRoot,"Разделитель трея",975,614,1,27,DeskPalette.Rim);
+            trayClock=ui.Label(pageRoot,"Часы станции",985,612,73,34,"",15,true,DeskPalette.White,TextAnchor.MiddleCenter);
+            var bell=ui.Button(pageRoot,"Уведомления станции",1068,613,72,32,"",OpenNotifications);
+            var mark=DeskWidgets.Box(bell.transform,"Колокол",8,6,20,20).gameObject.AddComponent<DeskSymbol>();mark.Kind=13;mark.raycastTarget=false;
+            trayNotice=ui.Label(bell.transform,"Новые события",34,0,32,32,"",13,true,DeskPalette.White,TextAnchor.MiddleCenter);
+            bell.interactable=canSwitch;
         }
         private void OpenLiveGame()
         {
@@ -114,30 +138,38 @@ namespace StreamerLifeTrue
         private void RefreshSystemBar()
         {
             var s=career.ActiveSession;
-            DeskWidgets.Set(systemLive,s==null?(career.Profile.Evening?"Вечер":"18:20"):"ЭФИР   "+Timecode(s.ElapsedSeconds));
+            int minute=(int)(career.WorldMinutes%1440);string clock=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
+            DeskWidgets.Set(trayClock,clock);DeskWidgets.Set(systemLive,s==null?"Рабочая станция":"ЭФИР   "+Timecode(s.ElapsedSeconds));
+            int notifications=NotificationCount();DeskWidgets.Set(trayNotice,notifications==0?"":notifications.ToString());
+            Mark("Платформа Волна",portalWanted);Mark("Связь с авторами",messengerWanted);Mark("Окно чата",s!=null&&chatWanted);
+            void Mark(string key,bool on){if(taskMarkers.TryGetValue(key,out var marker)&&marker!=null)marker.gameObject.SetActive(on);}
             if(systemLive!=null)systemLive.color=s==null?DeskPalette.Soft:DeskPalette.Salmon;
         }
     }
 
-    internal sealed class DeskWindowDrag : MonoBehaviour,IPointerDownHandler,IBeginDragHandler,IDragHandler
+    internal sealed class DeskWindowDrag : MonoBehaviour,IPointerDownHandler,IPointerClickHandler,IBeginDragHandler,IDragHandler,IEndDragHandler
     {
-        private RectTransform window,parent;
+        private RectTransform window;
+        private ComputerDesktop owner;
+        private DeskWindowPose pose;
         private Vector2 press,origin;
         private Action<Vector2> moved;
-        internal void Configure(RectTransform actual,Action<Vector2> changed)
-        {window=actual;parent=actual.parent as RectTransform;moved=changed;}
+        internal void Configure(RectTransform actual,Action<Vector2> changed,ComputerDesktop desktop)
+        {window=actual;moved=changed;owner=desktop;pose=actual.GetComponent<DeskWindowPose>()??actual.gameObject.AddComponent<DeskWindowPose>();pose.Configure(actual,desktop);}
+        private RectTransform Parent=>window!=null?window.parent as RectTransform:null;
         private bool Point(PointerEventData e,out Vector2 p)
-        {p=default;return parent!=null&&RectTransformUtility.ScreenPointToLocalPointInRectangle(parent,e.position,e.pressEventCamera,out p);}
+        {p=default;return Parent!=null&&RectTransformUtility.ScreenPointToLocalPointInRectangle(Parent,e.position,e.pressEventCamera,out p);}
         public void OnPointerDown(PointerEventData e)
-        {if(e.button==PointerEventData.InputButton.Left&&Point(e,out press)){origin=window.anchoredPosition;window.SetAsLastSibling();}}
-        public void OnBeginDrag(PointerEventData e){}
+        {if(e.button==PointerEventData.InputButton.Left&&Point(e,out press)){origin=window.anchoredPosition;owner?.RaiseOwningWindow(window);}}
+        public void OnPointerClick(PointerEventData e){if(e.button==PointerEventData.InputButton.Left&&e.clickCount==2)pose?.Toggle();}
+        public void OnBeginDrag(PointerEventData e){if(Point(e,out var at)&&pose!=null&&pose.Maximized){pose.StartDrag(at);press=at;origin=window.anchoredPosition;}}
         public void OnDrag(PointerEventData e)
         {
             if(e.button!=PointerEventData.InputButton.Left||window==null||!Point(e,out var now))return;
             Vector2 value=origin+now-press;
-            value.x=Mathf.Clamp(value.x,0,Mathf.Max(0,1152-window.rect.width));
-            value.y=-Mathf.Clamp(-value.y,31,Mathf.Max(31,585-window.rect.height));
-            window.anchoredPosition=value;moved?.Invoke(value);
+            if(pose!=null)value=pose.Clamp(value);
+            window.anchoredPosition=value;moved?.Invoke(value);owner?.RefreshWindowGates();
         }
+        public void OnEndDrag(PointerEventData e){if(Point(e,out var at)&&Parent!=null){pose?.Snap(at,Parent.rect);if(pose!=null&&!pose.Maximized)moved?.Invoke(window.anchoredPosition);}}
     }
 }

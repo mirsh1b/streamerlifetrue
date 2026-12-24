@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
                 bool live=career.GetCreatorPresence(n.Id)==CreatorPresence.Streaming;
                 DeskWidgets.Set(fav.GetComponentInChildren<Text>(),career.Profile.FollowsCreator(n.Id)?"Не отслеживать":"Отслеживать");
                 if(!live){StopChannelMedia();picture.enabled=false;DeskWidgets.Set(notice,"Автор сейчас не в эфире.");DeskWidgets.Set(state,"ОФЛАЙН");DeskWidgets.Set(topic,n.Title);return;}
-                if(!seated||suspended||captured||!portalWanted){guestArena?.Sleep();return;}
+                if(!seated||suspended||captured||!portalWanted||CoveredRect(portal)||DirectSide){guestArena?.Sleep();return;}
                 if(Time.unscaledTime<watchNext)return;watchNext=Time.unscaledTime+(reduced ? .30f : .15f);
                 DeskWidgets.Set(state,"ПРЯМОЙ ЭФИР");double minute=career.WorldMinutes;
                 if(n.Category==1){

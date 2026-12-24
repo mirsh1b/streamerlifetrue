@@ -26,8 +26,9 @@ namespace StreamerLifeTrue
         private void BuildDirector()
         {
             var canvas=DeskWidgets.Box(body,"Программный выход студии",0,0,664,505);
-            ui.Fill(canvas,"Базовый фон",0,0,664,505,DeskPalette.Base);
-            Section(canvas,"ВЕЩАТЕЛЬНАЯ   /   ВИДЕОМИКШЕР",14,7,630);
+            DeskShellSkin.RoundedPanel(ui.Fill(canvas,"Базовый фон",0,0,664,505,DeskPalette.Hex(0x191e23)));
+            Section(canvas,"ВЕЩАТЕЛЬНАЯ   /   ПРОГРАММНЫЙ ВЫХОД",14,7,490);
+            ui.Label(canvas,"Индикатор программы",493,5,157,34,"ПРОГРАММА",14,true,DeskPalette.Peach,TextAnchor.MiddleRight);
             var monitor=DeskWidgets.Box(canvas,"Предпросмотр композиции",12,46,640,360);
             ui.Fill(monitor,"Чёрный фон",0,0,640,360,DeskPalette.Ink);
             videoState=ui.Label(monitor,"Отсутствие источника",24,138,592,84,"",20,false,DeskPalette.Soft,TextAnchor.MiddleCenter);
@@ -36,7 +37,8 @@ namespace StreamerLifeTrue
             sourceLabel=ui.Label(canvas,"Текущие источники",14,414,620,32,"",16,true);
             studioCounts=ui.Label(canvas,"Сводка эфира",14,452,628,39,"",15,false,DeskPalette.Soft);
             var rack=DeskWidgets.Box(body,"Управление источниками",676,0,436,505);
-            ui.Fill(rack,"Фон",0,0,436,505,DeskPalette.Base);
+            DeskShellSkin.RoundedPanel(ui.Fill(rack,"Фон",0,0,436,505,DeskPalette.Hex(0x23282e)));
+            ui.Fill(rack,"Маркер режиссёрской",0,8,3,30,DeskPalette.Hex(0xc7d4da));
             Section(rack,"СЦЕНЫ   /   ВЫХОД",14,7,401);
             var scenes=new[]{BroadcastScene.Game,BroadcastScene.PictureInPicture,BroadcastScene.Room};
             var names=new[]{"Игра","Игра + камера","Ведущий"};
@@ -72,9 +74,26 @@ namespace StreamerLifeTrue
             if(fps>0&&w>0){float budget=encoderKbps*1000f/(fps*w*h);if(budget<.18f){float ratio=Mathf.Sqrt(budget/.18f);w=(int)(w*ratio);h=(int)(h*ratio);}}
             w=w/2*2;h=h/2*2;
         }
+        bool OwnChannelVisible=>portalWanted&&portal!=null&&portal.gameObject.activeInHierarchy&&portalTab==0&&!CoveredRect(portal)&&!DirectSide&&career?.ActiveSession!=null;
+        bool ProgramVisible=>(page==Page.Director&&!appMinimized&&!DirectSide&&!CoveredRect(appWindow))||OwnChannelVisible||(HasSide&&sideTab==2&&(!IsDirectMonitor||DirectSide)&&sideCanvas!=null&&sideCanvas.gameObject.activeInHierarchy&&career?.ActiveSession!=null);
+        bool ProgramGameRequested=>!suspended&&ProgramVisible&&career.Profile.SceneSelection!=BroadcastScene.Room;
+        void SyncProgramImage(RawImage game,RawImage host,Text notice,float w,float h,bool requireLive)
+        {
+            var p=career.Profile;var live=career.ActiveSession;
+            bool on=!requireLive||live!=null;
+            var scene=p.SceneSelection;
+            Texture sceneImage=on&&live!=null&&live.UsesFps&&liveGameOpen&&scene!=BroadcastScene.Room?arenaStage?.Surface:null;
+            Texture hostImage=on&&scene!=BroadcastScene.Game&&p.CameraEnabled&&LensReady&&p.CameraFeed.Available?virtualFeed?.Frame:null;
+            game.texture=sceneImage;game.enabled=sceneImage!=null;
+            host.texture=hostImage;host.enabled=hostImage!=null;
+            bool inset=scene==BroadcastScene.PictureInPicture;
+            host.rectTransform.sizeDelta=inset?new Vector2(w*.26f,h*.26f):new Vector2(w,h);
+            host.rectTransform.anchoredPosition=inset?new Vector2(w*.72f,-h*.70f):Vector2.zero;
+            DeskWidgets.Set(notice,!on?"Канал сейчас не в эфире.":scene==BroadcastScene.Room?(hostImage!=null?"":LensReady?"Ожидание кадра игровой камеры.":"Вебкамера не подключена."):(sceneImage!=null?"":"Нет игрового сигнала. Раунд можно открыть позже."));
+        }
         void TickStudioCamera()
         {
-            if(!seated||suspended||page!=Page.Director||appMinimized||career==null||!LensReady||!career.Profile.CameraEnabled){virtualFeed?.Sleep();return;}
+            if(suspended||career==null||!ProgramVisible||!LensReady||!career.Profile.CameraEnabled||career.Profile.SceneSelection==BroadcastScene.Game){virtualFeed?.Sleep();return;}
             CameraOutput(out int w,out int h,out int fps);if(w<2||h<2||fps<1){virtualFeed?.Sleep();return;}
             if(virtualFeed==null)virtualFeed=new StudioRoomFeed(transform);
             virtualFeed.Request(studioLens,studioSubject,roomCamera,w,h,fps);
@@ -83,13 +102,8 @@ namespace StreamerLifeTrue
         {
             var p=career.Profile;var live=career.ActiveSession;
             var scene=p.SceneSelection;bool cam=p.CameraEnabled&&LensReady&&p.CameraFeed.Available&&scene!=BroadcastScene.Game;
-            var g=live!=null&&live.UsesFps&&liveGameOpen?arenaStage?.Surface:null;
-            gameFeed.texture=g;gameFeed.enabled=g!=null&&scene!=BroadcastScene.Room;
-            var h=cam?virtualFeed?.Frame:null;hostFeed.texture=h;hostFeed.enabled=h!=null;
             bool pip=scene==BroadcastScene.PictureInPicture;
-            hostFeed.rectTransform.anchoredPosition=pip?new Vector2(461,-250):Vector2.zero;
-            hostFeed.rectTransform.sizeDelta=pip?new Vector2(166,93):new Vector2(640,360);
-            DeskWidgets.Set(videoState,scene==BroadcastScene.Room?(cam?"Ожидание кадра игровой камеры":"Вебкамера не подключена"):"Нет игрового сигнала. Раунд можно открыть позже.");
+            SyncProgramImage(gameFeed,hostFeed,videoState,640,360,false);
             DeskWidgets.Set(sourceLabel,scene==BroadcastScene.Game?"ПРОГРАММА   /   ИГРОВОЙ ИСТОЧНИК":pip?"ПРОГРАММА   /   ИГРА И КАМЕРА":"ПРОГРАММА   /   ВЕДУЩИЙ");
             DeskWidgets.Set(studioCounts,live==null?"ОФЛАЙН    •    Фолловеры: "+p.Subscribers:(CoHost==null?"В ЭФИРЕ":"СОВМЕСТНО   /   "+CoHost)+"   "+Timecode(live.ElapsedSeconds)+"   •   Зрители: "+live.Viewers+"   •   Донаты: "+StreamRules.Rubles(live.GrossDonationsRubles));
             DeskWidgets.Set(encodeMode,encoderHeight+"p   /   "+encoderFps+" кадр/с   /   "+encoderKbps+" кбит/с");

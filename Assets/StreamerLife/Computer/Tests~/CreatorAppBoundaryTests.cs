@@ -26,6 +26,10 @@ internal static class CreatorAppBoundaryTests
             var reload=new CareerService(store);
             Expect(reload.Profile.FollowsCreator("nika")&&reload.Profile.GetCreatorInvite("nika")==CreatorInviteStage.Completed
                 &&reload.Profile.Balance==start&&reload.Profile.CompletedStreams==0&&!reload.IsBroadcastLive,"viewing and practice do not force a live stream, payment or external application");
+            Expect(!reload.SendChannelMessage("Добрый вечер!")&&reload.StartFreeStream(110,"Общение"),"public input is offline until a real live session");
+            var s=reload.ActiveSession;var q=s.ActiveQuestion;int before=s.Chat.Count;
+            Expect(!reload.SendChannelMessage("/ban nika")&&reload.SendChannelMessage("Добрый вечер!")&&!reload.SendChannelMessage("Добрый вечер!"),"public channel rejects commands and duplicate messages");
+            var post=s.Chat[s.Chat.Count-1];Expect(s.Chat.Count==before+1&&post.ViewerId==-1&&post.Text=="Добрый вечер!"&&ReferenceEquals(q,s.ActiveQuestion)&&s.GrossDonationsRubles==0&&reload.Profile.Balance==start,"real host post creates neither fake viewers nor payments or question completion");
             Console.WriteLine("Creator apps: same-time spectator playback, persistent follows, real offline match, no duplicate result: PASS.");
         }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
     }

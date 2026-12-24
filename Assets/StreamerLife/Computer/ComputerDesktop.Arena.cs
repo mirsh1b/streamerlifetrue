@@ -76,13 +76,18 @@ namespace StreamerLifeTrue
         private void TickArena()
         {
             var s=career.ActiveSession;
-            if((s==null&&!InPractice)||(page!=Page.Live&&!InPractice)||suspended)return;
+            if((s==null&&!InPractice)||suspended||page==Page.Pause||page==Page.RetrySave)return;
+            bool playingHere=(page==Page.Live||InPractice)&&!appMinimized;
+            bool previewHere=playingHere||ProgramGameRequested;
+            // Keep logical actions tied to the real broadcast clock even with another app on top.
+            // A hidden app never captures input or renders unless a visible program monitor needs it.
+            if(InPractice&&!playingHere)return;
             var r=round;
             bool letGo=Input.GetKeyDown(KeyCode.Tab)&&captured;
             if(letGo)Capture(false);
-            if(r==null||(r.Done&&posted)){RefreshArena();return;}
+            if(r==null||(r.Done&&posted)){if(previewHere)RefreshArena();else arenaStage?.Sleep();return;}
             double elapsed=InPractice?Math.Min(.1,Time.unscaledDeltaTime):Math.Max(0,s.ElapsedSeconds-arenaClock);if(s!=null)arenaClock=s.ElapsedSeconds;
-            if(captured&&Time.frameCount!=focusFrame){
+            if(playingHere&&captured&&Time.frameCount!=focusFrame){
                 r.Look(Input.GetAxisRaw("Mouse X")*lookSensitivity,Input.GetAxisRaw("Mouse Y")*lookSensitivity);
                 if(Input.GetMouseButton(1))r.AssistFocus(Math.Min(.08,elapsed));
                 if(Input.GetKeyDown(KeyCode.R))r.ReloadNow();
@@ -115,7 +120,7 @@ namespace StreamerLifeTrue
                 if(ok&&afterFinish>priorFinish)matchNotice+="   /   Открыто: "+FinishNames[afterFinish];
                 lobbyFeed.End(r);Capture(false);Cue(r.Won?"round-win":"round-loss");Hint(matchNotice,5);
             }
-            RefreshArena();
+            if(previewHere)RefreshArena();else arenaStage?.Sleep();
         }
 
         private void RefreshArena()

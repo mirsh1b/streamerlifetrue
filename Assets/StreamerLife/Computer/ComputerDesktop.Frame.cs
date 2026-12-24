@@ -15,7 +15,7 @@ namespace StreamerLifeTrue
             if(page==Page.Entertainment)entertainment?.Unmount();
             if(next!=Page.Live&&next!=Page.Practice){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
-            Deselect();
+            Deselect();RememberFloatingStack();
             if(chatWindow!=null)chatWindow.SetParent(viewport,false);DetachPortal();if(messenger!=null)messenger.SetParent(viewport,false);
             if(pageRoot!=null){pageRoot.gameObject.SetActive(false);Destroy(pageRoot.gameObject);}
             ui.FocusOrder.Clear();
@@ -29,7 +29,7 @@ namespace StreamerLifeTrue
             body=DeskWidgets.Box(appWindow,"Содержание",10,33,livePanel?688:1112,505);
             string backText=browserReturnFrom.HasValue&&browserReturnFrom.Value==next?"В браузер":next==Page.Studio?"Встать · E":next==Page.Live?"Пауза · Esc":next==Page.Pause?"Вернуться":"Назад";
             float appWidth=livePanel?708:1132;
-            back=ui.Button(appWindow,"Назад",appWidth-242,3,179,25,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
+            back=ui.Button(appWindow,"Назад",appWidth-251,3,131,25,backText,()=>{Cue("click");if(!HandleEscape())StandRequested?.Invoke();});
             if(next==Page.RetrySave)back.gameObject.SetActive(false);
             ui.Fill(pageRoot,"Строка состояния",0,585,1152,25,DeskPalette.Base);
             footer=ui.Label(pageRoot,"Подсказка",14,585,1124,25,"",13,false,DeskPalette.Soft);
@@ -62,7 +62,7 @@ namespace StreamerLifeTrue
                 case Page.FormatReview:BuildFormatReview();break;
                 case Page.Entertainment:BuildEntertainment();break;
             }
-            SyncChatWindow();SyncPortal();SyncMessenger();Refresh();
+            SyncChatWindow();SyncPortal();SyncMessenger();RestoreFloatingStack();Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
                 UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(preferredFocus.gameObject);
         }
@@ -71,18 +71,9 @@ namespace StreamerLifeTrue
         {
             ui.Fill(pageRoot,"Системная панель",0,0,1152,31,DeskPalette.Base);
             ui.Fill(pageRoot,"Граница системы",0,30,1152,1,DeskPalette.Rim);
-            Transform station=pageRoot;
-            bool available=career.ActiveSession==null;
-            if(available){
-                var appsButton=ui.Button(pageRoot,"Приложения",11,2,316,26,"",OpenApplications);
-                var appTone=appsButton.colors;appTone.normalColor=DeskPalette.Base;appsButton.colors=appTone;station=appsButton.transform;
-            }
-            var mark=DeskWidgets.Box(station,"Знак станции",available?7:19,available?2:5,21,21).gameObject.AddComponent<DeskSymbol>();
-            mark.Kind=5;mark.raycastTarget=false;
-            ui.Label(station,"Рабочая станция",available?36:48,available?0:1,275,available?26:29,available?"ТИХАЯ ВОЛНА   /   ПРИЛОЖЕНИЯ":"ТИХАЯ ВОЛНА   /   РАБОЧАЯ СТАНЦИЯ",12,true,DeskPalette.White);
+            var mark=DeskWidgets.Box(pageRoot,"Знак станции",14,5,21,21).gameObject.AddComponent<DeskSymbol>();mark.Kind=12;mark.raycastTarget=false;
+            ui.Label(pageRoot,"Рабочая станция",45,0,300,30,"STREAMER LIFE  /  ТИХАЯ ВОЛНА",14,true,DeskPalette.White);
             ui.Fill(pageRoot,"Разрыв строки",339,8,1,13,DeskPalette.Rim);
-            ui.Button(pageRoot,"Платформа Волна",346,2,88,26,"Волна",OpenPortal);
-            ui.Button(pageRoot,"Связь с авторами",437,2,89,26,"Связь",()=>OpenMessenger());
             systemLive=ui.Label(pageRoot,"Время станции",530,0,192,30,"",13,true,DeskPalette.Soft,TextAnchor.MiddleRight);
             balance=ui.Label(pageRoot,"Кошелёк",731,0,165,30,"",17,true,DeskPalette.White,TextAnchor.MiddleRight);
             var toggle=ui.Button(pageRoot,"Вид монитора",915,3,220,24,"",ToggleMonitor);

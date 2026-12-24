@@ -16,11 +16,10 @@ namespace StreamerLifeTrue
         InputField address;
         ScrollRect scroll;
         Drawer drawer;
-        int focusMark;
         bool rebuilding;
-        static readonly Color CanvasColor=DeskPalette.Hex(0x101113),Chrome=DeskPalette.Hex(0x222326),
-            Sheet=DeskPalette.Hex(0x1a1b1e),Rule=DeskPalette.Hex(0x434449),TextColor=DeskPalette.Hex(0xf0f0ef),
-            Dim=DeskPalette.Hex(0xb9b9bd),Silver=DeskPalette.Hex(0xd7d8db);
+        static readonly Color CanvasColor=DeskPalette.Hex(0x12171e),Chrome=DeskPalette.Hex(0x27313d),
+            Sheet=DeskPalette.Hex(0x1c242e),Rule=DeskPalette.Hex(0x414c59),TextColor=DeskPalette.Hex(0xf0f0ef),
+            Dim=DeskPalette.Hex(0xb9b9bd),Silver=DeskPalette.Hex(0xb5cbdc);
         DeskWidgets Ui=>host.UI;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -33,7 +32,7 @@ namespace StreamerLifeTrue
         }
         public void Mount(DeskBrowserContext context)
         {
-            Unmount();host=context;focusMark=Ui.FocusOrder.Count;Build();
+            Unmount();host=context;Build();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             lastMountedProbeView=this;
 #endif
@@ -48,7 +47,7 @@ namespace StreamerLifeTrue
         void Drop()
         {
             rebuilding=true;
-            if(host!=null&&Ui.FocusOrder.Count>focusMark)Ui.FocusOrder.RemoveRange(focusMark,Ui.FocusOrder.Count-focusMark);
+            if(host!=null&&root)Ui.FocusOrder.RemoveAll(item=>!item||item.transform.IsChildOf(root));
             if(root){root.gameObject.SetActive(false);UnityEngine.Object.Destroy(root.gameObject);}
             root=null;address=null;scroll=null;
         }
@@ -90,7 +89,7 @@ namespace StreamerLifeTrue
             Btn(root,"Закладки",824,51,126,40,"Закладки",()=>Toggle(Drawer.Bookmarks),drawer==Drawer.Bookmarks);
             Btn(root,"Локальная история",956,51,148,40,"История",()=>Toggle(Drawer.History),drawer==Drawer.History);
             Ui.Fill(root,"Линия",0,98,1112,1,Rule);
-            MakeDocument();
+            MakeDocument();Ui.WindowOwner?.RefreshWindowGates();
         }
         static string TabName(BrowserVisit v)
         {
@@ -103,7 +102,7 @@ namespace StreamerLifeTrue
         }
         void MakeAddress()
         {
-            var bg=Ui.Fill(root,"Адрес или поисковый запрос",244,51,466,40,CanvasColor);bg.raycastTarget=true;
+            var bg=DeskShellSkin.RoundedPanel(Ui.Fill(root,"Адрес или поисковый запрос",244,51,466,40,CanvasColor));bg.raycastTarget=true;
             var label=Ui.Label(bg.transform,"Адрес",11,0,444,40,"",16,false,TextColor);
             label.horizontalOverflow=HorizontalWrapMode.Overflow;label.resizeTextForBestFit=false;
             address=bg.gameObject.AddComponent<InputField>();address.targetGraphic=bg;

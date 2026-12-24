@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         RectTransform portal,portalContent;bool portalWanted;int portalTab,moderationPage;
-        Vector2 portalPos=new Vector2(110,-54);
+        Vector2 portalPos=new Vector2(71,-54);
         Action drawPortal;
         static readonly string[] portalTabs={"Канал","Чат","Модерация","Аналитика","Каталог"};
         void OpenPortal()
@@ -17,9 +17,8 @@ namespace StreamerLifeTrue
             if(!seated||suspended||page==Page.RetrySave)return;
             portalWanted=true;
             if(portal==null)BuildPortal();
-            SyncPortal();portal.SetAsLastSibling();Cue("click");
+            SyncPortal();portal.SetAsLastSibling();RefreshWindowGates();Cue("click");
         }
-        bool DismissTopPortal(){if(portal==null||!portal.gameObject.activeInHierarchy||portal.GetSiblingIndex()!=portal.parent.childCount-1)return false;portalWanted=false;SyncPortal();Deselect();return true;}
         void DetachPortal(){if(portal!=null)portal.SetParent(viewport,false);}
         void SyncPortal()
         {
@@ -28,6 +27,7 @@ namespace StreamerLifeTrue
             bool shown=portalWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;
             portal.gameObject.SetActive(shown);if(!shown)StopChannelMedia();PortalFocus(shown);
             if(shown){portal.SetAsLastSibling();drawPortal?.Invoke();}
+            RefreshWindowGates();
         }
         void PortalFocus(bool add)
         {
@@ -37,61 +37,86 @@ namespace StreamerLifeTrue
         }
         void DropPortal()
         {
-            StopChannelMedia();watchedCreator=-1;
+            StopChannelMedia();watchedCreator=-1;publicDraft="";publicChatOwner=null;
             if(portal!=null){PortalFocus(false);portal.gameObject.SetActive(false);Destroy(portal.gameObject);}
             portal=null;portalContent=null;drawPortal=null;portalWanted=false;portalTab=moderationPage=0;
         }
         void BuildPortal()
         {
-            portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,865,490,false);
-            portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p);
-            ui.Button(portal,"Свернуть платформу",796,3,60,25,"−",()=>{portalWanted=false;SyncPortal();});
-            ui.Fill(portal,"Навигация",1,33,863,43,DeskPalette.Base);
+            portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,1010,490,false);
+            portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p,this);
+            ChromeButton(portal,"Развернуть платформу",884,3,48,25,15,portal.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(portal,"Свернуть платформу",938,3,62,25,14,()=>{portalWanted=false;SyncPortal();});
+            ui.Fill(portal,"Навигация",1,33,145,456,DeskPalette.Hex(0x201b27));
+            ui.Label(portal,"Марка платформы",12,42,123,42,"ВОЛНА",22,true,DeskPalette.Hex(0xc8b3e8));
+            ui.Fill(portal,"Линия раздела",13,89,119,1,DeskPalette.Rim);
             for(int i=0;i<portalTabs.Length;i++){
                 int tab=i;
-                ui.Button(portal,"Платформа "+portalTabs[i],8+i*170,37,163,32,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
+                ui.Button(portal,"Платформа "+portalTabs[i],9,101+i*51,127,44,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
             }
             RebuildPortal();
         }
         void RebuildPortal()
         {
             StopChannelMedia();if(portalContent!=null){PortalFocus(false);portalContent.gameObject.SetActive(false);Destroy(portalContent.gameObject);}
-            portalContent=DeskWidgets.Box(portal,"Страница платформы",13,85,838,393);
+            portalContent=DeskWidgets.Box(portal,"Страница платформы",157,53,838,393);
             drawPortal=null;
             switch(portalTab){
                 case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
                 case 3:BuildPublicAnalytics();break;default:if(watchedCreator>=0)BuildWatchedChannel();else BuildChannelDirectory();break;
             }
-            drawPortal?.Invoke();PortalFocus(true);
+            drawPortal?.Invoke();PortalFocus(true);RefreshWindowGates();
         }
         void BuildOwnChannel()
         {
-            var title=ui.Label(portalContent,"Название выпуска",2,0,825,74,"",30,true);
-            var state=ui.Label(portalContent,"Статус канала",4,79,821,49,"",19,true,DeskPalette.Iris);
-            ui.Fill(portalContent,"Линия канала",4,139,820,1,DeskPalette.Rim);
-            var counts=ui.Label(portalContent,"Аудитория",4,150,821,87,"",22,true);
-            var money=ui.Label(portalContent,"Донаты отдельно",4,240,821,56,"",19,false,DeskPalette.Soft);
+            var title=ui.Label(portalContent,"Название выпуска",2,0,825,42,"",25,true);
+            var preview=ui.Fill(portalContent,"Публичная программа канала",3,51,480,270,DeskPalette.Ink);
+            var note=ui.Label(preview.transform,"Состояние публичного видео",14,69,452,132,"",18,false,DeskPalette.Soft,TextAnchor.MiddleCenter);
+            var game=DeskWidgets.Box(preview.transform,"Игра в эфире канала",0,0,480,270).gameObject.AddComponent<RawImage>();game.raycastTarget=false;
+            var host=DeskWidgets.Box(preview.transform,"Ведущий в эфире канала",0,0,480,270).gameObject.AddComponent<RawImage>();host.raycastTarget=false;
+            var state=ui.Label(portalContent,"Статус канала",502,49,323,59,"",18,true,DeskPalette.Iris);
+            var counts=ui.Label(portalContent,"Аудитория",502,112,323,116,"",16,true);
+            var money=ui.Label(portalContent,"Донаты отдельно",502,230,323,89,"",16,false,DeskPalette.Soft);
             ui.Button(portalContent,"Открыть чат канала",3,333,346,46,"Читать чат",()=>{portalTab=1;RebuildPortal();});
             ui.Button(portalContent,"Открыть эфирный пульт",366,333,451,46,"Режиссёрская",()=>{portalWanted=false;SyncPortal();Show(Page.Director);});
             drawPortal=()=>{
-                var s=career.ActiveSession;var p=career.Profile;
+                var s=career.ActiveSession;var p=career.Profile;SyncProgramImage(game,host,note,480,270,true);
                 DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title+(CoHost==null?"":"  ·  соведущий: "+CoHost));
                 DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР    /    "+Timecode(s.ElapsedSeconds)+(s.UsesFps?"   /   Игры":"   /   Студия"));
-                DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"     •     Платные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"     •     Пик: "+s.PeakViewers+"     •     Фолловеры: +"+s.NewSubscribers+"     •     Платные: "+s.PaidSubscribers);
-                DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"     •     Платные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
+                DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"\nПлатные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"\nПик: "+s.PeakViewers+"\nФолловеры: +"+s.NewSubscribers+"\nПлатные: "+s.PaidSubscribers);
+                DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"\nПлатные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
             };
         }
+        string publicDraft="";
+        StreamSession publicChatOwner;
         void BuildChannelChat()
         {
-            var feed=new StreamChatView(ui,portalContent,2,60,824,241);
-            var info=ui.Label(portalContent,"Статус чата",2,2,824,47,"",23,true);
+            var feed=new StreamChatView(ui,portalContent,2,41,824,184);
+            var info=ui.Label(portalContent,"Статус чата",2,1,824,36,"",19,true);
             var chatBody=portalContent.Find("Лента сообщений");
-            var reply=ui.Button(portalContent,"Ответ на вопрос платформы",2,322,406,47,"Ответить зрителю",TryAnswer);
-            ui.Button(portalContent,"Перейти к банам",421,322,405,47,"Модерация",()=>{portalTab=2;RebuildPortal();});
+            var bg=ui.Fill(portalContent,"Публичное сообщение ведущего",2,239,623,44,DeskPalette.Deep);bg.raycastTarget=true;
+            var txt=ui.Label(bg.transform,"Текст ведущего",9,1,605,42,"",17);txt.horizontalOverflow=HorizontalWrapMode.Overflow;
+            var field=bg.gameObject.AddComponent<InputField>();field.textComponent=txt;field.targetGraphic=bg;field.lineType=InputField.LineType.SingleLine;
+            field.characterLimit=160;field.customCaretColor=true;field.caretColor=DeskPalette.White;ui.Add(field);
+            field.placeholder=ui.Label(bg.transform,"Пример публичной реплики",9,1,605,42,"Написать в чат канала…",17,false,DeskPalette.Soft);
+            if(ReferenceEquals(publicChatOwner,career.ActiveSession))field.SetTextWithoutNotify(publicDraft);
+            field.onValueChanged.AddListener(v=>publicDraft=v);
+            var status=ui.Label(portalContent,"Обратная связь чата",2,286,824,32,"",14,false,DeskPalette.Soft);
+            Action post=()=>{
+                if(string.IsNullOrWhiteSpace(field.text))return;
+                if(!career.SendChannelMessage(field.text)){DeskWidgets.Set(status,career.LastError);return;}
+                field.text=publicDraft="";DeskWidgets.Set(status,"Сообщение опубликовано.");drawPortal?.Invoke();
+            };
+            var send=ui.Button(portalContent,"Отправить в эфир",637,239,189,44,"Отправить",post);
+            field.onEndEdit.AddListener(_=>{if(!field.wasCanceled&&string.IsNullOrEmpty(Input.compositionString)&&(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)))post();});
+            var reply=ui.Button(portalContent,"Ответ на вопрос платформы",2,329,406,46,"Ответить зрителю",TryAnswer);
+            ui.Button(portalContent,"Перейти к банам",421,329,405,46,"Модерация",()=>{portalTab=2;RebuildPortal();});
             drawPortal=()=>{
                 var live=career.ActiveSession;bool active=live!=null;
+                if(!ReferenceEquals(live,publicChatOwner)){publicChatOwner=live;publicDraft="";field.SetTextWithoutNotify("");DeskWidgets.Set(status,"");}
                 if(chatBody!=null)chatBody.gameObject.SetActive(active);
                 DeskWidgets.Set(info,active?"Чат идёт в прямом эфире":"Чат закрыт: эфир ещё не идёт.");
+                field.interactable=active;send.interactable=active&&!string.IsNullOrWhiteSpace(field.text);
                 reply.interactable=live?.ActiveQuestion!=null;
                 if(active)feed.Sync(live.Chat);
             };

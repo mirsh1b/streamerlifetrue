@@ -9,19 +9,20 @@ namespace StreamerLifeTrue
         private void BuildShop(bool review)
         {
             var p=career.Profile;int price=StreamRules.MicrophonePrice;
-            Section(body,"У СТОЛА  /  ЛАВКА ОБОРУДОВАНИЯ",10,0,1088);
+            Section(body,"ЛАВКА   /   МАГАЗИН ТЕХНИКИ",10,0,1088);
             Title(body,review?"Проверь заказ":"Микрофон для эфира",10,25,1090);
             if(!review){
                 ui.Button(body,"Витрина электроники",501,28,177,40,"Вся техника",OpenEquipment);
                 ui.Button(body,"Продукты из магазина",692,28,140,40,"Продукты",()=>Show(Page.Groceries));
                 ui.Button(body,"К коврикам",847,28,265,40,"Коврики для стола",()=>{Cue("click");Show(Page.Mats);});
             }
-            var shot=DeskWidgets.Box(body,"Карточка товара",0,91,493,406).gameObject.AddComponent<DeskEquipmentPrint>();
-            shot.raycastTarget=false;
+            var shot=DeskShellSkin.RoundedPanel(ui.Fill(body,"Карточка товара",0,91,493,406,DeskPalette.Hex(0x272520)));
+            bool hasModel=RenderEquipment(shot.transform,8,65,477,270,EquipmentCatalog.LegacyMic);
             ui.Label(shot.transform,"Тип",16,11,454,33,"НАСТОЛЬНЫЙ  /  МК–02",15,true,DeskPalette.Soft);
-            ui.Label(shot.transform,"Подпись",16,348,454,49,"Карточка оборудования",17,false,DeskPalette.Soft);
+            ui.Label(shot.transform,"Подпись",16,348,454,49,hasModel?"3D • оборудование со стола":"Образец недоступен",17,false,DeskPalette.Soft);
             var right=DeskWidgets.Box(body,"Заказ",509,91,603,406);
-            ui.Fill(right,"Фон",0,0,603,406,DeskPalette.Panel);
+            DeskShellSkin.RoundedPanel(ui.Fill(right,"Фон",0,0,603,406,DeskPalette.Hex(0x25231f)));
+            ui.Fill(right,"Маркер магазина",0,16,3,55,DeskPalette.Hex(0xd8c3a0));
             Section(right,review?"ПОДТВЕРЖДЕНИЕ":"ОБОРУДОВАНИЕ СТУДИИ",20,11,561);
             ui.Label(right,"Цена",19,48,564,67,StreamRules.Rubles(p.OrderStatus==OrderStatus.Available?price:p.MicrophonePaidRubles),37,true);
             ui.Label(right,"Описание",20,124,564,78,
