@@ -142,7 +142,7 @@ namespace StreamerLifeTrue
             CopyDeskMatState(candidate);
             CopyDiaryState(candidate);
             CopyEntertainmentState(candidate);
-            CopyEquipmentState(candidate);
+            CopyEquipmentState(candidate);CopyCreators(candidate);
             return candidate;
         }
 
@@ -223,7 +223,7 @@ namespace StreamerLifeTrue
 
         internal bool IsValid()
         {
-            if (!ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+            if (!ValidCreators() || !ValidHousehold() || !ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
                 Balance < 0 || Balance > StreamRules.WealthLimit || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||
@@ -253,7 +253,7 @@ namespace StreamerLifeTrue
             if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState() ||
                 !ValidateEquipmentState(out long paidEquipment)) return false;
             long spend = MicrophonePaidRubles + paidMats + paidEquipment;
-            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
+            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - FoodSpentRubles - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
                 PendingDonations != TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 

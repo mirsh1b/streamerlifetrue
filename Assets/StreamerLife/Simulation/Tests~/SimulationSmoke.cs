@@ -17,6 +17,10 @@ internal static partial class SimulationSmoke
     {
         try
         {
+            if(args.Contains("--studio-only"))
+            {
+                FreeBroadcastChecks();Console.WriteLine($"PASS: {_checks} dedicated free studio/household checks");return 0;
+            }
             CompareFramerates();
             CompareQuality();
             CompareMicrophones();
