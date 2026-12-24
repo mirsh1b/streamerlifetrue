@@ -1,18 +1,18 @@
 name: Unity Windows x64 (licensed)
 on:
-  # A trusted main integration or deliberate retry (native import / development probes) starts a
-  # build; ordinary source pushes do not consume additional license seats.
+  # Only a deliberate request record or an explicit dispatch starts Unity; source, docs,
+  # and workflow maintenance alone do not consume a licensed build.
   push:
     branches:
       - main
     paths:
-      - '.github/workflows/unity-windows.yml'
+      - '.github/release-requests/windows-player.json'
   workflow_dispatch:
     inputs:
       version:
         description: Candidate build version (not a published release)
         type: string
-        default: '0.1.1'
+        default: '0.1.2'
         required: true
       development_probe:
         description: Development Player only for actual Windows probes, never a public game release
@@ -62,16 +62,11 @@ jobs:
       - name: Validate source-controlled candidate version
         id: candidate
         env:
-          BUILD_VERSION: ${{ inputs.version || '0.1.1' }}
-          DEVELOPMENT: ${{ inputs.development_probe }}
-        shell: bash
+          DISPATCH_VERSION: ${{ inputs.version }}
+          DISPATCH_DEVELOPMENT: ${{ inputs.development_probe }}
         run: |
-          [[ ${#BUILD_VERSION} -le 40 && "$BUILD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]
-          echo "version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
-          if [[ "$DEVELOPMENT" == true ]]; then
-            echo 'parameter=-streamerDevelopment' >> "$GITHUB_OUTPUT"
-            echo 'packaging=--development' >> "$GITHUB_OUTPUT"
-          fi
+          python3 Tools/native_build_request.py --selftest
+          python3 Tools/native_build_request.py
       - name: Require actual startup scene and valid source structure
         run: python3 Tools/verify_project.py --require-startup
       - name: Free space on ephemeral standard runner for Unity/HDRP import
@@ -85,7 +80,7 @@ jobs:
         if: inputs.build_cache != 'cold'
         continue-on-error: true
         env:
-          DEVELOPMENT: ${{ inputs.development_probe }}
+          DEVELOPMENT: ${{ steps.candidate.outputs.development }}
         run: |
           profile=shipping
           [[ "$DEVELOPMENT" != "true" ]] || profile=development
