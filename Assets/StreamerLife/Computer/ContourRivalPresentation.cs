@@ -96,7 +96,8 @@ namespace StreamerLifeTrue
                 travel=(ordinal*.27f)%1f;
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            internal bool VisibleBody=>skin&&skin.enabled&&skin.gameObject.activeInHierarchy&&skin.sharedMesh&&skin.sharedMaterial==bank.club&&skin.bones.Length==Bones;
+            internal bool VisibleGeometry=>skin&&skin.enabled&&skin.gameObject.activeInHierarchy&&skin.sharedMesh&&skin.bones.Length==Bones;
+            internal bool VisibleBody=>VisibleGeometry&&skin.sharedMaterial==bank.club;
 #endif
             internal void Hide(){valid=false;}
             internal void Pose(Vector3 pos,float facing,double now,float cameraDistanceSquared)

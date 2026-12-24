@@ -33,12 +33,17 @@ namespace StreamerLifeTrue
         private Transform stage,tube,showcase;
         private Material sampleFinish;
         private readonly List<Transform> actors=new List<Transform>();
+        private Transform friendActor;
+        private ContourRivalBank.Display friendDisplay;
+        private Renderer[] friendMarks;
+        private string shownFriendId;
         private readonly List<Renderer> lamps=new List<Renderer>();
         private int tier=-1;
         private bool disposed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int RenderedFrames {get;private set;}
         internal int ProbeVisibleSportBodies {get {int n=0;foreach(var a in athletes)if(a.VisibleBody)n++;return n;}}
+        internal bool ProbeFriendVisible(string id)=>shownFriendId==id&&friendActor!=null&&friendActor.gameObject.activeInHierarchy&&friendDisplay!=null&&friendDisplay.VisibleGeometry;
 #endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
@@ -165,7 +170,7 @@ namespace StreamerLifeTrue
         {
             if(map.Tier==tier)return;tier=map.Tier;
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
-            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();
+            stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();friendActor=null;friendDisplay=null;friendMarks=null;shownFriendId=null;
             shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
@@ -179,6 +184,30 @@ namespace StreamerLifeTrue
                 var light=Block(a,"Индикатор",new Vector3(0,1.95f,0),new Vector3(.58f,.077f,.15f),0xff8a94);
                 actors.Add(a);lamps.Add(light.GetComponent<Renderer>());
             }
+        }
+        private void PresentFriend(ContourRound round)
+        {
+            var f=round.Teammate;
+            if(f==null){
+                if(friendActor!=null){friendActor.gameObject.SetActive(false);friendDisplay.Hide();shownFriendId=null;}
+                return;
+            }
+            if(friendActor==null){
+                friendActor=Node(stage,"Союзный участник КОНТУРА").transform;
+                friendDisplay=new ContourRivalBank.Display(rivals,friendActor,19);
+                var badge=Node(friendActor,"Двойной знак команды").transform;badge.localPosition=new Vector3(0,1.98f,0);
+                var left=Block(badge,"Левая отметка",new Vector3(-.105f,.045f,0),new Vector3(.23f,.053f,.053f),0xa9edba);
+                var right=Block(badge,"Правая отметка",new Vector3(.105f,.045f,0),new Vector3(.23f,.053f,.053f),0xa9edba);
+                left.localRotation=Quaternion.Euler(0,0,-26);right.localRotation=Quaternion.Euler(0,0,26);
+                friendMarks=new[]{left.GetComponent<Renderer>(),right.GetComponent<Renderer>()};
+            }
+            if(shownFriendId!=f.FriendId){shownFriendId=f.FriendId;friendActor.gameObject.name="Союзник • "+shownFriendId;}
+            if(friendActor.gameObject.activeSelf!=f.Active)friendActor.gameObject.SetActive(f.Active);
+            if(!f.Active){friendDisplay.Hide();return;}
+            friendActor.localPosition=V(f.Position);friendActor.localRotation=Quaternion.Euler(0,(float)f.Heading,0);
+            friendDisplay.Pose(friendActor.localPosition,(float)f.Heading,round.Elapsed,(V(round.Eye)-friendActor.localPosition).sqrMagnitude);
+            var m=Solid(f.PulseFlash>.10?0xffffff:0xa9edba);
+            foreach(var mark in friendMarks)if(mark.sharedMaterial!=m)mark.sharedMaterial=m;
         }
         internal void Present(ContourRound r,bool preview,bool reduced,bool controlling=false)
         {
@@ -209,6 +238,7 @@ namespace StreamerLifeTrue
                 athletes[i].Pose(a.localPosition,(float)bot.Heading,r.Elapsed,(eye-a.localPosition).sqrMagnitude);
                 lamps[i].sharedMaterial=Solid(bot.Flash>.1?0xffffff:bot.TagCharge>.5?0xffdf82:0xf88395);
             }
+            PresentFriend(r);
         }
         internal void Pulse(ContourRound r,ContourPulse result,bool reduced)
         {
