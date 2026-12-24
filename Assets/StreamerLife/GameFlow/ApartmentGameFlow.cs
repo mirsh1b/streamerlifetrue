@@ -392,6 +392,7 @@ namespace StreamerLifeTrue
         internal void StartCareer(bool confirmed)
         {
             if (!ChooseHome(true,()=>Saved(Career.StartNewCareer(confirmed)),out var free)) return;
+            desktop.ResetForNewCareer();
             EnterRoom(free);
         }
         internal void ContinuePlay()
