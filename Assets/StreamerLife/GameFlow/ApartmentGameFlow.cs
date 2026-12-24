@@ -59,8 +59,14 @@ namespace StreamerLifeTrue
             // the normal PlayerPrefs, let alone overwrite the owner's screen/audio/access preferences.
             // The launcher may choose the exact sibling Save; never silently fall back if it is invalid.
             string portableRoot=isolatedSaveDirectory==null?PortableCareerPaths.Resolve(Environment.GetCommandLineArgs(),Application.dataPath):null;
-            app.prefs = isolatedSaveDirectory == null ? ApartmentPreferences.Read(portableRoot) : ApartmentPreferences.Isolated();
-            string careerDirectory = isolatedSaveDirectory ?? portableRoot ?? Path.Combine(Application.persistentDataPath, "career");
+            bool windowsPlayer=Application.platform==RuntimePlatform.WindowsPlayer;
+            string currentPath=Application.persistentDataPath;
+            // Explicit portable or isolated slots never use the ordinary career selector.
+            string ordinaryCareer=isolatedSaveDirectory==null&&portableRoot==null?StandaloneCareerPaths.Resolve(currentPath,windowsPlayer):null;
+            string ordinarySettings=ordinaryCareer??Path.Combine(currentPath,"career");
+            app.prefs=isolatedSaveDirectory==null?ApartmentPreferences.Read(portableRoot,ordinarySettings,
+                ()=>StandaloneCareerPaths.LegacySettingsRoot(currentPath,windowsPlayer)):ApartmentPreferences.Isolated();
+            string careerDirectory = isolatedSaveDirectory ?? portableRoot ?? ordinaryCareer;
             app.Career = new CareerService(new CareerStore(careerDirectory));
             app.Player = ApartmentWalker.Build(host.transform, spawn);
             // The former desk-light arguments remain accepted while old composition calls migrate.
@@ -82,7 +88,7 @@ namespace StreamerLifeTrue
             if (!Application.isEditor) app.prefs.ApplyDisplay();
             if (audio != null)
             {
-                if(portableRoot!=null)audio.UsePortableVolumes(app.prefs.Master,app.prefs.Room,app.prefs.Interface);
+                if(app.prefs.UsesFileSettings)audio.UsePortableVolumes(app.prefs.Master,app.prefs.Room,app.prefs.Interface);
                 else {app.prefs.Master=audio.MasterVolume;app.prefs.Room=audio.RoomVolume;app.prefs.Interface=audio.UiVolume;}
             }
             app.ApplyPresentationSettings();
@@ -449,7 +455,7 @@ namespace StreamerLifeTrue
         internal void ApplyVolumes()
         {
             roomAudio?.SetVolumes(prefs.Master,prefs.Room,prefs.Interface);
-            if(prefs.IsPortable)prefs.Save();
+            if(prefs.UsesFileSettings)prefs.Save();
         }
         internal void ApplyDisplaySettings() { if (!Application.isEditor) prefs.ApplyDisplay(); prefs.Save(); }
         internal void ApplyLookSensitivity() => desktop.SetLookSensitivity(prefs.Sensitivity);

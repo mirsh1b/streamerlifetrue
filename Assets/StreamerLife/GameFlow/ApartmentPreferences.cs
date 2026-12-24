@@ -1,3 +1,5 @@
+using System;
+using System.IO;
 using UnityEngine;
 
 namespace StreamerLifeTrue
@@ -11,21 +13,27 @@ namespace StreamerLifeTrue
         public bool ReducedMotion, HighContrast;
         public int ScreenMode, Resolution, FrameLimit = 1;
         readonly bool persist;
-        string portableRoot;
-        public bool IsPortable=>portableRoot!=null;
-        ApartmentPreferences(bool persist) { this.persist=persist; }
+        string settingsRoot;
+        bool explicitPortable;
+        public bool IsPortable=>explicitPortable;
+        public bool UsesFileSettings=>settingsRoot!=null;
+        ApartmentPreferences(bool persist) { this.persist = persist; }
         public static ApartmentPreferences Isolated() => new ApartmentPreferences(false);
-        public static ApartmentPreferences Read(string portableRoot=null)
+        public static ApartmentPreferences Read(string portableRoot=null,string ordinarySettingsRoot=null,Func<string> legacySettingsRoot=null)
         {
-            var p = new ApartmentPreferences(true){portableRoot=portableRoot};
-            if(p.IsPortable)
+            // Explicit portable Save has absolute precedence. Ordinary installs also use a small
+            // game-owned sidecar so changing the visible company/product later cannot erase prefs.
+            var p=new ApartmentPreferences(true){settingsRoot=portableRoot??ordinarySettingsRoot,explicitPortable=portableRoot!=null};
+            if(p.UsesFileSettings)
             {
-                var d=PortablePresentation.Load(portableRoot);
-                if(d!=null)
+                var data=PortablePresentation.Load(p.settingsRoot);
+                if(data!=null){p.Use(data);return p;}
+                if(!ContainsSettings(p.settingsRoot))
                 {
-                    p.Sensitivity=d.Look;p.TextScale=d.Scale;p.Master=d.Master;p.Room=d.Room;p.Interface=d.Ui;
-                    p.HighContrast=d.Contrast;p.ReducedMotion=d.Calm;p.ScreenMode=d.Screen;p.Resolution=d.Pixels;p.FrameLimit=d.Frames;
-                    return p;
+                    // Exact ordinary/old file sources are optional and only consulted for the
+                    // first new sidecar. Existing portable/current prefs always win.
+                    if(p.ReadPrevious(ordinarySettingsRoot))return p;
+                    if(legacySettingsRoot!=null&&p.ReadPrevious(legacySettingsRoot()))return p;
                 }
             }
             p.Sensitivity = ReadFloat("look", p.Sensitivity, .3f, 4f);
@@ -35,15 +43,36 @@ namespace StreamerLifeTrue
             p.ScreenMode = Mathf.Clamp(PlayerPrefs.GetInt(Key + "window", 0), 0, 1);
             p.Resolution = Mathf.Clamp(PlayerPrefs.GetInt(Key + "pixels", 0), 0, 2);
             p.FrameLimit = Mathf.Clamp(PlayerPrefs.GetInt(Key + "frames", 1), 0, 2);
-            if(p.IsPortable)
+            if(p.UsesFileSettings)
             {
-                // One-way import of only known presentation/audio keys on the first portable launch.
+                // Read exactly the known Unity settings while the original product name
+                // is still active. Do not write/export PlayerPrefs or enumerate a registry hive.
                 p.Master=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.master",.84f),.84f,0,1);
                 p.Room=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.room",.76f),.76f,0,1);
                 p.Interface=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.ui",.77f),.77f,0,1);
-                if(!System.IO.File.Exists(System.IO.Path.Combine(portableRoot,"settings.json")))p.Save();
+                if(!ContainsSettings(p.settingsRoot))p.Save();
             }
             return p;
+        }
+        bool ReadPrevious(string source)
+        {
+            if(source==null||SameDirectory(settingsRoot,source))return false;
+            var old=PortablePresentation.Load(source);
+            if(old==null)return false;Use(old);Save();return true;
+        }
+        static bool SameDirectory(string a,string b)=>string.Equals(Path.GetFullPath(a),Path.GetFullPath(b),
+            Path.DirectorySeparatorChar=='\\'?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal);
+        static bool ContainsSettings(string root)
+        {
+            string primary=Path.Combine(root,"settings.json"),backup=primary+".bak";
+            PortableCareerPaths.RejectLink(primary);PortableCareerPaths.RejectLink(backup);
+            // Even a damaged existing pair is not silently replaced by a different source.
+            return File.Exists(primary)||File.Exists(backup)||Directory.Exists(primary)||Directory.Exists(backup);
+        }
+        void Use(PortablePresentation d)
+        {
+            Sensitivity=d.Look;TextScale=d.Scale;Master=d.Master;Room=d.Room;Interface=d.Ui;
+            HighContrast=d.Contrast;ReducedMotion=d.Calm;ScreenMode=d.Screen;Resolution=d.Pixels;FrameLimit=d.Frames;
         }
         static float ClampInput(float value,float fallback,float low,float high)=>float.IsNaN(value)||float.IsInfinity(value)?fallback:Mathf.Clamp(value,low,high);
         static float ReadFloat(string field, float fallback, float low, float high)
@@ -54,11 +83,11 @@ namespace StreamerLifeTrue
         public void Save()
         {
             if(!persist)return;
-            if(IsPortable)
+            if(UsesFileSettings)
             {
                 var d=new PortablePresentation{Look=Sensitivity,Scale=TextScale,Master=Master,Room=Room,Ui=Interface,
                     Calm=ReducedMotion,Contrast=HighContrast,Screen=ScreenMode,Pixels=Resolution,Frames=FrameLimit};
-                if(!d.Write(portableRoot))Debug.LogWarning("Не удалось сохранить настройки рядом с игрой.");
+                if(!d.Write(settingsRoot))Debug.LogWarning("Не удалось сохранить настройки рядом с игрой.");
                 return;
             }
             PlayerPrefs.SetFloat(Key + "look", Sensitivity);

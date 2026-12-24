@@ -79,7 +79,8 @@ namespace StreamerLifeTrue
 
             PlayerSettings.productName = "Streamer Life True";
             PlayerSettings.companyName = "Streamer Life True";
-            PlayerSettings.bundleVersion = "0.1.0";
+            // BuildWindows sets the exact requested release/development version. Do not reset it during routine configuration.
+            if(string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion))PlayerSettings.bundleVersion = "0.1.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1920;
             PlayerSettings.defaultScreenHeight = 1080;
