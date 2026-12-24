@@ -41,6 +41,7 @@ namespace StreamerLifeTrue
         private bool broadcastKnown,lastBroadcast;
         private DeskFinish finish;
         private StudioDevices devices;
+        internal SceneConsolePanel SceneConsole=>devices?.Console;
         public Transform StudioLens => devices?.Lens;
         public Transform StudioSubject => devices?.Subject;
         public void SetStudioEquipment(string cameraSku,string pcSku,string controllerSku)

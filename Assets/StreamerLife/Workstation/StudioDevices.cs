@@ -10,6 +10,7 @@ namespace StreamerLifeTrue
         Transform camera, controller, tower;
         Transform[] fans=Array.Empty<Transform>();
         string cameraId="camera_none", towerId="pc_starter", controllerId="controller_none";
+        internal SceneConsolePanel Console {get;private set;}
         public Transform Lens {get;private set;}
         readonly Transform framing; StudioActor actor;
         public Transform Subject => actor && actor.Subject ? actor.Subject : framing;
@@ -61,8 +62,13 @@ namespace StreamerLifeTrue
             }
             if(k!=controllerId)
             {
-                Remove(ref controller);
-                if(k=="controller_compact"){controller=Make("SceneController",rig.transform,Vector3.zero);if(!controller)controller=OriginalDesktopHardware.Controller(rig.transform);controller.localPosition=new Vector3(-.330f,.7402f,-.176f);}
+                Console=null;Remove(ref controller);
+                if(k=="controller_compact")
+                {
+                    // The editable, articulated original is shared with the store; a single baked mesh cannot depress a cap.
+                    controller=OriginalDesktopHardware.Controller(rig.transform);
+                    controller.localPosition=new Vector3(-.330f,.7402f,-.176f);Console=new SceneConsolePanel(controller);
+                }
                 controllerId=k;
             }
             if(p!=towerId)
@@ -89,6 +95,7 @@ namespace StreamerLifeTrue
         }
         public void Tick(float dt)
         {
+            Console?.Tick(dt);
             if(dt<=0 || fans.Length==0)return;
             for(int i=0;i<fans.Length;i++)if(fans[i])fans[i].Rotate(Vector3.up,520f*Mathf.Min(dt,.1f),Space.Self);
         }

@@ -21,7 +21,7 @@ namespace StreamerLifeTrue
                     if(!t)t=OriginalStudioCamera.Create(parent,sku,out _);
                     break;
                 case "controller_compact":
-                    t=Packed("Gear/SceneController",parent);if(!t)t=OriginalDesktopHardware.Controller(parent);break;
+                    t=OriginalDesktopHardware.Controller(parent);break;
                 case "pc_creator":case "pc_performance":case "pc_flagship":
                     t=Packed("Gear/"+(sku=="pc_creator"?"PcCreator":sku=="pc_performance"?"PcPerformance":"PcFlagship"),parent);
                     if(!t)t=OriginalDesktopHardware.Tower(sku,parent,out _);else MountPackedFans(t,sku);

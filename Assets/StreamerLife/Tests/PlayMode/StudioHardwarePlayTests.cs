@@ -6,6 +6,40 @@ namespace StreamerLifeTrue.Tests
 {
     public sealed class StudioHardwarePlayTests
     {
+        [UnityTest] public IEnumerator RealThreeKeyConsoleTargetsOnlyTheFirstVisibleInstalledKey()
+        {
+            var root=new GameObject("Пульт • изолированный угол");root.transform.position=new Vector3(850,0,400);
+            try
+            {
+                var rig=WorkstationRig.Create(root.transform);Assert.That(rig.SceneConsole,Is.Null);
+                var store=EquipmentPreviewMaker.Create("controller_compact",root.transform);
+                Assert.That(store.GetComponentsInChildren<Collider>(true).Length,Is.Zero,"store model cannot switch scenes");
+                rig.SetStudioEquipment("camera_none","pc_starter","controller_compact");
+                var panel=rig.SceneConsole;Assert.That(panel,Is.Not.Null);
+                var keyTip=rig.transform.Find("Авторский пульт трёх сцен");
+                var mark=keyTip.Find("Активная сцена");Assert.That(mark,Is.Not.Null);
+                Physics.SyncTransforms();
+                for(int i=0;i<3;i++)
+                {
+                    var face=keyTip.Find("Клавиша • "+SceneConsolePanel.Name(i));Assert.That(face,Is.Not.Null);
+                    var eye=rig.SeatEye.position;var ray=new Ray(eye,(face.position-eye).normalized);
+                    Assert.That(panel.Aim(ray),Is.EqualTo(i),"real chair sight line to "+i);
+                    panel.SetScene(SceneConsolePanel.Scene(i));Assert.That(mark.localPosition.x,Is.EqualTo((i-1)*.029f).Within(.0001f));
+                    var cap=keyTip.Find("KeyCap"+i);panel.Press(i);Assert.That(cap.localPosition.y,Is.LessThan(0));
+                    panel.Tick(.25f);Assert.That(cap.localPosition.y,Is.EqualTo(0).Within(.00001f));
+                    var blocker=new GameObject("Закрывающая кнопки коробка");blocker.transform.SetParent(root.transform,false);
+                    blocker.transform.position=(eye+face.position)*.5f;blocker.AddComponent<BoxCollider>().size=Vector3.one*.08f;
+                    Physics.SyncTransforms();Assert.That(panel.Aim(ray),Is.EqualTo(-1),"no through-object hit");
+                    blocker.SetActive(false);Object.Destroy(blocker);
+                    Assert.That(panel.Aim(new Ray(eye-ray.direction*2,ray.direction)),Is.EqualTo(-1),"never activate from across a room");
+                }
+                rig.SetStudioEquipment("camera_none","pc_starter","controller_none");Assert.That(panel.Mounted,Is.False);
+                Assert.That(rig.SceneConsole,Is.Null,"unequip invalidates the old affordance before deferred destroy");
+            }
+            finally{Object.Destroy(root);}
+            yield return null;
+        }
+
         [UnityTest] public IEnumerator FittedCameraHasAVisibleWorldLensAndNoFakeOwnership()
         {
             var root=new GameObject("Hardware test only");try{

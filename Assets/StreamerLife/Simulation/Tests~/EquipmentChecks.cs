@@ -105,6 +105,10 @@ internal static partial class SimulationSmoke
         Check(carried.PurchaseEquipment("controller_compact")&&carried.PickUpDelivery()&&carried.InstallDelivery()&&
             carried.Profile.HasSceneController&&carried.SetSceneFromController(BroadcastScene.Room),
             "optional installed controller invokes same real scene command");
+        long sceneWallet=carried.Profile.Balance,sceneRevision=carried.Profile.Revision;
+        Check(carried.SetSceneFromController(BroadcastScene.Room)&&carried.Profile.Revision==sceneRevision&&
+            carried.SetSceneFromController(BroadcastScene.PictureInPicture)&&carried.Profile.SceneSelection==BroadcastScene.PictureInPicture&&
+            carried.SetSceneFromController(BroadcastScene.Room)&&carried.Profile.Balance==sceneWallet,"repeat hardware press idempotent, other key changes scene without payment");
 
         Check(carried.PurchaseEquipment("mic_broadcast")&&carried.Profile.PendingDeliveryKind==DeliveryKind.Equipment&&
             carried.PickUpDelivery()&&carried.InstallDelivery()&&
