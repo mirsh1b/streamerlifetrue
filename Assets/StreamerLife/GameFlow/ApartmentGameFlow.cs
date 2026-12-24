@@ -283,7 +283,7 @@ namespace StreamerLifeTrue
                 seatLook.Reset();currentLean=0;approach.Cancel();focusAnchor=rig.ScreenCenter;
                 desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Physical);
                 FrameComputer(true);
-                Notify("ПКМ: осмотр стола · колесо: ближе / дальше · F2: монитор");
+                Notify("ПКМ: осмотр / курсор · колесо при осмотре: ближе / дальше · F2: монитор");
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
@@ -297,6 +297,7 @@ namespace StreamerLifeTrue
             if (Mode == ApartmentMode.Computer)
             {
                 if(enteringMonitor){RequestComputerView(ComputerViewMode.Physical);return;}
+                if(inspecting){SetInspecting(false);return;}
                 if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus,desktop.HasSystemPopup)==SeatedEscape.PhysicalView)
                 {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
@@ -420,7 +421,7 @@ namespace StreamerLifeTrue
             syncingInput = true;
             try
             {
-                if(inspecting&&(Mode!=ApartmentMode.Computer||ComputerView!=ComputerViewMode.Physical||!focused||IsPaused||desktop.WantsPointerLock||desktop.HasSystemPopup))
+                if(inspecting&&(Mode!=ApartmentMode.Computer||ComputerView!=ComputerViewMode.Physical||!focused||IsPaused||desktop.WantsPointerLock||desktop.HasSystemPopup||desktop.HasTypingFocus))
                 {inspecting=false;desktop.SetSeatedLookInput(false);}
                 bool suspend = !Policy().DesktopEnabled;
                 if (desktopSuspended != suspend) { desktopSuspended = suspend; desktop.SetSuspended(suspend); }

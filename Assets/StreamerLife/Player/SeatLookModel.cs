@@ -31,8 +31,10 @@ namespace StreamerLifeTrue
             float next=DesiredLean+(current-DesiredLean)*(float)Math.Exp(-11*Math.Min(dt,.1f));
             return Math.Abs(next-DesiredLean)<.00025f?DesiredLean:next;
         }
-        public static bool MayUseWheel(bool physical,bool captured,bool popup,bool typingOrUiUnderPointer,bool looking)
-            =>physical&&!captured&&!popup&&(looking||!typingOrUiUnderPointer);
+        public static bool LookAfterPress(bool looking,bool pressed,bool physical,bool captured,bool popup,bool typing)
+            =>physical&&!captured&&!popup&&!typing&&(pressed?!looking:looking);
+        public static bool MayUseWheel(bool physical,bool captured,bool popup,bool typing,bool looking)
+            =>physical&&!captured&&!popup&&!typing&&looking;
     }
     // Camera time only; never calls, pauses or resets stream simulation. Cancel is idempotent.
     internal sealed class SeatedMonitorApproach

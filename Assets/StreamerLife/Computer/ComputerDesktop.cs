@@ -130,6 +130,7 @@ namespace StreamerLifeTrue
             Show(career.ActiveSession!=null?Page.Live:Page.Studio);return true;
         }
 
+        public bool HasTypingFocus=>IsTyping;
         private bool IsTyping=>EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&EventSystem.current.currentSelectedGameObject.TryGetComponent<InputField>(out var field)&&field.isFocused;
 
         private void Update()
