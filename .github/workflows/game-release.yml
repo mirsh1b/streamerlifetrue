@@ -145,6 +145,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VALIDATION" == windows-warp-smoke-confirmed ]]
+          python3 Tools/verify_qualified_game_tree.py "$SOURCE"
           python3 Tools/atomic_game_release.py prepare GameReleasePair AtomicPlan "$SOURCE" "$DIGEST" --project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
       - name: Transfer only the verified draft plan and beneficial optional assets
         if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
