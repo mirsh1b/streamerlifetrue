@@ -115,5 +115,12 @@
       "nor_gl": "fcda391b57a816d646ae15544688be53790478da5cd48dbe514b3c6901415e61",
       "rough": "c7f026a611b7859903c61ec7fd4574944157223e9e7796413dd6e2a66eaeac7a"
     }
+  },
+  "depotArchitecture": {
+    "author": "Original service annex and material assignments; Rob Tuytel / Poly Haven concrete scan",
+    "license": "CC0-1.0 (scan)",
+    "source": "https://polyhaven.com/a/concrete_floor_02",
+    "licenseURL": "https://polyhaven.com/license",
+    "transform": "Repack exact source albedo and tangent-space normal at 512px. Linear HDRP mask: R 0 (dielectric), G 255, B 255, A inverted source roughness. Plaster shared by reference with ApartmentArt/Materials/Plaster; no duplicate sources. Separate PBR surface classes retain physical texture scale. See courtDetail.originalSHA256 above."
   }
 }
