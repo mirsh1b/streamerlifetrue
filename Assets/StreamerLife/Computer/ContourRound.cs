@@ -39,6 +39,7 @@ namespace StreamerLifeTrue
         internal bool Done =>Remaining<=.00001;
         internal ContourTeammate Teammate{get;}
         internal string FriendId=>Teammate?.FriendId;
+        internal long FriendInviteNumber{get;}
         internal int FriendTags=>Teammate?.Tags??0;
         internal int PartnerActions=>Teammate?.Actions??0;
         internal int TeammateActionCount=>PartnerActions;
@@ -60,15 +61,19 @@ namespace StreamerLifeTrue
         internal ContourPoint LastRivalOrigin,LastRivalContact;
         internal int Level(ArenaUpgrade upgrade)=>ranks[(int)upgrade];
 
-        internal ContourRound(int seed,int tier,Func<ArenaUpgrade,int> read,string friendId=null)
+        internal ContourRound(int seed,int tier,Func<ArenaUpgrade,int> read,string friendId=null,long friendInviteNumber=0)
         {
             rand=new Random(seed);Map=new ContourMap(tier);ApplyMods(read);
             Player=new ContourPoint(0,0,-Map.HalfZ+1.4);Cells=Capacity();sincePulse=5;invulnerability=1.6;
             for(int i=0;i<Map.BotCount;i++)Bots.Add(new ContourBot { Position=FindOpenSpawn(Map.Spawn(i,0),i,true),Phase=rand.NextDouble()*4,
                 TagCharge=-rand.NextDouble()*1.7,Integrity=2 });
             foreach(var bot in Bots){var d=Eye-bot.Center;bot.Heading=Math.Atan2(d.X,d.Z)*180/Math.PI;}
-            if(!string.IsNullOrWhiteSpace(friendId)&&friendId.Length<=64)
+            if(!string.IsNullOrWhiteSpace(friendId)&&friendId.Length<=64){
+                // Bind accepted invite identity to the immutable match. A previous finished
+                // Nika round is not evidence for a fresh Nika invite with a different ticket.
+                FriendInviteNumber=Math.Max(0,friendInviteNumber);
                 Teammate=new ContourTeammate(friendId,seed,FindOpenSpawn(new ContourPoint(.95,0,-Map.HalfZ+1.75),-1,true));
+            }
         }
         internal void ApplyMods(Func<ArenaUpgrade,int> read)
         {
