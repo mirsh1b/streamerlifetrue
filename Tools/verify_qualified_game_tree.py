@@ -13,7 +13,8 @@ NATIVE = ".github/workflows/unity-windows.yml"
 SMOKE = ".github/workflows/windows-smoke.yml"
 # Changes to UI/game, Unity pipeline/editor configuration, or the native build procedure require a new dev test.
 LOCK = ("Assets", "Packages", "ProjectSettings", NATIVE, SMOKE, "Tools/native_build_request.py",
-        "Tools/Invoke-WindowsSmoke.ps1", "Tools/verify_player_exceptions.py")
+        "Tools/Invoke-WindowsSmoke.ps1", "Tools/verify_player_exceptions.py",
+        "Tools/package_game_release.py", "Tools/unity_build_cache.py", "Tools/verify_project.py", "Tools/verify_release_pair.py")
 SHA = re.compile(r"[0-9a-f]{40}")
 def need(x, reason):
     if not x:
