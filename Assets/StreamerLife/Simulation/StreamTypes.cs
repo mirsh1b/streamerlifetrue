@@ -14,6 +14,11 @@ namespace StreamerLifeTrue
     {
         public const int TickRate = 20;
         public const int DurationSeconds = 150;
+        // Room for deadline arithmetic, even at the representational limit of a single session.
+        internal const int MaxRecordedTicks = int.MaxValue - 4095;
+        internal const long MaxCareerTicks = 6000000000000L;
+        internal static bool ValidCareerTicks(long ticks,int streams) =>
+            ticks>=0 && ticks<=MaxCareerTicks && ticks<=(long)streams*MaxRecordedTicks;
         public const int MinimumFollowerSeconds = 30;
         public const int InitialBalance = 1850;
         public const int MicrophonePrice = 1999;
@@ -231,6 +236,7 @@ namespace StreamerLifeTrue
         [DataMember] public int ArenaCreditsSpent { get; internal set; }
         public double FpsAccuracy => FpsShots == 0 ? 0 : FpsHits / (double)FpsShots;
         [DataMember(IsRequired = true)] public string Summary { get; internal set; }
+        [DataMember(EmitDefaultValue=false)] public bool IsFreeBroadcast { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public BroadcastRecap Recap { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int FormatAnswered { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int FormatCorrect { get; internal set; }
@@ -241,7 +247,7 @@ namespace StreamerLifeTrue
         internal bool IsValid()
         {
             return Id > 0 && StreamRules.IsFinite(ElapsedSeconds) &&
-                ElapsedSeconds >= 0 && ElapsedSeconds <= StreamRules.DurationSeconds &&
+                ElapsedSeconds >= 0 && ElapsedSeconds <= (IsFreeBroadcast ? StreamRules.MaxRecordedTicks/(double)StreamRules.TickRate : StreamRules.DurationSeconds) && (Recap==null || IsFreeBroadcast==(Recap.FormatId=="free_studio")) &&
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
@@ -252,12 +258,12 @@ namespace StreamerLifeTrue
                 PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles, AppliedPlatformFeePercent) &&
                 PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
                 CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&
-                BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= 30 &&
-                MissedQuestions >= 0 && MissedQuestions <= 30 &&
+                BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
+                MissedQuestions >= 0 && MissedQuestions <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
                 StreamRules.IsFinite(NormalSoundFraction) && NormalSoundFraction >= 0 &&
-                NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= 30 &&
+                NormalSoundFraction <= 1 && AudioComplaints >= 0 && AudioComplaints <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
                 AudioRecoveries >= 0 && AudioRecoveries <= AudioComplaints &&
-                FpsShots >= 0 && FpsShots <= 2000 &&
+                FpsShots >= 0 && FpsShots <= (IsFreeBroadcast ? Math.Max(2000,ElapsedSeconds*StreamRules.TickRate) : 2000) &&
                 FpsHits >= 0 && FpsHits <= FpsShots && FpsKills >= 0 && FpsKills <= FpsHits &&
                 FpsHeadshots >= 0 && FpsHeadshots <= FpsHits &&
                 FpsRounds >= 0 && FpsRounds <= ElapsedSeconds / ArenaRules.MinimumValidRoundSeconds && FpsWins >= 0 && FpsWins <= FpsRounds &&

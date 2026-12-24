@@ -42,6 +42,7 @@ namespace StreamerLifeTrue
             new BroadcastOption("virtual_entertainment", "Виртуальные развлечения", "Свободный эфир с локальными вымышленными играми и коллекцией. Только игровые рубли."),
             new BroadcastOption("sound_workshop","Мастерская звука","Сравните реальные локальные A/B аудиопримеры и выберите подходящее звучание."),
             new BroadcastOption("result_review","Разбор результатов","Обсудите фактические сохранённые события арены. Это не видеоповтор."),
+            new BroadcastOption("free_studio","Прямой эфир","Общайтесь с чатом. Игру можно запустить и закрыть во время эфира."),
             new BroadcastOption("channel_questions","Вопросы каналу","Ответьте активным зрителям по тому, что действительно происходило на канале.")
         });
         public static IReadOnlyList<BroadcastOption> Goals { get; }=Array.AsReadOnly(new[]
@@ -53,6 +54,7 @@ namespace StreamerLifeTrue
             new BroadcastOption("answer_questions", "Ответить зрителям", "Ответить хотя бы на два реальных вопроса зрителей.")
         });
 
+        internal static BroadcastDraft FreeDraft(string title=null) => new BroadcastDraft(title??"Прямой эфир","free_studio","none");
         internal static BroadcastDraft DefaultDraft() => new BroadcastDraft("Контур — тренировка","contour","none");
         public static bool IsFormatKnown(string id) => Find(Formats,id)!=null;
         public static bool IsGoalKnown(string id) => Find(Goals,id)!=null;

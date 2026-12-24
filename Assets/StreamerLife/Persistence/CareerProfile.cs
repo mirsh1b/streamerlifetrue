@@ -193,7 +193,7 @@ namespace StreamerLifeTrue
                 TotalCashTransferred > StreamRules.WealthLimit * 100L ||
                 TotalTransferFees > TotalGrossDonations - TotalPlatformFees ||
                 LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
-                TotalStreamTicks < 0 || TotalStreamTicks > (long)CompletedStreams * StreamRules.DurationSeconds * StreamRules.TickRate ||
+                !StreamRules.ValidCareerTicks(TotalStreamTicks,CompletedStreams) ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
                 !Enum.IsDefined(typeof(OrderStatus), OrderStatus) ||
                 !InteriorRules.IsValidFinish(WallPaintIndex) || !InteriorRules.IsValidFinish(DeskFinishIndex) ||

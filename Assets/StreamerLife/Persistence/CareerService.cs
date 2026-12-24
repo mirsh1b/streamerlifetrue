@@ -83,17 +83,27 @@ namespace StreamerLifeTrue
             var candidate=Profile.Copy();candidate.ChangeBroadcastDraft(draft);return Save(candidate);
         }
 
-        public bool StartStream(int? seed = null)
+        public bool StartStream(int? seed = null) => BeginBroadcast(seed,false);
+        public bool StartFreeStream(int? seed = null,string title = null) => BeginBroadcast(seed,true,title);
+        public bool SetFreeStreamGame(bool enabled)
+        {
+            if(ActiveSession==null || !ActiveSession.SetFreeGame(enabled))
+                return Fail("Источник можно изменить только в свободном прямом эфире.");
+            return Success();
+        }
+
+        private bool BeginBroadcast(int? seed,bool free,string freeTitle=null)
         {
             if (!HasSave) return Fail("Сначала создайте или загрузите карьеру.");
             if (ActiveSession != null) return Fail("Эфир уже идёт.");
-            if(!BroadcastRules.IsFormatAvailable(Profile,Profile.BroadcastDraft.FormatId,out string formatReason))return Fail(formatReason);
+            if(free && freeTitle!=null && !BroadcastRules.ValidTitle(freeTitle)) return Fail("Проверьте название эфира.");
+            if(!free && !BroadcastRules.IsFormatAvailable(Profile,Profile.BroadcastDraft.FormatId,out string formatReason))return Fail(formatReason);
             if (Profile.CompletedStreams >= int.MaxValue - 1) return Fail("Журнал эфиров заполнен.");
             int id = Profile.CompletedStreams + 1;
             ActiveSession = new StreamSession(id, seed ?? StableSeed(Profile.CareerId, id),
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
-                Profile.ArenaSnapshot(), draft: Profile.BroadcastDraft, history: Profile.History,
+                Profile.ArenaSnapshot(), draft: free ? BroadcastRules.FreeDraft(freeTitle) : Profile.BroadcastDraft, history: Profile.History,
                 microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone));
             _autoFinalizeAttempted = false;
             LastError = null;

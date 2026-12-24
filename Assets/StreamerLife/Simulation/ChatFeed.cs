@@ -68,7 +68,18 @@ namespace StreamerLifeTrue
             {"Можно выбрать другой формат позже?","Да, эфиры свободные."},
             {"А результат гарантирован?","Нет, всё зависит от фактических действий."}};
         private readonly StreamRandom _rng;
-        private readonly bool _fps;
+        private bool _fps;
+        private readonly bool _free;
+        private static readonly string[] StudioHello={"привет!","здорова, как вечер?","загляну ненадолго","всем добрый","всем чаю"};
+        private static readonly string[] StudioReturning={"снова здесь","о, вовремя зашёл","привет ещё раз","давно не заглядывал"};
+        private static readonly string[] StudioTalk={"посижу в чате","я тут, слушаю","что у кого нового?","ща чай налью","нормально и без игры посидеть"};
+        private static readonly string[,] StudioQuestions={{"Какой план на вечер?","Пока просто общаемся."},{"Чат видишь?","Да, читаю вас."},{"Можно без игры посидеть?","Конечно, не спешим."},{"Контур сегодня будет?","Могу включить его позже."},{"Почему без заставки?","Начнём с разговора."}};
+        internal void SwitchFreeSource(bool fps,int tick)
+        {
+            _fps=fps;
+            // A prompt about an old source is not an unanswered question about the new source.
+            Question=null; _nextQuestionTick=tick+170;
+        }
         private readonly bool _entertainment;
         private readonly bool _practice,_suppressQuestions;
         private readonly List<ChatMessage> _messages = new List<ChatMessage>();
@@ -85,9 +96,9 @@ namespace StreamerLifeTrue
         public int AudioComplaints { get; private set; }
         public int AudioRecoveries { get; private set; }
 
-        public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null)
+        public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null,bool free=false)
         {
-            _fps = fps;_entertainment=entertainment;_practice=practiceFormat!=null;_suppressQuestions=practiceFormat=="channel_questions";
+            _free=free;_fps = fps;_entertainment=entertainment;_practice=practiceFormat!=null;_suppressQuestions=practiceFormat=="channel_questions";
             _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
             _view = _messages.AsReadOnly();
         }
@@ -112,7 +123,7 @@ namespace StreamerLifeTrue
                 }
             }
             if (audience.Count == 0 || Question != null) return;
-            if (tick >= _nextQuestionTick && tick < StreamRules.DurationSeconds * StreamRules.TickRate - 220)
+            if (tick >= _nextQuestionTick && (_free || tick < StreamRules.DurationSeconds * StreamRules.TickRate - 220))
             {
                 int viewer = audience.SelectActive(_rng);
                 string text = null;
@@ -132,7 +143,7 @@ namespace StreamerLifeTrue
                 }
                 if (text == null)
                 {
-                    string[,] pool = _entertainment?EntertainmentQuestions:_practice?PracticeQuestions:_fps ? FpsQuestions : Questions;
+                    string[,] pool = _entertainment?EntertainmentQuestions:_practice?PracticeQuestions:_fps ? FpsQuestions : _free ? StudioQuestions : Questions;
                     int offset = _rng.Next(pool.GetLength(0));
                     for (int i = 0; i < pool.GetLength(0); i++)
                     {
@@ -155,7 +166,7 @@ namespace StreamerLifeTrue
                 else _nextQuestionTick = tick + 200;
             }
             else if (tick % 150 == 0 && tick - _lastLineTick >= 130 && _rng.Unit() < 0.52)
-                Comment(tick, audience, _entertainment?EntertainmentTalk:_practice?PracticeTalk:_fps ? FpsTalk : Talk);
+                Comment(tick, audience, _entertainment?EntertainmentTalk:_practice?PracticeTalk:_fps ? FpsTalk : _free ? StudioTalk : Talk);
         }
 
         public bool Answer(int tick, AudienceModel audience)
@@ -173,7 +184,7 @@ namespace StreamerLifeTrue
         {
             if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
             string line = ChooseUnused(audience.IsReturning(viewer) ?
-                (_entertainment||_practice?EntertainmentReturning:_fps ? FpsReturning : Returning) : (_entertainment||_practice?EntertainmentHello:_fps ? FpsHello : Hello));
+                (_entertainment||_practice?EntertainmentReturning:_fps ? FpsReturning : _free ? StudioReturning : Returning) : (_entertainment||_practice?EntertainmentHello:_fps ? FpsHello : _free ? StudioHello : Hello));
             if (line != null) Add(tick, AudienceModel.Nick(viewer), line);
         }
 

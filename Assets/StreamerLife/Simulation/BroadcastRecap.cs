@@ -103,7 +103,7 @@ namespace StreamerLifeTrue
         {
             if(result==null||!BroadcastRules.ValidTitle(Title)||!BroadcastRules.IsFormatKnown(FormatId)||
                 !BroadcastRules.IsGoalAvailable(FormatId,GoalId)||GoalAchieved!=BroadcastRules.GoalAchieved(GoalId,result)||
-                StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>(long)int.MaxValue*StreamRules.DurationSeconds*StreamRules.TickRate||
+                StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>StreamRules.MaxCareerTicks||
                 EndCareerTick-StartCareerTick!=(long)Math.Round(result.ElapsedSeconds*StreamRules.TickRate)||
                 DistinctViewers<result.PeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
                 NewViewers<0||ReturningViewers<0||NewViewers+ReturningViewers!=DistinctViewers||
