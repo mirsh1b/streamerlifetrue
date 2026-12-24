@@ -49,9 +49,14 @@ if($BuildKind -eq 'development'){
         $probe.ArgumentList.Add($capture)
         $test=[Diagnostics.Process]::Start($probe)
         try{
-            $deadline=[DateTime]::UtcNow.AddMinutes(8);$focusTries=0
+            # RC3 used 5m50s before the live monitor check alone on software-rendered Windows.
+            # The longer physical player route still must finish and prove every assertion.
+            $minutes=if($name -ceq 'player'){12}else{8}
+            $startedUtc=[DateTime]::UtcNow
+            $deadline=$startedUtc.AddMinutes($minutes);$focusTries=0
+            Write-Host "Starting actual $name probe (hard limit: $minutes min)."
             while(-not $test.WaitForExit(1000)){
-                if([DateTime]::UtcNow -gt $deadline){throw "$name timed out without a real result."}
+                if([DateTime]::UtcNow -gt $deadline){throw "$name timed out after $minutes minutes without a real result."}
                 $test.Refresh()
                 if($focusTries -lt 3 -and $test.MainWindowHandle -ne [IntPtr]::Zero){$focusTries++;if(Try-FocusProbeWindow $test){$focusTries=3}}
             }
@@ -67,6 +72,7 @@ if($BuildKind -eq 'development'){
             "$name PASS, $($pngs.Count) actual Unity WARP PNG(s)." | Add-Content $summary
         } finally {
             if(-not $test.HasExited){$test.CloseMainWindow() | Out-Null;if(-not $test.WaitForExit(10000)){$test.Kill();$test.WaitForExit()}}
+            Write-Host ("{0} probe process ended after {1:F1}s; exit {2}." -f $name,([DateTime]::UtcNow-$startedUtc).TotalSeconds,$test.ExitCode)
         }
     }
     # Run isolated processes independently. A failing art check cannot erase otherwise
