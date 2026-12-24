@@ -7,6 +7,11 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        var seenLines=new System.Collections.Generic.HashSet<string>();
+        for(int kind=0;kind<ChannelPhrases.FamilyCount;kind++)
+            for(int index=0;index<ChannelPhrases.FormsPerFamily;index++)
+                if(!seenLines.Add(ChannelPhrases.At(kind,index)))throw new InvalidDataException("Duplicate composed chat line");
+        Check(seenLines.Count==5376,"5376 distinct bounded, event-specific Russian chat variants");
         string dir=Path.Combine(Path.GetTempPath(),"streamer-live-"+Guid.NewGuid().ToString("N"));
         var store=new CareerStore(dir);var c=new CareerService(store);
         Check(!c.StartFreeStream()&&c.StartNewCareer(false),"free studio requires a career");
