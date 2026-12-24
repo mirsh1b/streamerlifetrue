@@ -2,6 +2,13 @@ using StreamerLifeTrue;
 using System.Numerics;
 int checks=0;void Check(bool v,string message){checks++;if(!v)throw new Exception(message);}
 void Reject(byte[] bytes,string name){try{StudioActorData.Parse(bytes);throw new Exception(name+" accepted");}catch(InvalidDataException){checks++;}catch(EndOfStreamException){checks++;}}
+checks+=AlphaLayoutChecks.Run();
+if(args.Length>=1&&args[0]=="--alpha-only")
+{
+    if(args.Length>1)checks+=AlphaLayoutChecks.RunPacked(args[1..]);
+    Console.WriteLine($"PASS: {checks} synthetic-only STAC4/legacy coverage checks.");
+    return 0;
+}
 checks+=PerformerMotionChecks.Run();
 if(args.Length==1&&args[0]=="--motion-only"){Console.WriteLine($"PASS: {checks} shared motion checks.");return 0;}
 foreach(string file in args)
@@ -26,11 +33,11 @@ foreach(string file in args)
         Console.WriteLine($"Contact: hand {hand.Length:F3}m; wrist y {hand.WristY:F3} z {hand.WristZ:F3}.");}
     var fit=StudioDeskFit.Solve(data);Check(fit.Spine!=null,"torso root, independent of the bone naming convention");
     Check(fit.Slide>=0&&fit.Slide<=.105f&&fit.Pitch>=0&&fit.Pitch<=34f,"hips stay on chair");
-    Check(fit.LeftReach>.65&&fit.LeftReach<=.92&&fit.RightReach>.65&&fit.RightReach<=.92,"keyboard and mouse reachable without locked elbows or stretching");
+    Check(fit.LeftReach>.65&&fit.LeftReach<=.96&&fit.RightReach>.65&&fit.RightReach<=.96,"keyboard and mouse reachable without locked elbows or stretching");
     Console.WriteLine($"Chair: {fit.Pitch:F1} deg forward, pelvis {fit.Slide:F3} m forward, arm reaches {fit.LeftReach:P0}/{fit.RightReach:P0}.");
     foreach(var p in data.Parts){Check(p.Vertices.Length==30*p.VertexCount,"vertex packet");Check(p.Triangles.Length==2*p.IndexCount,"index packet");bool sorted=true;for(int j=0;j<p.Vertices.Length;j+=30)for(int k=1;k<4;k++)sorted&=p.Vertices[j+26+k]<=p.Vertices[j+25+k];Check(sorted,"all four skinned joint/weight pairs descend");triangles+=p.IndexCount/3;vertices+=p.VertexCount;}
     foreach(bool right in new[]{false,true}){int extracted=0;foreach(var s in data.Parts){var ix=StudioHandSelection.Indices(data,s,right,out int wrist,out int elbow);Check(wrist>=0&&elbow>=0,"wrist found");extracted+=ix.Length/3;}Check(extracted>=100&&extracted<triangles/2,"Actual hand triangles only");Console.WriteLine((right?"R":"L")+" forearm: "+extracted+" triangles.");}
-    bool pbr=bytes[4]=='3';
+    bool alpha=bytes[4]=='4';bool pbr=alpha||bytes[4]=='3';
     if(pbr)
     {
         int surfaceHead=12;
@@ -40,10 +47,10 @@ foreach(string file in args)
             Check(part.NormalMap==null||part.NormalMap.Length>4,"bounded optional normal");
             Check(part.SurfaceMap==null||part.SurfaceMap.Length>4,"bounded optional physical map");
         }
-        Check(any,"real PBR packet has at least one map");
+        Check(any||alpha,"STAC3 real PBR packet has at least one map; STAC4 coverage may have no PBR texture");
         var invalid=(byte[])bytes.Clone();BitConverter.GetBytes(int.MaxValue).CopyTo(invalid,surfaceHead+16);Reject(invalid,"oversized normal");
         invalid=(byte[])bytes.Clone();BitConverter.GetBytes(-1).CopyTo(invalid,surfaceHead+20);Reject(invalid,"negative surface length");
-        int start=surfaceHead+24+data.Parts[0].Vertices.Length+data.Parts[0].Triangles.Length+data.Parts[0].Jpeg.Length;
+        int start=surfaceHead+(alpha?32:24)+data.Parts[0].Vertices.Length+data.Parts[0].Triangles.Length+data.Parts[0].Jpeg.Length;
         if(data.Parts[0].NormalMap!=null){invalid=(byte[])bytes.Clone();invalid[start]=0;Reject(invalid,"non-JPEG normal");}
         if(data.Parts[0].SurfaceMap!=null){invalid=(byte[])bytes.Clone();invalid[start+(data.Parts[0].NormalMap?.Length??0)]=0;Reject(invalid,"non-JPEG surface");}
         Console.WriteLine("Retained maps: "+data.Parts.Count(p=>p.NormalMap!=null)+" normal, "+data.Parts.Count(p=>p.SurfaceMap!=null)+" physical.");

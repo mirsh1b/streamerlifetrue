@@ -9,9 +9,16 @@ namespace StreamerLifeTrue
     {
         internal const int MaxBytes=12_000_000;
         internal sealed class Joint { public string Name; public int Parent; public float[] Pos; }
+        internal enum SurfaceAlpha : byte { Opaque=0,Mask=1,Blend=2 }
         internal sealed class Surface
         {
             public int VertexCount,IndexCount,Width,Height;public byte[] Vertices,Triangles,Jpeg,NormalMap,SurfaceMap;
+            // STAC4 only: raw unsigned alpha rows in source-image top-down order.
+            // STAC2/3 default to regular opaque, single-sided materials.
+            public SurfaceAlpha AlphaMode;
+            public bool DoubleSided;
+            public ushort AlphaCutoff;
+            public byte[] Alpha;
         }
         public Joint[] Bones;public Surface[] Parts;
         StudioHandFrame leftHand,rightHand;bool handsMeasured;
@@ -27,7 +34,8 @@ namespace StreamerLifeTrue
             if(bytes==null||bytes.Length<24||bytes.Length>MaxBytes)throw Invalid();
             using var stream=new MemoryStream(bytes,false);using var b=new BinaryReader(stream);
             string header=Encoding.ASCII.GetString(Read(b,8));
-            bool pbr=header=="STAC3\r\n\0";
+            bool alpha=header=="STAC4\r\n\0";
+            bool pbr=alpha||header=="STAC3\r\n\0";
             if(!pbr&&header!="STAC2\r\n\0")throw Invalid();
             int nb=b.ReadUInt16(),np=b.ReadUInt16();if(nb<6||nb>128||np<1||np>16)throw Invalid();
             var d=new StudioActorData{Bones=new Joint[nb],Parts=new Surface[np]};int count=0,indexTotal=0,roots=0;
@@ -42,13 +50,26 @@ namespace StreamerLifeTrue
             if(roots!=1||!names.Contains("Hips")||!names.Contains("Head"))throw Invalid();
             for(int i=0;i<np;i++){
                 var s=new Surface{VertexCount=b.ReadInt32(),IndexCount=b.ReadInt32(),Width=b.ReadUInt16(),Height=b.ReadUInt16()};int jpeg=b.ReadInt32();
-                int normal=pbr?b.ReadInt32():0,surface=pbr?b.ReadInt32():0;
+                int normal=pbr?b.ReadInt32():0,surface=pbr?b.ReadInt32():0,alphaBytes=0;
+                if(alpha)
+                {
+                    byte mode=b.ReadByte(),sides=b.ReadByte();
+                    if(mode>(byte)SurfaceAlpha.Blend||sides>1)throw Invalid();
+                    s.AlphaMode=(SurfaceAlpha)mode;s.DoubleSided=sides==1;
+                    s.AlphaCutoff=b.ReadUInt16();alphaBytes=b.ReadInt32();
+                    // An absent alpha plane is implicitly all 255; an opaque surface
+                    // must not smuggle unused data. A non-empty plane is exactly one
+                    // byte per actual, bounded JPEG pixel, never compressed or executable.
+                    if(alphaBytes<0||(s.AlphaMode==SurfaceAlpha.Opaque&&alphaBytes!=0)||
+                       (alphaBytes!=0&&(long)alphaBytes!=(long)s.Width*s.Height))throw Invalid();
+                }
                 if(normal<0||normal>1600000||surface<0||surface>1600000)throw Invalid();
                 if(s.VertexCount<3||s.VertexCount>65535||s.IndexCount<3||s.IndexCount>330000||s.IndexCount%3!=0||s.Width<1||s.Height<1||s.Width>1024||s.Height>1024||jpeg<4||jpeg>1600000)throw Invalid();
                 count+=s.VertexCount;indexTotal+=s.IndexCount;
-                if(count>100000||indexTotal>330000||30L*s.VertexCount+2L*s.IndexCount+jpeg+normal+surface>stream.Length-stream.Position)throw Invalid();
+                if(count>100000||indexTotal>330000||30L*s.VertexCount+2L*s.IndexCount+jpeg+normal+surface+alphaBytes>stream.Length-stream.Position)throw Invalid();
                 s.Vertices=Read(b,30*s.VertexCount);s.Triangles=Read(b,2*s.IndexCount);s.Jpeg=Read(b,jpeg);
                 if(normal>0)s.NormalMap=Read(b,normal);if(surface>0)s.SurfaceMap=Read(b,surface);
+                if(alphaBytes>0)s.Alpha=Read(b,alphaBytes);
                 using var v=new BinaryReader(new MemoryStream(s.Vertices,false));
                 for(int j=0;j<s.VertexCount;j++){
                     Coord(v);Coord(v);Coord(v);v.BaseStream.Position+=10;

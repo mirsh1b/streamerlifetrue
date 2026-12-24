@@ -9,6 +9,7 @@ namespace StreamerLifeTrue
     {
         InputField studioEditor;UnityAction<string> studioEditListener;bool studioEdited;
         StreamSession studioObserved;int studioEventCount;
+        double nextGazeSample;Vector3 cachedGaze;bool cachedFocus;Transform cachedSelection;
         void UnbindStudioEditor()
         {
             if(studioEditor&&studioEditListener!=null)studioEditor.onValueChanged.RemoveListener(studioEditListener);
@@ -45,25 +46,41 @@ namespace StreamerLifeTrue
             }
             studioEventCount=log.Count;return show?best:StudioReaction.None;
         }
+        Vector3 ReadPerformerTarget()
+        {
+            // Captured minigame is rendered by the primary desktop, never by the avatar's camera.
+            if(desktop.WantsPointerLock){nextGazeSample=0;return rig.ScreenCenter.position;}
+            var selected=desktop.SelectedMonitorAnchor;bool focus=TargetIsMonitor;
+            double now=Time.unscaledTimeAsDouble;
+            if(now<nextGazeSample&&selected==cachedSelection&&focus==cachedFocus)return cachedGaze;
+            nextGazeSample=now+1.0/30;cachedFocus=focus;cachedSelection=selected;cachedGaze=rig.ScreenCenter.position;
+            if(!TryReadSeatedGaze(out var origin,out var direction,out var display))return cachedGaze;
+            if(display&&display.gameObject.activeInHierarchy)
+            {
+                cachedGaze=display.position;
+                // Full focus always chooses the actual selected monitor. Physical glance
+                // retains the exact eye-ray point on that glass rather than changing desktop input.
+                if(!focus)
+                {
+                    var ray=new Ray(origin,direction);var plane=new Plane(display.forward,display.position);
+                    if(plane.Raycast(ray,out float d)&&d>0)cachedGaze=ray.GetPoint(d);
+                }
+            }
+            else cachedGaze=origin+direction*1.8f;
+            return cachedGaze;
+        }
         void PoseStudioPerformer()
         {
             bool available=Mode==ApartmentMode.Computer&&focused&&!IsPaused&&!desktop.StreamPaused&&rig.StudioLens;
             var cue=ObserveStudioEvent(Career.ActiveSession,available);
-            if(!available){UnbindStudioEditor();return;}
+            if(!available){UnbindStudioEditor();nextGazeSample=0;return;}
             bool typing=desktop.HasTypingFocus&&!desktop.WantsPointerLock;
             ObserveStudioEditor(typing);
-            // The actual virtual head view supplies the glance. Full glass focus and play
-            // return to a normal desk gaze instead of rotating with a captured minigame.
-            float yaw=0,pitch=0;
-            if(ComputerView==ComputerViewMode.Physical&&!desktop.WantsPointerLock)
-            {
-                var look=rig.transform.InverseTransformDirection(Player.Eyes.transform.forward);
-                yaw=Mathf.Atan2(look.x,look.z)*Mathf.Rad2Deg;
-                pitch=-Mathf.Asin(Mathf.Clamp(look.y,-1,1))*Mathf.Rad2Deg;
-            }
+            var gaze=ReadPerformerTarget();
+            var target=rig.transform.InverseTransformPoint(gaze);
             bool edited=studioEdited;studioEdited=false;
             var pose=new StudioMotionInput{Live=Career.IsBroadcastLive,Typing=typing,Edited=edited,Playing=desktop.WantsPointerLock,
-                LookYaw=yaw,LookPitch=pitch,Reduced=prefs.ReducedMotion,Reaction=cue};
+                HasTarget=true,TargetX=target.x,TargetY=target.y,TargetZ=target.z,Reduced=prefs.ReducedMotion,Reaction=cue};
             rig.AdvanceStudioPerformer(Time.unscaledDeltaTime,pose);
         }
     }

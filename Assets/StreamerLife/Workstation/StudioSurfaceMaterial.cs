@@ -18,10 +18,56 @@ namespace StreamerLifeTrue
             return texture;
         }
         internal static Color32 ToHdrpMask(Color32 p)=>new Color32(p.r,p.g,0,p.b);
+        // Unity GetPixels32 / SetPixels32 use bottom-to-top rows; the explicitly
+        // packed straight alpha plane uses the original top-to-bottom image order.
+        internal static void ApplyAlphaRows(Color32[] color,byte[] alpha,int width,int height)
+        {
+            if(width<1||height<1||width>1024||height>1024||color==null||alpha==null||
+               color.Length!=width*height||alpha.Length!=color.Length)
+                throw new InvalidDataException("Invalid studio alpha dimensions.");
+            for(int y=0;y<height;y++)
+                for(int x=0;x<width;x++)color[y*width+x].a=alpha[(height-1-y)*width+x];
+        }
+        static Texture2D BaseColor(StudioActorData.Surface part,Action<UnityEngine.Object> own)
+        {
+            var tex=Decode(part.Jpeg,part,"Studio base colour",false,part.Alpha!=null,own);
+            if(part.Alpha==null)return tex;
+            var pixels=tex.GetPixels32();ApplyAlphaRows(pixels,part.Alpha,part.Width,part.Height);
+            var rgba=new Texture2D(part.Width,part.Height,TextureFormat.RGBA32,true,false)
+                {name="Studio colour and straight alpha",anisoLevel=2};
+            own(rgba);rgba.SetPixels32(pixels);rgba.Apply(true,true);
+            UnityEngine.Object.Destroy(tex);return rgba;
+        }
+        static void SetCoverage(StudioActorData.Surface part,Material material)
+        {
+            bool blend=part.AlphaMode==StudioActorData.SurfaceAlpha.Blend;
+            bool mask=part.AlphaMode==StudioActorData.SurfaceAlpha.Mask;
+            material.SetFloat("_SurfaceType",blend?1f:0f);
+            material.SetFloat("_AlphaCutoffEnable",mask?1f:0f);
+            if(mask)HDMaterial.SetAlphaCutoff(material,part.AlphaCutoff/65535f);
+            material.SetFloat("_DoubleSidedEnable",part.DoubleSided?1f:0f);
+            if(part.DoubleSided)
+            {
+                material.SetFloat("_DoubleSidedNormalMode",0f); // HDRP Flip, as glTF back-facing normals require.
+                material.doubleSidedGI=true;
+            }
+            else material.doubleSidedGI=false;
+            if(blend)
+            {
+                // Straight source alpha; HDRP Alpha mode applies it to scene colour
+                // internally. Invisible texels must not leave specular ghosts or depth.
+                material.SetFloat("_BlendMode",0f);
+                material.SetFloat("_EnableBlendModePreserveSpecularLighting",0f);
+                material.SetFloat("_TransparentZWrite",0f);
+                material.SetFloat("_TransparentDepthPrepassEnable",0f);
+                material.SetFloat("_TransparentDepthPostpassEnable",0f);
+                material.SetFloat("_TransparentBackfaceEnable",0f);
+            }
+        }
         internal static void Apply(StudioActorData.Surface part,Material material,Mesh mesh,Action<UnityEngine.Object> own,float fallbackSmoothness)
         {
             material.SetColor("_BaseColor",Color.white);
-            material.SetTexture("_BaseColorMap",Decode(part.Jpeg,part,"Studio base colour",false,false,own));
+            material.SetTexture("_BaseColorMap",BaseColor(part,own));
             material.SetFloat("_Metallic",0);material.SetFloat("_Smoothness",fallbackSmoothness);
             if(part.NormalMap!=null)
             {
@@ -45,6 +91,7 @@ namespace StreamerLifeTrue
                 material.SetFloat("_AORemapMin",0);material.SetFloat("_AORemapMax",1);
                 material.SetFloat("_SmoothnessRemapMin",0);material.SetFloat("_SmoothnessRemapMax",1);
             }
+            SetCoverage(part,material);
             HDMaterial.ValidateMaterial(material);
         }
     }

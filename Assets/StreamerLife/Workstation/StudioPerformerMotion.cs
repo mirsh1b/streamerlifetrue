@@ -6,13 +6,13 @@ namespace StreamerLifeTrue
     internal enum StudioReaction { None=0,Answer=1,Good=2,CheckAudio=3,Win=4 }
     internal struct StudioMotionInput
     {
-        internal bool Live,Typing,Playing,Reduced,Edited;
-        internal float LookYaw,LookPitch;
+        internal bool Live,Typing,Playing,Reduced,Edited,HasTarget;
+        internal float LookYaw,LookPitch,TargetX,TargetY,TargetZ;
         internal StudioReaction Reaction;
     }
     internal struct StudioMotionFrame
     {
-        internal float SpinePitch,SpineRoll,NeckYaw,HeadYaw,HeadPitch,HeadRoll,Typing,Gesture,KeyLift;
+        internal float SpinePitch,SpineRoll,SpineYaw,NeckYaw,HeadYaw,HeadPitch,HeadRoll,GazeYaw,Typing,Gesture,KeyLift;
         internal int Finger;internal bool RightFinger;
     }
     internal sealed class StudioPerformerMotion
@@ -35,8 +35,8 @@ namespace StreamerLifeTrue
             bool text=s.Typing&&!s.Playing;
             typing=Smooth(typing,text?1:0,dt,10);
             if(Math.Abs(typing-(text?1:0))<.0003f)typing=text?1:0;
-            float wantedYaw=Clamp(Safe(s.LookYaw),-43,43);
-            float wantedPitch=Clamp(Safe(s.LookPitch),-18,29);
+            float wantedYaw=Clamp(Safe(s.LookYaw),-66,66);
+            float wantedPitch=Clamp(Safe(s.LookPitch),-35,44);
             yaw=Smooth(yaw,wantedYaw,dt,9);pitch=Smooth(pitch,wantedPitch,dt,9);
             // One pulse for an actual changed local text field; focus alone never generates keystrokes.
             if(s.Edited&&text&&!s.Reduced){pressOrdinal=(pressOrdinal+1)%8;keyTime=.24f;}
@@ -62,7 +62,7 @@ namespace StreamerLifeTrue
             if(s.Reduced||!s.Live)gestureHold=0;
             float idle=s.Reduced?0:(float)Math.Sin(breathPhase),sway=s.Reduced?0:(float)Math.Sin(swayPhase);
             return new StudioMotionFrame{SpinePitch=.32f*idle,SpineRoll=.18f*sway,
-                NeckYaw=.59f*yaw,HeadYaw=.41f*yaw,
+                SpineYaw=.16f*yaw,NeckYaw=.46f*yaw,HeadYaw=.38f*yaw,GazeYaw=yaw,
                 HeadPitch=pitch+nod*pulse+(s.Reduced?0:.35f*idle),
                 HeadRoll=(reaction==StudioReaction.CheckAudio?2.4f*pulse:0)+.3f*sway,
                 Typing=typing,Gesture=Ease(gestureHold),KeyLift=text&&!s.Reduced?keyAmount:0,

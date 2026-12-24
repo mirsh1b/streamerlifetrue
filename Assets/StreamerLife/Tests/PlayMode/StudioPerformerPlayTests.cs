@@ -14,6 +14,43 @@ namespace StreamerLifeTrue.Tests
                 if(t.name.Equals(name,StringComparison.OrdinalIgnoreCase))return t;
             return null;
         }
+        [UnityTest] public IEnumerator ActualSeatedEyeTurnsTowardBothInstalledMonitorsWithoutCameraTracking()
+        {
+            var root=new GameObject("Studio gaze fixture");
+            try
+            {
+                var rig=WorkstationRig.Create(root.transform);
+                rig.SetStudioEquipment("camera_hd","pc_starter","controller_none");
+                rig.SetSecondaryMonitorInstalled(true);rig.SetPerformerSeated(true);yield return null;
+                var subject=rig.StudioSubject;
+                var actor=subject.GetComponentInParent<StudioActor>();
+                Assert.That(actor,Is.Not.Null);Assert.That(actor.isActiveAndEnabled,Is.True);
+                var eye=Bone(actor,"Анатомическая ось взгляда");Assert.That(eye,Is.Not.Null);
+                Vector3 fixedPosition=subject.position;Quaternion lensRotation=rig.StudioLens.rotation;
+                Vector3 primaryDirection=Vector3.zero;
+                foreach(var glass in new[]{rig.ScreenCenter,rig.SecondaryScreenCenter})
+                {
+                    Assert.That(glass.gameObject.activeInHierarchy,Is.True);
+                    var at=rig.transform.InverseTransformPoint(glass.position);
+                    for(int i=0;i<150;i++)rig.AdvanceStudioPerformer(1f/60f,
+                        new StudioMotionInput{HasTarget=true,TargetX=at.x,TargetY=at.y,TargetZ=at.z,Reduced=true});
+                    // Natural head is bounded, but an actual monitor center is within the human
+                    // gaze range. The physical ray should intersect its real rectangle.
+                    var ray=new Ray(eye.position,eye.forward);var plane=new Plane(glass.forward,glass.position);
+                    Assert.That(plane.Raycast(ray,out float distance),Is.True);Assert.That(distance,Is.GreaterThan(0));
+                    var delta=ray.GetPoint(distance)-glass.position;
+                    float width=glass==rig.ScreenCenter?MonitorViewport.WidthMeters:WorkstationRig.SecondaryPanelWidth;
+                    Assert.That(Mathf.Abs(Vector3.Dot(delta,glass.right)),Is.LessThan(width*.5f));
+                    Assert.That(Mathf.Abs(Vector3.Dot(delta,glass.up)),Is.LessThan(width*.5f/MonitorViewport.Aspect));
+                    Assert.That(Vector3.Distance(subject.position,fixedPosition),Is.LessThan(.00001f));
+                    Assert.That(Quaternion.Angle(rig.StudioLens.rotation,lensRotation),Is.LessThan(.01f));
+                    if(glass==rig.ScreenCenter)primaryDirection=eye.forward;
+                    else Assert.That(Vector3.Angle(primaryDirection,eye.forward),Is.GreaterThan(23));
+                }
+            }
+            finally{UnityEngine.Object.Destroy(root);}
+            yield return null;
+        }
         [UnityTest] public IEnumerator InstalledCameraUsesTheFixedFrameAndActualSupportedPose()
         {
             var root=new GameObject("Local sealed studio presentation fixture");

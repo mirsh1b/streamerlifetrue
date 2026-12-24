@@ -15,13 +15,13 @@ namespace StreamerLifeTrue
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
         float seatPitch;OriginalStudioHost original;
         readonly StudioPerformerMotion motion=new StudioPerformerMotion();
-        Transform poseSpine,poseNeck,poseHead;Vector3 leftRest,rightRest;
+        Transform[] poseSpines=Array.Empty<Transform>();float[] spineBase=Array.Empty<float>();Transform poseNeck,poseHead,gazeEye;Vector3 leftRest,rightRest;
         StudioHandFrame leftPalm,rightPalm;
-        readonly FingerChain[,] fingers=new FingerChain[2,4];
+        readonly FingerChain[,] fingers=new FingerChain[2,5];
         sealed class FingerChain
         {
             readonly Transform[] bones;readonly Vector3[] flex;
-            float last=-1;
+            float lastCurl=-1,lastLift=-1;
             internal FingerChain(Transform[] bones,Vector3 back)
             {
                 this.bones=bones;flex=new Vector3[bones.Length];
@@ -31,13 +31,14 @@ namespace StreamerLifeTrue
                     flex[i]=Vector3.Cross(direction,-back).normalized;
                 }
             }
-            internal void Lift(float amount)
+            internal void Pose(float curl,float lift)
             {
-                if(Mathf.Abs(last-amount)<.002f)return;last=amount;
-                // Extend the genuine finger bones away from the key before returning to
-                // the previously fitted support pose. There is no fabricated fingertip joint.
+                if(Mathf.Abs(lastCurl-curl)<.002f&&Mathf.Abs(lastLift-lift)<.002f)return;
+                lastCurl=curl;lastLift=lift;
+                // A relaxed arc of true phalanges supports the knuckles. A real edit lifts
+                // just that finger and lets it return, rather than splaying a hand flat.
                 for(int i=0;i<bones.Length;i++)if(flex[i].sqrMagnitude>.5f)
-                    bones[i].localRotation=Quaternion.AngleAxis(-(i==0?8f:i==1?5f:3f)*amount,flex[i]);
+                    bones[i].localRotation=Quaternion.AngleAxis((i==0?7:i==1?10:5)*curl-(i==0?7: i==1?6:3)*lift,flex[i]);
             }
         }
         Transform Joint(string name)=>joints.TryGetValue(name,out var t)?t:null;
@@ -88,7 +89,7 @@ namespace StreamerLifeTrue
         {
             var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
             var actor=go.AddComponent<StudioActor>();
-            try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;}go.SetActive(true);return actor;}
+            try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;actor.gazeEye=actor.original.GazeEye;}go.SetActive(true);return actor;}
             catch{actor.DisposeVisuals();Destroy(go);throw;}
         }
         void Build(StudioActorData data,Material template)
@@ -129,20 +130,27 @@ namespace StreamerLifeTrue
             for(int pass=0;pass<4;pass++){
                 fit=StudioDeskFit.Solve(data,pelvisY);seatPitch=fit.Pitch;
                 hips.localPosition=new Vector3(0,pelvisY,StudioDeskFit.SeatZ+fit.Slide);
-                if(fit.Spine!=null)Joint(fit.Spine).localRotation=Quaternion.AngleAxis(seatPitch,Vector3.right);
-                if(neck)neck.localRotation=Quaternion.Euler(-.85f*seatPitch,0,0);
+                hips.localRotation=Quaternion.Euler(StudioDeskFit.PelvisTilt,0,0);
+                for(int i=0;i<fit.SpineChain.Length;i++)Joint(fit.SpineChain[i]).localRotation=Quaternion.Euler(fit.SpineAngles[i],0,0);
+                if(neck)neck.localRotation=Quaternion.Euler(-.70f*seatPitch,0,0);
+                RelaxShoulders();
                 SeatLeg("Left",-1,la);SeatLeg("Right",1,ra);
                 if(pass==3||!support.TrySurface(transform,bones,bind,out float y)||Mathf.Abs(.490f-y)<.0025f)break;
                 pelvisY=Mathf.Clamp(pelvisY+Mathf.Clamp(.490f-y,-.13f,.13f),.49f,.82f);
             }
-            poseSpine=fit.Spine==null?null:Joint(fit.Spine);poseNeck=neck;poseHead=Joint("Head");
+            poseSpines=Array.ConvertAll(fit.SpineChain,Joint);spineBase=fit.SpineAngles;
+            poseNeck=neck;poseHead=Joint("Head");
             leftRest=Vec(fit.Left);rightRest=Vec(fit.Right);leftPalm=data.HandFrame(false);rightPalm=data.HandFrame(true);
             SeatArm("Left",leftRest,leftPalm);SeatArm("Right",rightRest,rightPalm);
             BindFingers(0,"Left",leftPalm);BindFingers(1,"Right",rightPalm);
+            for(int side=0;side<2;side++)for(int finger=0;finger<5;finger++)
+                fingers[side,finger]?.Pose(side==0?.75f:1.20f,0);
+            gazeEye=new GameObject("Анатомическая ось взгляда").transform;gazeEye.SetParent(poseHead,false);gazeEye.gameObject.layer=PortraitLayer;
+            gazeEye.localPosition=new Vector3(0,.095f,.055f);
             Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(transform,false);Subject.gameObject.layer=PortraitLayer;
             // Mount a constant optical framing point from the neutral seated eye-line.
             // A cheap webcam does not magically chase every natural movement of the skull.
-            Subject.localPosition=transform.InverseTransformPoint(poseHead.TransformPoint(new Vector3(0,.095f,.055f)));
+            Subject.localPosition=transform.InverseTransformPoint(gazeEye.position)-Vector3.up*.100f;
         }
         void SeatLeg(string side,float sign,float ankleY)
         {
@@ -172,7 +180,7 @@ namespace StreamerLifeTrue
             // Always solve from the rig's own rest lengths. A previous gesture must not
             // accumulate numerical twist in the forearm as the player types or turns.
             arm.localRotation=elbow.localRotation=Quaternion.identity;
-            Bend(arm,elbow,hand,transform.TransformPoint(handPoint),transform.TransformDirection(new Vector3(side=="Left"?-.30f:.30f,-1f,-.4f)));
+            Bend(arm,elbow,hand,transform.TransformPoint(handPoint),transform.TransformDirection(new Vector3(side=="Left"?-.24f:.24f,-.72f,-.85f)));
             if(palm!=null){
                 // Anatomical forward means fingers, not the forearm. Keep the dorsal side upwards
                 // even when the source arm was vertical, then lower fingertips slightly onto the keys.
@@ -188,7 +196,7 @@ namespace StreamerLifeTrue
         }
         void BindFingers(int side,string prefix,StudioHandFrame palm)
         {
-            if(palm==null)return;var labels=new[]{"Index","Middle","Ring","Pinky"};
+            if(palm==null)return;var labels=new[]{"Index","Middle","Ring","Pinky","Thumb"};
             for(int i=0;i<labels.Length;i++)
             {
                 var chain=new Transform[3];
@@ -199,25 +207,75 @@ namespace StreamerLifeTrue
         }
         internal void ResetMotion()=>motion.Reset();
         public void Animate(float dt,bool live)=>Animate(dt,new StudioMotionInput{Live=live});
+        void RelaxShoulders()
+        {
+            Transform left=Joint("LeftShoulder"),right=Joint("RightShoulder");
+            if(left)left.localRotation=Quaternion.Euler(0,5,5);
+            if(right)right.localRotation=Quaternion.Euler(0,-5,-5);
+        }
+        void ShapeSpine(StudioMotionFrame f,float twist)
+        {
+            int n=poseSpines.Length;
+            for(int i=0;i<n;i++)if(poseSpines[i])
+            {
+                float weight=n==1?1:(i==n-1?.68f:i==n-2?.32f:0);
+                poseSpines[i].localRotation=Quaternion.Euler(spineBase[i]+f.SpinePitch/n,twist*weight,f.SpineRoll/n);
+            }
+            RelaxShoulders();
+        }
+        float Reach(string side,Vector3 wrist)
+        {
+            var arm=Joint(side+"Arm");var e=Joint(side+"ForeArm");var h=Joint(side+"Hand");
+            if(!arm||!e||!h)return 0;
+            return Vector3.Distance(arm.position,transform.TransformPoint(wrist))/
+                Mathf.Max(.001f,e.localPosition.magnitude+h.localPosition.magnitude);
+        }
         internal void Animate(float dt,StudioMotionInput input)
         {
             if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
+            if(input.HasTarget&&gazeEye)
+            {
+                // The virtual player's eye and this rig are not at the same height or depth.
+                // Aim from the actual moving anatomical eye to the selected physical glass.
+                var delta=new Vector3(input.TargetX,input.TargetY,input.TargetZ)-transform.InverseTransformPoint(gazeEye.position);
+                if(delta.sqrMagnitude>.0025f){
+                    input.LookYaw=Mathf.Atan2(delta.x,delta.z)*Mathf.Rad2Deg;
+                    input.LookPitch=-Mathf.Atan2(delta.y,new Vector2(delta.x,delta.z).magnitude)*Mathf.Rad2Deg;
+                }
+            }
             var f=motion.Step(dt,input);
             if(original){original.ApplyPose(dt,f,input.Reduced);return;}
-            if(poseSpine)poseSpine.localRotation=Quaternion.Euler(seatPitch+f.SpinePitch,0,f.SpineRoll);
-            if(poseNeck)poseNeck.localRotation=Quaternion.Euler(-.85f*seatPitch, f.NeckYaw,0);
-            if(poseHead)poseHead.localRotation=Quaternion.Euler(f.HeadPitch,f.HeadYaw,f.HeadRoll);
-            // Physically move the mouse hand to the keyboard's right half while a real
-            // application text field owns input. Lift along an arc over the desk, not through it.
-            float t=f.Typing,arc=.029f*Mathf.Sin(Mathf.PI*t),g=f.Gesture;
-            var l=leftRest+Vector3.up*(f.RightFinger?0:.002f*f.KeyLift);
-            var r=new Vector3(Mathf.Lerp(rightRest.x,.045f,t)-.080f*g,
-                rightRest.y-.003f*t+arc+.172f*g+(f.RightFinger?.002f*f.KeyLift:0),
-                rightRest.z-.019f*t-.105f*g);
-            SeatArm("Left",l,leftPalm);
-            SeatArm("Right",r,rightPalm,4-32*g,Mathf.Lerp(4.29f,.6f,t)-7*g,6*g);
-            for(int side=0;side<2;side++)for(int finger=0;finger<4;finger++)
-                fingers[side,finger]?.Lift(f.Finger==finger&&f.RightFinger==(side==1)?f.KeyLift:0);
+            float t=f.Typing,arc=.026f*Mathf.Sin(Mathf.PI*t),g=f.Gesture;
+            var l=leftRest+Vector3.up*(f.RightFinger?0:.0018f*f.KeyLift);
+            float curlKeyboard=leftPalm!=null&&fingers[0,0]!=null?.75f:0;
+            bool rightDigits=fingers[1,0]!=null;
+            var r=new Vector3(Mathf.Lerp(rightRest.x,.035f,t)-.080f*g,
+                rightRest.y-(rightDigits?.019f:.011f)*t+arc+.172f*g+(f.RightFinger?.0018f*f.KeyLift:0),
+                rightRest.z-.045f*t-.105f*g);
+            float bodyYaw=f.SpineYaw;
+            for(int i=0;i<3;i++){
+                ShapeSpine(f,bodyYaw);
+                if(Mathf.Max(Reach("Left",l),Reach("Right",r))<=.984f||i==2)break;
+                bodyYaw*=.5f;
+            }
+            // The chest follows with modest yaw, the neck shares the turn, then the skull
+            // aims in world-relative actor coordinates. A pre-lean is never counted twice.
+            if(poseNeck)poseNeck.localRotation=Quaternion.Euler(-.70f*seatPitch+.38f*f.HeadPitch, f.NeckYaw,0);
+            if(poseHead)
+            {
+                var aim=transform.rotation*Quaternion.Euler(f.HeadPitch,f.GazeYaw,f.HeadRoll);
+                var desired=Quaternion.Inverse(poseHead.parent.rotation)*aim;
+                poseHead.localRotation=Quaternion.RotateTowards(Quaternion.identity,desired,43f);
+            }
+            SeatArm("Left",l,leftPalm,3f,1.5f,-2f);
+            SeatArm("Right",r,rightPalm,Mathf.Lerp(6,3,t)-32*g,Mathf.Lerp(6f,-1.2f,t)-7*g,Mathf.Lerp(5,1,t)+6*g);
+            for(int side=0;side<2;side++)for(int finger=0;finger<5;finger++)
+            {
+                float c=side==0?curlKeyboard:Mathf.Lerp(1.35f+.12f*finger,.75f,t);
+                if(finger==4)c*=.55f;
+                if(side==1)c=Mathf.Lerp(c,.45f,g);
+                fingers[side,finger]?.Pose(c,f.Finger==finger&&f.RightFinger==(side==1)?f.KeyLift:0);
+            }
         }
         void DisposeVisuals(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         void OnDestroy()=>DisposeVisuals();

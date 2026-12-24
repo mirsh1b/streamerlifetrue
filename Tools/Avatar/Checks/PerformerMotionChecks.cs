@@ -7,7 +7,7 @@ internal static class PerformerMotionChecks
     {
         int checks=0;
         void Check(bool okay,string what){checks++;if(!okay)throw new Exception("Studio motion: "+what);}
-        var model=new StudioPerformerMotion();var input=new StudioMotionInput{Live=true};
+        var model=new StudioPerformerMotion();var input=new StudioMotionInput{Live=true,HasTarget=true,TargetX=0,TargetY=1.0282f,TargetZ=.1135f};
         StudioMotionFrame Frame(int n,StudioMotionInput v){var f=new StudioMotionFrame();for(int i=0;i<n;i++)f=model.Step(1f/60,v);return f;}
         var idle=Frame(120,input);Check(idle.Typing==0&&idle.KeyLift==0&&idle.Gesture==0,"idle never invents typing/cheers");
         input.Typing=true;
@@ -27,8 +27,8 @@ internal static class PerformerMotionChecks
         input.Playing=false;
         var ended=Frame(120,input);Check(ended.Gesture<.0001f,"no repeated cheer from stale event");
         input.LookYaw=1000;input.LookPitch=-90;
-        var turn=Frame(120,input);Check(Math.Abs(turn.NeckYaw+turn.HeadYaw-43)<.01&&turn.HeadPitch>=-18.4&&turn.HeadPitch<=-17.6,"bounded anatomical glance");
-        input.LookYaw=-1000;input.LookPitch=90;turn=Frame(120,input);Check(Math.Abs(turn.NeckYaw+turn.HeadYaw+43)<.02&&turn.HeadPitch>=28.6&&turn.HeadPitch<=29.4,"opposite glance");
+        var turn=Frame(120,input);Check(Math.Abs(turn.GazeYaw-66)<.01&&turn.HeadPitch>=-35.4&&turn.HeadPitch<=-34.6,"bounded anatomical glance");
+        input.LookYaw=-1000;input.LookPitch=90;turn=Frame(120,input);Check(Math.Abs(turn.GazeYaw+66)<.02&&turn.HeadPitch>=43.6&&turn.HeadPitch<=44.4,"opposite glance");
         input.Reduced=true;input.Typing=true;input.Edited=true;input.Reaction=StudioReaction.Win;var reduced=Frame(1,input);
         Check(reduced.KeyLift==0&&reduced.Gesture==0&&reduced.SpinePitch==0&&reduced.SpineRoll==0,"reduced motion disables decorative motion");
         input.LookYaw=float.NaN;input.LookPitch=float.PositiveInfinity;var bad=model.Step(float.PositiveInfinity,input);
