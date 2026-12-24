@@ -136,6 +136,26 @@ namespace StreamerLifeTrue
             }
             finally{if(Directory.Exists(path))Directory.Delete(path,true);}
         }
+        static void AvatarPaths()
+        {
+            string root=Path.Combine(Path.GetTempPath(),"streamer-private-override-"+Guid.NewGuid().ToString("N"));
+            string game=Path.Combine(root,"Game"),save=Path.Combine(root,"Save"),data=Path.Combine(game,"StreamerLifeTrue_Data");
+            Directory.CreateDirectory(data);Directory.CreateDirectory(save);
+            try{
+                string[] portable={"-streamerSaveRoot",save};string target=Path.Combine(save,"Avatar","Presenter.studioactor");
+                Check(StudioAvatarPath.Resolve(portable,data)==target&&!Directory.Exists(Path.GetDirectoryName(target)),"portable path in persistent Save without creating/scanning folders");
+                Check(StudioAvatarPath.Resolve(Array.Empty<string>(),data)==Path.Combine(game,"Avatar","Presenter.studioactor"),"standalone manual local override");
+                bool rejected=false;try{StudioAvatarPath.Resolve(new[]{"-streamerSaveRoot",game},data);}catch(ArgumentException){rejected=true;}
+                Check(rejected,"invalid portable flag never probes legacy location");
+                // Simulate atomic Game replacement with only our synthetic fixture, never a user installation.
+                Directory.CreateDirectory(Path.GetDirectoryName(target));File.WriteAllText(target,"sentinel");Directory.Move(game,game+"-previous");Directory.CreateDirectory(data);
+                Check(File.ReadAllText(StudioAvatarPath.Resolve(portable,data))=="sentinel","replaceable Game cannot erase the personal override");
+                if(!OperatingSystem.IsWindows()){
+                    File.Delete(target);File.CreateSymbolicLink(target,Path.Combine(root,"absent-target"));rejected=false;
+                    try{StudioAvatarPath.Resolve(portable,data);}catch(IOException){rejected=true;}Check(rejected,"do not follow even a dangling local avatar link");
+                }
+            }finally{Directory.Delete(root,true);}
+        }
         static void ShippingChecks()
         {
             string path=Path.Combine(Path.GetTempPath(),"streamer-carton-"+Guid.NewGuid().ToString("N"));
@@ -165,7 +185,7 @@ namespace StreamerLifeTrue
         }
         static void Main()
         {
-            ShippingChecks();
+            AvatarPaths();ShippingChecks();
             PathChecks();ProjectionChecks();
             var hint=new InteractionHintCache();int rays=0;
             for(int i=0;i<3600;i++)if(hint.Due(V3.Zero,Quaternion.Identity,i/60.0,0))rays++;

@@ -28,9 +28,9 @@ namespace StreamerLifeTrue
         {
             if(dataChecked)return cached;
             dataChecked=true;StudioActorData data=null;
-            // Fixed local data path next to the Game executable; no scanning, code, URL or OS webcam.
-            var path=Path.Combine(Path.GetDirectoryName(Application.dataPath)??"", "Avatar","Presenter.studioactor");
-            try{if(File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
+            // One fixed private file; no directory scan, OS device, cloud account or network.
+            try{var path=StudioAvatarPath.Resolve(Environment.GetCommandLineArgs(),Application.dataPath);
+                if(File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
             catch(Exception ex) when(ex is InvalidDataException||ex is IOException||ex is ArgumentException||ex is UnauthorizedAccessException)
             {Debug.LogWarning("Локальная модель камеры не загружена; используется стандартный ведущий.");}
             if(data==null)
