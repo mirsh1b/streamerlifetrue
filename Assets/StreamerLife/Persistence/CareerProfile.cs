@@ -7,17 +7,17 @@ namespace StreamerLifeTrue
     [DataContract]
     public sealed partial class CareerProfile
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
         [DataMember(IsRequired = true)] public int Version { get; internal set; }
         [DataMember(IsRequired = true)] public string CareerId { get; internal set; }
         [DataMember(IsRequired = true)] public long Revision { get; internal set; }
-        [DataMember(IsRequired = true)] public int Balance { get; internal set; }
+        [DataMember(IsRequired = true)] public long Balance { get; internal set; }
         [DataMember(Name = "InitialSavingsRubles")] private int? _initialSavingsRubles;
         [DataMember(Name = "MicrophonePaidRubles")] private int? _microphonePaidRubles;
         public int InitialSavingsRubles => _initialSavingsRubles ?? StreamRules.LegacyV1InitialBalance;
         public int MicrophonePaidRubles => _microphonePaidRubles ??
             (OrderStatus == OrderStatus.Available ? 0 : StreamRules.LegacyV1MicrophonePrice);
-        [DataMember(IsRequired = true)] public int PendingDonations { get; internal set; }
+        [DataMember(IsRequired = true)] public long PendingDonations { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalGrossDonations { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalPlatformFees { get; internal set; }
         [DataMember(IsRequired = true)] public long TotalTransferFees { get; internal set; }
@@ -88,7 +88,29 @@ namespace StreamerLifeTrue
             RestoreEntertainment();
             if(Version==3)Version=4; // optional format evidence, legacy results stay unchanged
             RestoreEquipment();
+            // JSON integer members retain their exact values; v6 widens accounts and
+            // historical balance snapshots, without converting prices, recalculating
+            // fees or replaying transactions from old saves.
+            if(Version==5&&LegacyWalletBoundsValid())Version=6;
         }
+
+        private bool LegacyWalletBoundsValid()
+        {
+            // Reject values a genuine v1..v5 writer could not represent. Preserve its
+            // valid histories verbatim, rather than reading a malformed old slot as v6.
+            int cap=StreamRules.WealthLimit;
+            if(Balance<0||Balance>cap||PendingDonations<0||PendingDonations>cap||
+                TotalGrossDonations>(long)cap*100||TotalGrossPaidSubscriptions>(long)cap*100||TotalCashTransferred>(long)cap*100)return false;
+            if(_history!=null)foreach(var result in _history)
+                if(result?.Recap!=null&&result.Recap.PendingAfterSettlementRubles>cap)return false;
+            if(_entertainmentHistory!=null)foreach(var receipt in _entertainmentHistory)
+                if(receipt!=null&&receipt.BalanceAfterRubles>cap)return false;
+            if(_studioReceipts!=null)foreach(var receipt in _studioReceipts)
+                if(receipt!=null&&receipt.WalletAfter>cap)return false;
+            return true;
+        }
+
+        public long MaximumWithdrawalRubles=>StreamRules.MaximumWithdrawal(Balance,PendingDonations,TotalCashTransferred,TotalTransferFees);
 
         public int ArenaCredits => _arenaWallet.Credits;
         public int ArenaWins => _arenaWallet.Wins;
@@ -130,7 +152,7 @@ namespace StreamerLifeTrue
         internal Dictionary<int,long> MembershipsSnapshot()=>_memberships==null?null:new Dictionary<int,long>(_memberships);
         private bool ValidMemberships()
         {
-            if(TotalGrossPaidSubscriptions<0||TotalGrossPaidSubscriptions>StreamRules.WealthLimit*100L ||
+            if(TotalGrossPaidSubscriptions<0 ||
                 PaidSubscribers>ChannelReach.FollowingLimit+StreamRules.MaxViewerIdentity||PaidSubscribers>TotalGrossPaidSubscriptions||
                 !StreamRules.IsFinite(SavedMembershipClock)||SavedMembershipClock<0||SavedMembershipClock>StreamRules.MaxCareerTicks||(_memberships?.Count??0)>StreamRules.MaxViewerIdentity||(_groupPasses?.Count??0)>722)return false;
             if(_groupPasses!=null)foreach(var b in _groupPasses)
@@ -171,7 +193,7 @@ namespace StreamerLifeTrue
             CopyDeskMatState(candidate);
             CopyDiaryState(candidate);
             CopyEntertainmentState(candidate);
-            CopyEquipmentState(candidate);CopyCreators(candidate);
+            CopyEquipmentState(candidate);CopyCreators(candidate);CopyStudioPartnership(candidate);candidate.CopyRegularsFrom(this);
             return candidate;
         }
 
@@ -182,9 +204,12 @@ namespace StreamerLifeTrue
                 result.AppliedMicrophoneId!=EquippedEquipmentId(EquipmentCategory.Microphone))
                 return false;
 
-            long pending = (long)PendingDonations + result.PayoutRubles;
-            if (pending > StreamRules.WealthLimit) return false;
-            if (!ApplyDiary(stream,result,(int)pending)) return false;
+            if(PendingDonations>long.MaxValue-result.PayoutRubles||
+                TotalGrossDonations>long.MaxValue-result.GrossDonationsRubles||
+                TotalGrossPaidSubscriptions>long.MaxValue-result.GrossPaidSubscriptionsRubles||
+                TotalPlatformFees>long.MaxValue-result.PlatformFeeRubles)return false;
+            long pending=checked(PendingDonations+result.PayoutRubles);
+            if (!ApplyDiary(stream,result,pending)) return false;
             var existing = new HashSet<int>(_followers);
             int added = 0;
             int lost = 0;
@@ -212,14 +237,14 @@ namespace StreamerLifeTrue
                 _history.RemoveAt(_history.Count - 1);
 
             _memberships=stream.MembershipSnapshot();if(stream.IsFreeBroadcast)_groupPasses=stream.GroupMembershipSnapshot();AgePasses(stream.MembershipEndTick);
-            TotalGrossPaidSubscriptions+=result.GrossPaidSubscriptionsRubles;
-            TotalGrossDonations += result.GrossDonationsRubles;
-            TotalPlatformFees += result.PlatformFeeRubles;
-            PendingDonations = (int)pending;
+            TotalGrossPaidSubscriptions=checked(TotalGrossPaidSubscriptions+result.GrossPaidSubscriptionsRubles);
+            TotalGrossDonations=checked(TotalGrossDonations+result.GrossDonationsRubles);
+            TotalPlatformFees=checked(TotalPlatformFees+result.PlatformFeeRubles);
+            PendingDonations = pending;
             MicGain = stream.MicGain;
             TotalStreamTicks += (long)Math.Round(result.ElapsedSeconds * StreamRules.TickRate);
             Reputation = AudienceProgression.AfterStream(Reputation, result);
-            CompletedStreams = result.Id;
+            CompletedStreams = result.Id;var notes=stream.RegularSnapshot();if(notes!=null)_channelRegulars=notes;
 
             if (result.ElapsedSeconds >= StreamRules.MinimumFollowerSeconds)
             {
@@ -238,16 +263,15 @@ namespace StreamerLifeTrue
             return true;
         }
 
-        internal bool Withdraw()
+        internal bool Withdraw()=>Withdraw(MaximumWithdrawalRubles);
+        internal bool Withdraw(long amount)
         {
-            if (PendingDonations < StreamRules.MinimumWithdrawalRubles) return false;
-            int fee = StreamRules.WithdrawalFee(PendingDonations);
-            int transfer = PendingDonations - fee;
-            if ((long)Balance + transfer > StreamRules.WealthLimit) return false;
-            TotalTransferFees += fee;
-            TotalCashTransferred += transfer;
-            Balance += transfer;
-            PendingDonations = 0;
+            if(amount<StreamRules.MinimumWithdrawalRubles||amount>MaximumWithdrawalRubles)return false;
+            long fee=StreamRules.WithdrawalFee(amount),transfer=amount-fee;
+            if(TotalTransferFees>long.MaxValue-fee||TotalCashTransferred>long.MaxValue-transfer)return false;
+            TotalTransferFees=checked(TotalTransferFees+fee);
+            TotalCashTransferred=checked(TotalCashTransferred+transfer);
+            Balance=checked(Balance+transfer);PendingDonations-=amount;
             return true;
         }
 
@@ -255,16 +279,15 @@ namespace StreamerLifeTrue
         {
             if (!ValidCreators() || !ValidHousehold() || !ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
-                Balance < 0 || Balance > StreamRules.WealthLimit || InitialSavingsRubles < 0 ||
+                Balance < 0 || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||
                 MicrophonePaidRubles > StreamRules.WealthLimit ||
                 (OrderStatus == OrderStatus.Available ? MicrophonePaidRubles != 0 : MicrophonePaidRubles <= 0) ||
-                PendingDonations < 0 || PendingDonations > StreamRules.WealthLimit ||
-                TotalGrossDonations < 0 || TotalGrossDonations > StreamRules.WealthLimit * 100L ||
-                TotalPlatformFees < 0 || TotalPlatformFees > TotalGrossDonations + TotalGrossPaidSubscriptions ||
+                PendingDonations < 0 ||
+                TotalGrossDonations < 0 ||
+                TotalPlatformFees < 0 || TotalPlatformFees > (decimal)TotalGrossDonations + TotalGrossPaidSubscriptions ||
                 TotalTransferFees < 0 || TotalCashTransferred < 0 ||
-                TotalCashTransferred > StreamRules.WealthLimit * 100L ||
-                !ValidMemberships() || TotalTransferFees > TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees ||
+                !ValidRegulars() || !ValidStudioPartnership() || !ValidMemberships() || TotalTransferFees > (decimal)TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees ||
                 LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
                 !StreamRules.ValidCareerTicks(TotalStreamTicks,CompletedStreams) ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
@@ -283,8 +306,8 @@ namespace StreamerLifeTrue
             if (!ValidateDeskMatState(out long paidMats) || !ValidDiary() || !ValidateEntertainmentState() ||
                 !ValidateEquipmentState(out long paidEquipment)) return false;
             long spend = MicrophonePaidRubles + paidMats + paidEquipment;
-            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - FoodSpentRubles - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
-                PendingDonations != TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
+            if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred + DirectIncomeRubles - DeferredDirectRubles - spend - FoodSpentRubles - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
+                PendingDonations != (decimal)TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 
             int expected = CompletedStreams;

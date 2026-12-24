@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     {
         internal const int FollowingLimit=90000000;
         internal const int AudienceLimit=9000000;
-        private readonly StreamRandom _discovery,_growth,_support;
+        private readonly StreamRandom _discovery,_growth,_support,_ambient;
         internal const int MaxGroupPayments=1000000;
         private const long Hour=PaidMemberships.TermTicks/(30*24);
         private readonly Dictionary<long,int> _paidUntil;
@@ -50,16 +50,21 @@ namespace StreamerLifeTrue
         private readonly double _standing;
         private long _lastEvidence;
         private double _momentum=.22,_wave=.85;
-        internal int Watching{get;private set;}
+        private int _regularWatching;
+        private readonly RecommendationFeed _listing;
+        internal int Watching=>_regularWatching+_listing.Watching;
+        internal long RecommendedVisits=>_listing.Visits;
+        internal int RecommendationFollows{get;private set;}
         internal int Peak{get;private set;}
         internal int New{get;private set;}
         internal int Lost{get;private set;}
         internal int Followers=>_initialAnonymous+New-Lost;
-        internal ChannelReach(int seed,int total,int anonymous,double reputation,Dictionary<long,int> groups=null,long clockStart=0)
+        internal ChannelReach(int seed,int total,int anonymous,double reputation,Dictionary<long,int> groups=null,long clockStart=0,IReadOnlyList<StreamResult> history=null)
         {
+            _listing=new RecommendationFeed(seed,history);
             _clockStart=clockStart;_paidUntil=groups==null?new Dictionary<long,int>():new Dictionary<long,int>(groups);
             foreach(var b in _paidUntil){_paidCount+=b.Value;_nextExpiry=Math.Min(_nextExpiry,b.Key);}
-            _support=new StreamRandom(unchecked(seed^0x44961BBC));
+            _support=new StreamRandom(unchecked(seed^0x44961BBC));_ambient=new StreamRandom(unchecked(seed^0x2145D613));
             _initialAnonymous=Math.Min(FollowingLimit,Math.Max(0,anonymous));
             _initialNamed=Math.Max(0,total-_initialAnonymous);
             _standing=StreamRules.Clamp(reputation/100,0,1);
@@ -69,24 +74,31 @@ namespace StreamerLifeTrue
         {
             if(expected<=0)return 0;int whole=(int)Math.Floor(expected);return whole+(_growth.Unit()<expected-whole?1:0);
         }
-        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false)
+        internal void DismissRecentActivity(long evidence){_lastEvidence=evidence;_engagedInPeriod=false;}
+        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false,double presenterStrain=0,bool hostAtDesk=true)
         {
             if(tick%100!=0)return; // five real seconds, O(1) even at millions
             long delta=evidence-_lastEvidence;_lastEvidence=evidence;
-            bool participating=delta>0||engagedConversation;_engagedInPeriod|=participating;
+            bool participating=hostAtDesk&&(delta>0||engagedConversation);if(!hostAtDesk)_engagedInPeriod=false;_engagedInPeriod|=participating;
             double sound=audio==MicQuality.Normal?1:audio==MicQuality.Quiet?.48:.31;
             // Events alter likelihood, never guarantee a viral episode. New faces arrive
             // gradually; a poor broadcast can lose real aggregate follows before the next.
             _momentum=StreamRules.Clamp(_momentum*.91+(participating?.135:0),.04,1);
-            if(tick%600==0)_wave=StreamRules.Clamp(_wave+(_discovery.Unit()-.50)*.32,.52,1.36);
+            if(tick%600==0)_wave=StreamRules.Clamp(_wave+(_ambient.Unit()-.50)*.32,.52,1.36);
             double fans=(double)_initialNamed+Followers;
-            double returning=fans*(.012+.056*_standing)*(.43+.57*_momentum)*sound*_wave;
-            double shared=participating?Math.Min(150000,(sample+Watching)*(.015+.055*_momentum))*_discovery.Unit():0;
+            double returning=fans*(.012+.056*_standing)*(.43+.57*_momentum)*sound*_wave*(1-.28*presenterStrain);
+            double shared=participating?Math.Min(150000,(sample+_regularWatching)*(.015+.055*_momentum))*_discovery.Unit():0;
             // Named participants have already been counted by AudienceModel.
             int target=(int)Math.Min(AudienceLimit,Math.Max(0,returning+shared-sample));
-            int gap=target-Watching;
+            int gap=target-_regularWatching;
             if(gap!=0){int step=Math.Min(Math.Abs(gap),Draw(Math.Abs(gap)*(.09+_discovery.Unit()*.10)));
-                Watching+=gap>0?step:-step;}
+                _regularWatching+=gap>0?step:-step;}
+            int approved=_listing.Tick(tick,fans,sample,_regularWatching,_momentum,participating,audio,presenterStrain);
+            if(approved>0)
+            {
+                int credited=Math.Min(approved,Math.Min(FollowingLimit-Followers,FollowingLimit-New));
+                New+=credited;RecommendationFollows+=credited;
+            }
             Peak=Math.Max(Peak,Watching);
             if(tick<StreamRules.MinimumFollowerSeconds*StreamRules.TickRate||tick%200!=0)return;
             // An engaged real act (not cursor moves, starting/muting the mic or an idle clock)
@@ -94,7 +106,7 @@ namespace StreamerLifeTrue
             Support(tick,sound);bool qualityPeriod=_engagedInPeriod;_engagedInPeriod=false;
             if(qualityPeriod && sample+Watching>0)
             {
-                double positive=(sample+Watching)*(.004+.021*_momentum)*(.25+.75*_standing)*sound*(.5+_growth.Unit());
+                double positive=(sample+_regularWatching)*(.004+.021*_momentum)*(.25+.75*_standing)*sound*(.5+_growth.Unit());
                 // At scale most impressions are repeat exposure. A 5M channel should not
                 // gain tens of thousands of NEW followers for every ordinary two-minute segment.
                 double novelty=1.0/(1.0+Math.Pow(Math.Max(0,fans)/30000.0,.48));
@@ -103,7 +115,7 @@ namespace StreamerLifeTrue
             }
             if(Followers>0 && (audio!=MicQuality.Normal||_momentum<.15))
             {
-                int loss=Draw(Followers*(audio==MicQuality.Clipping?.000013:.0000017));
+                int loss=Draw(Followers*(audio==MicQuality.Clipping?.000045:.0000017));
                 Lost+=Math.Min(Math.Min(Followers,loss),FollowingLimit-Lost);
             }
         }

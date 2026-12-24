@@ -85,7 +85,7 @@ namespace StreamerLifeTrue
         {
             if(Version!=4)return;
             // Do not change the old purchased mic, its historical price or a carton in transit.
-            NewEquipment();Version=CurrentVersion;
+            NewEquipment();Version=5;
         }
         private void CopyEquipmentState(CareerProfile candidate)
         {

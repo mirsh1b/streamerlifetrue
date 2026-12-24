@@ -61,7 +61,7 @@ namespace StreamerLifeTrue
         }
 
         // Called once from existing atomic ApplyFinished, before the audience window/lifetime is advanced.
-        private bool ApplyDiary(StreamSession session,StreamResult entry,int pendingAfter)
+        private bool ApplyDiary(StreamSession session,StreamResult entry,long pendingAfter)
         {
             int distinct=0,returning=0;
             foreach(int id in session.SeenIds)

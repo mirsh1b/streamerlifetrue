@@ -118,11 +118,11 @@ namespace StreamerLifeTrue
         }
         internal bool InspectFormatOption(int taskId,int option)
         {
-            return !IsComplete&&_formatActivity!=null&&_formatActivity.Inspect(taskId,option);
+            return !IsComplete&&HostAtDesk&&_formatActivity!=null&&_formatActivity.Inspect(taskId,option);
         }
         internal bool ChooseFormatOption(int taskId,int option)
         {
-            if(IsComplete||_formatActivity==null)return false;
+            if(IsComplete||!HostAtDesk||_formatActivity==null)return false;
             if(_formatQuestions!=null&&!_audience.IsActive(_formatQuestions.CurrentViewerId))
             {
                 _formatQuestions.WithdrawViewer(_formatQuestions.CurrentViewerId);RecordActivityOutcomes();return false;
