@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName=".NET Framework 4.8")]
 [assembly: AssemblyTitle("Streamer Life")]
 [assembly: AssemblyProduct("Streamer Life — лаунчер")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace StreamerLife.Launcher
 {
@@ -31,17 +31,19 @@ namespace StreamerLife.Launcher
 
     internal sealed class LauncherForm : Form
     {
-        readonly InstallStore store = new InstallStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "StreamerLifeTrue","Launcher"));
+        readonly InstallStore legacy = new InstallStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"StreamerLifeTrue","Launcher"));
         readonly CancellationTokenSource lifetime = new CancellationTokenSource();
-        readonly ReleaseClient client=new ReleaseClient(cachePath:Path.Combine(LauncherUpdates.DefaultRoot,"release-index-cache.json"));
+        InstallStore store;
+        PortableGameDirectory layout;
+        ReleaseClient client;
+        bool initialized, migrationTried;
         readonly Label metadata, dateLabel, status;
         readonly Button play, retry;
         readonly Panel progress;
         readonly ToolTip detail = new ToolTip();
         readonly Image art,brand;
         readonly Icon formIcon;
-        readonly LauncherUpdates launcher=new LauncherUpdates(LauncherUpdates.DefaultRoot);
+        LauncherUpdates launcher;
         readonly PollPlan schedule=new PollPlan();
         readonly System.Windows.Forms.Timer poll=new System.Windows.Forms.Timer(), tween=new System.Windows.Forms.Timer();
         Process gameProcess;
@@ -95,9 +97,57 @@ namespace StreamerLife.Launcher
             tween.Interval=30;tween.Tick+=(_,__)=>PaintProgress();
             Shown+=async (_,__)=>await RefreshBuild();
             FormClosing+=(_,__)=>{confirmedClosing=true;poll.Stop();tween.Stop();lifetime.Cancel();};
-            FormClosed+=(_,__)=>{poll.Dispose();tween.Dispose();gameProcess?.Dispose();client.Dispose();detail.Dispose();art.Dispose();brand.Dispose();formIcon.Dispose();};
+            FormClosed+=(_,__)=>{poll.Dispose();tween.Dispose();gameProcess?.Dispose();client?.Dispose();detail.Dispose();art.Dispose();brand.Dispose();formIcon.Dispose();};
         }
 
+        bool StartPortable()
+        {
+            var exe=Application.ExecutablePath;
+            var known=PortableStartup.Inferred(exe,LauncherUpdates.DefaultRoot);
+            bool redirected=known==null;
+            string chosen=known;
+            while(true)
+            {
+                if(chosen==null)
+                {
+                    using(var pick=new FolderBrowserDialog {Description="Выберите папку игры и лаунчера. Старые файлы останутся на месте.",ShowNewFolderButton=true})
+                    {if(pick.ShowDialog(this)!=DialogResult.OK){Status("Папка не выбрана. Нажмите ↻, чтобы выбрать.");retry.Visible=true;return false;}chosen=pick.SelectedPath;}
+                }
+                try
+                {
+                    var p=new PortableGameDirectory(chosen);
+                    var oldGames=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"StreamerLifeTrue","Launcher");
+                    if(PortableStartup.Below(p.Root,LauncherUpdates.DefaultRoot)||PortableStartup.Below(p.Root,oldGames)||
+                       string.Equals(p.Root,LauncherUpdates.DefaultRoot,StringComparison.OrdinalIgnoreCase)||
+                       string.Equals(p.Root,oldGames,StringComparison.OrdinalIgnoreCase))
+                        throw Wire.Bad("Выберите папку за пределами старой установки.");
+                    PortableStartup.Prepare(p);
+                    if(redirected)PortableStartup.EnsureBootstrap(p,exe);
+                    layout=p;store=new InstallStore(layout,PlayerIsBusyNow);
+                    launcher=new LauncherUpdates(PortableStartup.SelfRoot(p));
+                    client=new ReleaseClient(cachePath:Path.Combine(p.Data,"release-index-cache.json"));
+                    initialized=true;
+                    if(redirected)MessageBox.Show(this,"Открывайте лаунчер из выбранной папки:\n"+Path.Combine(p.Root,PortableStartup.BootstrapName),"Streamer Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    return true;
+                }
+                catch(Exception e) when(e is IOException||e is InvalidDataException||e is UnauthorizedAccessException||e is ArgumentException||e is NotSupportedException)
+                {
+                    if(MessageBox.Show(this,"Эта папка недоступна или занята. Выбрать другую?","Streamer Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)
+                    {Status("Установка остановлена. Выберите другую папку через ↻.");retry.Visible=true;return false;}
+                    chosen=null;redirected=true;
+                }
+            }
+        }
+        async Task MigrateGame()
+        {
+            if(migrationTried||store.Current()!=null||GameRunning())return;
+            migrationTried=true;var old=legacy.Current();
+            if(old==null||old.Manifest.Version!="0.1.0")return;
+            if(MessageBox.Show(this,"Найдена старая игра. Скопировать проверенные файлы в выбранную папку без скачивания? Старая установка останется на месте.","Streamer Life",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+            installing=true;play.Enabled=false;Status("Переносим файлы игры…");
+            try{await Task.Run(()=>PortableMigration.Import(legacy,layout,PlayerIsBusyNow,null,lifetime.Token),lifetime.Token);}
+            finally{installing=false;}
+        }
         Label LabelText(string text,int x,int y,int w,int h,float size,Color color,bool bold=false)
         {
             var label=new Label {Text=text,Location=new Point(x,y),Size=new Size(w,h),AutoEllipsis=true,
@@ -131,11 +181,23 @@ namespace StreamerLife.Launcher
             if(gameProcess==null)return false;
             try{return !gameProcess.HasExited;}catch(InvalidOperationException){return false;}
         }
+        bool PlayerIsBusyNow()
+        {
+            // A manually launched Player can begin during download/copy. Recheck right before the
+            // atomic promotion; the minute-old observation used by the status label is insufficient.
+            if(gameProcess!=null){try{if(!gameProcess.HasExited)return true;}catch(InvalidOperationException){}}
+            foreach(var p in Process.GetProcessesByName("StreamerLifeTrue"))using(p)
+            {
+                try{if(!p.HasExited&&(layout.Owns(p.MainModule.FileName)||legacy.OwnsGamePath(p.MainModule.FileName)))return true;}
+                catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){return true;}
+            }
+            return false;
+        }
         void DetectExternalGame()
         {
             observedExternal=false;
             foreach(var p in Process.GetProcessesByName("StreamerLifeTrue"))
-                using(p) {try { if(!p.HasExited && store.OwnsGamePath(p.MainModule.FileName))observedExternal=true; }
+                using(p) {try { if(!p.HasExited && (store.OwnsGamePath(p.MainModule.FileName)||legacy.OwnsGamePath(p.MainModule.FileName)))observedExternal=true; }
                     catch(InvalidOperationException){} catch(System.ComponentModel.Win32Exception){observedExternal=true;} }
         }
         void PaintProgress()
@@ -158,7 +220,9 @@ namespace StreamerLife.Launcher
             checking=true;poll.Stop();bool success=false;
             try
             {
-                DetectExternalGame(); var installed=store.Current();ShowInstalled(installed);
+                if(!initialized&&!StartPortable())return;
+                DetectExternalGame();await MigrateGame();if(lifetime.IsCancellationRequested)return;
+                var installed=store.Current();ShowInstalled(installed);
                 if(!offlineStartupChecked)
                 {
                     offlineStartupChecked=true;
@@ -208,7 +272,7 @@ namespace StreamerLife.Launcher
             finally
             {
                 checking=false;installing=false;
-                if(!confirmedClosing&&!switching&&!IsDisposed)
+                if(initialized&&!confirmedClosing&&!switching&&!IsDisposed)
                 {
                     tween.Stop();if(progress.Width!=0)progress.Width=0;targetPercent=paintedPercent=0;ShowInstalled(store.Current());
                     if(success)retry.Visible=false;
@@ -220,7 +284,7 @@ namespace StreamerLife.Launcher
         void Failure(string reason)
         {
             if(IsDisposed || confirmedClosing || lifetime.IsCancellationRequested) return;
-            var installed=store.Current();ShowInstalled(installed);
+            var installed=store?.Current();ShowInstalled(installed);
             Status(reason+(installed==null?"":" Можно играть офлайн.")); retry.Visible=true;
         }
         void Launch()
@@ -231,7 +295,18 @@ namespace StreamerLife.Launcher
             if(installed==null){Failure("Установленная игра не найдена.");return;}
             try
             {
-                var info=new ProcessStartInfo(installed.Exe) {UseShellExecute=true,WorkingDirectory=installed.Folder};
+                bool portableSaves=PortableStartup.SupportsPortableSaves(installed);
+                if(portableSaves&&!Directory.Exists(layout.Save))
+                {
+                    string oldSave=Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"..","LocalLow","Streamer Life True","Streamer Life True","career"));
+                    if(PortableStartup.HasLegacySave(oldSave))
+                    {
+                        var answer=MessageBox.Show(this,"Перенести сохранение карьеры в папку игры? Старый профиль останется на месте. «Нет» начнёт новый профиль.","Streamer Life",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
+                        if(answer==DialogResult.Cancel)return;
+                        if(answer==DialogResult.Yes&&!PortableStartup.ImportSaves(oldSave,layout))throw Wire.Bad("Сохранение не перенесено. Проверьте папку перед запуском.");
+                    }
+                }
+                var info=new ProcessStartInfo(installed.Exe) {UseShellExecute=true,WorkingDirectory=installed.Folder,Arguments=PortableStartup.GameArguments(layout,portableSaves)};
                 var process=Process.Start(info);
                 if (process==null){Failure("Windows не удалось запустить игру.");return;}
                 gameProcess?.Dispose();gameProcess=process;process.EnableRaisingEvents=true;
@@ -240,7 +315,7 @@ namespace StreamerLife.Launcher
                     catch(InvalidOperationException){};};
                 ShowInstalled(installed);Status(GameRunning()?"Игра запущена.":"Игра завершена.");
             }
-            catch(Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
+            catch(Exception e) when (e is IOException || e is InvalidDataException || e is NotSupportedException || e is UnauthorizedAccessException || e is System.ComponentModel.Win32Exception)
             {Failure("Windows не удалось запустить игру.");}
         }
     }

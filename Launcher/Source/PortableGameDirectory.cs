@@ -37,6 +37,7 @@ namespace StreamerLife.Launcher
             NoLinks(path);using(var stream=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
         }
+        internal void Prepare(){EnsureData();Recover();}
         void EnsureData()
         {
             NoLinks(Data);
