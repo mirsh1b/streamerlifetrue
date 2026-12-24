@@ -13,7 +13,7 @@ namespace StreamerLifeTrue
         public Transform Subject {get;private set;}
         readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        float clock;
+        float clock;OriginalStudioHost original;
         Transform Joint(string name)=>joints.TryGetValue(name,out var t)?t:null;
         static Vector3 Vec(float[] f)=>new Vector3(f[0],f[1],f[2]);
         static byte[] LoadLocal(string path)
@@ -42,10 +42,10 @@ namespace StreamerLifeTrue
         }
         public static StudioActor Create(Transform parent,Material template)
         {
-            if(!parent||!template)return null;var data=ReadInstalledData();if(data==null)return null;
+            if(!parent||!template)return null;var data=ReadInstalledData();
             var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
             var actor=go.AddComponent<StudioActor>();
-            try{actor.Build(data,template);go.SetActive(true);return actor;}
+            try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;}go.SetActive(true);return actor;}
             catch{Destroy(go);throw;}
         }
         void Build(StudioActorData data,Material template)
@@ -84,7 +84,7 @@ namespace StreamerLifeTrue
             var hips=Joint("Hips");hips.localPosition=new Vector3(0,.585f,-.742f);
             SeatLeg("Left",-1);SeatLeg("Right",1);
             SeatArm("Left",new Vector3(-.160f,.775f,-.208f));SeatArm("Right",new Vector3(.261f,.779f,-.188f));
-            var head=Joint("Head");Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(head,false);
+            var head=Joint("Head");Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(head,false);Subject.gameObject.layer=PortraitLayer;
             // Head joints are near the base of the skull; this targets the eyes instead of the hair.
             Subject.localPosition=new Vector3(0,.095f,.055f);
         }
@@ -115,7 +115,7 @@ namespace StreamerLifeTrue
         }
         public void Animate(float dt,bool live)
         {
-            if(dt<=0)return;clock+=Mathf.Min(dt,.1f);
+            if(dt<=0)return;if(original){original.Animate(dt,live);return;}clock+=Mathf.Min(dt,.1f);
             var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(2f+Mathf.Sin(clock*.90f)*.65f,Mathf.Sin(clock*.43f)*(live?8f:3f),0);
             var head=Joint("Head");if(head)head.localRotation=Quaternion.Euler(Mathf.Sin(clock*.73f)*1.2f,Mathf.Sin(clock*.28f)*2f,0);
         }

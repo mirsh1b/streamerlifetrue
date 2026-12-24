@@ -28,7 +28,7 @@ namespace StreamerLifeTrue
         static Transform Make(string name,Transform parent,Vector3 pos)
         {
             var prefab=Resources.Load<GameObject>("Workstation/Gear/"+name);
-            if(!prefab){Debug.LogWarning("Optional workstation model not cooked: "+name);return null;}
+            if(!prefab)return null;
             var t=UnityEngine.Object.Instantiate(prefab,parent,false).transform;
             t.name=name;t.localPosition=pos;return t;
         }
@@ -50,6 +50,7 @@ namespace StreamerLifeTrue
                     camera=Make(model,rig.Monitor,new Vector3(0,.452f,-.026f));
                     var lens=c=="camera_hd"?new Vector3(-.005f,.065f,-.060f):
                              c=="camera_4k"?new Vector3(0,.057f,-.025f):new Vector3(.012f,.035f,-.0385f);
+                    if(!camera){bool desk=c=="camera_cinema";camera=OriginalStudioCamera.Create(desk?rig.transform:rig.Monitor,c,out lens);camera.localPosition=desk?new Vector3(.330f,.7401f,.273f):new Vector3(0,.452f,-.026f);}
                     if(camera){
                         if(!actor){var renderer=rig.Monitor.GetComponent<Renderer>();if(renderer && renderer.sharedMaterial)actor=StudioActor.Create(rig.transform,renderer.sharedMaterial);}
                         SetPerformerSeated(seated);
@@ -61,7 +62,7 @@ namespace StreamerLifeTrue
             if(k!=controllerId)
             {
                 Remove(ref controller);
-                if(k=="controller_compact") controller=Make("SceneController",rig.transform,new Vector3(-.330f,.7402f,-.176f));
+                if(k=="controller_compact"){controller=Make("SceneController",rig.transform,Vector3.zero);if(!controller)controller=OriginalDesktopHardware.Controller(rig.transform);controller.localPosition=new Vector3(-.330f,.7402f,-.176f);}
                 controllerId=k;
             }
             if(p!=towerId)
@@ -73,21 +74,10 @@ namespace StreamerLifeTrue
                 if(stock)stock.enabled=true;
                 if(model!=null)
                 {
-                    tower=Make(model,rig.Pc,Vector3.zero);
+                    tower=Make(model,rig.Pc,Vector3.zero);bool cooked=tower;
+                    if(!tower)tower=OriginalDesktopHardware.Tower(p,rig.Pc,out fans);
                     if(stock && tower)stock.enabled=false;
-                    if(tower && (p=="pc_performance" || p=="pc_flagship"))
-                    {
-                        var data=Resources.Load<TextAsset>("Workstation/Gear/Fans");
-                        if(!data)throw new InvalidOperationException("Missing PC fan layout.");
-                        var poses=JsonUtility.FromJson<FanPlan>(data.text);
-                        var plan=p=="pc_flagship"?poses.flagship:poses.performance;
-                        fans=new Transform[plan.Length];
-                        for(int i=0;i<plan.Length;i++)
-                        {
-                            var axis=Point("Fan bearing",tower,V(plan[i].p));axis.localEulerAngles=V(plan[i].r);axis.localScale=V(plan[i].s);
-                            fans[i]=Make("FanRotor",axis,Vector3.zero);
-                        }
-                    }
+                    if(cooked)fans=EquipmentPreviewMaker.MountPackedFans(tower,p);
                 }
                 towerId=p;
             }
@@ -102,10 +92,5 @@ namespace StreamerLifeTrue
             if(dt<=0 || fans.Length==0)return;
             for(int i=0;i<fans.Length;i++)if(fans[i])fans[i].Rotate(Vector3.up,520f*Mathf.Min(dt,.1f),Space.Self);
         }
-        static Vector3 V(float[] f)=>new Vector3(f[0],f[1],f[2]);
-#pragma warning disable CS0649
-        [Serializable] sealed class FanPlan {public Fan[] flagship,performance;}
-        [Serializable] sealed class Fan {public float[] p,r,s;}
-#pragma warning restore CS0649
     }
 }
