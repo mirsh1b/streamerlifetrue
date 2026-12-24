@@ -86,7 +86,14 @@ namespace StreamerLifeTrue
             // for the absence of a fictional arena score. Virtual entertainment luck is
             // never skill; only the fact of providing content can contribute neutrally.
             string format = result.Recap?.FormatId;
-            if(BroadcastRules.IsPracticeFormat(format))
+            if(result.IsFreeBroadcast&&result.FpsShots==0&&result.Answers>0)
+            {
+                // Conversation is content in its own right. Judge actual answers and misses,
+                // rather than treating an engaged talk show as a game with zero accuracy.
+                double response=result.Answers/(double)Math.Max(1,result.Answers+result.MissedQuestions);
+                technique=.22+.70*response*(1-Math.Exp(-result.Answers/3.0));
+            }
+            else if(BroadcastRules.IsPracticeFormat(format))
             {
                 int tasks=result.FormatAnswered+result.FormatMissed;
                 technique=tasks==0?0:result.FormatCorrect/(double)tasks;
