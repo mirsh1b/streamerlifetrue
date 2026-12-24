@@ -29,23 +29,23 @@ namespace StreamerLifeTrue
         }
         internal static Transform Tower(string sku,Transform parent,out Transform[] rotors)
         {
-            bool high=sku=="pc_performance",flag=sku=="pc_flagship";
+            bool ultra=sku=="pc_studio_ultra",high=sku=="pc_performance"||ultra,flag=sku=="pc_flagship";
             var root=new GameObject("Авторская сборка • "+sku).transform;root.SetParent(parent,false);
             var fixedParts=new GameObject("Каркас").transform;fixedParts.SetParent(root,false);
             var b=root.gameObject.AddComponent<SmallPropMesh>();
             var frame=b.Surface("Графит корпуса",new Color(.20f,.22f,.24f),.63f,.46f);
             var dark=b.Surface("Тёмный пластик",new Color(.105f,.111f,.125f),.01f,.24f);
-            var plate=b.Surface("Окрашенный металл",flag?new Color(.61f,.64f,.65f):new Color(.28f,.3f,.32f),.60f,.46f);
+            var plate=b.Surface("Окрашенный металл",flag?new Color(.61f,.64f,.65f):ultra?new Color(.43f,.51f,.55f):new Color(.28f,.3f,.32f),.60f,.46f);
             var board=b.Surface("Маска текстолита",new Color(.10f,.15f,.143f),.12f,.28f);
             var alloy=b.Surface("Теплоотвод",new Color(.43f,.46f,.48f),.78f,.57f);
-            float width=flag?.245f:high?.222f:.202f,h=flag?.479f:high?.469f:.446f,depth=flag?.458f:high?.441f:.413f;
+            float width=flag?.245f:ultra?.236f:high?.222f:.202f,h=flag?.479f:ultra?.475f:high?.469f:.446f,depth=flag?.458f:ultra?.450f:high?.441f:.413f;
             var t=fixedParts;float x=width*.5f,z=depth*.5f;
             Plate(b,t,frame,"Шасси",new Vector3(0,.036f,0),new Vector3(width,.049f,depth));
             Plate(b,t,frame,"Верх",new Vector3(0,h-.010f,0),new Vector3(width,.020f,depth));
             Plate(b,t,frame,"Задняя стенка",new Vector3(0,h*.51f,z-.005f),new Vector3(width,.92f*h,.010f));
             Plate(b,t,frame,"Правая стенка",new Vector3(x-.005f,h*.51f,0),new Vector3(.010f,.92f*h,depth));
             Plate(b,t,frame,"Передняя решётка",new Vector3(0,h*.51f,-z),new Vector3(width,.91f*h,.008f));
-            int bands=flag?36:high?29:22;
+            int bands=flag?36:ultra?32:high?29:22;
             for(int i=0;i<bands;i++){float yy=.061f+(h-.099f)*i/(bands-1);
                 Plate(b,t,dark,"Прорезь",new Vector3(0,yy,-z-.0051f),new Vector3(width*.70f,.0042f,.0018f));}
             for(int xi=-1;xi<=1;xi+=2)for(int zi=-1;zi<=1;zi+=2)
@@ -64,6 +64,15 @@ namespace StreamerLifeTrue
             }else{
                 Plate(b,t,plate,"Боковая панель",new Vector3(-x+.002f,h*.53f,0),new Vector3(.005f,.88f*h,depth*.965f));
                 for(int i=0;i<9;i++)Plate(b,t,dark,"Боковой воздухозаборник",new Vector3(-x-.0015f,.15f+i*.009f,.055f),new Vector3(.0018f,.003f,.12f));
+            }
+            if(ultra){
+                // Distinct workstation trim and dual radiator modules on the visible side of the case.
+                var trim=b.Surface("Сатинированный алюминий",new Color(.45f,.53f,.57f),.80f,.55f);
+                foreach(float zz in new[]{-.077f,.070f}){
+                    Plate(b,t,trim,"Радиатор",new Vector3(-x+.016f,h-.039f,zz),new Vector3(.019f,.047f,.105f));
+                    for(int i=0;i<11;i++)Plate(b,t,dark,"Ламель радиатора",new Vector3(-x+.0055f,h-.039f,zz-.041f+i*.0082f),new Vector3(.002f,.034f,.0023f));
+                }
+                foreach(float xx in new[]{-x+.013f,x-.013f})Plate(b,t,trim,"Рама панели",new Vector3(xx,h*.50f,-z-.0052f),new Vector3(.005f,.72f*h,.003f));
             }
             b.MergeChildren(fixedParts);
             var list=new List<Transform>();int count=flag?3:high?2:1;

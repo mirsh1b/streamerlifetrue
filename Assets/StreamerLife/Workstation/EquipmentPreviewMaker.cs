@@ -22,8 +22,8 @@ namespace StreamerLifeTrue
                     break;
                 case "controller_compact":
                     t=Packed("Gear/SceneController",parent);if(!t)t=OriginalDesktopHardware.Controller(parent);break;
-                case "pc_creator":case "pc_performance":case "pc_flagship":
-                    t=Packed("Gear/"+(sku=="pc_creator"?"PcCreator":sku=="pc_performance"?"PcPerformance":"PcFlagship"),parent);
+                case "pc_creator":case "pc_performance":case "pc_studio_ultra":case "pc_flagship":
+                    t=Packed("Gear/"+(sku=="pc_creator"?"PcCreator":sku=="pc_performance"?"PcPerformance":sku=="pc_studio_ultra"?"PcStudioUltra":"PcFlagship"),parent);
                     if(!t)t=OriginalDesktopHardware.Tower(sku,parent,out _);else MountPackedFans(t,sku);
                     break;
                 case "pc_starter":t=Packed("Tower",parent);break;

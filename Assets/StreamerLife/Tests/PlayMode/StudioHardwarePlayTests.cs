@@ -24,7 +24,7 @@ namespace StreamerLifeTrue.Tests
                 Assert.That(rig.StudioLens,Is.Null);rig.SetSecondaryMonitorInstalled(true);
                 Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.True);
                 rig.SetSecondaryMonitorInstalled(false);Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.False);
-                foreach(string id in new[]{"pc_starter","pc_creator","pc_performance","pc_flagship","camera_hd","camera_4k","camera_cinema","controller_compact",EquipmentCatalog.LegacyMic,"monitor_second_21"}){
+                foreach(string id in new[]{"pc_starter","pc_creator","pc_performance","pc_studio_ultra","pc_flagship","camera_hd","camera_4k","camera_cinema","controller_compact",EquipmentCatalog.LegacyMic,"monitor_second_21"}){
                     var m=EquipmentPreviewMaker.Create(id,root.transform);Assert.That(m,Is.Not.Null,id);Assert.That(m.GetComponentsInChildren<Renderer>().Length,Is.GreaterThan(0),id);
                     Assert.That(m.GetComponentsInChildren<Camera>().Length,Is.Zero,"The product is geometry, never a real-world stream");Object.Destroy(m);
                 }
