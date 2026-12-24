@@ -11,6 +11,7 @@ namespace StreamerLifeTrue
         private RectTransform appWindow;
         private bool appMinimized,primaryClosed,liveGameOpen;
         private Text systemLive,trayClock,trayNotice,conditionCaption;
+        private Button standButton;
         readonly Dictionary<string,Image> taskMarkers=new Dictionary<string,Image>();
         private Vector2 liveWindowPosition=new Vector2(10,-39);
         private void BuildDesktopWallpaper()
@@ -158,7 +159,8 @@ namespace StreamerLifeTrue
         {
             var s=career.ActiveSession;
             int minute=(int)(career.WorldMinutes%1440);string clock=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
-            DeskWidgets.Set(trayClock,clock);DeskWidgets.Set(systemLive,s==null?"Рабочая станция":"ЭФИР   "+Timecode(s.ElapsedSeconds));
+            DeskWidgets.Set(trayClock,clock);DeskWidgets.Set(systemLive,s==null?"СТАНЦИЯ":s.HostAtDesk?"ЭФИР "+Timecode(s.ElapsedSeconds):"ЭФИР ИДЁТ");
+            if(standButton!=null)standButton.interactable=MayStandFromKeyboard;
             int notifications=NotificationCount();DeskWidgets.Set(trayNotice,notifications==0?"":notifications.ToString());
             Mark("Платформа Волна",portalWanted);Mark("Связь с авторами",messengerWanted);Mark("Окно чата",s!=null&&chatWanted);
             bool open=!primaryClosed;

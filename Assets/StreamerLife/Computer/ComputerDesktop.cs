@@ -18,7 +18,7 @@ namespace StreamerLifeTrue
         private Button back;
         private CanvasGroup input;
         private Page page, returnPage;
-        private bool seated, suspended, reduced, largeContrast;
+        private bool seated, suspended, reduced, largeContrast, enteredDesk;
         private float typeScale=1, refreshAt, footerUntil;
         private bool wasLive;
         private int lastResultId=-1;
@@ -30,7 +30,8 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && !IsTyping && (page==Page.Studio||primaryClosed) && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated&&!suspended&&!lookingAway&&!captured&&!IsTyping&&!HasSystemPopup&&page!=Page.Pause&&page!=Page.RetrySave&&
+            (career?.ActiveSession!=null||((page==Page.Studio||primaryClosed)&&!IsDisplayed(portal)&&!IsDisplayed(messenger)));
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -62,7 +63,7 @@ namespace StreamerLifeTrue
             }
             wasLive=career.ActiveSession!=null;
             lastResultId=NewestId();
-            seated=false;suspended=false;selectedResult=null;
+            seated=false;suspended=false;enteredDesk=false;selectedResult=null;
             Show(wasLive?Page.Live:Page.Studio);
             GateInput();
         }
@@ -73,8 +74,12 @@ namespace StreamerLifeTrue
             FlushGain();seated=value;lookingAway=false;
             if(!value){CloseAppMenu(false);Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
             GateInput();
-            if(value) { ApplyCanvasMode();Show(page); }
-            else { Deselect();SyncChatWindow(); }
+            if(value){
+                ApplyCanvasMode();
+                if(!enteredDesk){enteredDesk=true;Show(page);}
+                else {GateInput();Refresh();if(!captured&&page==Page.Studio&&arenaStage==null&&!primaryClosed)Show(page);}
+            }
+            else { Deselect(); }
         }
 
         public void SetSuspended(bool value)

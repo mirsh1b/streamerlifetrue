@@ -83,7 +83,7 @@ namespace StreamerLifeTrue
             drawPortal=()=>{
                 var s=career.ActiveSession;var p=career.Profile;SyncProgramImage(game,host,note,480,270,true);
                 DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title+(CoHost==null?"":"  ·  соведущий: "+CoHost));
-                DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР    /    "+Timecode(s.ElapsedSeconds)+(s.UsesFps?"   /   Игры":"   /   Студия"));
+                DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР   /   "+Timecode(s.ElapsedSeconds)+(s.HostAtDesk?(s.UsesFps?"  /  Игры":"  /  Студия"):"  /  Ведущий отошёл"));
                 DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"\nПлатные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"\nПик: "+s.PeakViewers+"\nФолловеры: +"+s.NewSubscribers+"\nПлатные: "+s.PaidSubscribers);
                 DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"\nПлатные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
             };

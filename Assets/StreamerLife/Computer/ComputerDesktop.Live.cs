@@ -65,8 +65,8 @@ namespace StreamerLifeTrue
         }
 
         static string AnswerCaption(StreamSession live,string normal)
-            =>live!=null&&live.ActiveQuestion!=null&&live.HostAnswerWaitSeconds>0?"Ответ через "+Math.Ceiling(live.HostAnswerWaitSeconds)+" с":normal;
-        static bool CanAnswer(StreamSession live)=>live?.ActiveQuestion!=null&&live.HostAnswerWaitSeconds<=0;
+            =>live!=null&&!live.HostAtDesk?"Ведущий отошёл":live!=null&&live.ActiveQuestion!=null&&live.HostAnswerWaitSeconds>0?"Ответ через "+Math.Ceiling(live.HostAnswerWaitSeconds)+" с":normal;
+        static bool CanAnswer(StreamSession live)=>live?.ActiveQuestion!=null&&live.HostAtDesk&&live.HostAnswerWaitSeconds<=0;
         private void TryAnswer()
         {
             if(!seated||suspended||StreamPaused||career.ActiveSession?.ActiveQuestion==null)return;

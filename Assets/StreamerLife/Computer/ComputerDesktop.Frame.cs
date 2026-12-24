@@ -76,7 +76,9 @@ namespace StreamerLifeTrue
             ui.Fill(pageRoot,"Разрыв строки",339,8,1,13,DeskPalette.Rim);
             var condition=ui.Button(pageRoot,"Состояние ведущего",351,3,173,24,"",()=>Hint(string.IsNullOrEmpty(career.HostConditionNotice)?"Самочувствие в норме.":career.HostConditionNotice,5));
             conditionCaption=ui.Label(condition.transform,"Подпись самочувствия",3,0,167,24,"",13,true,DeskPalette.White,TextAnchor.MiddleCenter);
-            systemLive=ui.Label(pageRoot,"Время станции",530,0,192,30,"",13,true,DeskPalette.Soft,TextAnchor.MiddleRight);
+            systemLive=ui.Label(pageRoot,"Время станции",528,0,109,30,"",12,true,DeskPalette.Soft,TextAnchor.MiddleCenter);
+            standButton=ui.Button(pageRoot,"Встать из-за ПК",641,3,85,24,"",()=>{if(MayStandFromKeyboard)StandRequested?.Invoke();});
+            ui.Label(standButton.transform,"Выход",2,0,81,24,"Встать E",12,true,DeskPalette.White,TextAnchor.MiddleCenter);standButton.interactable=MayStandFromKeyboard;
             balance=ui.Label(pageRoot,"Кошелёк",731,0,165,30,"",17,true,DeskPalette.White,TextAnchor.MiddleRight);
             var toggle=ui.Button(pageRoot,"Вид монитора",915,3,220,24,"",ToggleMonitor);
             var tone=toggle.colors;tone.normalColor=DeskPalette.Panel;toggle.colors=tone;

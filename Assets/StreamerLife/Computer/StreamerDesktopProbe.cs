@@ -136,7 +136,7 @@ namespace StreamerLifeTrue
             Check("escape collection",desktop.HandleEscape());Page("Modules");Check("escape modules",desktop.HandleEscape());Page("Studio");
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
-            yield return Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            yield return Click("Начать эфир");Page("Live");Check("free live core session permits explicit stand before entering game",service.ActiveSession!=null&&desktop.MayStandFromKeyboard);
             Check("direct start is unrestricted and retains the actual title",service.ActiveSession.IsFreeBroadcast&&!service.ActiveSession.UsesFps&&service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
             var started=service.ActiveSession;
             Check("no automatic match on broadcast",desktop.ProbeRound==null&&!desktop.WantsPointerLock&&ButtonNamed("Открыть КОНТУР")!=null);
@@ -217,6 +217,7 @@ namespace StreamerLifeTrue
             yield return VerifyCreatorIncoming(anchor,view);
             yield return VerifyHostCondition(anchor,view);
             yield return VerifyWindowLifecycle(anchor,view);
+            yield return VerifyExplicitLiveLeave(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface(string name="arena-probe.png")
