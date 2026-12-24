@@ -204,7 +204,14 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
           python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
           [[ "$(jq length missing.json)" == 0 ]]
-          echo "Exact verified release pair is now available to the launcher."
+          echo "The exact verified full game pair is now publicly available."
+          # Stock 1.2.0 polls this pointer every 15 seconds. Do not advertise the new
+          # game before its verified incremental 0.1.1 -> 0.1.2 path is checked.
+          # The one-time delta request is submitted separately, AFTER this pair exists.
+          if [[ "$VERSION" == 0.1.2 ]]; then
+            echo "::notice::Holding current gameTag for 0.1.2. After the real delta or a verified no-savings fallback, the integrator verifies the public assets and advances ONLY gameTag."
+            exit 0
+          fi
           # An unauthenticated raw signal is merely a poll hint; never change the other verified tag.
           # The SHA-guarded GitHub Contents API update fails on a concurrent signal write and retries.
           for attempt in 1 2 3; do
