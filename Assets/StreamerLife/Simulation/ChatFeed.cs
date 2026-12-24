@@ -351,6 +351,10 @@ namespace StreamerLifeTrue
             return null;
         }
 
+        internal void HostAway(int tick,AudienceModel audience)=>Comment(tick,audience,
+            new[]{"Стример отошёл?","Подождём, у ведущего перерыв.","Подождём, пока ведущий вернётся."},true);
+        internal void HostReturned(int tick,AudienceModel audience)=>Comment(tick,audience,
+            new[]{"О, ведущий вернулся.","Снова на месте!","Продолжаем?"},true);
         internal void AnnounceStudioPartner(int tick,string partner)=>Add(tick,-1,"Реклама. Партнёр этого сегмента: "+partner+".",false);
         private void Add(int tick, int viewerId, string text, bool markUsed = true)
         {

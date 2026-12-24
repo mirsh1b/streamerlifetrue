@@ -76,6 +76,9 @@ namespace StreamerLifeTrue
         public bool FlushWorldTime()=>!HasSave||_pendingWorldMinutes<=0||(!HasPendingSettlement&&Save(Profile.Copy()));
         private CareerProfile HouseholdCandidate()
         {var c=Profile.Copy();c.PrepareWorld(Profile,_pendingWorldMinutes);return c;}
+        // GameFlow supplies this only on real seat/stand transition. No save write,
+        // time advance or change of active stream identity here.
+        public bool SetHostAtDesk(bool present)=>IsBroadcastLive&&ActiveSession.SetHostAtDesk(present);
         public bool TakeFridgePortion()
         {
             if(!HasSave||HasPendingSettlement)return Fail("Карьера недоступна.");

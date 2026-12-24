@@ -74,11 +74,12 @@ namespace StreamerLifeTrue
         {
             if(expected<=0)return 0;int whole=(int)Math.Floor(expected);return whole+(_growth.Unit()<expected-whole?1:0);
         }
-        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false,double presenterStrain=0)
+        internal void DismissRecentActivity(long evidence){_lastEvidence=evidence;_engagedInPeriod=false;}
+        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false,double presenterStrain=0,bool hostAtDesk=true)
         {
             if(tick%100!=0)return; // five real seconds, O(1) even at millions
             long delta=evidence-_lastEvidence;_lastEvidence=evidence;
-            bool participating=delta>0||engagedConversation;_engagedInPeriod|=participating;
+            bool participating=hostAtDesk&&(delta>0||engagedConversation);if(!hostAtDesk)_engagedInPeriod=false;_engagedInPeriod|=participating;
             double sound=audio==MicQuality.Normal?1:audio==MicQuality.Quiet?.48:.31;
             // Events alter likelihood, never guarantee a viral episode. New faces arrive
             // gradually; a poor broadcast can lose real aggregate follows before the next.

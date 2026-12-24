@@ -11,15 +11,33 @@ namespace StreamerLifeTrue
         private readonly FpsStreamActivity _fps;
         private bool _useFps;
         private int _lastInteraction = -100000, _lastConversationAnswer=-100000;
-        private double ConversationMomentum=>_chat.Answers<=0?0:StreamRules.Clamp((1-Math.Exp(-_chat.Answers/2.0))*Math.Exp(-Math.Max(0,_tick-_lastConversationAnswer)/(36.0*StreamRules.TickRate)),0,1);
-        internal bool PostChannelText(string text)=>!IsComplete&&_chat.PostPlayerText(_tick,text);
+        private double ConversationMomentum=>_chat.Answers<=0?0:StreamRules.Clamp((1-Math.Exp(-_chat.Answers/2.0))*Math.Exp(-Math.Max(0,(long)_tick-_lastConversationAnswer)/(36.0*StreamRules.TickRate)),0,1);
+        internal bool PostChannelText(string text)=>HostAtDesk&&!IsComplete&&_chat.PostPlayerText(_tick,text);
+        public bool HostAtDesk{get;private set;}=true;
+        private int _awayStarted;
+        private bool _awayReported;
+        internal bool SetHostAtDesk(bool present)
+        {
+            if(IsComplete)return false;
+            if(HostAtDesk==present)return true;
+            if(!present)
+            {
+                _awayStarted=_tick;_awayReported=false;
+                // Previously earned events remain recorded, but stale recent-interaction
+                // windows must not continue generating money after a real departure.
+                _lastInteraction=-100000;_lastConversationAnswer=-100000;
+                _reach?.DismissRecentActivity(CreatorEvidence);
+            }
+            else if(_awayReported)_chat.HostReturned(_tick,_audience);
+            HostAtDesk=present;return true;
+        }
         private int _freeGameTicks;
         private int ArenaTick => IsFreeBroadcast ? _freeGameTicks : _tick;
         public bool IsFreeBroadcast => Draft.FormatId=="free_studio";
         private bool UsesParcelGame => !IsFreeBroadcast && !_useFps && !_usesEntertainment && !_usesPracticeFormat;
         internal bool SetFreeGame(bool enabled)
         {
-            if (!IsFreeBroadcast || IsComplete) return false;
+            if (!IsFreeBroadcast || IsComplete || !HostAtDesk) return false;
             if (_useFps==enabled) return true;
             _useFps=enabled;
             _chat.SwitchFreeSource(enabled,_tick);
@@ -173,31 +191,36 @@ namespace StreamerLifeTrue
                 _viewerTicks += Viewers;
                 if (MicQuality == MicQuality.Normal) _normalSoundTicks++;
                 _diaryTimeline.AudioTick(_tick, MicQuality);
-                if (_useFps) { _fps.Tick(); if (IsFreeBroadcast) _freeGameTicks++; }
+                if (_useFps) { _fps.Tick(); if (IsFreeBroadcast&&HostAtDesk) _freeGameTicks++; }
                 else if (UsesParcelGame && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
                 double delivery=_useFps?_fps.Momentum:_usesEntertainment?.10:_usesPracticeFormat?FormatMomentum:IsFreeBroadcast?ConversationMomentum:_game.Momentum;
                 // The recorded shot/round and installed mic still have their exact real outcome; only presentation loses pace.
                 delivery=Math.Max(-1,delivery-PresenterStrain*(.13+.25*Math.Max(0,delivery)));
+                bool awayLong=!HostAtDesk&&(long)_tick-_awayStarted>=12*StreamRules.TickRate;
+                if(awayLong)delivery=Math.Min(delivery,-.35);
                 _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), delivery, _chat.Question?.Viewer ?? -1,
-                    _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || ((_chat.Answers>0||_fps.Hits>0||_fps.Rounds>0)&&(long)_tick-_lastInteraction<=40*StreamRules.TickRate),
-                    allowMembership:IsFreeBroadcast && (long)_tick-_lastInteraction<=40*StreamRules.TickRate &&
+                    _onJoin, _onDonate, _onFollow, allowSupport: HostAtDesk&&(!IsFreeBroadcast || ((_chat.Answers>0||_fps.Hits>0||_fps.Rounds>0)&&(long)_tick-_lastInteraction<=40*StreamRules.TickRate)),
+                    allowMembership:HostAtDesk&&IsFreeBroadcast && (long)_tick-_lastInteraction<=40*StreamRules.TickRate &&
                         (_chat.Answers>0||_fps.Kills>0||_fps.Rounds>0),membership:_onMembership);
                 _chat.Tick(_tick, _audience, MicQuality);
+                if(awayLong&&!_awayReported&&_audience.Count>0)
+                {_awayReported=true;_chat.HostAway(_tick,_audience);}
                 AdvanceActivity();
-                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality,!_useFps&&_tick-_lastConversationAnswer<=18*StreamRules.TickRate,PresenterStrain);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
+                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality,!_useFps&&(long)_tick-_lastConversationAnswer<=18*StreamRules.TickRate,
+                    awayLong?Math.Max(PresenterStrain,.65):PresenterStrain,HostAtDesk);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
             }
         }
 
         internal bool Sort(ParcelShape lane)
         {
-            if (!UsesParcelGame || IsComplete || !_game.Sort(lane, out bool correct, out bool practice)) return false;
+            if (!UsesParcelGame || IsComplete || !HostAtDesk || !_game.Sort(lane, out bool correct, out bool practice)) return false;
             if (!practice || correct) _chat.Sorted(_tick, _audience, correct, _game.Streak);
             return true;
         }
 
         internal bool RecordFpsShot(bool hit, bool killed, bool headshot)
         {
-            if (!_useFps || IsComplete || !_fps.RecordShot(ArenaTick, hit, killed, headshot)) return false;
+            if (!_useFps || IsComplete || !HostAtDesk || !_fps.RecordShot(ArenaTick, hit, killed, headshot)) return false;
             if(hit) _lastInteraction=_tick;
             _chat.FpsShot(_tick, _audience, hit, killed, headshot, _fps.KillStreak);
             if(killed){_diaryTimeline.Add(BroadcastEventKind.FirstTag,_tick);ApplyVarietyAfterRealAction();}
@@ -206,7 +229,7 @@ namespace StreamerLifeTrue
 
         internal bool RecordFpsRound(bool won, int lobbyTier)
         {
-            if (!_useFps || IsComplete || !_fps.RecordRound(ArenaTick, won, lobbyTier)) return false;
+            if (!_useFps || IsComplete || !HostAtDesk || !_fps.RecordRound(ArenaTick, won, lobbyTier)) return false;
             _lastInteraction=_tick;
             _chat.FpsRound(_tick, _audience, won);
             _diaryTimeline.Add(BroadcastEventKind.RoundCompleted,_tick,_fps.Rounds);
@@ -231,7 +254,7 @@ namespace StreamerLifeTrue
 
         internal void RecordEntertainmentOutcome(EntertainmentReceipt receipt)
         {
-            if(IsComplete||receipt==null||!receipt.DuringBroadcast)return;
+            if(IsComplete||!HostAtDesk||receipt==null||!receipt.DuringBroadcast)return;
             _diaryTimeline.Add(BroadcastEventKind.EntertainmentPlayed,_tick,(int)receipt.Kind+1,receipt.Id);
             if(_usesEntertainment)ApplyVarietyAfterRealAction();
             // Supervising audience sees actual content. Stakes/wins do NOT buy followers or donations;
@@ -246,7 +269,7 @@ namespace StreamerLifeTrue
         internal bool AnswerQuestion()
         {
             int answeredViewer=_chat.Question?.Viewer??-1;
-            if(IsComplete||HostAnswerWaitSeconds>0||!_chat.Answer(_tick,_audience))return false;
+            if(IsComplete||!HostAtDesk||HostAnswerWaitSeconds>0||!_chat.Answer(_tick,_audience))return false;
             _lastActualAnswer=_tick;
             _regulars?.ActualReply(answeredViewer,_audience);
             _lastInteraction=_tick;
