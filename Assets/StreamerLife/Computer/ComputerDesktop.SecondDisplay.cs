@@ -35,15 +35,15 @@ namespace StreamerLifeTrue
             if(IsDirectMonitor){Capture(false);ApplyCanvasMode();Deselect();}
             return true;
         }
-        public void SetCompanionScreen(Transform center)
+        public void SetCompanionScreen(Transform center,Transform physicalPanel=null)
         {
-            if(sideAnchor==center&&sideCanvas!=null)return;
+            if(sideAnchor==center&&sideCanvas!=null){sideCanvas.GetComponent<PhysicalMonitorRaycaster>().ExemptMonitor=physicalPanel!=null?physicalPanel:center;return;}
             ClearCompanion();sideAnchor=center;
             if(center==null||ui==null||overlay==null){if(overlay!=null)ApplyCanvasMode();return;}
             sideCanvas=NewCanvas(center,"Экран второго монитора",RenderMode.WorldSpace);
             sideGate=sideCanvas.gameObject.AddComponent<CanvasGroup>();
             var caster=sideCanvas.gameObject.AddComponent<PhysicalMonitorRaycaster>();
-            caster.ExemptMonitor=center.parent;
+            caster.ExemptMonitor=physicalPanel!=null?physicalPanel:center;
             sideUI=new DeskWidgets{HighContrast=largeContrast,TextScale=typeScale};
             sideMatte=sideUI.Fill(sideCanvas.transform,"Поля второго экрана",0,0,1,1,Color.black);
             sideMatte.rectTransform.anchorMin=Vector2.zero;sideMatte.rectTransform.anchorMax=Vector2.one;
@@ -87,8 +87,8 @@ namespace StreamerLifeTrue
             var s=career.ActiveSession;var p=career.Profile;
             DeskWidgets.Set(sideStatus,s==null?"НЕ В ЭФИРЕ":"В ЭФИРЕ   •   "+Timecode(s.ElapsedSeconds));
             DeskWidgets.Set(sideTitle,s==null?"Твой канал":s.Draft.Title);
-            DeskWidgets.Set(sideAudience,s==null?"Фолловеры: "+p.Subscribers:"Сейчас смотрят: "+s.Viewers+"     •     Новые фолловеры: "+s.NewSubscribers);
-            DeskWidgets.Set(sideIncome,s==null?"К выводу: "+StreamRules.Rubles(p.PendingDonations):"Донаты этого эфира: "+StreamRules.Rubles(s.GrossDonationsRubles));
+            DeskWidgets.Set(sideAudience,s==null?"Фолловеры: "+p.Subscribers+"     •     Платные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"     •     Фолловеры: +"+s.NewSubscribers+"     •     Платные: "+s.PaidSubscribers);
+            DeskWidgets.Set(sideIncome,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"    •    Платные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles));
             if(sideTab==0){
                 if(sideOwner!=s&&sideOwner!=null){sideOwner=null;BuildSidePanel();return;}
                 sideOwner=s;

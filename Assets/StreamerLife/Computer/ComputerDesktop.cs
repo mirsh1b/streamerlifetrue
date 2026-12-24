@@ -103,7 +103,7 @@ namespace StreamerLifeTrue
         public bool HandleEscape()
         {
             if(!seated||suspended)return false;
-            if(TryDismissTopLayer())return true;
+            if(TryDismissTopLayer()||DismissTopPortal())return true;
             if(page==Page.Entertainment){Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(career.ActiveSession==null?Page.Studio:Page.Live);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
@@ -154,7 +154,7 @@ namespace StreamerLifeTrue
             DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
             if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
             updatePage?.Invoke();
-            RefreshSystemBar();RefreshCompanion();
+            RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();
         }
         private void Fit()
@@ -180,7 +180,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;
         }
