@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay;
@@ -128,6 +128,7 @@ namespace StreamerLifeTrue
         private void Update()
         {
             if(career==null)return;
+            TickStudioCamera();
             bool live=career.ActiveSession!=null;int newest=NewestId();
             if(wasLive&&!live) OnEnded(newest!=lastResultId);
             wasLive=live;lastResultId=newest;
@@ -179,7 +180,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            ClearCompanion();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;
         }
