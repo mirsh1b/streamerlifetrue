@@ -21,9 +21,9 @@ namespace StreamerLifeTrue
             ParcelSku=kind!=DeliveryKind.None?p.DeliveryProductId:null;
             Place=string.IsNullOrEmpty(ParcelSku)?ParcelPlace.Hidden:
                 status==OrderStatus.AtDoor?ParcelPlace.Door:status==OrderStatus.Carried?ParcelPlace.Hands:ParcelPlace.Hidden;
-            Goal=Place==ParcelPlace.Hands?(kind==DeliveryKind.DeskMat?"Коврик в руках  ·  Отнеси его к столу":"Микрофон в руках  ·  Отнеси его к столу"):
+            Goal=Place==ParcelPlace.Hands?DeliveryCard.For(ParcelSku).InHands:
                 !p.HasSatAtDesk?"Подойди к столу":Place==ParcelPlace.Door?
-                    (kind==DeliveryKind.DeskMat?"Доставка коврика  ·  Посылка у входа":"Доставка микрофона  ·  Посылка у входа"):null;
+                    DeliveryCard.For(ParcelSku).AtDoor:null;
         }
     }
 

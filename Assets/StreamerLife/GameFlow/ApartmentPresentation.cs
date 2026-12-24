@@ -97,7 +97,7 @@ namespace StreamerLifeTrue
             shownPlace=next.Place;bool carried=next.Place==ParcelPlace.Hands;
             parcel.SetActive(false);
             parcel.transform.SetParent(carried?walker.Eyes.transform:parcelLocation,false);
-            parcel.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+            parcel.transform.SetLocalPositionAndRotation(Vector3.zero,carried?Quaternion.identity:DockRotation());
             foreach(var collider in boxColliders)collider.enabled=!carried;
             if(carried)MoveParcel();else ShowBox(true);
             parcel.SetActive(true);Physics.SyncTransforms();
@@ -135,12 +135,14 @@ namespace StreamerLifeTrue
             foreach(var renderer in boxRenderers)renderer.enabled=value;
         }
 
+        Quaternion DockRotation()=>DeliveryCard.For(parcelSku).DockLengthwise&&parcelLocation&&
+            parcelLocation.GetComponentInParent<StarterDormShell>()?Quaternion.Euler(0,90,0):Quaternion.identity;
         internal void MoveDeliveryShelf(Transform next)
         {
             parcelLocation=next;
             if (parcel && shownPlace==ParcelPlace.Door) {
                 parcel.transform.SetParent(next,false);
-                parcel.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+                parcel.transform.SetLocalPositionAndRotation(Vector3.zero,DockRotation());
             }
         }
         public void Dispose()=>ClearParcel();
@@ -152,13 +154,13 @@ namespace StreamerLifeTrue
             {
                 case ApartmentAction.Workstation:
                     return p.ActiveDeliveryStatus==OrderStatus.Carried
-                        ?(p.PendingDeliveryKind==DeliveryKind.DeskMat?"E   Положить новый коврик":"E   Установить микрофон")
+                        ?DeliveryCard.For(p.DeliveryProductId).InstallHint
                         :"E   Сесть за компьютер";
                 case ApartmentAction.TestHomeDoor:
                     return "E   Перейти в другую квартиру · бесплатно";
                 case ApartmentAction.Delivery:
                     return p.ActiveDeliveryStatus==OrderStatus.AtDoor
-                        ?(p.PendingDeliveryKind==DeliveryKind.DeskMat?"E   Взять посылку с ковриком":"E   Взять микрофон") : null;
+                        ?DeliveryCard.For(p.DeliveryProductId).PickupHint : null;
                 default: return null;
             }
         }
