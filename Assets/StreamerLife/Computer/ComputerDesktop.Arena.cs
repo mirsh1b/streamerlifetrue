@@ -32,7 +32,7 @@ namespace StreamerLifeTrue
             if(captured==on)return;
             captured=on;focusFrame=Time.frameCount;arenaStage?.SetSurfaceDemand(on,IsDirectMonitor);
             if(fullView!=null){fullView.gameObject.SetActive(on);if(on)fullView.SetAsLastSibling();}
-            if(chatWindow!=null)SyncChatWindow();
+            if(chatWindow!=null)SyncChatWindow();if(portal!=null)SyncPortal();
             if(on)Deselect();
             PointerLockChanged?.Invoke();
         }

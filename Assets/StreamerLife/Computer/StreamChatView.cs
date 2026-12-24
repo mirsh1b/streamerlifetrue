@@ -13,7 +13,7 @@ namespace StreamerLifeTrue
         private readonly RectTransform content;
         private readonly float height, width;
         private readonly StringBuilder buffer=new StringBuilder(800);
-        private int lastId=-1;
+        private int lastId=-1,lastCount=-1;
         internal StreamChatView(DeskWidgets ui,Transform parent,float x,float y,float width,float height)
         {
             this.height=height;this.width=width;
@@ -36,7 +36,7 @@ namespace StreamerLifeTrue
         internal void Sync(IReadOnlyList<ChatMessage> chat)
         {
             int id=chat.Count==0?-1:chat[chat.Count-1].Id;
-            if(lastId==id)return;
+            if(lastId==id&&lastCount==chat.Count)return;lastCount=chat.Count;
             lastId=id;bool follow=content.sizeDelta.y<=height+1||scroll.verticalNormalizedPosition<.08f;
             float offset=content.anchoredPosition.y;
             buffer.Clear();

@@ -11,7 +11,10 @@ namespace StreamerLifeTrue
         RawImage gameFeed,hostFeed;
         Text videoState,qualityState,studioCounts,sourceLabel,encodeMode;
         // Values are clamped again to the selected, installed game PC and camera at draw time.
-        int encoderHeight=360,encoderFps=15,encoderKbps=1200;
+        int encoderHeight=>career.Profile.EncoderHeight;
+        int encoderFps=>career.Profile.EncoderFps;
+        int encoderKbps=>career.Profile.EncoderKbps;
+        void SetEncoder(int height,int fps,int kbps){if(!career.SetEncoderSettings(height,fps,kbps))Fail();else RefreshDirector();}
         public void SetStudioCamera(Transform lens,Transform subject=null)
         {
             if(studioLens!=lens){virtualFeed?.Dispose();virtualFeed=null;}
@@ -45,9 +48,9 @@ namespace StreamerLifeTrue
                 btn.interactable=scene==BroadcastScene.Game||(LensReady&&career.Profile.CameraFeed.Available);
             }
             encodeMode=ui.Label(rack,"Кодировщик",13,94,409,41,"",16,true);
-            ui.Button(rack,"Размер кадра",12,140,133,37,"Размер",()=>encoderHeight=NextChoice(encoderHeight,heights));
-            ui.Button(rack,"Частота кадров",151,140,133,37,"Частота",()=>encoderFps=NextChoice(encoderFps,rates));
-            ui.Button(rack,"Битрейт",290,140,133,37,"Битрейт",()=>encoderKbps=NextChoice(encoderKbps,bitrates));
+            ui.Button(rack,"Размер кадра",12,140,133,37,"Размер",()=>SetEncoder(NextChoice(encoderHeight,heights),encoderFps,encoderKbps));
+            ui.Button(rack,"Частота кадров",151,140,133,37,"Частота",()=>SetEncoder(encoderHeight,NextChoice(encoderFps,rates),encoderKbps));
+            ui.Button(rack,"Битрейт",290,140,133,37,"Битрейт",()=>SetEncoder(encoderHeight,encoderFps,NextChoice(encoderKbps,bitrates)));
             qualityState=ui.Label(rack,"Выход устройства",13,181,409,56,"",15,false,DeskPalette.Soft);
             var mix=BuildMixer(rack,13,244,409,false);
             ui.Fill(rack,"Разделитель",13,371,409,1,DeskPalette.Rim);

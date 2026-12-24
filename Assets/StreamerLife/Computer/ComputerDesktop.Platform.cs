@@ -1,0 +1,175 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace StreamerLifeTrue
+{
+    // Floating application: source, stream timer and other windows are not rebuilt when opening it.
+    public sealed partial class ComputerDesktop
+    {
+        RectTransform portal,portalContent;bool portalWanted;int portalTab,moderationPage;
+        Vector2 portalPos=new Vector2(110,-54);
+        Action drawPortal;
+        static readonly string[] portalTabs={"Канал","Чат","Модерация","Аналитика","Каталог"};
+        void OpenPortal()
+        {
+            if(!seated||suspended||page==Page.RetrySave)return;
+            portalWanted=true;
+            if(portal==null)BuildPortal();
+            SyncPortal();portal.SetAsLastSibling();Cue("click");
+        }
+        bool DismissTopPortal(){if(portal==null||!portal.gameObject.activeInHierarchy||portal.GetSiblingIndex()!=portal.parent.childCount-1)return false;portalWanted=false;SyncPortal();Deselect();return true;}
+        void DetachPortal(){if(portal!=null)portal.SetParent(viewport,false);}
+        void SyncPortal()
+        {
+            if(portal==null)return;
+            if(portal.parent!=pageRoot)portal.SetParent(pageRoot,false);
+            bool shown=portalWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;
+            portal.gameObject.SetActive(shown);PortalFocus(shown);
+            if(shown){portal.SetAsLastSibling();drawPortal?.Invoke();}
+        }
+        void PortalFocus(bool add)
+        {
+            if(ui==null||portal==null)return;
+            ui.FocusOrder.RemoveAll(v=>!v||v.transform.IsChildOf(portal));
+            if(add)foreach(var c in portal.GetComponentsInChildren<Selectable>())if(c!=null)ui.Add(c);
+        }
+        void DropPortal()
+        {
+            if(portal!=null){PortalFocus(false);portal.gameObject.SetActive(false);Destroy(portal.gameObject);}
+            portal=null;portalContent=null;drawPortal=null;portalWanted=false;portalTab=moderationPage=0;
+        }
+        void BuildPortal()
+        {
+            portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,865,490,false);
+            portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p);
+            ui.Button(portal,"Свернуть платформу",796,3,60,25,"−",()=>{portalWanted=false;SyncPortal();});
+            ui.Fill(portal,"Навигация",1,33,863,43,DeskPalette.Base);
+            for(int i=0;i<portalTabs.Length;i++){
+                int tab=i;
+                ui.Button(portal,"Платформа "+portalTabs[i],8+i*170,37,163,32,portalTabs[i],()=>{portalTab=tab;RebuildPortal();});
+            }
+            RebuildPortal();
+        }
+        void RebuildPortal()
+        {
+            if(portalContent!=null){PortalFocus(false);portalContent.gameObject.SetActive(false);Destroy(portalContent.gameObject);}
+            portalContent=DeskWidgets.Box(portal,"Страница платформы",13,85,838,393);
+            drawPortal=null;
+            switch(portalTab){
+                case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
+                case 3:BuildPublicAnalytics();break;default:BuildChannelDirectory();break;
+            }
+            drawPortal?.Invoke();PortalFocus(true);
+        }
+        void BuildOwnChannel()
+        {
+            var title=ui.Label(portalContent,"Название выпуска",2,0,825,74,"",30,true);
+            var state=ui.Label(portalContent,"Статус канала",4,79,821,49,"",19,true,DeskPalette.Iris);
+            ui.Fill(portalContent,"Линия канала",4,139,820,1,DeskPalette.Rim);
+            var counts=ui.Label(portalContent,"Аудитория",4,150,821,87,"",22,true);
+            var money=ui.Label(portalContent,"Донаты отдельно",4,240,821,56,"",19,false,DeskPalette.Soft);
+            ui.Button(portalContent,"Открыть чат канала",3,333,346,46,"Читать чат",()=>{portalTab=1;RebuildPortal();});
+            ui.Button(portalContent,"Открыть эфирный пульт",366,333,451,46,"Режиссёрская",()=>{portalWanted=false;SyncPortal();Show(Page.Director);});
+            drawPortal=()=>{
+                var s=career.ActiveSession;var p=career.Profile;
+                DeskWidgets.Set(title,s==null?"Мой канал":s.Draft.Title);
+                DeskWidgets.Set(state,s==null?"СЕЙЧАС НЕ В ЭФИРЕ":"ПРЯМОЙ ЭФИР    /    "+Timecode(s.ElapsedSeconds)+(s.UsesFps?"   /   Игры":"   /   Студия"));
+                DeskWidgets.Set(counts,s==null?"Фолловеры: "+p.Subscribers+"     •     Платные подписки: "+p.PaidSubscribers:"Онлайн: "+s.Viewers+"     •     Пик: "+s.PeakViewers+"     •     Фолловеры: +"+s.NewSubscribers+"     •     Платные: "+s.PaidSubscribers);
+                DeskWidgets.Set(money,s==null?"Баланс платформы: "+StreamRules.Rubles(p.PendingDonations):"Донаты: "+StreamRules.Rubles(s.GrossDonationsRubles)+"     •     Платные подписки: "+StreamRules.Rubles(s.GrossPaidSubscriptionsRubles)+" (до комиссии)");
+            };
+        }
+        void BuildChannelChat()
+        {
+            var feed=new StreamChatView(ui,portalContent,2,60,824,241);
+            var info=ui.Label(portalContent,"Статус чата",2,2,824,47,"",23,true);
+            var chatBody=portalContent.Find("Лента сообщений");
+            var reply=ui.Button(portalContent,"Ответ на вопрос платформы",2,322,406,47,"Ответить зрителю",TryAnswer);
+            ui.Button(portalContent,"Перейти к банам",421,322,405,47,"Модерация",()=>{portalTab=2;RebuildPortal();});
+            drawPortal=()=>{
+                var live=career.ActiveSession;bool active=live!=null;
+                if(chatBody!=null)chatBody.gameObject.SetActive(active);
+                DeskWidgets.Set(info,active?"Чат идёт в прямом эфире":"Чат закрыт: эфир ещё не идёт.");
+                reply.interactable=live?.ActiveQuestion!=null;
+                if(active)feed.Sync(live.Chat);
+            };
+        }
+        readonly List<int> memberIds=new List<int>(64);
+        void BuildModeration()
+        {
+            var title=ui.Label(portalContent,"Правила модерации",0,0,827,47,"",20,true);
+            int[] rowIds={-1,-1,-1,-1};var labels=new Text[4];var actions=new Button[4];
+            for(int i=0;i<4;i++){
+                int index=i;var y=57+i*63;
+                ui.Fill(portalContent,"Строка зрителя",1,y,823,57,DeskPalette.Base);
+                labels[i]=ui.Label(portalContent,"Участник",14,y+4,545,49,"",18,true);
+                actions[i]=ui.Button(portalContent,"Изменить блокировку "+i,568,y+8,247,41,"",()=>{
+                    int id=rowIds[index];if(id<0)return;
+                    if(!career.SetChatBan(id,!career.Profile.IsChatBanned(id))){Fail();return;}
+                    drawPortal?.Invoke();refreshChat?.Invoke();RefreshCompanion();
+                });
+            }
+            var prev=ui.Button(portalContent,"Предыдущие участники",1,330,210,43,"Назад",()=>{moderationPage=Math.Max(0,moderationPage-1);drawPortal?.Invoke();});
+            var next=ui.Button(portalContent,"Следующие участники",217,330,210,43,"Дальше",()=>{moderationPage++;drawPortal?.Invoke();});
+            drawPortal=()=>{
+                memberIds.Clear();foreach(var b in career.Profile.BannedChatViewerIds)memberIds.Add(b);
+                var s=career.ActiveSession;if(s!=null)for(int j=s.Chat.Count-1;j>=0;j--){int id=s.Chat[j].ViewerId;if(id>=0&&!memberIds.Contains(id))memberIds.Add(id);}
+                int pages=Math.Max(1,(memberIds.Count+3)/4);moderationPage=Math.Min(moderationPage,pages-1);
+                DeskWidgets.Set(title,memberIds.Count==0?"Пока нет авторов сообщений или блокировок.":"Авторы сообщений и заблокированные    /    "+(moderationPage+1)+" из "+pages);
+                prev.interactable=moderationPage>0;next.interactable=moderationPage+1<pages;
+                for(int i=0;i<4;i++){
+                    int ix=moderationPage*4+i;int id=ix<memberIds.Count?memberIds[ix]:-1;rowIds[i]=id;
+                    bool banned=id>=0&&career.Profile.IsChatBanned(id);actions[i].gameObject.SetActive(id>=0);
+                    DeskWidgets.Set(labels[i],id<0?"":StreamRules.ViewerNickname(id)+(banned?"   /   заблокирован":""));
+                    if(id>=0)DeskWidgets.Set(actions[i].GetComponentInChildren<Text>(),banned?"Снять блокировку":"Заблокировать");
+                }
+            };
+        }
+        void BuildPublicAnalytics()
+        {
+            var title=ui.Label(portalContent,"Заголовок аналитики",1,0,825,65,"Аналитика канала",27,true);
+            var text=ui.Label(portalContent,"Фактический журнал канала",1,81,823,213,"",21,false,DeskPalette.White,TextAnchor.UpperLeft);
+            ui.Button(portalContent,"Из платформы в дневник",1,305,408,47,"Открыть дневник эфиров",()=>{portalWanted=false;SyncPortal();Show(Page.Journal);});
+            drawPortal=()=>{var p=career.Profile;var last=p.History.Count==0?null:p.History[0];
+                DeskWidgets.Set(text,"Проведено эфиров: "+p.CompletedStreams+"\nВремя в эфире: "+ClockHours(p.TotalStreamSeconds)+
+                 "\nДонаты за карьеру: "+StreamRules.Rubles(p.TotalGrossDonations)+"   /   Платные подписки: "+StreamRules.Rubles(p.TotalGrossPaidSubscriptions)+"\n\n"+(last==null?"Истории пока нет.":"Последний выпуск: "+last.Summary));};
+        }
+        int category;int selectedCreator=-1;
+        void BuildChannelDirectory()
+        {
+            var detail=ui.Label(portalContent,"Профиль автора",4,270,815,103,"",17,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+            for(int i=0;i<CreatorDirectory.Categories.Length;i++){
+                int which=i;
+                ui.Button(portalContent,"Категория "+i,3+i*204,3,196,36,CreatorDirectory.Categories[i],()=>{category=which;selectedCreator=-1;RebuildPortal();},category==i);
+            }
+            int row=0;
+            foreach(var npc in CreatorDirectory.All){
+                if(category!=0&&category!=npc.Category)continue;
+                var n=npc;
+                int col=row%2,y=55+(row/2)*65;row++;
+                ui.Button(portalContent,"Канал "+n.Id,4+col*415,y,400,55,n.Handle+"    ·    "+CreatorDirectory.Categories[n.Category],()=>{selectedCreator=n.Index;drawPortal?.Invoke();});
+            }
+            drawPortal=()=>{
+                var n=CreatorDirectory.ByIndex(selectedCreator);
+                DeskWidgets.Set(detail,n==null?"Открой канал, чтобы посмотреть автора и его формат. Все авторы существуют внутри игры.":n.Handle+"   /   "+n.Title+"\n"+n.Bio);};
+        }
+    }
+    internal sealed class CreatorChannel
+    {
+        internal readonly string Id,Handle,Title,Bio;internal readonly int Category,Index;
+        internal CreatorChannel(int ix,string id,string name,int category,string title,string bio){Index=ix;Id=id;Handle=name;Category=category;Title=title;Bio=bio;}
+    }
+    internal static class CreatorDirectory
+    {
+        internal static readonly string[] Categories={"Все","Игры","Общение","Техника"};
+        internal static readonly CreatorChannel[] All={
+            new CreatorChannel(0,"nika","Ника в кадре",2,"Будни на съёмной","У неё нет студии: стол, плед и тихие разговоры. Ценит соведущих, которые дают собеседнику договорить."),
+            new CreatorChannel(1,"kub","Куб",1,"До третьей победы","Разбирает дуэли и повторяет неудачные раунды. Не любит, когда партнёр пропадает в середине матча."),
+            new CreatorChannel(2,"sova","Сова на проводе",2,"Ночная смена","Неспешный разговорный канал. Отвечает не сразу, зато запоминает вопросы зрителей."),
+            new CreatorChannel(3,"grom","Гром без клипа",1,"Один раунд, одна идея","Играет короткими сериями; в совместном эфире предпочитает сначала обсудить план."),
+            new CreatorChannel(4,"lenta","Лента и паяльник",3,"Чиню старый сетап","Проверяет недорогую периферию и показывает ошибки настройки. Берёт партнёра на сравнительные тесты."),
+            new CreatorChannel(5,"senya","Сеня на кухне",3,"Сборка на сдачу","Собирает компьютеры с барахолки. Любит точные цифры и не обещает чудес от дешёвых деталей.")};
+        internal static CreatorChannel ByIndex(int ix)=>ix>=0&&ix<All.Length?All[ix]:null;
+    }
+}
