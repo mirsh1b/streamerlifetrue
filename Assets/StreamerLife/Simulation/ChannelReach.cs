@@ -50,13 +50,18 @@ namespace StreamerLifeTrue
         private readonly double _standing;
         private long _lastEvidence;
         private double _momentum=.22,_wave=.85;
-        internal int Watching{get;private set;}
+        private int _regularWatching;
+        private readonly RecommendationFeed _listing;
+        internal int Watching=>_regularWatching+_listing.Watching;
+        internal long RecommendedVisits=>_listing.Visits;
+        internal int RecommendationFollows{get;private set;}
         internal int Peak{get;private set;}
         internal int New{get;private set;}
         internal int Lost{get;private set;}
         internal int Followers=>_initialAnonymous+New-Lost;
-        internal ChannelReach(int seed,int total,int anonymous,double reputation,Dictionary<long,int> groups=null,long clockStart=0)
+        internal ChannelReach(int seed,int total,int anonymous,double reputation,Dictionary<long,int> groups=null,long clockStart=0,IReadOnlyList<StreamResult> history=null)
         {
+            _listing=new RecommendationFeed(seed,history);
             _clockStart=clockStart;_paidUntil=groups==null?new Dictionary<long,int>():new Dictionary<long,int>(groups);
             foreach(var b in _paidUntil){_paidCount+=b.Value;_nextExpiry=Math.Min(_nextExpiry,b.Key);}
             _support=new StreamRandom(unchecked(seed^0x44961BBC));
@@ -81,12 +86,18 @@ namespace StreamerLifeTrue
             if(tick%600==0)_wave=StreamRules.Clamp(_wave+(_discovery.Unit()-.50)*.32,.52,1.36);
             double fans=(double)_initialNamed+Followers;
             double returning=fans*(.012+.056*_standing)*(.43+.57*_momentum)*sound*_wave;
-            double shared=participating?Math.Min(150000,(sample+Watching)*(.015+.055*_momentum))*_discovery.Unit():0;
+            double shared=participating?Math.Min(150000,(sample+_regularWatching)*(.015+.055*_momentum))*_discovery.Unit():0;
             // Named participants have already been counted by AudienceModel.
             int target=(int)Math.Min(AudienceLimit,Math.Max(0,returning+shared-sample));
-            int gap=target-Watching;
+            int gap=target-_regularWatching;
             if(gap!=0){int step=Math.Min(Math.Abs(gap),Draw(Math.Abs(gap)*(.09+_discovery.Unit()*.10)));
-                Watching+=gap>0?step:-step;}
+                _regularWatching+=gap>0?step:-step;}
+            int approved=_listing.Tick(tick,fans,sample,_regularWatching,_momentum,participating,audio);
+            if(approved>0)
+            {
+                int credited=Math.Min(approved,Math.Min(FollowingLimit-Followers,FollowingLimit-New));
+                New+=credited;RecommendationFollows+=credited;
+            }
             Peak=Math.Max(Peak,Watching);
             if(tick<StreamRules.MinimumFollowerSeconds*StreamRules.TickRate||tick%200!=0)return;
             // An engaged real act (not cursor moves, starting/muting the mic or an idle clock)
@@ -94,7 +105,7 @@ namespace StreamerLifeTrue
             Support(tick,sound);bool qualityPeriod=_engagedInPeriod;_engagedInPeriod=false;
             if(qualityPeriod && sample+Watching>0)
             {
-                double positive=(sample+Watching)*(.004+.021*_momentum)*(.25+.75*_standing)*sound*(.5+_growth.Unit());
+                double positive=(sample+_regularWatching)*(.004+.021*_momentum)*(.25+.75*_standing)*sound*(.5+_growth.Unit());
                 // At scale most impressions are repeat exposure. A 5M channel should not
                 // gain tens of thousands of NEW followers for every ordinary two-minute segment.
                 double novelty=1.0/(1.0+Math.Pow(Math.Max(0,fans)/30000.0,.48));
@@ -103,7 +114,7 @@ namespace StreamerLifeTrue
             }
             if(Followers>0 && (audio!=MicQuality.Normal||_momentum<.15))
             {
-                int loss=Draw(Followers*(audio==MicQuality.Clipping?.000013:.0000017));
+                int loss=Draw(Followers*(audio==MicQuality.Clipping?.000045:.0000017));
                 Lost+=Math.Min(Math.Min(Followers,loss),FollowingLimit-Lost);
             }
         }
