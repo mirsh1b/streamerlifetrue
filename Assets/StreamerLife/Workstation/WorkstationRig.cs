@@ -16,6 +16,14 @@ namespace StreamerLifeTrue
         public Transform Chair { get; private set; }
         public Transform DeskSurface { get; private set; }
         public Transform Monitor { get; private set; }
+        // Physical 16:9 panel; this independently addressable anchor has unit scale.
+        public Transform SecondaryMonitor { get; private set; }
+        public Transform SecondaryScreenCenter { get; private set; }
+        public const float SecondaryPanelWidth = .43928f;
+        public const float SecondaryPanelHeight = .247095f;
+        private const float SideDisplayScale = .76f;
+        private static readonly Vector3 SideDisplayBase = new Vector3(-.529f,.7401f,.156f);
+        private const float SideDisplayYaw = -28f;
         public Transform Keyboard { get; private set; }
         public Transform Mouse { get; private set; }
         public Transform OldMicrophone { get; private set; }
@@ -34,7 +42,39 @@ namespace StreamerLifeTrue
         private DeskFinish finish;
         private DeskMatRig deskMat;
         public string EquippedDeskMatId => deskMat?.Current ?? "mat_starter";
-        public void SetMousepad(string sku){deskMat?.Set(sku);mechanism?.RefreshSupport();}
+        public void SetMousepad(string sku)
+        {
+            deskMat?.Set(sku);
+            mechanism?.RefreshSupport();
+            RegisterSideDisplay();
+        }
+        // The career/shop layer supplies ownership. This rig never buys, charges or saves.
+        public void SetSecondaryMonitorInstalled(bool installed)
+        {
+            if (installed && !SecondaryMonitor)
+            {
+                SecondaryMonitor=Spawn("Monitor",transform).transform;
+                SecondaryMonitor.name="Боковой монитор 21″";
+                SecondaryMonitor.localScale=Vector3.one*SideDisplayScale;
+                SecondaryMonitor.localRotation=Quaternion.Euler(0,SideDisplayYaw,0);
+                Box(SecondaryMonitor,new Vector3(0,.282f,-.021f),new Vector3(.59f,.352f,.073f));
+                Box(SecondaryMonitor,new Vector3(0,.104f,0),new Vector3(.073f,.207f,.075f));
+                // Sibling, not child of the scaled mesh: a canvas mounted here remains in metres.
+                SecondaryScreenCenter=Anchor("SecondaryScreenCenter",Vector3.zero);
+            }
+            if (!SecondaryMonitor) return;
+            RegisterSideDisplay();
+            SecondaryMonitor.gameObject.SetActive(installed);
+            SecondaryScreenCenter.gameObject.SetActive(installed);
+        }
+        private void RegisterSideDisplay()
+        {
+            if (!SecondaryMonitor || !SecondaryScreenCenter) return;
+            float lift=deskMat!=null && deskMat.Current.StartsWith("mat_desk_",StringComparison.Ordinal) ? .00305f : 0f;
+            SecondaryMonitor.localPosition=SideDisplayBase+Vector3.up*lift;
+            SecondaryScreenCenter.position=SecondaryMonitor.TransformPoint(new Vector3(0,.2881f,-.0465f));
+            SecondaryScreenCenter.rotation=SecondaryMonitor.rotation*Quaternion.Euler(3,0,0);
+        }
         private BroadcastMicMechanism mechanism;
         public int DeskFinishIndex => finish?.Current ?? 0;
         public float StreamingMicPose => mechanism?.Pose ?? 0f;
