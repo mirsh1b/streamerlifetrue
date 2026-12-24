@@ -25,7 +25,7 @@ namespace StreamerLifeTrue
                 if(size.x==1280){yield return VerifyOccludedClick();yield return PerformanceWindow("physical-idle");}
                 yield return Capture("physical-"+size.x+"x"+size.y);
                 Click("Вид монитора");
-                yield return SettleView();
+                yield return SettleView(ComputerViewMode.Focus);
                 CheckProjection(true,seatedPoint);
                 if(size.x==1280)yield return PerformanceWindow("direct-idle");
                 yield return Capture("focus-"+size.x+"x"+size.y);
@@ -42,10 +42,14 @@ namespace StreamerLifeTrue
             yield return null;
             var live=Career.ActiveSession;
             Check(live!=null&&Career.IsBroadcastLive,"actual Studio button starts stream");
+            report.AppendLine("Live start rendered state: "+Flow.ComputerViewDiagnostic());
+            yield return SettleView(ComputerViewMode.Physical);
+            Check(ReferenceEquals(live,Career.ActiveSession)&&Career.IsBroadcastLive,"same active studio session after real physical readiness");
             float started=Time.realtimeSinceStartup;
             double elapsed=live.ElapsedSeconds;
+            report.AppendLine("Before live F2: "+Flow.ComputerViewDiagnostic());
             Check(Flow.RequestComputerView(ComputerViewMode.Focus),"same normal view-toggle command works while live");
-            yield return SettleView();
+            yield return SettleView(ComputerViewMode.Focus);
             CheckProjection(true,seatedPoint);
             Check(ReferenceEquals(live,Career.ActiveSession),"live session identity preserved entering focus");
             Flow.RouteEscape();yield return SettleView();
@@ -57,7 +61,11 @@ namespace StreamerLifeTrue
             while(Rig.StreamingMicPose<.88f&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(Rig.StreamingMicPose>=.88f,"actual real microphone approaches during live stream");
             yield return PerformanceWindow("active-live",48);
+            // Real long-gap menu recovery is positively identified, once only. Both
+            // sides of the physical live break must be the same settled computer.
+            yield return SettleView(ComputerViewMode.Physical);
             yield return LiveBreakJourney(live);
+            yield return SettleView(ComputerViewMode.Physical);
             Flow.RouteEscape();yield return null;
             // The modern PC may still have the independent chat on top. A real Esc
             // dismisses that window first; it does not silently pause a hidden studio.
@@ -182,12 +190,53 @@ namespace StreamerLifeTrue
                 report.AppendLine("SKIP exact "+requested.x+"x"+requested.y+": actual "+Screen.width+"x"+Screen.height);
             else Check(true,"actual window resolution "+Screen.width+"x"+Screen.height);
         }
-        IEnumerator SettleView()
+        int recoveredClockGap;
+        IEnumerator ResumeVerifiedClockGap()
         {
-            // The production animation is 230 ms of actual rendered frames. Several frames after
-            // this wait cover slower software renderers, not an invented FPS or visual claim.
-            yield return new WaitForSecondsRealtime(.32f);
-            for(int i=0;i<4;i++)yield return null;
+            var live=Career.ActiveSession;
+            report.AppendLine("Observed game-shell pause: "+Flow.ComputerViewDiagnostic());
+            Check(Flow.IsVerifiedClockGapPause&&live!=null&&recoveredClockGap==0,
+                "only one positively identified automatic long-gap pause may be resumed; no manual or focus-loss pause bypass");
+            double paused=live.ElapsedSeconds;
+            yield return null;
+            Check(Flow.IsVerifiedClockGapPause&&ReferenceEquals(live,Career.ActiveSession)&&Math.Abs(live.ElapsedSeconds-paused)<.00001,
+                "actual long-gap pause freezes the original live clock");
+            Canvas pauseCanvas=null;
+            foreach(var canvas in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsInactive.Exclude))
+                if(canvas.name=="Окна и подсказки квартиры")
+                {
+                    Check(pauseCanvas==null,"one real game-shell overlay before automatic pause resume");
+                    pauseCanvas=canvas;
+                }
+            Check(pauseCanvas!=null&&pauseCanvas.renderMode==RenderMode.ScreenSpaceOverlay,"actual game-shell pause UI is visible");
+            bool title=false,copy=false;
+            foreach(var text in pauseCanvas.GetComponentsInChildren<Text>())
+            {title|=text.text=="Пауза";copy|=text.text.StartsWith("Эфир приостановлен.",StringComparison.Ordinal);}
+            Check(title&&copy,"actual pause menu shows the broadcast is paused");
+            Canvas.ForceUpdateCanvases();
+            var resume=ButtonNamed(pauseCanvas,"Вернуться");
+            var pointer=PointerFor(pauseCanvas,resume);
+            var hits=new List<RaycastResult>();EventSystem.current.RaycastAll(pointer,hits);
+            Check(resume.IsInteractable()&&hits.Count>0&&hits[0].gameObject.GetComponentInParent<Button>()==resume,
+                "top actual event-system ray reaches only the normal Return button");
+            recoveredClockGap++;
+            ExecuteEvents.Execute(resume.gameObject,pointer,ExecuteEvents.pointerClickHandler);
+            Check(!Flow.IsPaused&&ReferenceEquals(live,Career.ActiveSession),"actual Resume UI returns to the original active session");
+        }
+        IEnumerator SettleView(ComputerViewMode expected=ComputerViewMode.Physical)
+        {
+            float deadline=Time.realtimeSinceStartup+15f;
+            while(!Flow.IsSettledComputerView(expected)&&Time.realtimeSinceStartup<deadline)
+            {
+                if(Flow.IsPaused)
+                {
+                    if(!Flow.IsVerifiedClockGapPause||Career.ActiveSession==null||recoveredClockGap!=0)break;
+                    yield return ResumeVerifiedClockGap();
+                }
+                yield return null;
+            }
+            report.AppendLine("View readiness "+expected+": "+Flow.ComputerViewDiagnostic());
+            Check(Flow.IsSettledComputerView(expected),"actual expected monitor mode, framing, camera damping and focus are settled");
         }
         Canvas DesktopCanvas()
         {

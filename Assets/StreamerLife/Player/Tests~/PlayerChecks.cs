@@ -166,6 +166,21 @@ namespace StreamerLifeTrue
             var occupied=new List<Box>{new Box(Seat,new V3(.2f,.2f,.2f))};
             Assert(!Inspect(start,Seat,occupied,out _),"do not land inside an object");
 
+            Assert(ApartmentInputPolicy.ActiveFrameSeconds(0f)==0f&&ApartmentInputPolicy.ActiveFrameSeconds(.016f)==.016f,
+                "ordinary rendered frame is credited once exactly");
+            Assert(!ApartmentInputPolicy.IsLongFrameGap(1f)&&ApartmentInputPolicy.ActiveFrameSeconds(1f)==1f&&
+                !ApartmentInputPolicy.IsLongFrameGap(1.001f)&&ApartmentInputPolicy.ActiveFrameSeconds(1.001f)==1f,
+                "crossing one second is slow rendering, not an automatic pause or catch-up");
+            Assert(!ApartmentInputPolicy.IsLongFrameGap(4.999f)&&ApartmentInputPolicy.ActiveFrameSeconds(4.999f)==1f&&
+                ApartmentInputPolicy.IsLongFrameGap(5f)&&ApartmentInputPolicy.ActiveFrameSeconds(5f)==0f,
+                "only a real five-second discontinuity pauses; no gap credit");
+            Assert(ApartmentInputPolicy.ActiveFrameSeconds(float.NaN)==0f&&ApartmentInputPolicy.ActiveFrameSeconds(float.PositiveInfinity)==0f&&
+                ApartmentInputPolicy.ActiveFrameSeconds(-.2f)==0f,"nonfinite or negative elapsed values never credit time");
+            float[] rendered={.016f,1.12f,1.35f,2.1f,.015f,5.1f,.033f};
+            float credits=0f;
+            foreach(float actual in rendered)credits+=ApartmentInputPolicy.ActiveFrameSeconds(actual);
+            Assert(Math.Abs(credits-3.064f)<.0001f,"multiple slow render frames and one long gap grant only bounded active seconds, no later catch-up");
+
             int combinations=0;
             foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
             foreach(bool focus in new[]{false,true})

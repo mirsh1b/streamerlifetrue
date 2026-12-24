@@ -129,6 +129,7 @@ namespace StreamerLifeTrue
                     Check(career.Profile.FridgePortions==shelfStart-1,"one package leaves shared inventory");
                     yield return WaitForHomeState(()=>Flow.Player.Eyes.GetComponentInChildren<FoodPortionVisual>()!=null,
                         "held physical portion is now parented to the actual player");
+                    yield return Capture("food-held-contact");
                     yield return SettleHomeGesture();
                 }
                 else
@@ -137,6 +138,10 @@ namespace StreamerLifeTrue
                         "carrying a portion across the free door does not restock or erase it");
                     Check(Flow.TryEatFromHand()&&!Flow.TryEatFromHand(),"regular eat command cannot start twice");
                     yield return WaitForHomeState(()=>!career.Profile.HoldingFood,"actual animation crossed the bite marker");
+                    var biteVisual=Flow.Player.Eyes.GetComponentInChildren<FoodPortionVisual>();
+                    Check(biteVisual!=null&&biteVisual.gameObject.activeInHierarchy&&biteVisual.Spoon!=null,
+                        "actual bite frame retains real physical packaging and spoon before lowering");
+                    yield return Capture("food-bite-contact");
                     yield return SettleHomeGesture();
                     Check(!Flow.TryEatFromHand()&&career.Profile.FridgePortions==shelfStart-1,"finished bite cannot consume another portion");
                 }

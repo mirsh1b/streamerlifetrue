@@ -7,6 +7,7 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        FrameClockBoundedGapChecks();
         // Use real, settled interactive histories. A display count, a blank history, arbitrary
         // control clicks, empty shows or time spent AFK must not start a recommendation campaign.
         var feedHost=new CareerService(new CareerStore(Path.Combine(Path.GetTempPath(),"streamer-discover-"+Guid.NewGuid().ToString("N"))));
