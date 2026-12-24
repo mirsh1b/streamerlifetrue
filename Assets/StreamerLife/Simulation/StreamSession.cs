@@ -10,7 +10,9 @@ namespace StreamerLifeTrue
         private readonly ParcelGame _game;
         private readonly FpsStreamActivity _fps;
         private bool _useFps;
-        private int _lastInteraction = -100000;
+        private int _lastInteraction = -100000, _lastConversationAnswer=-100000;
+        private double ConversationMomentum=>_chat.Answers<=0?0:StreamRules.Clamp((1-Math.Exp(-_chat.Answers/2.0))*Math.Exp(-Math.Max(0,_tick-_lastConversationAnswer)/(36.0*StreamRules.TickRate)),0,1);
+        internal bool PostChannelText(string text)=>!IsComplete&&_chat.PostPlayerText(_tick,text);
         private int _freeGameTicks;
         private int ArenaTick => IsFreeBroadcast ? _freeGameTicks : _tick;
         public bool IsFreeBroadcast => Draft.FormatId=="free_studio";
@@ -157,13 +159,13 @@ namespace StreamerLifeTrue
                 _diaryTimeline.AudioTick(_tick, MicQuality);
                 if (_useFps) { _fps.Tick(); if (IsFreeBroadcast) _freeGameTicks++; }
                 else if (UsesParcelGame && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : IsFreeBroadcast ? 0 : _game.Momentum, _chat.Question?.Viewer ?? -1,
-                    _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || (long)_tick - _lastInteraction <= 40*StreamRules.TickRate,
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : IsFreeBroadcast ? ConversationMomentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                    _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || ((_chat.Answers>0||_fps.Hits>0||_fps.Rounds>0)&&(long)_tick-_lastInteraction<=40*StreamRules.TickRate),
                     allowMembership:IsFreeBroadcast && (long)_tick-_lastInteraction<=40*StreamRules.TickRate &&
                         (_chat.Answers>0||_fps.Kills>0||_fps.Rounds>0),membership:_onMembership);
                 _chat.Tick(_tick, _audience, MicQuality);
                 AdvanceActivity();
-                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
+                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality,!_useFps&&_tick-_lastConversationAnswer<=18*StreamRules.TickRate);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
             }
         }
 
@@ -226,6 +228,7 @@ namespace StreamerLifeTrue
         {
             if(IsComplete||!_chat.Answer(_tick,_audience))return false;
             _lastInteraction=_tick;
+            _lastConversationAnswer=_tick;
             _diaryTimeline.Add(BroadcastEventKind.ViewerAnswered,_tick,_chat.Answers);
             return true;
         }
@@ -236,7 +239,7 @@ namespace StreamerLifeTrue
             MicQuality old = MicQuality;
             MicGain = gain;
             _chat.OnAudioChanged(_tick, _audience, old, MicQuality);
-            if(old!=MicQuality.Normal && MicQuality==MicQuality.Normal) _lastInteraction=_tick;
+            // Correcting gain is useful but repeatedly toggling it is not audience-producing content.
             if(old!=MicQuality.Clipping&&MicQuality==MicQuality.Clipping)
                 _diaryTimeline.Add(BroadcastEventKind.ClippingStarted,_tick);
             return true;

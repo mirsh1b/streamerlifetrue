@@ -7,6 +7,16 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        var speechDir=Path.Combine(Path.GetTempPath(),"streamer-ceiling-check-"+Guid.NewGuid().ToString("N"));
+        var speaking=new CareerService(new CareerStore(speechDir));Check(speaking.StartNewCareer(false)&&!speaking.SendChannelMessage("Привет")&&speaking.StartFreeStream(991),"public text allowed only while live");
+        for(int i=0;i<40&&speaking.ActiveSession.ActiveQuestion==null;i++)speaking.Advance(2);
+        var ask=speaking.ActiveSession.ActiveQuestion;
+        Check(!speaking.SendChannelMessage("/ban 42")&&!speaking.SendChannelMessage("<b>чат</b>")&&speaking.SendChannelMessage("  Всем привет!  ")&&!speaking.SendChannelMessage("Спам"),"plain text, no commands/markup, scoped rate limit");
+        Check(speaking.ActiveSession.Chat.Last().ViewerId==-1&&speaking.ActiveSession.Chat.Last().Text=="Всем привет!"&&ReferenceEquals(ask,speaking.ActiveSession.ActiveQuestion),"own public text does not close an unanswered question or fake another viewer");
+        for(int i=0;i<45;i++){speaking.Advance(6);speaking.ActiveSession.SetMicGain(1);speaking.ActiveSession.SetMicGain(.38);speaking.SendChannelMessage("Сообщение "+i);}
+        Check(speaking.ActiveSession.GrossDonationsRubles==0&&speaking.ActiveSession.NewSubscribers==0&&speaking.ActiveSession.PaidSubscribers==0,"typing or repeatedly correcting gain cannot earn audience rewards");
+        for(int i=0;i<1000;i++){speaking.Advance(2);if(speaking.ActiveSession.ActiveQuestion!=null)speaking.AnswerQuestion();}
+        Check(!speaking.ActiveSession.UsesFps&&speaking.FinishStream()&&speaking.Profile.History[0].Answers>22,"conversation deck keeps accepting real answers after the original short prompt list");
         var millionStore=new CareerStore(Path.Combine(Path.GetTempPath(),"streamer-crowd-"+Guid.NewGuid().ToString("N")));
         var big=CareerProfile.New();big.AnonymousFollowers=5000000;big.LifetimeFollows=5000000;big.Reputation=85;
         Check(big.IsValid()&&millionStore.Commit(big,null,CareerLoadStatus.Missing,true,out _),"compact mature-population fixture");
