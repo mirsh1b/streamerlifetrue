@@ -72,8 +72,8 @@ namespace StreamerLifeTrue
             if(fps>0&&w>0){float budget=encoderKbps*1000f/(fps*w*h);if(budget<.18f){float ratio=Mathf.Sqrt(budget/.18f);w=(int)(w*ratio);h=(int)(h*ratio);}}
             w=w/2*2;h=h/2*2;
         }
-        bool OwnChannelVisible=>portalWanted&&portal!=null&&portal.gameObject.activeInHierarchy&&portalTab==0&&career?.ActiveSession!=null;
-        bool ProgramVisible=>(page==Page.Director&&!appMinimized)||OwnChannelVisible||(HasSide&&sideTab==2&&sideCanvas!=null&&sideCanvas.gameObject.activeInHierarchy&&career?.ActiveSession!=null);
+        bool OwnChannelVisible=>portalWanted&&portal!=null&&portal.gameObject.activeInHierarchy&&portalTab==0&&!CoveredRect(portal)&&!DirectSide&&career?.ActiveSession!=null;
+        bool ProgramVisible=>(page==Page.Director&&!appMinimized&&!DirectSide&&!CoveredRect(appWindow))||OwnChannelVisible||(HasSide&&sideTab==2&&(!IsDirectMonitor||DirectSide)&&sideCanvas!=null&&sideCanvas.gameObject.activeInHierarchy&&career?.ActiveSession!=null);
         bool ProgramGameRequested=>!suspended&&ProgramVisible&&career.Profile.SceneSelection!=BroadcastScene.Room;
         void SyncProgramImage(RawImage game,RawImage host,Text notice,float w,float h,bool requireLive)
         {

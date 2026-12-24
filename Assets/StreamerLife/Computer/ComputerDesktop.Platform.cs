@@ -17,9 +17,8 @@ namespace StreamerLifeTrue
             if(!seated||suspended||page==Page.RetrySave)return;
             portalWanted=true;
             if(portal==null)BuildPortal();
-            SyncPortal();portal.SetAsLastSibling();Cue("click");
+            SyncPortal();portal.SetAsLastSibling();RefreshWindowGates();Cue("click");
         }
-        bool DismissTopPortal(){if(portal==null||!portal.gameObject.activeInHierarchy||portal.GetSiblingIndex()!=portal.parent.childCount-1)return false;portalWanted=false;SyncPortal();Deselect();return true;}
         void DetachPortal(){if(portal!=null)portal.SetParent(viewport,false);}
         void SyncPortal()
         {
@@ -28,6 +27,7 @@ namespace StreamerLifeTrue
             bool shown=portalWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;
             portal.gameObject.SetActive(shown);if(!shown)StopChannelMedia();PortalFocus(shown);
             if(shown){portal.SetAsLastSibling();drawPortal?.Invoke();}
+            RefreshWindowGates();
         }
         void PortalFocus(bool add)
         {
@@ -44,7 +44,7 @@ namespace StreamerLifeTrue
         void BuildPortal()
         {
             portal=BuildAppWindow(pageRoot,"ВОЛНА   /   ПЛАТФОРМА",portalPos.x,-portalPos.y,865,490,false);
-            portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p);
+            portal.GetComponentInChildren<DeskWindowDrag>().Configure(portal,p=>portalPos=p,this);
             ui.Button(portal,"Свернуть платформу",796,3,60,25,"−",()=>{portalWanted=false;SyncPortal();});
             ui.Fill(portal,"Навигация",1,33,863,43,DeskPalette.Base);
             for(int i=0;i<portalTabs.Length;i++){
@@ -62,7 +62,7 @@ namespace StreamerLifeTrue
                 case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
                 case 3:BuildPublicAnalytics();break;default:if(watchedCreator>=0)BuildWatchedChannel();else BuildChannelDirectory();break;
             }
-            drawPortal?.Invoke();PortalFocus(true);
+            drawPortal?.Invoke();PortalFocus(true);RefreshWindowGates();
         }
         void BuildOwnChannel()
         {

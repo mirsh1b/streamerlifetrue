@@ -15,7 +15,7 @@ namespace StreamerLifeTrue
             if(page==Page.Entertainment)entertainment?.Unmount();
             if(next!=Page.Live&&next!=Page.Practice){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
-            Deselect();
+            Deselect();RememberFloatingStack();
             if(chatWindow!=null)chatWindow.SetParent(viewport,false);DetachPortal();if(messenger!=null)messenger.SetParent(viewport,false);
             if(pageRoot!=null){pageRoot.gameObject.SetActive(false);Destroy(pageRoot.gameObject);}
             ui.FocusOrder.Clear();
@@ -62,7 +62,7 @@ namespace StreamerLifeTrue
                 case Page.FormatReview:BuildFormatReview();break;
                 case Page.Entertainment:BuildEntertainment();break;
             }
-            SyncChatWindow();SyncPortal();SyncMessenger();Refresh();
+            SyncChatWindow();SyncPortal();SyncMessenger();RestoreFloatingStack();Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
                 UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(preferredFocus.gameObject);
         }

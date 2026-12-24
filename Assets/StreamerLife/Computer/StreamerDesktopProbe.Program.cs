@@ -46,11 +46,11 @@ namespace StreamerLifeTrue
                 Check("studio and channel use precisely the same rendered texture",viewer!=null&&desk!=null&&viewer.enabled&&desk.enabled&&viewer.texture!=null&&viewer.texture==desk.texture);
                 var surface=(RenderTexture)viewer.texture;var before=ChartCenter(surface,captureDashboard?"public-program-test-chart.png":null);
                 Check("private virtual test chart reached the public channel output",before.r>before.g+12);
-                Click("Лавка");Page("Shop");var tick=desktop.ProbeWebcamFrames;chartInk.SetColor("_UnlitColor",new Color(.02f,1,.02f));
+                Click("Журнал");Page("Journal");Click("Платформа Волна");var tick=desktop.ProbeWebcamFrames;chartInk.SetColor("_UnlitColor",new Color(.02f,1,.02f));
                 for(int i=0;i<150&&desktop.ProbeWebcamFrames<=tick+1;i++)yield return null;
                 desktop.ProbeRefresh();viewer=ProgramLayer("Ведущий в эфире канала");
                 Check("public output stays active with a different primary application",viewer!=null&&viewer.enabled&&desktop.ProbeWebcamFrames>tick&&ReferenceEquals(live,service.ActiveSession));
-                var after=ChartCenter((RenderTexture)viewer.texture,null);Check("shop did not freeze the public feed on an obsolete frame",after.g>after.r+12);
+                var after=ChartCenter((RenderTexture)viewer.texture,null);Check("journal did not freeze the public feed on an obsolete frame",after.g>after.r+12);
                 // Drive the actual side-screen button while the purchased monitor is focused.
                 var secondary=new GameObject("Изолированное второе стекло");secondary.transform.SetParent(chart.transform,false);
                 desktop.SetCompanionScreen(secondary.transform);desktop.SelectPhysicalMonitor(secondary.transform);desktop.SetViewMode(ComputerViewMode.Focus);

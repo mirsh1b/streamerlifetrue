@@ -37,11 +37,6 @@ namespace StreamerLifeTrue
             if(index>=0&&index<CreatorDirectory.All.Length){if(contactIndex!=index&&outgoing!=null)outgoing.text="";contactIndex=index;}
             messengerWanted=true;if(messenger==null)BuildMessenger();SyncMessenger();Cue("click");
         }
-        bool DismissTopMessenger()
-        {
-            if(messenger==null||!messenger.gameObject.activeInHierarchy||messenger.GetSiblingIndex()!=messenger.parent.childCount-1)return false;
-            messengerWanted=false;SyncMessenger();Deselect();return true;
-        }
         void SyncMessenger()
         {
             if(messenger==null)return;
@@ -49,6 +44,7 @@ namespace StreamerLifeTrue
             bool visible=messengerWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;messenger.gameObject.SetActive(visible);
             ui.FocusOrder.RemoveAll(v=>!v||v.transform.IsChildOf(messenger));
             if(visible){messenger.SetAsLastSibling();foreach(var c in messenger.GetComponentsInChildren<Selectable>())ui.Add(c);RefreshMessenger();}
+            RefreshWindowGates();
         }
         void DropMessenger()
         {
@@ -58,7 +54,7 @@ namespace StreamerLifeTrue
         void BuildMessenger()
         {
             messenger=BuildAppWindow(pageRoot,"СВЯЗЬ   /   СТРИМЕРЫ",messagePosition.x,-messagePosition.y,928,510,false);
-            messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p);
+            messenger.GetComponentInChildren<DeskWindowDrag>().Configure(messenger,p=>messagePosition=p,this);
             ui.Button(messenger,"Свернуть связь",858,3,60,25,"−",()=>{messengerWanted=false;SyncMessenger();});
             var list=ui.Fill(messenger,"Контакты",6,38,240,464,DeskPalette.Base);
             Section(list.transform,"АВТОРЫ",10,4,216);contactsStatus=new Text[CreatorDirectory.All.Length];

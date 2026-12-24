@@ -16,7 +16,7 @@ namespace StreamerLifeTrue
         private void ToggleChatWindow()
         {
             if(career.ActiveSession==null)return;
-            chatWanted=!chatWanted;SyncChatWindow();Cue("click");
+            chatWanted=!chatWanted;SyncChatWindow();RefreshWindowGates();Cue("click");
         }
         private void DropChatWindow()
         {
@@ -47,6 +47,7 @@ namespace StreamerLifeTrue
                 foreach(var control in chatWindow.GetComponentsInChildren<Selectable>())if(control!=null)ui.Add(control);
                 refreshChat?.Invoke();
             }
+            RefreshWindowGates();
         }
         private void BuildChatWindow()
         {
@@ -54,7 +55,7 @@ namespace StreamerLifeTrue
             ui.Fill(chatWindow,"Рамка",0,0,420,484,DeskPalette.Rim).raycastTarget=true;
             ui.Fill(chatWindow,"Подложка",1,1,418,482,DeskPalette.Ink);
             var top=ui.Fill(chatWindow,"Перемещение чата",1,1,418,30,DeskPalette.Panel);top.raycastTarget=true;
-            top.gameObject.AddComponent<DeskWindowDrag>().Configure(chatWindow,p=>chatPosition=p);
+            top.gameObject.AddComponent<DeskWindowDrag>().Configure(chatWindow,p=>chatPosition=p,this);
             ui.Label(top.transform,"Имя окна",12,0,327,30,"ЧАТ  /  ЗРИТЕЛИ В ЭФИРЕ",14,true);
             ui.Button(top.transform,"Свернуть чат",359,3,49,24,"−",()=>{chatWanted=false;SyncChatWindow();});
             ui.Fill(chatWindow,"Линия",1,31,418,1,DeskPalette.Rim);

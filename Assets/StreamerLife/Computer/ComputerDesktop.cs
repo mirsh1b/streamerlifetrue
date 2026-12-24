@@ -30,7 +30,7 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated && !suspended && !IsTyping && page==Page.Studio && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -38,7 +38,7 @@ namespace StreamerLifeTrue
             if(service==null) throw new ArgumentNullException(nameof(service));
             if(screenCenter==null) throw new ArgumentNullException(nameof(screenCenter));
             TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;viewedMat="mat_small_ink";
-            career=service; resetDraftView=true; diaryPageIndex=0; weekIndex=0;weekWindow=0; ui=new DeskWidgets();
+            career=service; resetDraftView=true; diaryPageIndex=0; weekIndex=0;weekWindow=0; ui=new DeskWidgets{WindowOwner=this,TextScale=typeScale};
             ui.HighContrast=largeContrast;
             screenAnchor=screenCenter; roomCamera=worldCamera; viewMode=ComputerViewMode.Physical;
             liveGameOpen=false;
@@ -88,14 +88,14 @@ namespace StreamerLifeTrue
         {
             if(reduced==reduceMotion&&largeContrast==highContrast)return;
             reduced=reduceMotion;largeContrast=highContrast;
-            if(ui!=null){ui.HighContrast=highContrast;if(sideUI!=null){sideUI.HighContrast=highContrast;BuildSidePanel();}Show(page);}
+            if(ui!=null){ui.HighContrast=highContrast;if(sideUI!=null){sideUI.HighContrast=highContrast;BuildSidePanel();}RefreshFloatingStyle();Show(page);}
         }
 
         public void SetTextScale(float scale)
         {
             float next=Mathf.Clamp(scale,1,1.3f);
             if(Mathf.Approximately(next,typeScale))return;
-            typeScale=next;if(ui!=null){ui.TextScale=next;if(sideUI!=null){sideUI.TextScale=next;BuildSidePanel();}Show(page);}
+            typeScale=next;if(ui!=null){ui.TextScale=next;if(sideUI!=null){sideUI.TextScale=next;BuildSidePanel();}RefreshFloatingStyle();Show(page);}
         }
 
         // A false return at the studio means the caller may stand up once. The event is only for
@@ -104,7 +104,7 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(IsTyping){EventSystem.current.SetSelectedGameObject(null);return true;}
-            if(TryDismissTopLayer()||DismissTopMessenger()||DismissTopPortal())return true;
+            if(TryDismissTopLayer())return true;
             if(page==Page.Entertainment){Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(career.ActiveSession==null?Page.Studio:Page.Live);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
@@ -143,7 +143,7 @@ namespace StreamerLifeTrue
             if(!seated){if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.5f;}return;}
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
             if(suspended||lookingAway)return;
-            if(!captured&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+            if(!captured&&!IsTyping&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
             if(live&&!IsTyping&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
@@ -163,6 +163,7 @@ namespace StreamerLifeTrue
             updatePage?.Invoke();
             RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();if(messenger!=null&&messenger.gameObject.activeInHierarchy)RefreshMessenger();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();
+            RefreshWindowGates();
         }
         private void Fit()
         {

@@ -170,7 +170,7 @@ namespace StreamerLifeTrue
             Check("cursor restored and loop frozen",!desktop.WantsPointerLock&&desktop.StreamPaused);
             Click("Продолжить эфир");Page("Live");Check("return to dashboard, not accidental fire",!desktop.WantsPointerLock);
             Check("gain slider still reflects live setting after pause and view switch",Math.Abs(desktop.ProbeCanvas.GetComponentInChildren<Slider>().value-67)<.001f&&TextContains("67%"));
-            Check("pause again",desktop.HandleEscape());Click("Закончить эфир");Page("Result");
+            Check("escape first closes the foreground chat",desktop.HandleEscape());if(desktop.ProbePage=="Live")Check("escape reaches the underlying pause after the chat closes",desktop.HandleEscape());Page("Pause");Click("Закончить эфир");Page("Result");
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
             Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
             VerifySettledDiary();
@@ -193,6 +193,7 @@ namespace StreamerLifeTrue
             VerifyFormatJourneys(anchor,view);
             VerifyPlatformJourneys(anchor,view);VerifySocialJourneys(anchor,view);VerifyEquipmentMerchant(anchor,view);
             var programJourney=VerifyPublicProgram();while(programJourney.MoveNext())yield return programJourney.Current;
+            var layoutJourney=VerifyWindowUsability(anchor,view);while(layoutJourney.MoveNext())yield return layoutJourney.Current;
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface()
@@ -222,6 +223,9 @@ namespace StreamerLifeTrue
             var hits=new List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
             var actual=hits.Count==0?null:hits[0].gameObject.GetComponentInParent<Button>();
             Check(name+" top graphics hit",actual==b);
+            hit.pointerCurrentRaycast=hits[0];hit.pointerPressRaycast=hits[0];hit.pressPosition=hit.position;hit.eligibleForClick=true;
+            ExecuteEvents.Execute(b.gameObject,hit,ExecuteEvents.pointerDownHandler);
+            ExecuteEvents.Execute(b.gameObject,hit,ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(b.gameObject,hit,ExecuteEvents.pointerClickHandler);
         }
         private Camera EventCamera()=>desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace?desktop.ProbeCanvas.worldCamera:null;
