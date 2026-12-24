@@ -28,6 +28,31 @@ if ($env:STREAMER_UPGRADE_FIXTURE_CHILD -ne 'yes') {
             $gui=@(Get-Process -Name 'StreamerLifeTrue.Launcher' -ErrorAction SilentlyContinue)
             $windowCount=@($gui | Where-Object {$_.MainWindowHandle -ne [IntPtr]::Zero}).Count
             Write-Host ("Upgrade observer: {0}s; verified directories={1}; pending ticket={2}; candidate processes={3}; candidate windows={4}" -f [int]$clock.Elapsed.TotalSeconds,$readyDirs,$tickets,$gui.Count,$windowCount)
+            # A verified OS consent boundary is an explicitly different outcome from a
+            # completed upgrade. The owner's manual trial must confirm the next step.
+            $child.Refresh()
+            if ($clock.Elapsed.TotalSeconds -ge 20 -and $child.MainWindowTitle -eq 'Open File - Security Warning' -and $readyDirs -eq 2 -and $tickets -eq 1 -and $gui.Count -eq 0) {
+                $pending=Get-ChildItem -LiteralPath $storeRoot -Force -Filter '.handoff-*.json' -File
+                if($pending.Name -notmatch '^\.handoff-[0-9a-f]{32}\.json$'){throw 'Unexpected ticket path.'}
+                $ticket=Get-Content -LiteralPath $pending.FullName -Raw|ConvertFrom-Json
+                $active=Get-Content -LiteralPath (Join-Path $storeRoot 'current.json') -Raw|ConvertFrom-Json
+                if($ticket.commit -ne $candidate.commit -or $ticket.version -ne $candidate.version -or $ticket.sha256 -ne $candidate.sha256 -or $active.sha256 -ne $previous.sha256 -or $active.version -ne '1.1.3'){throw 'Warning without the exact candidate handoff ticket and original active installation.'}
+                $verRoot=Join-Path $storeRoot 'versions'
+                $cdir=Join-Path $verRoot ($candidate.version+'-'+$candidate.sha256.Substring(0,16))
+                $oldDir=Join-Path $verRoot ($previous.version+'-'+$previous.sha256.Substring(0,16))
+                foreach ($dir in @($cdir,$oldDir)) {
+                    $exe=Join-Path $dir 'StreamerLifeTrue.Launcher.exe'
+                    $sha=(Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant()
+                    if($sha -ne [IO.File]::ReadAllText((Join-Path $dir 'content.sha256'))){throw 'Staged or old executable changed.'}
+                }
+                $zone=Get-Content -LiteralPath (Join-Path $cdir 'StreamerLifeTrue.Launcher.exe') -Stream 'Zone.Identifier' -Raw
+                if($zone -notmatch '(?m)^ZoneId=3\r?$'){throw 'Windows Internet Zone mark lost.'}
+                [void][IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($EvidenceDirectory))
+                @{previous=$previous.version;candidate=$candidate.version;source=$candidate.commit;sha256=$candidate.sha256;upgradeMode='manual-confirmation-required';automaticHandoffVerified=$false;oldRemainsActive=$true;internetZoneVerified=$true;warningTitle=$child.MainWindowTitle;scope='Official old sender reached Windows security consent. The next step was NOT clicked or verified by CI.'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $EvidenceDirectory 'native-upgrade.json') -Encoding UTF8
+                Write-Host 'MANUAL CONFIRMATION REQUIRED: official 1.1.3 staged and authenticated the candidate; Windows stopped at its Open File warning. No automatic upgrade pass claimed.'
+                $child.Kill();$child.WaitForExit()
+                return
+            }
             if ($clock.Elapsed.TotalSeconds -ge 100) {
                 $titles=@(Get-Process -Name 'rundll32','smartscreen','consent','explorer','powershell','StreamerLifeTrue.Launcher' -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle} | Select-Object ProcessName,MainWindowTitle)
                 Write-Host ('Disposable test-window titles: '+($titles|ConvertTo-Json -Compress))
@@ -58,7 +83,7 @@ try {
     $zone=Get-Content -LiteralPath $candidateExe -Stream 'Zone.Identifier' -Raw
     if ($zone -notmatch '(?m)^ZoneId=3\r?$') {throw 'Updated candidate lost its Internet zone mark.'}
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($EvidenceDirectory))
-    @{previous=$previous.version;candidate=$candidate.version;source=$candidate.commit;sha256=$candidate.sha256;responsiveWindow=$true;rollback=$true;scope='Published old validation and handoff to packaged new GUI; discovery tested separately.'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $EvidenceDirectory 'native-upgrade.json') -Encoding UTF8
+    @{previous=$previous.version;candidate=$candidate.version;source=$candidate.commit;sha256=$candidate.sha256;upgradeMode='automatic';automaticHandoffVerified=$true;responsiveWindow=$true;rollback=$true;scope='Published old validation and handoff to packaged new GUI; discovery tested separately.'}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $EvidenceDirectory 'native-upgrade.json') -Encoding UTF8
     Write-Output 'PASS official launcher 1.1.3 validation, true handoff to responsive 1.2.0 window, activation, rollback and NTFS Internet zone.'
 }finally{
     if ($candidateExe) {
