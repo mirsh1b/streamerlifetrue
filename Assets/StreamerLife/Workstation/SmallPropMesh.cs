@@ -54,9 +54,9 @@ namespace StreamerLifeTrue
         {
             var groups=new Dictionary<Material,List<CombineInstance>>();
             var old=new List<GameObject>();
-            foreach(var mesh in parent.GetComponentsInChildren<MeshFilter>(false))
+            foreach(var mesh in parent.GetComponentsInChildren<MeshFilter>(true))
             {
-                if(mesh.transform==parent)continue;var renderer=mesh.GetComponent<MeshRenderer>();
+                if(mesh.transform==parent||!mesh.gameObject.activeSelf)continue;var renderer=mesh.GetComponent<MeshRenderer>();
                 if(!renderer||!renderer.sharedMaterial||!mesh.sharedMesh)continue;
                 var mat=renderer.sharedMaterial;if(!groups.TryGetValue(mat,out var list))groups.Add(mat,list=new List<CombineInstance>());
                 list.Add(new CombineInstance{mesh=mesh.sharedMesh,subMeshIndex=0,transform=parent.worldToLocalMatrix*mesh.transform.localToWorldMatrix});
