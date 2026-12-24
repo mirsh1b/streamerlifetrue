@@ -164,8 +164,10 @@ namespace StreamerLifeTrue
             foreach(bool livePause in new[]{false,true})
             {
                 var policy=new ApartmentInputPolicy(m,focus,menu,title,capture,livePause);
-                if(!focus||menu)Assert(!policy.LockPointer&&!policy.AllowStreamTime&&!policy.DesktopEnabled,"modal/OS focus wins");
-                if(m!=ApartmentMode.Computer)Assert(!policy.DesktopEnabled&&!policy.AllowStreamTime,"walking/seating/exiting never tick stream");
+                if(!focus||menu)Assert(!policy.LockPointer&&!policy.AllowStreamTime&&!policy.DesktopEnabled&&policy.DesktopSuspended,"modal/OS focus wins");
+                if(m!=ApartmentMode.Computer)Assert(!policy.DesktopEnabled&&policy.AllowStreamTime==(focus&&!menu),
+                    "walking/seating/exiting keep exactly the world-active stream clock but no PC input");
+                if(focus&&!menu)Assert(!policy.DesktopSuspended,"physical monitor stays alive throughout active world modes");
                 if(m==ApartmentMode.Computer&&focus&&!menu)
                 {
                     Assert(policy.DesktopEnabled,"computer can accept UI or game input");

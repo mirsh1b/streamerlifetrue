@@ -97,6 +97,26 @@ namespace StreamerLifeTrue
             if(TargetIsMonitor)return focusRotation;
             return Quaternion.Euler(Mathf.DeltaAngle(0,physicalBaseAngles.x)+seatLook.Pitch,physicalBaseAngles.y+seatLook.Yaw,0);
         }
+        // Read the rendered seated eyes after LateUpdate's real rotation blend. The
+        // anatomical virtual presenter may clamp/soften this world-space direction;
+        // it must never instead aim at the webcam lens. A monitor anchor is the true
+        // F2 focus/approach target, or a physical glass intersected by the actual gaze.
+        // Do not change the desktop's selected monitor merely to pose the presenter.
+        internal bool TryReadSeatedGaze(out Vector3 origin,out Vector3 direction,out Transform focusedDisplay)
+        {
+            origin=default;direction=default;focusedDisplay=null;
+            if(!initialized||Mode!=ApartmentMode.Computer||Player==null||Player.Eyes==null)return false;
+            var actual=Player.Eyes.transform;origin=actual.position;direction=actual.forward;
+            if(TargetIsMonitor&&focusAnchor!=null&&focusAnchor.gameObject.activeInHierarchy)
+                focusedDisplay=focusAnchor;
+            else
+            {
+                var ray=new Ray(origin,direction);float nearest=float.PositiveInfinity;
+                ConsiderGlass(ray,rig.ScreenCenter,MonitorViewport.WidthMeters,ref nearest,ref focusedDisplay);
+                ConsiderGlass(ray,rig.SecondaryScreenCenter,WorkstationRig.SecondaryPanelWidth,ref nearest,ref focusedDisplay);
+            }
+            return true;
+        }
         float PanelWidth(Transform panel)=>panel!=null&&panel==rig.SecondaryScreenCenter?WorkstationRig.SecondaryPanelWidth:MonitorViewport.WidthMeters;
     }
 }
