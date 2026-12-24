@@ -99,10 +99,12 @@ namespace StreamerLifeTrue
         private void OpenLiveGame()
         {
             if(career.ActiveSession==null)return;
-            if(career.ActiveSession.Draft.FormatId!="contour"){
+            if(career.ActiveSession.IsFreeBroadcast){
+                if(!career.SetFreeStreamGame(true)){Fail();return;}
+            }else if(!career.ActiveSession.UsesFps){
                 Show(Page.Live);Hint("Сейчас в эфире другой источник. Его действия доступны в пульте.");return;
             }
-            liveGameOpen=true;
+            liveGameOpen=true;arenaClock=career.ActiveSession.ElapsedSeconds;
             Show(Page.Live);Cue("click");
         }
         private void RefreshSystemBar()

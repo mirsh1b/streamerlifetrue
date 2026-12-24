@@ -11,7 +11,7 @@ namespace StreamerLifeTrue
         internal static void Run(DeskFormatProbeContext c)
         {
             c.Page("Studio");
-            c.Click("Начать эфир");c.Page("Live");
+            c.Click("Подготовить черновик");c.Click("Запустить черновик");c.Page("Live");
             var seedSession=c.Career.ActiveSession;
             c.Check("format review prerequisite actual contour stream",seedSession!=null&&seedSession.UsesFps);
             var duel=new ContourRound(462,0,c.Career.ArenaLevel);
