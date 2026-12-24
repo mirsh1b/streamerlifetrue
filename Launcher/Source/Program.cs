@@ -142,7 +142,7 @@ namespace StreamerLife.Launcher
         {
             if(migrationTried||store.Current()!=null||GameRunning())return;
             migrationTried=true;var old=legacy.Current();
-            if(old==null||old.Manifest.Version!="0.1.0")return;
+            if(old==null||!PortableMigration.CanImport(old.Manifest))return;
             if(MessageBox.Show(this,"Найдена старая игра. Скопировать проверенные файлы в выбранную папку без скачивания? Старая установка останется на месте.","Streamer Life",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
             installing=true;play.Enabled=false;Status("Переносим файлы игры…");
             try{await Task.Run(()=>PortableMigration.Import(legacy,layout,PlayerIsBusyNow,null,lifetime.Token),lifetime.Token);}

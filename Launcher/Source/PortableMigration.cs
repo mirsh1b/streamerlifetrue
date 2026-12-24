@@ -5,13 +5,29 @@ using System.Threading;
 
 namespace StreamerLife.Launcher
 {
-    // Only the published 0.1.0 file table is embedded. Legacy markers alone cannot
-    // authorize importing files. Unknown future builds need their own trusted index.
+    // Each offline migration contract is generated from one verified stable Windows ZIP,
+    // not from a mutable old install marker or an untrusted loose file.
     internal static class PortableMigration
     {
-        const string Package="559e75dd93c569440e0c5aa3c71f6735bed23c6b00b57baf239b7b5bd155b520";
-        const string ReleaseCommit="d5b3d147c893e370fb3d77565d9f7af709a84b42";
-        const string Table="5caa9abb3e5701fe8eee29aba427378824b5527209ec042020049ab4c4575e54";
+        sealed class PublishedIndex
+        {
+            internal readonly string Version,Commit,ArchiveHash,TableHash;internal readonly long ArchiveSize,TableSize;
+            internal PublishedIndex(string version,string commit,string archiveHash,long archiveSize,string tableHash,long tableSize)
+            {Version=version;Commit=commit;ArchiveHash=archiveHash;ArchiveSize=archiveSize;TableHash=tableHash;TableSize=tableSize;}
+        }
+        static readonly PublishedIndex[] known={
+            new PublishedIndex("0.1.0","d5b3d147c893e370fb3d77565d9f7af709a84b42","559e75dd93c569440e0c5aa3c71f6735bed23c6b00b57baf239b7b5bd155b520",74922560,
+                "5caa9abb3e5701fe8eee29aba427378824b5527209ec042020049ab4c4575e54",30723),
+            new PublishedIndex("0.1.1","f3db2c20cc42ac15b8c990efaa67cc01deee68c7","8a2cb5714baa647fbf923b4a0d73e253891f738ac9439f0afff7925d656a570d",88368764,
+                "a3ed897f7644047eef0173722797ca47347a224c7680e62028445adbb6cdd393",31096)
+        };
+        static PublishedIndex Match(ReleaseManifest m)
+        {
+            if(m!=null)foreach(var v in known)
+                if(m.Version==v.Version&&m.Commit==v.Commit&&m.Sha256==v.ArchiveHash&&m.Size==v.ArchiveSize)return v;
+            return null;
+        }
+        internal static bool CanImport(ReleaseManifest m)=>Match(m)!=null;
 
         internal static Installed Import(InstallStore legacy,PortableGameDirectory target,Func<bool> gameRunning,
             IProgress<int> progress,CancellationToken cancel)
@@ -19,7 +35,7 @@ namespace StreamerLife.Launcher
             cancel.ThrowIfCancellationRequested();
             var already=target.Current();if(already!=null)return already;
             var old=legacy.Current();if(old==null)return null;
-            var m=old.Manifest;if(m.Version!="0.1.0"||m.Commit!=ReleaseCommit||m.Sha256!=Package||m.Size!=74922560)return null;
+            var m=old.Manifest;var contract=Match(m);if(contract==null)return null;
             if(gameRunning==null||gameRunning())throw Wire.Bad("Закройте игру перед переносом.");
             // An adjacent source and destination must be independent; never recurse into either.
             string oldFolder=Path.GetFullPath(old.Folder).TrimEnd(Path.DirectorySeparatorChar);
@@ -28,9 +44,9 @@ namespace StreamerLife.Launcher
                 (oldFolder+Path.DirectorySeparatorChar).StartsWith(target.Root+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
                 throw Wire.Bad("Папка переноса пересекается со старой установкой.");
             GameFiles index;
-            using(var source=Assembly.GetExecutingAssembly().GetManifestResourceStream("legacy-game-0.1.0-files.json"))
+            using(var source=Assembly.GetExecutingAssembly().GetManifestResourceStream("legacy-game-"+contract.Version+"-files.json"))
             {
-                if(source==null||source.Length!=30723||ArchiveInstall.Hash(source)!=Table)
+                if(source==null||source.Length!=contract.TableSize||ArchiveInstall.Hash(source)!=contract.TableHash)
                     throw Wire.Bad("Не удалось подтвердить список файлов для переноса.");
                 source.Position=0;using(var mem=new MemoryStream()){source.CopyTo(mem);index=Wire.Read<GameFiles>(mem.ToArray());}
             }

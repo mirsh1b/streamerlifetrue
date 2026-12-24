@@ -85,6 +85,10 @@ namespace StreamerLife.Launcher
                 if(args.Length==2)
                 {
                     var p=Layout(scratch,"Реальный Player");var m=Wire.Read<ReleaseManifest>(File.ReadAllBytes(args[1]));
+                    Check(PortableMigration.CanImport(m),"official released game/index pair recognized");
+                    var edited=Wire.Read<ReleaseManifest>(File.ReadAllBytes(args[1]));edited.Size=checked(edited.Size+1);
+                    Check(!PortableMigration.CanImport(edited),"do not trust edited marker or file table from a different version");
+                    using(var input=File.OpenRead(args[0]))Check(input.Length==m.Size&&ArchiveInstall.Hash(input)==m.Sha256,"official source archive matches published digest");
                     string stage=Path.Combine(p.NewWorkDirectory(),"game");ArchiveInstall.Extract(args[0],stage,m,CancellationToken.None);
                     var installed=new InstallStore(p,()=>false).Commit(stage,m);Check(installed.Folder==p.Live,"official source promoted");
                     Check(ArchiveInstall.LooksLikeGame(p.Live),"real Player PE and data");Check(p.Current().Manifest.Sha256==m.Sha256,"actual package manifest");
