@@ -16,7 +16,7 @@ internal static partial class SimulationSmoke
         Check(career.StartNewCareer(false)&&career.Profile.BroadcastDraft.GoalId=="none"&&
             career.Profile.History.Count==0&&career.Profile.BroadcastWeeks.Count==0&&career.Profile.ViewerHistoryComplete,
             "new sandbox career has optional draft and genuinely empty journal");
-        long rev=career.Profile.Revision;int cash=career.Profile.Balance;
+        long rev=career.Profile.Revision;long cash=career.Profile.Balance;
         Check(!career.SetBroadcastDraft("", "contour","none")&&
             !career.SetBroadcastDraft(new string('a',73),"contour","none")&&
             !career.SetBroadcastDraft("bad\nname","contour","none")&&

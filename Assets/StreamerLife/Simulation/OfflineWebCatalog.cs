@@ -224,7 +224,7 @@ namespace StreamerLifeTrue
 
         private static string Signed(int value) => (value >= 0 ? "+" : "") + value.ToString(CultureInfo.InvariantCulture);
         private static string Avg(double value) => value.ToString("0.#", CultureInfo.GetCultureInfo("ru-RU"));
-        private static string Money(int value) => StreamRules.Rubles(value);
+        private static string Money(long value) => StreamRules.Rubles(value);
         private static int GainPercent(double value) => (int)Math.Round(value * 100, MidpointRounding.AwayFromZero);
     }
 }

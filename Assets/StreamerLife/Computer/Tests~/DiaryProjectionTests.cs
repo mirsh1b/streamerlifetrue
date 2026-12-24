@@ -16,7 +16,7 @@ internal static class DiaryProjectionTests
         try{
             var c=new CareerService(new CareerStore(temporary));check(c.StartNewCareer(false),"real fresh diary");
             check(DeskDiaryProjection.LatestSource(c.Profile.History,1)==null,"no fictitious source on empty week");
-            int wallet=c.Profile.Balance;
+            long wallet=c.Profile.Balance;
             for(int i=0;i<22;i++){
                 check(c.SetBroadcastDraft("Запись "+(i+1),"contour","none")&&c.StartStream(i+843),"actual optional draft and start");
                 c.Advance(.4);

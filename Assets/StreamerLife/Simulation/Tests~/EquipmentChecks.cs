@@ -29,7 +29,7 @@ internal static partial class SimulationSmoke
         string homes=Path.Combine(Path.GetTempPath(),"streamer-homes-"+Guid.NewGuid().ToString("N"));
         var hc=new CareerService(new CareerStore(homes));
         Check(!hc.SetTestHome("comfort")&&hc.StartNewCareer(false)&&hc.Profile.CurrentHomeId=="dorm","new profile begins in starter dorm");
-        int retained=hc.Profile.Balance;long rev=hc.Profile.Revision;
+        long retained=hc.Profile.Balance;long rev=hc.Profile.Revision;
         Check(!hc.SetTestHome("outside")&&hc.SetTestHome("comfort")&&hc.SetTestHome("comfort")&&hc.Profile.Revision==rev+1&&hc.Profile.Balance==retained,"test door selects one known home at zero cost and no duplicate write");
         hc=new CareerService(new CareerStore(homes));
         Check(hc.Profile.CurrentHomeId=="comfort"&&hc.StartFreeStream()&&!hc.SetTestHome("dorm"),"installed home restored; live show blocks move");
@@ -40,7 +40,7 @@ internal static partial class SimulationSmoke
         Check(StreamRules.ViewerNickname(-1)==null&&StreamRules.ViewerNickname(5)==AudienceModel.Nick(5),"moderation shows same public nickname");
 
         string panels=Path.Combine(Path.GetTempPath(),"streamer-panel-"+Guid.NewGuid().ToString("N"));
-        var ps=new CareerStore(panels);var pc=FundedEquipmentFixture(ps);int beforePanel=pc.Profile.Balance;
+        var ps=new CareerStore(panels);var pc=FundedEquipmentFixture(ps);long beforePanel=pc.Profile.Balance;
         Check(pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.NoMonitor && !pc.Profile.IsEquipmentPurchased(EquipmentCatalog.SecondMonitor),"no unearned second monitor on legacy/default desk");
         Check(pc.PurchaseEquipment(EquipmentCatalog.SecondMonitor)&&!pc.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor)&&!pc.EquipEquipment(EquipmentCatalog.SecondMonitor)&&pc.PickUpDelivery()&&pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.NoMonitor,"paid and carried monitor not yet installed or visible");
         pc=new CareerService(ps);Check(pc.InstallDelivery()&&pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.SecondMonitor&&pc.Profile.Balance==beforePanel-6490&&!pc.PurchaseEquipment(EquipmentCatalog.SecondMonitor),"installation equips actual second monitor and purchase stays single");
@@ -62,7 +62,7 @@ internal static partial class SimulationSmoke
 
         string dir=Path.Combine(Path.GetTempPath(),"streamer-equipment-"+Guid.NewGuid().ToString("N"));
         var store=new CareerStore(dir);var c=FundedEquipmentFixture(store);
-        int start=c.Profile.Balance;
+        long start=c.Profile.Balance;
         Check(!c.SetScene(BroadcastScene.Room)&&!c.SetCameraEnabled(true)&&!c.SetSceneFromController(BroadcastScene.Game),
             "camera-only source and hardware shortcut are unavailable on absent gear");
         Check(c.PurchaseEquipment("pc_creator")&&c.Profile.Balance==start-119900&&
@@ -87,7 +87,7 @@ internal static partial class SimulationSmoke
             carried.InstallDelivery()&&carried.Profile.PendingDeliveryKind==DeliveryKind.None&&
             carried.Profile.IsEquipmentOwned("pc_creator")&&carried.Profile.EquippedEquipmentId(EquipmentCategory.PC)=="pc_creator",
             "carried save -> install actual equipment, one install and no extra debit");
-        int afterPc=carried.Profile.Balance;
+        long afterPc=carried.Profile.Balance;
         Check(!carried.InstallDelivery()&&carried.EquipEquipment("pc_starter")&&carried.EquipEquipment("pc_creator")&&
             carried.Profile.Balance==afterPc,"re-equip purchased/free PC without repeating transaction");
 
@@ -135,7 +135,7 @@ internal static partial class SimulationSmoke
         var afterStream=new CareerService(store);
         Check(!afterStream.Profile.CameraEnabled&&afterStream.Profile.SceneSelection==BroadcastScene.Game&&
             afterStream.Profile.History[0].AppliedMicrophoneId=="mic_broadcast","scene and actual model save reload");
-        int beforeLegacy=afterStream.Profile.Balance;
+        long beforeLegacy=afterStream.Profile.Balance;
         Check(afterStream.PurchaseEquipment(EquipmentCatalog.LegacyMic)&&
             afterStream.Profile.PendingDeliveryKind==DeliveryKind.Microphone&&
             afterStream.Profile.PendingEquipmentId==EquipmentCatalog.LegacyMic&&
@@ -175,7 +175,7 @@ internal static partial class SimulationSmoke
         var oldStore=new CareerStore(oldDir);var old=FundedEquipmentFixture(oldStore);
         Check(old.PurchaseMicrophone()&&old.PickUpMicrophone()&&old.InstallMicrophone()&&old.StartStream(42),"legacy installed mic fixture");
         old.Advance(150);
-        int legacyBalance=old.Profile.Balance;
+        long legacyBalance=old.Profile.Balance;
         var envelope=JsonNode.Parse(File.ReadAllText(oldStore.SavePath)).AsObject();
         var body=JsonNode.Parse(envelope["Data"].GetValue<string>()).AsObject();
         body["Version"]=4;

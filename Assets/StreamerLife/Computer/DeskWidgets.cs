@@ -23,6 +23,7 @@ namespace StreamerLifeTrue
         internal readonly List<Selectable> FocusOrder = new List<Selectable>(20);
         internal bool HighContrast;
         internal float TextScale = 1;
+        internal ComputerDesktop WindowOwner;
         internal DeskWidgets()
         {
             Regular = Resources.Load<Font>("Volna/VolnaRegular");
@@ -34,6 +35,7 @@ namespace StreamerLifeTrue
         internal static RectTransform Box(Transform parent, string name, float x, float y, float w, float h)
         {
             var go = new GameObject(name, typeof(RectTransform));
+            go.layer=parent!=null?parent.gameObject.layer:5;
             var r = (RectTransform)go.transform;
             r.SetParent(parent, false);
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
@@ -55,13 +57,9 @@ namespace StreamerLifeTrue
         {
             var t = Box(p, name, x, y, w, h).gameObject.AddComponent<Text>();
             t.font = bold ? Bold : Regular;
-            t.fontSize = Mathf.RoundToInt(size * TextScale);
-            if (TextScale > 1.001f && h <= 65) {
-                // Compact controls grow until their text hits the layout budget, never below baseline.
-                t.resizeTextForBestFit = true;
-                t.resizeTextMinSize = size; t.resizeTextMaxSize = t.fontSize;
-            }
-            t.color = HighContrast && color == DeskPalette.Soft ? DeskPalette.White : color ?? DeskPalette.White;
+            var style=t.gameObject.AddComponent<DeskTextStyle>();
+            style.Initialize(t,size,color??DeskPalette.White,h<=65);
+            style.Apply(TextScale,HighContrast);
             t.alignment = align;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Truncate;
@@ -75,7 +73,7 @@ namespace StreamerLifeTrue
             Action action, bool primary = false)
         {
             var bg = Fill(p, id, x, y, w, h, Color.white);
-            bg.raycastTarget = true;
+            bg.raycastTarget = true;DeskShellSkin.RoundedPanel(bg);
             var b = bg.gameObject.AddComponent<Button>();
             var colors = b.colors;
             colors.normalColor = primary ? DeskPalette.Iris : DeskPalette.Deep;
@@ -101,7 +99,12 @@ namespace StreamerLifeTrue
         {
             // We explicitly manage Tab traversal, but leave arrow navigation to the EventSystem,
             // including the slider's native directional stepping and gamepad submit.
+            if(item==null||FocusOrder.Contains(item))return;
             FocusOrder.Add(item);
+            if(WindowOwner!=null){
+                var guard=item.GetComponent<DeskWindowControl>()??item.gameObject.AddComponent<DeskWindowControl>();
+                guard.Configure(WindowOwner);
+            }
         }
 
         internal void Cycle(bool reverse)
@@ -145,7 +148,25 @@ namespace StreamerLifeTrue
             return slider;
         }
 
+        internal void ApplyExisting(Transform root)
+        {
+            if(root==null)return;
+            foreach(var style in root.GetComponentsInChildren<DeskTextStyle>(true))style.Apply(TextScale,HighContrast);
+        }
         internal static void Set(Text t, string value)
         { if (t != null && t.text != value) t.text = value; }
+    }
+    internal sealed class DeskTextStyle : MonoBehaviour
+    {
+        Text label;int baseline;Color shade;bool compact;
+        internal void Initialize(Text t,int size,Color color,bool shortControl){label=t;baseline=size;shade=color;compact=shortControl;}
+        internal void Apply(float scale,bool contrast)
+        {
+            if(label==null)return;
+            label.fontSize=Mathf.RoundToInt(baseline*scale);
+            label.resizeTextForBestFit=compact&&scale>1.001f&&label.horizontalOverflow!=HorizontalWrapMode.Overflow;
+            label.resizeTextMinSize=baseline;label.resizeTextMaxSize=label.fontSize;
+            label.color=contrast&&shade==DeskPalette.Soft?DeskPalette.White:shade;
+        }
     }
 }

@@ -35,7 +35,7 @@ namespace StreamerLifeTrue
             CareerProfile candidate = CareerProfile.New();
             if (!_store.Commit(candidate, HasSave ? Profile : null, LoadStatus, true, out string error))
                 return Fail(error);
-            Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
+            Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;RefreshHostCondition();
             LoadStatus = CareerLoadStatus.Loaded;
             LastError = null;
             return true;
@@ -134,7 +134,8 @@ namespace StreamerLifeTrue
                 Profile.Subscribers, Profile.Reputation, Profile.TotalStreamSeconds,
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
                 Profile.ArenaSnapshot(), draft: free ? BroadcastRules.FreeDraft(freeTitle) : Profile.BroadcastDraft, history: Profile.History,
-                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds, memberships:Profile.MembershipsSnapshot(), membershipStart:(long)(Profile.SavedMembershipClock+_pendingWorldMinutes*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream),anonymousFollowers:Profile.AnonymousFollowers,groupMemberships:Profile.GroupPassSnapshot());
+                microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds, memberships:Profile.MembershipsSnapshot(), membershipStart:(long)(Profile.SavedMembershipClock+_pendingWorldMinutes*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream),anonymousFollowers:Profile.AnonymousFollowers,groupMemberships:Profile.GroupPassSnapshot(),regulars:Profile.RegularViewers);
+            RefreshHostCondition();
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;
@@ -143,7 +144,7 @@ namespace StreamerLifeTrue
         public void Advance(double activeSeconds)
         {
             if (ActiveSession == null) return;
-            ActiveSession.Advance(activeSeconds);
+            RefreshHostCondition();ActiveSession.Advance(activeSeconds);
             if (ActiveSession.IsComplete && !_autoFinalizeAttempted)
             {
                 _autoFinalizeAttempted = true;
@@ -236,7 +237,7 @@ namespace StreamerLifeTrue
             if (ActiveSession == null) return Fail("Сейчас нет активного эфира.");
             StreamResult result = ActiveSession.Freeze();
             var candidate = Profile.Copy();
-            if (!candidate.ApplyFinished(ActiveSession, result))
+            if (!candidate.ApplyFinished(ActiveSession, result)||!candidate.SettleStudioOffer(ActiveSession,result))
                 return Fail("Не удалось записать результаты эфира.");
             if (!Save(candidate)) return false;
             ActiveSession = null;
@@ -359,11 +360,24 @@ namespace StreamerLifeTrue
 
         public bool WithdrawDonations()
         {
-            if (!CanChangeEquipment()) return false;
-            if (Profile.PendingDonations < StreamRules.MinimumWithdrawalRubles)
-                return Fail("Для вывода нужно не менее " + StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles) + ".");
-            var candidate = Profile.Copy();
-            if (!candidate.Withdraw()) return Fail("Не удалось провести перевод.");
+            if(!CanChangeEquipment())return false;
+            return WithdrawSelected(Profile.MaximumWithdrawalRubles);
+        }
+        // Partial requests must identify the precise revision displayed at confirmation.
+        // A double-click or a replay after reload cannot debit the same request twice.
+        public bool WithdrawDonations(long amount,long expectedRevision)
+        {
+            if(!CanChangeEquipment())return false;
+            if(Profile.Revision!=expectedRevision)return Fail("Счёт изменился. Проверьте актуальную сумму вывода.");
+            return WithdrawSelected(amount);
+        }
+        private bool WithdrawSelected(long amount)
+        {
+            if(Profile.PendingDonations<StreamRules.MinimumWithdrawalRubles)
+                return Fail("Для вывода нужно не менее "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles)+".");
+            if(amount<StreamRules.MinimumWithdrawalRubles||amount>Profile.MaximumWithdrawalRubles)
+                return Fail("Выберите сумму от "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles)+" до "+StreamRules.Rubles(Profile.MaximumWithdrawalRubles)+".");
+            var candidate=Profile.Copy();if(!candidate.Withdraw(amount))return Fail("Не удалось провести перевод: числовой предел учёта.");
             return Save(candidate);
         }
 
@@ -431,9 +445,11 @@ namespace StreamerLifeTrue
         private bool Save(CareerProfile candidate)
         {
             candidate.PrepareWorld(Profile,_pendingWorldMinutes);
+            if(candidate.SavedWorldMinutes>Profile.SavedWorldMinutes)
+                AdvanceCreatorInitiatives(candidate);
             candidate.Revision = Profile.Revision + 1;
             if (!_store.Commit(candidate, Profile, LoadStatus, false, out string error)) return Fail(error);
-            candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
+            candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;RefreshHostCondition();
             LoadStatus = CareerLoadStatus.Loaded;
             return Success();
         }

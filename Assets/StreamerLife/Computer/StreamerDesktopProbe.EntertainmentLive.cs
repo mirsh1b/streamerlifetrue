@@ -20,7 +20,7 @@ namespace StreamerLifeTrue
             Check("real selected virtual format, not a reskinned FPS",session!=null&&session.UsesEntertainment&&!session.UsesFps&&session.Draft.FormatId=="virtual_entertainment");
             service.Advance(.4);desktop.ProbeRefresh();
             Check("compact source preserves shared chat/mixer",desktop.ProbeCanvas.GetComponentInChildren<Slider>()!=null&&ButtonNamed("Ответ в чат")!=null);
-            int wallet=service.Profile.Balance;long expected=service.Profile.NextEntertainmentId;
+            long wallet=service.Profile.Balance;long expected=service.Profile.NextEntertainmentId;
             yield return Click("Выбрать условие");yield return Click("Вариант red");yield return Click("Игровая сумма 10");
             yield return Click("Проверить цену");
             Check("live fictional quote has no debit",service.Profile.NextEntertainmentId==expected&&service.Profile.Balance==wallet);
@@ -36,7 +36,7 @@ namespace StreamerLifeTrue
             desktop.ProbeRefresh();
             Check("shared stream controls still present after source rebuild",desktop.ProbeCanvas.GetComponentInChildren<Slider>()!=null&&ButtonNamed("Ответ в чат")!=null);
             for(int i=0;i<5&&desktop.ProbePage=="Live";i++)desktop.HandleEscape();
-            Page("Pause");int afterReceipt=service.Profile.Balance;
+            Page("Pause");long afterReceipt=service.Profile.Balance;
             yield return Click("Закончить эфир");Page("Result");
             var profile=service.Profile;linked=0;
             foreach(var e in profile.History[0].Recap.Events)

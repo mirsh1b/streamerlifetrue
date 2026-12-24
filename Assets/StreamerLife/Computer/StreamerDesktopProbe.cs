@@ -136,7 +136,7 @@ namespace StreamerLifeTrue
             Check("escape collection",desktop.HandleEscape());Page("Modules");Check("escape modules",desktop.HandleEscape());Page("Studio");
             desktop.SetPresentation(true,true);desktop.SetTextScale(1.3f);yield return null;
             Canvas.ForceUpdateCanvases();Check("scaled interface remains on-screen",FitsViewport(ButtonNamed("Начать эфир")));
-            yield return Click("Начать эфир");Page("Live");Check("real live core session",service.ActiveSession!=null&&!desktop.MayStandFromKeyboard);
+            yield return Click("Начать эфир");Page("Live");Check("free live core session permits explicit stand before entering game",service.ActiveSession!=null&&desktop.MayStandFromKeyboard);
             Check("direct start is unrestricted and retains the actual title",service.ActiveSession.IsFreeBroadcast&&!service.ActiveSession.UsesFps&&service.ActiveSession.Draft.Title=="Вечер, проверяем звук"&&service.ActiveSession.Draft.GoalId=="none");
             var started=service.ActiveSession;
             Check("no automatic match on broadcast",desktop.ProbeRound==null&&!desktop.WantsPointerLock&&ButtonNamed("Открыть КОНТУР")!=null);
@@ -171,6 +171,7 @@ namespace StreamerLifeTrue
                 yield return Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
                 service.Advance(.45);yield return null;yield return null;yield return null;
                 ReadSurface(); // Actual live first-person camera, not the pre-stream attract frame.
+                Check("real sport participant models were submitted by the rendered arena",desktop.ProbeSportParticipants>0);
                 Check("active match still renders real frames",desktop.ProbeRenderedFrames>frozenFrames);
                 report.AppendLine("Live second-camera render count: "+desktop.ProbeRenderedFrames);
                 if(captureDashboard){
@@ -187,11 +188,11 @@ namespace StreamerLifeTrue
             Check("cursor restored and loop frozen",!desktop.WantsPointerLock&&desktop.StreamPaused);
             yield return Click("Продолжить эфир");Page("Live");Check("return to dashboard, not accidental fire",!desktop.WantsPointerLock);
             Check("gain slider still reflects live setting after pause and view switch",Math.Abs(desktop.ProbeCanvas.GetComponentInChildren<Slider>().value-67)<.001f&&TextContains("67%"));
-            Check("pause again",desktop.HandleEscape());yield return Click("Закончить эфир");Page("Result");
+            Check("escape first closes the foreground chat",desktop.HandleEscape());if(desktop.ProbePage=="Live")Check("escape reaches the underlying pause after the chat closes",desktop.HandleEscape());Page("Pause");yield return Click("Закончить эфир");Page("Result");
             Check("single settled result",service.ActiveSession==null&&service.Profile.CompletedStreams==1&&service.Profile.History.Count==1);
             Check("settled gain equals last active fader",Math.Abs(new CareerService(new CareerStore(directory)).Profile.MicGain-.67)<1e-5);
             yield return VerifySettledDiary();
-            int balance=service.Profile.Balance;yield return Click("Журнал");Page("Journal");yield return Click("Выпуск 1");Page("Result");
+            long balance=service.Profile.Balance;yield return Click("Журнал");Page("Journal");yield return Click("Выпуск 1");Page("Result");
             Check("opening replay never pays twice",balance==service.Profile.Balance&&service.Profile.CompletedStreams==1);
             Check("genuine isolated save can reload",new CareerService(new CareerStore(directory)).Profile.History.Count==1);
             yield return Click("Студия");yield return Click("Подготовить черновик");yield return Click("Запустить черновик");Page("Live");
@@ -204,15 +205,23 @@ namespace StreamerLifeTrue
             yield return Click("Повторить сохранение");Page("Result");Check("retry commits once after releasing lock",!service.HasPendingSettlement&&service.Profile.CompletedStreams==settled+1);
             yield return VerifyMatCheckout();
             yield return VerifyEarnedMicrophone(anchor,view);
+            yield return VerifyWideWithdrawal(anchor,view);
             yield return VerifyDiaryPagination(anchor,view);
             yield return VerifyEntertainment(anchor,view);
             yield return VerifyEntertainmentLive(anchor,view);
             yield return VerifyFormatJourneys(anchor,view);
             if(DeskFormatBridge.Has("sound_workshop"))yield return VerifyFormatReviewDisplay();
             yield return VerifyPlatformJourneys(anchor,view);yield return VerifySocialJourneys(anchor,view);yield return VerifyEquipmentMerchant(anchor,view);
+            yield return VerifyPublicProgram();
+            yield return VerifyWindowUsability(anchor,view);
+            yield return VerifyPartnershipJourneys(anchor,view);
+            yield return VerifyCreatorIncoming(anchor,view);
+            yield return VerifyHostCondition(anchor,view);
+            yield return VerifyWindowLifecycle(anchor,view);
+            yield return VerifyExplicitLiveLeave(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
-        private void ReadSurface()
+        private void ReadSurface(string name="arena-probe.png")
         {
             var surface=desktop.ProbeSurface;var previous=RenderTexture.active;Texture2D frame=null;
             try{
@@ -225,7 +234,7 @@ namespace StreamerLifeTrue
                 }
                 // Save failure frames too: they diagnose an empty render or error material without guessing.
                 // Only isolated graphics from this test; no capture of desktop, personal slot or other apps.
-                File.WriteAllBytes(Path.Combine(directory,"arena-probe.png"),frame.EncodeToPNG());
+                File.WriteAllBytes(Path.Combine(directory,name),frame.EncodeToPNG());
                 report.AppendLine("Captured "+frame.width+"x"+frame.height+"; coarse palette "+inks.Count+" colors.");
                 Check("rendered arena is neither blank nor error shader",inks.Count>=7&&pink*100<n*2);
             }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}
@@ -277,6 +286,20 @@ namespace StreamerLifeTrue
             Check(name+" actual pointer press",pressed==b.gameObject);
             hit.pointerPress=pressed;ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerUpHandler);
             ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerClickHandler);
+        }
+        private IEnumerator ClickCompanion(string name)
+        {
+            var canvas=desktop.ProbeSideOutput;Check("companion canvas present",canvas!=null&&canvas.renderMode==RenderMode.ScreenSpaceOverlay);
+            ReleasePointerProjection();yield return null;Canvas.ForceUpdateCanvases();
+            Button button=null;foreach(var b in canvas.GetComponentsInChildren<Button>())if(b.name==name){button=b;break;}
+            Check("companion "+name+" interactable",button!=null&&button.IsInteractable());
+            var r=(RectTransform)button.transform;var hit=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(null,r.TransformPoint(r.rect.center)),button=PointerEventData.InputButton.Left};
+            var hits=new List<RaycastResult>();canvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
+            var actual=hits.Count>0?hits[0].gameObject.GetComponentInParent<Button>():null;
+            Check("companion "+name+" strict top hit",actual==button&&button.targetGraphic.depth>=0);
+            hit.pointerPressRaycast=hits[0];hit.pointerCurrentRaycast=hits[0];hit.pressPosition=hit.position;hit.eligibleForClick=true;
+            var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,hit,ExecuteEvents.pointerDownHandler);Check("companion actual pointer press",pressed==button.gameObject);
+            hit.pointerPress=pressed;ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerUpHandler);ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerClickHandler);
         }
         private Camera EventCamera()=>desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace?desktop.ProbeCanvas.worldCamera:null;
         private bool FitsViewport(Button b)

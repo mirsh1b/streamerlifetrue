@@ -13,10 +13,10 @@ namespace StreamerLifeTrue
             var store=new CareerStore(Path.Combine(directory,"equipment-merchant"));var p=CareerProfile.New();
             const int gross=54000;int platformFee=StreamRules.PlatformFee(gross),remaining=gross-platformFee;
             p.TotalGrossDonations=gross;p.TotalPlatformFees=platformFee;p.TotalTransferFees=StreamRules.WithdrawalFee(remaining);
-            p.TotalCashTransferred=remaining-p.TotalTransferFees;p.Balance=p.InitialSavingsRubles+(int)p.TotalCashTransferred;
+            p.TotalCashTransferred=remaining-p.TotalTransferFees;p.Balance=p.InitialSavingsRubles+p.TotalCashTransferred;
             Check("isolated fixture has balanced account",store.Commit(p,null,CareerLoadStatus.Missing,true,out _));
             service=new CareerService(store);desktop.Initialize(service,anchor,cam);desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
-            int initial=service.Profile.Balance;yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
+            long initial=service.Profile.Balance;yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
             yield return Click("Категория техники Monitor");yield return Click("Устройство "+EquipmentCatalog.SecondMonitor);Check("preview does not debit funds",service.Profile.Balance==initial);
             yield return Click("Действие с устройством");Page("EquipmentReview");yield return Click("Отмена устройства");Page("Equipment");
             Check("cancelled preview is free",service.Profile.Balance==initial&&!service.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor));

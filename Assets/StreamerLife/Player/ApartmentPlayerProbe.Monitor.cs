@@ -57,7 +57,18 @@ namespace StreamerLifeTrue
             while(Rig.StreamingMicPose<.88f&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(Rig.StreamingMicPose>=.88f,"actual real microphone approaches during live stream");
             yield return PerformanceWindow("active-live",48);
+            yield return LiveBreakJourney(live);
             Flow.RouteEscape();yield return null;
+            // The modern PC may still have the independent chat on top. A real Esc
+            // dismisses that window first; it does not silently pause a hidden studio.
+            bool pausePresented=false;
+            foreach(var button in DesktopCanvas().GetComponentsInChildren<Button>())
+                if(button.name=="Закончить эфир"&&button.isActiveAndEnabled)pausePresented=true;
+            if(!pausePresented)
+            {
+                Check(Career.IsBroadcastLive&&Flow.Mode==ApartmentMode.Computer,"first Esc closed foreground chat without ending the broadcast");
+                Flow.RouteEscape();yield return null;
+            }
             double paused=live.ElapsedSeconds;
             yield return new WaitForSecondsRealtime(.28f);
             Check(ReferenceEquals(live,Career.ActiveSession)&&Math.Abs(live.ElapsedSeconds-paused)<.00001,"physical Esc pauses exact career clock");
@@ -68,24 +79,91 @@ namespace StreamerLifeTrue
             while(Rig.StreamingMicPose>.12f&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(Rig.StreamingMicPose<=.12f,"real microphone retracts after end");
         }
+        IEnumerator LiveBreakJourney(StreamSession live)
+        {
+            var id=live.Id;double elapsed=live.ElapsedSeconds;
+            long gross=live.GrossDonationsRubles,paid=live.NewPaidSubscriptions;
+            int portions=Career.Profile.FridgePortions;long foodEaten=Career.Profile.FoodEaten;
+            float started=Time.realtimeSinceStartup;
+            Check(live.IsFreeBroadcast&&live.HostAtDesk&&portions>0,"actual free live room break fixture");
+            Click("Встать из-за ПК");
+            Check(Flow.Mode==ApartmentMode.Standing&&!live.HostAtDesk&&ReferenceEquals(live,Career.ActiveSession),
+                "actual live desktop leave button starts physical stand without ending stream");
+            yield return WaitMode(ApartmentMode.Walking);
+            Check(Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible,"walking regains physical pointer control during live broadcast");
+            yield return new WaitForSecondsRealtime(.35f);
+            Check(ReferenceEquals(live,Career.ActiveSession)&&live.Id==id&&!live.HostAtDesk&&live.ElapsedSeconds>elapsed,
+                "clock continues during real standing/walking without a second session");
+            Check(!Flow.TryReadSeatedGaze(out _,out _,out _),"no phantom seated webcam gaze while host is away");
+            // Physical bed still refuses sleep while live. Food can be taken and eaten
+            // through the same actual first-hit fridge and gesture path as ordinary play.
+            bool bed=false;
+            foreach(var shape in apartment.Layout.BedSide.GetComponentsInChildren<BoxCollider>())
+                if(AimFor(shape.bounds.center,ApartmentAction.SleepBed,false)){bed=true;break;}
+            Check(bed&&!Flow.TryUseFocusedObject()&&!Flow.TryConfirmSleep(),"physical sleep stays unavailable during live room break");
+            yield return null;
+            var door=apartment.Layout.FridgeDoor;
+            var panel=door.GetComponentInChildren<BoxCollider>();var closed=door.localRotation;
+            Check(AimFor(panel.bounds.center,ApartmentAction.FridgeDoor,false)&&Flow.TryUseFocusedObject(),
+                "real fridge opens while same broadcast is live");
+            yield return WaitForHomeState(()=>Quaternion.Angle(closed,door.localRotation)>72f,"live-break physical hinge opens");
+            bool picked=false;
+            foreach(var portion in apartment.Layout.FridgeShelf.GetComponentsInChildren<FoodPortionVisual>())
+            {
+                if(AimAtReachablePackage(portion,apartment.Layout.FridgeShelf)&&Flow.TryUseFocusedObject()){picked=true;break;}
+                yield return null;
+            }
+            Check(picked,"actual reachable package during live break");
+            yield return WaitForHomeState(()=>Career.Profile.HoldingFood,"same fridge take contact during live");
+            yield return SettleHomeGesture();
+            Check(Flow.TryEatFromHand()&&!Flow.TryEatFromHand(),"real live-break bite starts once");
+            yield return WaitForHomeState(()=>!Career.Profile.HoldingFood,"real live-break bite commits during continuing broadcast");
+            yield return SettleHomeGesture();
+            Check(Career.Profile.FoodEaten==foodEaten+1&&Career.Profile.FridgePortions==portions-1,
+                "one package and one bite receipt on real live break");
+            Check(ReferenceEquals(live,Career.ActiveSession)&&live.Id==id&&!live.HostAtDesk&&
+                live.GrossDonationsRubles==gross&&live.NewPaidSubscriptions==paid,
+                "real host absence never invents donations or paid signups");
+            yield return Seat();
+            Check(ReferenceEquals(live,Career.ActiveSession)&&live.Id==id&&live.HostAtDesk,
+                "actual physical chair returns to same ongoing stream");
+            Check(live.ElapsedSeconds-elapsed<=Time.realtimeSinceStartup-started+.35f,
+                "combined stand, needs, sit and rendering never tick live clock twice");
+            Check(Flow.TryReadSeatedGaze(out _,out Vector3 gaze,out _)&&Vector3.SqrMagnitude(gaze-Flow.Player.Eyes.transform.forward)<1e-8f,
+                "returned virtual presenter input is the real rendered viewer gaze");
+        }
         IEnumerator VerifySeatedInput(Vector3 neutral)
         {
             // Not a simulated GPU. These assertions observe actual scene transforms/physics in a Player.
             var eye=Flow.Player.Eyes.transform;
             Flow.ApplySeatedControls(false,0,0,1,true);yield return SettleSeatedInput(.25f);
-            Check(Vector3.Distance(eye.position,neutral)<.001f,"scroll over actual desktop leaves camera at neutral");
+            Flow.ApplySeatedControls(false,0,0,1,false);yield return SettleSeatedInput(.25f);
+            Check(Vector3.Distance(eye.position,neutral)<.001f,"wheel in cursor mode never moves camera, even outside an app");
+            Flow.ApplySeatedControls(true,0,0,0,true);
+            Check(!Flow.IsInspectingDesk&&Cursor.visible,"typing owner keeps RMB in app");
+            Flow.ApplySeatedControls(true,0,0,0,false);
+            yield return SettleSeatedInput(.25f);
+            Check(Flow.IsInspectingDesk&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible,
+                "first RMB toggles locked free look and remains after release");
             Flow.ApplySeatedControls(false,0,0,1,false);yield return SettleSeatedInput(.85f);
             float moved=Vector3.Distance(eye.position,neutral);
-            Check(moved>.005f&&moved<=.037f,"one wheel step approaches desk physically without overshoot");
+            Check(moved>.005f&&moved<=.037f,"one wheel step in toggled free look approaches physically");
             Flow.ApplySeatedControls(false,0,0,-1,false);yield return SettleSeatedInput(.85f);
             Check(Vector3.Distance(eye.position,neutral)<.001f,"reverse wheel returns to the real neutral seat");
             var facing=eye.rotation;
-            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,8,-2,0,false);
-            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
-            Check(Quaternion.Angle(eye.rotation,facing)>2,"seated head may look away without moving the player");
-            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,-8,2,0,false);
-            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Flow.ApplySeatedControls(false,8,-2,0,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,facing)>2,"seated head turns without holding RMB");
+            var looked=eye.rotation;
+            Flow.ApplySeatedControls(true,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Check(!Flow.IsInspectingDesk&&Cursor.lockState==CursorLockMode.None&&Cursor.visible,
+                "second RMB restores cursor without forcing the head back");
+            Flow.ApplySeatedControls(false,18,7,1,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,looked)<.8f&&Vector3.Distance(eye.position,neutral)<.001f,
+                "fixed view ignores camera mouse motion and wheel");
+            Flow.ApplySeatedControls(true,0,0,0,false);
+            Flow.ApplySeatedControls(false,-8,2,0,false);yield return SettleSeatedInput(.52f);
             Check(Quaternion.Angle(eye.rotation,facing)<.8f,"returning head angle leaves the view usable");
+            Flow.ApplySeatedControls(true,0,0,0,false);yield return SettleSeatedInput(.25f);
         }
         IEnumerator SettleSeatedInput(float seconds)
         {
@@ -125,6 +203,10 @@ namespace StreamerLifeTrue
         void CheckProjection(bool focus,Vector3 position)
         {
             var canvas=DesktopCanvas();var cam=Flow.Player.Eyes;
+            Check(Flow.TryReadSeatedGaze(out Vector3 gazeOrigin,out Vector3 gazeDirection,out Transform gazeScreen)&&
+                Vector3.Distance(gazeOrigin,cam.transform.position)<.0001f&&Vector3.SqrMagnitude(gazeDirection-cam.transform.forward)<1e-8f&&
+                (focus?gazeScreen==Rig.ScreenCenter:(gazeScreen==null||gazeScreen==Rig.ScreenCenter||gazeScreen==Rig.SecondaryScreenCenter)),
+                "real seated presenter gaze and real F2 monitor anchor");
             Check(Flow.ComputerView==(focus?ComputerViewMode.Focus:ComputerViewMode.Physical),"actual monitor mode");
             Check(Vector3.Distance(cam.transform.position,position)<.0001f,"monitor projection never translates seated camera");
             Check(Cursor.lockState==CursorLockMode.None&&Cursor.visible,"desktop pointer unlocked and visible");

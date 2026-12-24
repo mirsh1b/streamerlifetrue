@@ -12,6 +12,9 @@ namespace StreamerLifeTrue
         void OpenOfflinePractice(string partner=null,long ticket=0)
         {
             if(career.ActiveSession!=null){Hint("Открой игровой источник текущего эфира.");return;}
+            if(partner==null&&practiceRound&&invitedPlayer!=null&&!reportedPractice&&
+                career.Profile.GetCreatorInvite(invitedPlayer)==CreatorInviteStage.AcceptedPlay&&career.Profile.CreatorInviteNumber(invitedPlayer)==invitedTicket&&career.Profile.CreatorSessionStarted(invitedPlayer))
+            {partner=invitedPlayer;ticket=invitedTicket;}
             if(!practiceRound||partner!=invitedPlayer||ticket!=invitedTicket){
                 Capture(false);round=null;preview=null;lobbyFeed.Reset();
                 invitedPlayer=partner;invitedTicket=ticket;practiceRound=true;reportedPractice=false;posted=false;matchNotice="";
@@ -25,12 +28,12 @@ namespace StreamerLifeTrue
         void BuildPractice()
         {
             Section(body,"КОНТУР   /   ЛОКАЛЬНАЯ ТРЕНИРОВКА",3,2,1100);
-            ui.Label(body,"Соперник тренировки",4,39,1096,49,PracticePartnerName==null?"Свободная игра без трансляции":"Совместный раунд: "+PracticePartnerName,26,true);
+            ui.Label(body,"Соперник тренировки",4,39,1096,49,PracticePartnerName==null?"Свободная игра без трансляции":"Команда: ты и "+PracticePartnerName,26,true);
             smallSight=Display(body,"Локальная тренировочная арена",4,94,620,348,true,false);
             var panel=DeskWidgets.Box(body,"Условия практики",640,94,468,348);
             ui.Fill(panel,"Фон",0,0,468,348,DeskPalette.Base);
-            ui.Label(panel,"Правила",14,8,436,83,"Тренировка без эфира. Денег и зрителей за неё не начисляют.",18,false,DeskPalette.Soft);
-            arenaStats=ui.Label(panel,"Результат практики",14,100,437,84,"",20,true);
+            ui.Label(panel,"Правила",14,8,436,87,PracticePartnerName==null?"Тренировка без эфира. Денег и зрителей за неё не начисляют.":"Каждый союзник двигается и набирает очки сам. Побеждает общий счёт, без ₽ и зрителей.",17,false,DeskPalette.Soft);
+            arenaStats=ui.Label(panel,"Результат практики",14,100,437,98,"",17,true);
             var button=ui.Button(panel,"Начать тренировочный раунд",13,203,439,49,"Войти в матч",EnterMatch,true);
             var receipt=ui.Button(panel,"Сохранить совместный результат",13,271,439,44,"Повторить сохранение",SavePracticeReceipt);
             BuildFullAim();preferredFocus=button;

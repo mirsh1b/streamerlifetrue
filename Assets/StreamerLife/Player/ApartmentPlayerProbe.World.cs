@@ -32,7 +32,7 @@ namespace StreamerLifeTrue
             foreach(int seed in new[]{403,7674,10498,15007}) EarnFixture(seed);
             Check(Career.WithdrawDonations()&&Career.Profile.Balance>=StreamRules.MicrophonePrice+DeskMatCatalog.Get("mat_small_ink").PriceRubles,
                 "isolated real simulation and withdrawal fund the dual delivery fixture");
-            int wallet=Career.Profile.Balance;
+            long wallet=Career.Profile.Balance;
             Check(Career.PurchaseMicrophone(),"real domain order for the physical microphone");
             Check(!Career.PurchaseDeskMat("mat_small_ink")&&Career.Profile.Balance==wallet-StreamRules.MicrophonePrice,
                 "one pending order blocks a second purchase without extra debit");

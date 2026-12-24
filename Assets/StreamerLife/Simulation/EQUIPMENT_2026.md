@@ -7,6 +7,7 @@
 | pc_starter | 0 | реально существующая исходная вещь, не продажа |
 | pc_creator | 119 900 | [GamerComp Core X2 i5-12400F / RTX5060 / 16 GB](https://gamercomp.shop/products/gpc-pk-core-x2-1177269), обычная цена 119 900, показанная акция 107 910 |
 | pc_performance | 327 500 | [GamerComp SHIFT X5 7800X3D / 5070 Ti / 32 GB](https://gamercomp.shop/products/gpc-pk-shift-x5-188805), 327 500 обычная, 294 750 акция |
+| pc_studio_ultra | 499 900 | Срез 24.12.2026: [Фабрика ПК](https://fabricapc.ru/product/pk-titan-ryzen-7-9800x3d-plus-rtx-5080-64-gb-2-tb/) 491 670 ₽ и [MixPC](https://mixpcshop.ru/catalog/igrovye-kompyutery/17990/) 522 000 ₽; обе сборки 9800X3D/5080/64 ГБ/2 ТБ. Две конкретные розничные карточки, не среднее РФ. |
 | pc_flagship | 2 049 900 | агент наблюдал [DigitalRazor 9950X3D / RTX5090 / 96 GB](https://digital-razor.ru/game-computers/detail/?productId=1159524) около 2 046 700; карточка динамически перенаправляет. Независимый пример [HYPERPC Concept 9 RTX5090](https://hyperpc.ru/catalog/computers/3051731) 2 374 500. Игровая цена округлена, не потолок рынка |
 | camera_none | 0 | отсутствие устройства |
 | camera_hd | 6 990 | [TechnoPark, класс Logitech C920](https://spb.technopark.ru/veb-kamery-logitech-hd-pro-c920-chernyy-960-001062/) |

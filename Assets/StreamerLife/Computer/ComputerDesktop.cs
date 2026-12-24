@@ -18,7 +18,7 @@ namespace StreamerLifeTrue
         private Button back;
         private CanvasGroup input;
         private Page page, returnPage;
-        private bool seated, suspended, reduced, largeContrast;
+        private bool seated, suspended, reduced, largeContrast, enteredDesk;
         private float typeScale=1, refreshAt, footerUntil;
         private bool wasLive;
         private int lastResultId=-1;
@@ -30,7 +30,9 @@ namespace StreamerLifeTrue
         private Action<int> scrollPage;
         private Func<string> timingFeedback;
         public event Action StandRequested;
-        public bool MayStandFromKeyboard => seated && !suspended && page==Page.Studio && !HasSystemPopup && !(portal!=null&&portal.gameObject.activeInHierarchy) && !(messenger!=null&&messenger.gameObject.activeInHierarchy) && career?.ActiveSession==null;
+        public bool MayStandFromKeyboard => seated&&!suspended&&!lookingAway&&!captured&&!IsTyping&&!HasSystemPopup&&page!=Page.Pause&&page!=Page.RetrySave&&
+            ((career?.ActiveSession?.IsFreeBroadcast==true&&career.IsBroadcastLive)||(career?.ActiveSession==null&&(page==Page.Studio||primaryClosed)&&!IsDisplayed(portal)&&!IsDisplayed(messenger)));
+        public bool HasTypingFocus=>IsTyping;
         public bool StreamPaused => seated && (suspended || (page==Page.Pause || page==Page.RetrySave));
 
         public void Initialize(CareerService service, Transform screenCenter, Camera worldCamera)
@@ -38,7 +40,7 @@ namespace StreamerLifeTrue
             if(service==null) throw new ArgumentNullException(nameof(service));
             if(screenCenter==null) throw new ArgumentNullException(nameof(screenCenter));
             TearDown();stageUnavailable=false;pendingGain=null;lastQuestion=-1;viewedMat="mat_small_ink";
-            career=service; resetDraftView=true; diaryPageIndex=0; weekIndex=0;weekWindow=0; ui=new DeskWidgets();
+            career=service; resetDraftView=true; diaryPageIndex=0; weekIndex=0;weekWindow=0; ui=new DeskWidgets{WindowOwner=this,TextScale=typeScale};
             ui.HighContrast=largeContrast;
             screenAnchor=screenCenter; roomCamera=worldCamera; viewMode=ComputerViewMode.Physical;
             liveGameOpen=false;
@@ -62,7 +64,7 @@ namespace StreamerLifeTrue
             }
             wasLive=career.ActiveSession!=null;
             lastResultId=NewestId();
-            seated=false;suspended=false;selectedResult=null;
+            seated=false;suspended=false;enteredDesk=false;selectedResult=null;
             Show(wasLive?Page.Live:Page.Studio);
             GateInput();
         }
@@ -79,22 +81,26 @@ namespace StreamerLifeTrue
             CloseAppMenu(false);Deselect();DropChatWindow();DropPortal();DropMessenger();
             ResetArena();liveGameOpen=false;showModsFromLive=false;
             entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;
-            SetSeated(false);Show(Page.Studio);
+            SetSeated(false);enteredDesk=false;primaryClosed=false;appMinimized=false;Show(Page.Studio);
         }
 
         public void SetSeated(bool value)
         {
             if(career==null||seated==value)return;
             FlushGain();seated=value;lookingAway=false;
-            if(!value){Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
+            if(!value){CloseAppMenu(false);Capture(false);arenaStage?.Sleep();SetViewMode(ComputerViewMode.Physical);}
             GateInput();
-            if(value) { ApplyCanvasMode();Show(page); }
-            else { Deselect();SyncChatWindow(); }
+            if(value){
+                ApplyCanvasMode();
+                if(!enteredDesk){enteredDesk=true;Show(page);}
+                else {GateInput();Refresh();if(!captured&&page==Page.Studio&&arenaStage==null&&!primaryClosed)Show(page);}
+            }
+            else { Deselect(); }
         }
 
         public void SetSuspended(bool value)
         {
-            if(value)FlushGain();suspended=value;formatView?.SetSuspended(value);if(value){Capture(false);arenaStage?.Sleep();}else if(seated&&!appMinimized&&page==Page.Live&&liveGameOpen)RefreshArena();else if(seated&&page==Page.Studio&&arenaStage!=null&&career.Profile.BroadcastDraft.FormatId=="contour")arenaStage.Present(CurrentMap(),true,reduced);
+            if(value)FlushGain();suspended=value;formatView?.SetSuspended(value);if(value){Capture(false);arenaStage?.Sleep();}else if(seated&&!appMinimized&&page==Page.Live&&liveGameOpen)RefreshArena();else if(seated&&page==Page.Studio&&arenaStage!=null&&career.Profile.BroadcastDraft.FormatId=="contour")RefreshArena();
             GateInput();
             if(value) Deselect();
         }
@@ -103,14 +109,14 @@ namespace StreamerLifeTrue
         {
             if(reduced==reduceMotion&&largeContrast==highContrast)return;
             reduced=reduceMotion;largeContrast=highContrast;
-            if(ui!=null){ui.HighContrast=highContrast;if(sideUI!=null){sideUI.HighContrast=highContrast;BuildSidePanel();}Show(page);}
+            if(ui!=null){ui.HighContrast=highContrast;if(sideUI!=null){sideUI.HighContrast=highContrast;BuildSidePanel();}RefreshFloatingStyle();Show(page);}
         }
 
         public void SetTextScale(float scale)
         {
             float next=Mathf.Clamp(scale,1,1.3f);
             if(Mathf.Approximately(next,typeScale))return;
-            typeScale=next;if(ui!=null){ui.TextScale=next;if(sideUI!=null){sideUI.TextScale=next;BuildSidePanel();}Show(page);}
+            typeScale=next;if(ui!=null){ui.TextScale=next;if(sideUI!=null){sideUI.TextScale=next;BuildSidePanel();}RefreshFloatingStyle();Show(page);}
         }
 
         // A false return at the studio means the caller may stand up once. The event is only for
@@ -119,12 +125,12 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(IsTyping){EventSystem.current.SetSelectedGameObject(null);return true;}
-            if(TryDismissTopLayer()||DismissTopMessenger()||DismissTopPortal())return true;
+            if(TryDismissTopLayer())return true;
             if(page==Page.Entertainment){Show(Page.Studio);return true;}
             if(page==Page.Browser){if(browser==null||!browser.Back())Show(career.ActiveSession==null?Page.Studio:Page.Live);return true;}
             if(browserReturnFrom.HasValue&&page==browserReturnFrom.Value&&browser!=null){browserReturnFrom=null;Show(Page.Browser);return true;}
             if(page==Page.Studio&&career.ActiveSession==null)return false;
-            if(appMinimized){RestorePrimary();return true;}
+            if(appMinimized){if(primaryClosed&&career.ActiveSession==null)return false;RestorePrimary();return true;}
             if(page==Page.RetrySave)return true;
             if(page==Page.EquipmentReview){Show(Page.Equipment);return true;}
             if(page==Page.Equipment){Show(Page.Shop);return true;}
@@ -145,7 +151,12 @@ namespace StreamerLifeTrue
             Show(career.ActiveSession!=null?Page.Live:Page.Studio);return true;
         }
 
-        private bool IsTyping=>EventSystem.current!=null&&EventSystem.current.currentSelectedGameObject!=null&&EventSystem.current.currentSelectedGameObject.TryGetComponent<InputField>(out var field)&&field.isFocused;
+        private bool IsTyping
+        {
+            get{var selected=EventSystem.current!=null?EventSystem.current.currentSelectedGameObject:null;
+                return selected!=null&&selected.TryGetComponent<InputField>(out var field)&&field.isFocused&&
+                    ((overlay!=null&&field.transform.IsChildOf(overlay.transform))||(sideCanvas!=null&&field.transform.IsChildOf(sideCanvas.transform)));}
+        }
 
         private void Update()
         {
@@ -155,14 +166,24 @@ namespace StreamerLifeTrue
             if(wasLive&&!live) OnEnded(newest!=lastResultId);
             wasLive=live;lastResultId=newest;
             if(live && seated && !suspended && career.ActiveSession.IsComplete && page!=Page.RetrySave)Show(Page.RetrySave);
-            if(!seated){if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.5f;}return;}
+            if(!PrimaryFrameInView)guestArena?.Sleep();
+            if(!ArenaFrameRequested)arenaStage?.Sleep();
+            if(!seated){
+                if(live&&liveGameOpen&&!suspended)TickArena(false);
+                if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.5f;}return;
+            }
             if(previousWidth!=Screen.width||previousHeight!=Screen.height)Fit();
-            if(suspended||lookingAway)return;
+            if(suspended)return;
+            if(lookingAway){
+                if((live&&liveGameOpen)||InPractice)TickArena(false);
+                if(Time.unscaledTime>=refreshAt){Refresh();refreshAt=Time.unscaledTime+.25f;}
+                return;
+            }
             if(!captured&&Input.GetKeyDown(KeyCode.Tab))(DirectSide?sideUI:ui).Cycle(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
             if(Input.GetKeyDown(KeyCode.PageUp)&&!ChatScroll(-1))scrollPage?.Invoke(-1);
             if(Input.GetKeyDown(KeyCode.PageDown)&&!ChatScroll(1))scrollPage?.Invoke(1);
             if(live&&!IsTyping&&!HasSystemPopup&&Input.GetKeyDown(KeyCode.F))TryAnswer();
-            if(((page==Page.Live&&live&&liveGameOpen)||InPractice)&&!appMinimized)TickArena();
+            if((live&&liveGameOpen)||InPractice)TickArena();
             if(Time.unscaledTime<refreshAt)return;
             refreshAt=Time.unscaledTime+.1f;
             Refresh();
@@ -173,11 +194,13 @@ namespace StreamerLifeTrue
         private void Refresh()
         {
             using var scope=DesktopRefreshMarker.Auto();
-            DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
-            if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
+            DeskWidgets.Set(balance,StationWallet(career.Profile.Balance));
+            if(Time.unscaledTime>=footerUntil){string owner=career.HostConditionNotice;DeskWidgets.Set(footer,timingFeedback?.Invoke()??(string.IsNullOrEmpty(owner)?footerDefault:owner));}
             updatePage?.Invoke();
+            if(seated&&!suspended&&career.ActiveSession==null&&page==Page.Studio&&arenaStage!=null&&career.Profile.BroadcastDraft.FormatId=="contour")RefreshArena();
             RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();if(messenger!=null&&messenger.gameObject.activeInHierarchy)RefreshMessenger();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();
+            RefreshWindowGates();
         }
         private void Fit()
         {
@@ -190,6 +213,7 @@ namespace StreamerLifeTrue
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)
         {
             var o=new GameObject(title,typeof(RectTransform),typeof(Canvas));
+            o.layer=5; // UI: visible to the player, never recursively captured by the virtual lens.
             o.transform.SetParent(parent,false);
             var c=o.GetComponent<Canvas>();c.renderMode=mode;return c;
         }
@@ -204,7 +228,7 @@ namespace StreamerLifeTrue
         {
             virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();DropGearPreview();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
-            overlay=null;pageRoot=null;
+            overlay=null;pageRoot=null;appWindow=null;primaryClosed=false;appMinimized=false;
         }
         private void OnDestroy()=>TearDown();
         private void Cue(string id)=>ApartmentAudio.Instance?.PlayInterface(id);
