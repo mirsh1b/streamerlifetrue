@@ -111,7 +111,8 @@ namespace StreamerLifeTrue
                 if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=TotalStreamTicks||p.Value>TotalStreamTicks+PaidMemberships.TermTicks)return false;
             return true;
         }
-        public int Subscribers => _followers.Count;
+        [DataMember(EmitDefaultValue=false)] public int AnonymousFollowers{get;internal set;}
+        public int Subscribers=>_followers.Count+AnonymousFollowers;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
         internal IEnumerable<int> KnownViewerIds => _known;
@@ -166,9 +167,10 @@ namespace StreamerLifeTrue
                 foreach (int id in stream.NewFollowerIds)
                     if (existing.Add(id)) { _followers.Add(id); added++; }
             }
-            if (result.NewSubscribers != added || result.LostSubscribers != lost) return false;
-            LifetimeFollows += added;
-            LifetimeUnfollows += lost;
+            long an=(long)AnonymousFollowers+result.NewAnonymousFollowers-result.LostAnonymousFollowers;
+            if(an<0||an>ChannelReach.FollowingLimit||result.NewSubscribers!=added+result.NewAnonymousFollowers||
+                result.LostSubscribers!=lost+result.LostAnonymousFollowers)return false;
+            AnonymousFollowers=(int)an;LifetimeFollows+=result.NewSubscribers;LifetimeUnfollows+=result.LostSubscribers;
             var known = new HashSet<int>(_known);
             foreach (int id in stream.SeenIds)
                 if (known.Add(id)) _known.Add(id);
@@ -246,7 +248,7 @@ namespace StreamerLifeTrue
                 GoalComplete && OrderStatus != OrderStatus.Installed ||
                 _history == null || _known == null || _followers == null ||
                 _history.Count != ExpectedDiaryHistoryCount ||
-                LifetimeFollows - LifetimeUnfollows != _followers.Count ||
+                AnonymousFollowers<0||AnonymousFollowers>ChannelReach.FollowingLimit||LifetimeFollows - LifetimeUnfollows != Subscribers ||
                 _arenaWallet == null || !_arenaWallet.IsValid() || (_chatBans!=null&&!ValidIds(_chatBans,4096)) || !ValidIds(_known, 256) || !ValidIds(_followers, StreamRules.SubscribersLimit))
                 return false;
 
@@ -260,8 +262,8 @@ namespace StreamerLifeTrue
             int expected = CompletedStreams;
             long recentGross = 0;
             long recentFees = 0, recentPaid=0;
-            int recentSubscribers = 0;
-            int recentUnfollows = 0;
+            long recentSubscribers = 0;
+            long recentUnfollows = 0;
             foreach (StreamResult entry in _history)
             {
                 if (entry == null || !entry.IsValid() || entry.Id != expected--) return false;

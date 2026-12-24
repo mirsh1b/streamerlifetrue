@@ -7,6 +7,18 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        var millionStore=new CareerStore(Path.Combine(Path.GetTempPath(),"streamer-crowd-"+Guid.NewGuid().ToString("N")));
+        var big=CareerProfile.New();big.AnonymousFollowers=5000000;big.LifetimeFollows=5000000;big.Reputation=85;
+        Check(big.IsValid()&&millionStore.Commit(big,null,CareerLoadStatus.Missing,true,out _),"compact mature-population fixture");
+        var star=new CareerService(millionStore);Check(star.StartFreeStream(601)&&star.ActiveSession.Viewers==0,"even a multi-million channel starts gradually");
+        star.Advance(180);var show=star.ActiveSession;Check(show.Viewers>10000&&show.NewSubscribers==0&&show.GrossDonationsRubles==0&&show.Chat.Count<=22,"large organic live viewership without generating millions of chat accounts or idle rewards");
+        Check(star.SetFreeStreamGame(true),"a real arena is manually selected");for(int i=0;i<160;i++){star.Advance(1);star.RecordFpsShot(true,true);}
+        Check(show.NewSubscribers>0&&star.FinishStream(),"active performance can cause anonymous follows, single settlement");
+        var afterStar=new CareerService(millionStore);var rec=afterStar.Profile.History[0];
+        Check(afterStar.Profile.Subscribers==5000000+rec.NewSubscribers-rec.LostSubscribers&&rec.AnonymousPeakViewers>10000&&rec.Recap.DistinctViewers<rec.PeakViewers&&new FileInfo(millionStore.SavePath).Length<200000,"millions survive reload; named diary remains honest and bounded");
+        var organic=new ChannelReach(515,0,0,70);long proof=0;
+        for(int t=100;t<=18000;t+=100)organic.Tick(t,8,++proof,MicQuality.Normal);
+        Check(organic.Followers>0,"new channels can organically reach anonymous audiences without a tier or hours gate");
         string install=Path.Combine(Path.GetTempPath(),"streamer-portable-game-"+Guid.NewGuid().ToString("N"));
         string dataPath=Path.Combine(install,"Game","StreamerLifeTrue_Data"),saveDir=Path.Combine(install,"Save");
         Check(PortableCareerPaths.Resolve(Array.Empty<string>(),dataPath)==null&&PortableCareerPaths.Resolve(new[]{"-streamerSaveRoot",saveDir},dataPath)==saveDir,"regular launch stays legacy; portable locates sibling Save");

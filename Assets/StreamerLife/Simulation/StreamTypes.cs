@@ -207,6 +207,10 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int Id { get; internal set; }
         [DataMember(IsRequired = true)] public int Seed { get; internal set; }
         [DataMember(IsRequired = true)] public double ElapsedSeconds { get; internal set; }
+        // Statistical viewers/follows are reported separately from known interactive chat identities.
+        [DataMember(EmitDefaultValue=false)] public int AnonymousPeakViewers{get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public int NewAnonymousFollowers{get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public int LostAnonymousFollowers{get;internal set;}
         [DataMember(IsRequired = true)] public int PeakViewers { get; internal set; }
         [DataMember(IsRequired = true)] public double AverageViewers { get; internal set; }
         [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
@@ -254,10 +258,14 @@ namespace StreamerLifeTrue
         {
             return Id > 0 && StreamRules.IsFinite(ElapsedSeconds) &&
                 ElapsedSeconds >= 0 && ElapsedSeconds <= (IsFreeBroadcast ? StreamRules.MaxRecordedTicks/(double)StreamRules.TickRate : StreamRules.DurationSeconds) && (Recap==null || IsFreeBroadcast==(Recap.FormatId=="free_studio")) &&
-                PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers &&
+                PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers+(IsFreeBroadcast?ChannelReach.AudienceLimit:0) &&
+                AnonymousPeakViewers>=0&&AnonymousPeakViewers<=ChannelReach.AudienceLimit&&AnonymousPeakViewers<=PeakViewers&&
+                NewAnonymousFollowers>=0&&NewAnonymousFollowers<=ChannelReach.FollowingLimit&&LostAnonymousFollowers>=0&&LostAnonymousFollowers<=ChannelReach.FollowingLimit&&
+                (IsFreeBroadcast||AnonymousPeakViewers==0&&NewAnonymousFollowers==0&&LostAnonymousFollowers==0) &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&
                 AverageViewers <= PeakViewers && NewSubscribers >= 0 &&
-                NewSubscribers <= StreamRules.MaxViewerIdentity && LostSubscribers >= 0 && LostSubscribers <= StreamRules.MaxViewerIdentity &&
+                NewSubscribers>=NewAnonymousFollowers && NewSubscribers-NewAnonymousFollowers<=StreamRules.MaxViewerIdentity &&
+                LostSubscribers>=LostAnonymousFollowers && LostSubscribers-LostAnonymousFollowers<=StreamRules.MaxViewerIdentity &&
                 DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
                 NewPaidSubscriptions>=0 && NewPaidSubscriptions<=StreamRules.MaxViewerIdentity && GrossPaidSubscriptionsRubles==NewPaidSubscriptions*PaidMemberships.PriceRubles &&

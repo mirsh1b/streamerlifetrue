@@ -59,8 +59,8 @@ namespace StreamerLifeTrue
             return WeekIndex>0&&FirstStreamId>0&&LastStreamId>=FirstStreamId&&
                 CompletedStreams==LastStreamId-FirstStreamId+1&&
                 StreamRules.ValidCareerTicks(_activeTicks,CompletedStreams)&&
-                PeakViewers>=0&&PeakViewers<=StreamRules.MaxViewers&&_viewerTicks>=0&&
-                _viewerTicks<=_activeTicks*PeakViewers&&GrossDonationsRubles>=0&&
+                PeakViewers>=0&&PeakViewers<=StreamRules.MaxViewers+ChannelReach.AudienceLimit&&_viewerTicks>=0&&
+                _viewerTicks<=(decimal)_activeTicks*PeakViewers&&GrossDonationsRubles>=0&&
                 GrossPaidSubscriptionsRubles>=0&&PlatformFeeRubles>=0&&PlatformFeeRubles<=GrossDonationsRubles+GrossPaidSubscriptionsRubles&&
                 PayoutRubles==GrossDonationsRubles+GrossPaidSubscriptionsRubles-PlatformFeeRubles&&
                 NewSubscribers>=0&&LostSubscribers>=0&&NewViewerVisits>=0&&ReturningViewerVisits>=0&&

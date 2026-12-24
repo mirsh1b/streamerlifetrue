@@ -105,7 +105,7 @@ namespace StreamerLifeTrue
                 !BroadcastRules.IsGoalAvailable(FormatId,GoalId)||GoalAchieved!=BroadcastRules.GoalAchieved(GoalId,result)||
                 StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>StreamRules.MaxCareerTicks||
                 EndCareerTick-StartCareerTick!=(long)Math.Round(result.ElapsedSeconds*StreamRules.TickRate)||
-                DistinctViewers<result.PeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
+                DistinctViewers<result.PeakViewers-result.AnonymousPeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
                 NewViewers<0||ReturningViewers<0||NewViewers+ReturningViewers!=DistinctViewers||
                 PendingAfterSettlementRubles<result.PayoutRubles||PendingAfterSettlementRubles>StreamRules.WealthLimit||
                 WithdrawalThresholdAtSettlementRubles<1||WithdrawalThresholdAtSettlementRubles>StreamRules.WealthLimit||
