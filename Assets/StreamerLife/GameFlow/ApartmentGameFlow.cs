@@ -195,6 +195,9 @@ namespace StreamerLifeTrue
         {
             if(!initialized || !focused || IsPaused || Mode!=ApartmentMode.Walking || Time.frameCount<=skipUntilFrame ||
                 Time.frameCount==lastWorldUseFrame||choosingSleep||gesture.Kind!=HomeGestureKind.None)return false;
+            // Exact E reads the current collider pose (including a just moved hinged fridge).
+            // The cheaper passive hint remains revision/raycast cached.
+            Physics.SyncTransforms();
             var target=WorldActionTarget.Aim(Player.Eyes);
             if(target==null || HomeHint(target.Action)==null)return false;
             lastWorldUseFrame=Time.frameCount;

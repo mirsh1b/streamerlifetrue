@@ -38,7 +38,9 @@ namespace StreamerLifeTrue
         {
             if(lifeDoor!=null)lifeDoor.localRotation=closedDoor;
             RestoreSleepPose();pickupSlot=-1;doorOpen=false;doorAmount=0;choosingSleep=false;gesture.Stop();
-            if(overlay!=null)overlay.SetSleepFade(0);
+            // At scene teardown Unity may destroy the separate overlay Canvas first.
+            // SetSleepFade itself also checks the actual Unity Image, not this C# wrapper.
+            overlay?.SetSleepFade(0);
             ClearMeal();RemoveItem(ref leftHand);RemoveItem(ref rightHand);lifeHandsRaised=false;
             for(int i=0;i<shelfFood.Length;i++)RemoveItem(ref shelfFood[i]);
         }
@@ -78,7 +80,8 @@ namespace StreamerLifeTrue
             {
                 if(!doorOpen||doorAmount<.72f||lifeShelf==null||Career.Profile.HoldingFood||Career.Profile.FridgePortions<=0)return false;
                 if(Career.Profile.ActiveDeliveryStatus==OrderStatus.Carried){Notify("Сначала поставь посылку.");return false;}
-                if(Vector3.ProjectOnPlane(Player.Eyes.transform.position-lifeShelf.position,Vector3.up).magnitude>1f)
+                var delta=Player.Eyes.transform.position-lifeShelf.position;
+                if(!FridgeAccessGeometry.WithinReach(delta.x,delta.z))
                 {Notify("Подойди немного ближе к полке.");return false;}
                 pickupSlot=Array.FindIndex(shelfFood,o=>o!=null&&o.transform==hit);if(pickupSlot<0)return false;
                 pickupOrigin=hit.position;Player.Stop();gesture.Start(HomeGestureKind.Take);return true;
@@ -95,7 +98,7 @@ namespace StreamerLifeTrue
         void RestoreSleepPose()
         {
             if(!sleepPose)return;
-            if(Player!=null)Player.Eyes.transform.SetPositionAndRotation(sleepOrigin,sleepFacing);
+            if(Player!=null&&Player.Eyes!=null)Player.Eyes.transform.SetPositionAndRotation(sleepOrigin,sleepFacing);
             sleepPose=false;
         }
         void ProjectFoodOnShelf()
@@ -108,7 +111,7 @@ namespace StreamerLifeTrue
             {
                 if(shelfFood[i]!=null)continue;
                 var o=FoodPortionVisual.Create(lifeShelf,CareerProfile.FridgeFoodId);if(o==null)break;
-                o.transform.localPosition=new Vector3((i-1)*.105f,.027f,i==1?-.021f:0);
+                o.transform.localPosition=new Vector3(FridgeAccessGeometry.PortionLateral(i),FridgeAccessGeometry.PortionY,FridgeAccessGeometry.PortionDepth(i));
                 o.transform.localRotation=Quaternion.Euler(0,5*i-5,0);
                 var box=o.AddComponent<BoxCollider>();box.size=new Vector3(.092f,.057f,.076f);
                 WorldActionTarget.Bind(o.transform,ApartmentAction.FridgeFood);shelfFood[i]=o;count++;
@@ -204,6 +207,13 @@ namespace StreamerLifeTrue
                gesture.Kind!=HomeGestureKind.None||!Career.Profile.HoldingFood)return false;
             Player.Stop();gesture.Start(HomeGestureKind.Eat);return true;
         }
+        internal bool TryConfirmSleep()
+        {
+            if(!initialized||!focused||IsPaused||Mode!=ApartmentMode.Walking||!choosingSleep||
+                gesture.Kind!=HomeGestureKind.None||Career.ActiveSession!=null||Career.Profile.HoldingFood||Career.Energy01>=.97)return false;
+            choosingSleep=false;sleepPose=true;sleepOrigin=Player.Eyes.transform.position;sleepFacing=Player.Eyes.transform.rotation;
+            gesture.Start(HomeGestureKind.Sleep);return true;
+        }
         bool HouseInput(float dt,ref string hint)
         {
             if(choosingSleep)
@@ -211,11 +221,7 @@ namespace StreamerLifeTrue
                 if(Input.GetKeyDown(KeyCode.LeftArrow))sleepHours=Math.Max(4,sleepHours-2);
                 if(Input.GetKeyDown(KeyCode.RightArrow))sleepHours=Math.Min(8,sleepHours+2);
                 hint="← / →   "+sleepHours+" ч сна   ·   Enter   лечь   ·   Esc   отмена";
-                if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))
-                {
-                    choosingSleep=false;sleepPose=true;sleepOrigin=Player.Eyes.transform.position;sleepFacing=Player.Eyes.transform.rotation;
-                    gesture.Start(HomeGestureKind.Sleep);
-                }
+                if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))TryConfirmSleep();
                 return true;
             }
             if(Input.GetKeyDown(KeyCode.F))TryEatFromHand();
