@@ -43,6 +43,19 @@ namespace StreamerLifeTrue
         public static StudioActor Create(Transform parent,Material template)
         {
             if(!parent||!template)return null;var data=ReadInstalledData();
+            if(data!=null)
+            {
+                try{return CreateVisual(parent,template,data);}
+                catch(InvalidDataException)
+                {
+                    // Even a bounded JPEG can fail the native decoder. No invalid personal material may prevent gameplay.
+                    cached=null;Debug.LogWarning("Текстура локальной модели повреждена; используется стандартный ведущий.");
+                }
+            }
+            return CreateVisual(parent,template,null);
+        }
+        static StudioActor CreateVisual(Transform parent,Material template,StudioActorData data)
+        {
             var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
             var actor=go.AddComponent<StudioActor>();
             try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;}go.SetActive(true);return actor;}
@@ -74,10 +87,8 @@ namespace StreamerLifeTrue
                 }
                 int[] ix=new int[part.IndexCount];for(int i=0;i<ix.Length;i++)ix[i]=part.Triangles[i*2]|part.Triangles[i*2+1]<<8;
                 var mesh=new Mesh{name="Studio presenter body"};owned.Add(mesh);mesh.vertices=pos;mesh.normals=nor;mesh.uv=uv;mesh.triangles=ix;mesh.boneWeights=weights;mesh.bindposes=bind;mesh.RecalculateBounds();
-                var tex=new Texture2D(2,2,TextureFormat.RGB24,true,false);owned.Add(tex);if(!ImageConversion.LoadImage(tex,part.Jpeg,true))throw new InvalidDataException("Invalid studio texture.");
-                tex.anisoLevel=2;var mat=new Material(template.shader){name="Studio fabric and skin"};owned.Add(mat);
-                mat.SetColor("_BaseColor",Color.white);mat.SetTexture("_BaseColorMap",tex);mat.SetFloat("_Metallic",0);mat.SetFloat("_Smoothness",.25f);
-                HDMaterial.ValidateMaterial(mat);
+                var mat=new Material(template.shader){name="Studio fabric and skin"};owned.Add(mat);
+                StudioSurfaceMaterial.Apply(part,mat,mesh,owned.Add,.25f);
                 var sr=go.AddComponent<SkinnedMeshRenderer>();sr.sharedMesh=mesh;sr.sharedMaterial=mat;sr.bones=bones;sr.rootBone=Joint("Hips");
                 sr.localBounds=new Bounds(Vector3.up*.80f,new Vector3(2f,2.3f,2.2f));sr.updateWhenOffscreen=false;sr.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             }
