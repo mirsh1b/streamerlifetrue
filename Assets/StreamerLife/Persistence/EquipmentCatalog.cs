@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace StreamerLifeTrue
 {
-    public enum EquipmentCategory { PC=0, Camera=1, Microphone=2, Controller=3 }
+    public enum EquipmentCategory { PC=0, Camera=1, Microphone=2, Controller=3, Monitor=4 }
     public enum BroadcastScene { Game=0, PictureInPicture=1, Room=2 }
 
     public readonly struct StudioVideoSettings
@@ -54,7 +54,7 @@ namespace StreamerLifeTrue
     public static class EquipmentCatalog
     {
         public const string StarterPc="pc_starter", StarterMic="mic_budget",
-            LegacyMic=StreamRules.MicrophoneProductId, NoCamera="camera_none", NoController="controller_none";
+            LegacyMic=StreamRules.MicrophoneProductId, NoCamera="camera_none", NoController="controller_none", NoMonitor="monitor_none", SecondMonitor="monitor_second_21";
         public static IReadOnlyList<EquipmentProduct> Items { get; }=Array.AsReadOnly(new[]
         {
             new EquipmentProduct(StarterPc,"Старый компьютер",EquipmentCategory.PC,0,0,
@@ -104,6 +104,10 @@ namespace StreamerLifeTrue
 
             new EquipmentProduct(NoController,"Без пульта",EquipmentCategory.Controller,0,0,
                 "Сцены можно переключать программно; отдельного физического пульта нет.","Программные кнопки студии.",false),
+            new EquipmentProduct(NoMonitor,"Один монитор",EquipmentCategory.Monitor,0,0,
+                "На столе остаётся основной монитор.","Дополнительный экран не установлен.",false),
+            new EquipmentProduct(SecondMonitor,"Дополнительный монитор 21,5″",EquipmentCategory.Monitor,1,6490,
+                "Вынесите чат или окно студии на отдельный экран.","21,5″ • 16:9 • отдельный вход ПК; не влияет на доход."),
             new EquipmentProduct("controller_compact","Пульт Compact",EquipmentCategory.Controller,1,18900,
                 "Настольный пульт быстрых сцен. Дублирует реальные программные команды, не увеличивает доход.",
                 "15 клавиш-класс; быстрое переключение Game / PIP / Room.")
@@ -119,10 +123,11 @@ namespace StreamerLifeTrue
                 case EquipmentCategory.Camera:return NoCamera;
                 case EquipmentCategory.Microphone:return StarterMic;
                 case EquipmentCategory.Controller:return NoController;
+                case EquipmentCategory.Monitor:return NoMonitor;
                 default:return null;
             }
         }
-        public static bool IsDefault(string id)=>id==StarterPc||id==StarterMic||id==NoCamera||id==NoController;
+        public static bool IsDefault(string id)=>id==StarterPc||id==StarterMic||id==NoCamera||id==NoController||id==NoMonitor;
         public static StudioVideoSettings CameraFeed(string pcId,string cameraId)
         {
             var pc=Get(pcId);var camera=Get(cameraId);

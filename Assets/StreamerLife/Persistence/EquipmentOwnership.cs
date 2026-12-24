@@ -19,6 +19,7 @@ namespace StreamerLifeTrue
         [DataMember(Name="EquippedPcId")] private string _equippedPcId;
         [DataMember(Name="EquippedCameraId")] private string _equippedCameraId;
         [DataMember(Name="EquippedMicId")] private string _equippedMicId;
+        [DataMember(Name="EquippedSecondMonitorId",EmitDefaultValue=false)] private string _secondMonitor;
         [DataMember(Name="EquippedControllerId")] private string _equippedControllerId;
         [DataMember(Name="PendingStudioEquipmentId")] private string _pendingEquipmentId;
         [DataMember(Name="StudioEquipmentOrderStatus")] private OrderStatus _equipmentOrderStatus;
@@ -36,7 +37,7 @@ namespace StreamerLifeTrue
             {
                 if(_equipmentView==null)
                 {
-                    var items=new List<string>{EquipmentCatalog.StarterPc,EquipmentCatalog.StarterMic,EquipmentCatalog.NoCamera,EquipmentCatalog.NoController};
+                    var items=new List<string>{EquipmentCatalog.StarterPc,EquipmentCatalog.StarterMic,EquipmentCatalog.NoCamera,EquipmentCatalog.NoController,EquipmentCatalog.NoMonitor};
                     if(OrderStatus==OrderStatus.Installed)items.Add(EquipmentCatalog.LegacyMic);
                     foreach(var purchase in _equipmentPurchases)if(purchase.Installed)items.Add(purchase.ProductId);
                     _equipmentView=items.AsReadOnly();
@@ -52,6 +53,7 @@ namespace StreamerLifeTrue
                 case EquipmentCategory.Camera:return _equippedCameraId;
                 case EquipmentCategory.Microphone:return _equippedMicId;
                 case EquipmentCategory.Controller:return _equippedControllerId;
+                case EquipmentCategory.Monitor:return _secondMonitor??EquipmentCatalog.NoMonitor;
                 default:return null;
             }
         }
@@ -112,6 +114,7 @@ namespace StreamerLifeTrue
                 case EquipmentCategory.Camera:_equippedCameraId=id;break;
                 case EquipmentCategory.Microphone:_equippedMicId=id;break;
                 case EquipmentCategory.Controller:_equippedControllerId=id;break;
+                case EquipmentCategory.Monitor:_secondMonitor=id;break;
                 default:return false;
             }
             if(!CameraFeed.Available){CameraEnabled=false;SceneSelection=BroadcastScene.Game;}
@@ -172,7 +175,7 @@ namespace StreamerLifeTrue
             }
             if(pending?outstanding!=1||string.IsNullOrEmpty(_pendingEquipmentId):outstanding!=0||!string.IsNullOrEmpty(_pendingEquipmentId))
                 return false;
-            foreach(EquipmentCategory kind in new[]{EquipmentCategory.PC,EquipmentCategory.Camera,EquipmentCategory.Microphone,EquipmentCategory.Controller})
+            foreach(EquipmentCategory kind in new[]{EquipmentCategory.PC,EquipmentCategory.Camera,EquipmentCategory.Microphone,EquipmentCategory.Controller,EquipmentCategory.Monitor})
             {
                 string equipped=EquippedEquipmentId(kind);
                 var item=EquipmentCatalog.Get(equipped);

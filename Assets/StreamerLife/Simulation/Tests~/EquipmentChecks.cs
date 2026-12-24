@@ -39,6 +39,12 @@ internal static partial class SimulationSmoke
         Check(enc.EncoderHeight==540&&enc.EncoderFps==24&&enc.EncoderKbps==4500,"desired encoder preset round trips independently of hardware capability");
         Check(StreamRules.ViewerNickname(-1)==null&&StreamRules.ViewerNickname(5)==AudienceModel.Nick(5),"moderation shows same public nickname");
 
+        string panels=Path.Combine(Path.GetTempPath(),"streamer-panel-"+Guid.NewGuid().ToString("N"));
+        var ps=new CareerStore(panels);var pc=FundedEquipmentFixture(ps);int beforePanel=pc.Profile.Balance;
+        Check(pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.NoMonitor && !pc.Profile.IsEquipmentPurchased(EquipmentCatalog.SecondMonitor),"no unearned second monitor on legacy/default desk");
+        Check(pc.PurchaseEquipment(EquipmentCatalog.SecondMonitor)&&!pc.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor)&&!pc.EquipEquipment(EquipmentCatalog.SecondMonitor)&&pc.PickUpDelivery()&&pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.NoMonitor,"paid and carried monitor not yet installed or visible");
+        pc=new CareerService(ps);Check(pc.InstallDelivery()&&pc.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.SecondMonitor&&pc.Profile.Balance==beforePanel-6490&&!pc.PurchaseEquipment(EquipmentCatalog.SecondMonitor),"installation equips actual second monitor and purchase stays single");
+        pc=new CareerService(ps);Check(pc.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor)&&pc.EquipEquipment(EquipmentCatalog.NoMonitor)&&pc.EquipEquipment(EquipmentCatalog.SecondMonitor),"reloading and re-equipping the owned display are free");
         Check(EquipmentCatalog.Get("pc_creator").PriceRubles==119900&&
             EquipmentCatalog.Get("pc_performance").PriceRubles==327500&&
             EquipmentCatalog.Get("pc_flagship").PriceRubles==2049900&&
@@ -157,7 +163,7 @@ internal static partial class SimulationSmoke
         Check(final.HasSave&&final.Profile.IsValid()&&final.Profile.IsEquipmentOwned("pc_creator")&&
             final.Profile.IsEquipmentOwned("camera_4k")&&final.Profile.IsEquipmentOwned("controller_compact")&&
             final.Profile.EquippedEquipmentId(EquipmentCategory.PC)=="pc_flagship"&&
-            final.Profile.OwnedEquipmentIds.Count==11,"all previously bought physical products persist together");
+            final.Profile.OwnedEquipmentIds.Count==12&&final.Profile.IsEquipmentOwned(EquipmentCatalog.NoMonitor)&&!final.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor),"all previously bought physical products persist together");
         // Source of funds fixture remains labelled synthetic; production code has no wallet top-up.
         long paid=final.Profile.OwnedEquipmentIds.Sum(id=>(long)(final.Profile.EquipmentPaidRubles(id)??0));
         Check(final.Profile.Balance==start-paid-final.Profile.DeskMatPaidRubles("mat_small_ink").Value&&
@@ -184,7 +190,7 @@ internal static partial class SimulationSmoke
             migrated.Profile.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.LegacyMic&&
             migrated.Profile.MicrophonePaidRubles==1999&&migrated.Profile.Balance==legacyBalance&&
             migrated.Profile.History[0].AppliedMicrophoneId==EquipmentCatalog.LegacyMic&&
-            !migrated.Profile.CameraFeed.Available&&migrated.Profile.OwnedEquipmentIds.Count==5,
+            !migrated.Profile.CameraFeed.Available&&migrated.Profile.OwnedEquipmentIds.Count==6&&migrated.Profile.EquippedEquipmentId(EquipmentCategory.Monitor)==EquipmentCatalog.NoMonitor,
             "v4→v5 maps legacy owned mic and actual price, other devices remain starter/absent");
         Check(migrated.EquipEquipment("mic_budget")&&!migrated.Profile.UpgradedMicrophone&&
             migrated.Profile.OrderStatus==OrderStatus.Installed&&migrated.EquipEquipment(EquipmentCatalog.LegacyMic)&&
