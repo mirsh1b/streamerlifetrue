@@ -50,6 +50,39 @@ namespace StreamerLife.Launcher
                 Check(File.ReadAllText(Path.Combine(dest.Save,"career.json"))=="profile-1"&&File.ReadAllText(Path.Combine(dest.Save,"career.json.bak"))=="backup-1","both source bytes preserved");
                 Check(Directory.GetFiles(dest.Save).Length==2&&File.Exists(Path.Combine(oldProfile,"career.lock")),"skip lock and leave original");
                 Check(!PortableStartup.ImportSaves(oldProfile,dest),"repeat never mixes slots");
+                Check(!PortableStartup.ShouldOfferLegacySave(oldProfile,dest),"existing portable career never mixes with legacy");
+                var empty=Layout(scratch,"empty previously opened");
+                Directory.CreateDirectory(empty.Save);
+                Check(PortableStartup.ShouldOfferLegacySave(oldProfile,empty),"empty Save does not hide earlier career");
+                Check(PortableStartup.ImportSaves(oldProfile,empty),"empty directory accepts verified career");
+                var settings=Layout(scratch,"existing preferences and avatar");Directory.CreateDirectory(settings.Save);
+                File.WriteAllText(Path.Combine(settings.Save,"settings.json"),"prior preference");
+                Directory.CreateDirectory(Path.Combine(settings.Save,"Avatar"));File.WriteAllText(Path.Combine(settings.Save,"Avatar","Presenter.studioactor"),"local");
+                Check(PortableStartup.ShouldOfferLegacySave(oldProfile,settings),"preferences and Avatar are not a career");
+                Check(PortableStartup.ImportSaves(oldProfile,settings),"copy real career into preferences-only Save");
+                Check(File.ReadAllText(Path.Combine(settings.Save,"settings.json"))=="prior preference"&&File.ReadAllText(Path.Combine(settings.Save,"Avatar","Presenter.studioactor"))=="local","preferences and local avatar remain untouched");
+                foreach(var cut in new[]{"journal","career.json","career.json.bak"})
+                {
+                    var torn=Layout(scratch,"interrupted-"+cut);
+                    Directory.CreateDirectory(torn.Save);File.WriteAllText(Path.Combine(torn.Save,"settings.json"),"untouched");
+                    try{PortableStartup.ImportSaves(oldProfile,torn,at=>{if(at==cut)throw new PowerCut();});throw new Exception("expected interruption");}
+                    catch(PowerCut){}
+                    PortableStartup.RecoverSaves(torn);
+                    Check(File.ReadAllText(Path.Combine(torn.Save,"career.json"))=="profile-1"&&File.ReadAllText(Path.Combine(torn.Save,"career.json.bak"))=="backup-1","both exact files recovered after "+cut);
+                    Check(File.ReadAllText(Path.Combine(torn.Save,"settings.json"))=="untouched"&&!File.Exists(Path.Combine(torn.Data,"save-import-v1.json")),"original settings and consumed journal "+cut);
+                }
+                var conflict=Layout(scratch,"separate career arrives");
+                try{PortableStartup.ImportSaves(oldProfile,conflict,at=>{if(at=="journal")throw new PowerCut();});throw new Exception("expected interruption");}
+                catch(PowerCut){}
+                Directory.CreateDirectory(conflict.Save);File.WriteAllText(Path.Combine(conflict.Save,"career.json.bak"),"foreign backup");
+                Reject(()=>PortableStartup.RecoverSaves(conflict));
+                Check(File.ReadAllText(Path.Combine(conflict.Save,"career.json.bak"))=="foreign backup"&&!File.Exists(Path.Combine(conflict.Save,"career.json")),"no merge/write into colliding save");
+                var decline=Layout(scratch,"explicit new profile");
+                Check(PortableStartup.ShouldOfferLegacySave(oldProfile,decline),"offer prior to decision");
+                PortableStartup.ChooseNewProfile(decline);PortableStartup.ChooseNewProfile(decline);
+                Check(!PortableStartup.ShouldOfferLegacySave(oldProfile,decline)&&!PortableStartup.HasLegacySave(decline.Save),"choice of fresh profile recorded without copying");
+                Check(File.ReadAllText(Path.Combine(oldProfile,"career.json"))=="profile-1","legacy unchanged after all recovery paths");
+
                 Check(PortableStartup.GameArguments(dest,true).Contains("-streamerSaveRoot \""+dest.Save+"\"")&&!PortableStartup.GameArguments(dest,false).Contains("-streamerSaveRoot"),"quoted paths; older player uses its original save");
                 var sourceExe=Path.Combine(scratch,"test-launcher.exe");File.WriteAllText(sourceExe,"test launcher");
                 PortableStartup.EnsureBootstrap(dest,sourceExe);PortableStartup.EnsureBootstrap(dest,sourceExe);

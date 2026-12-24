@@ -296,14 +296,16 @@ namespace StreamerLife.Launcher
             try
             {
                 bool portableSaves=PortableStartup.SupportsPortableSaves(installed);
-                if(portableSaves&&!Directory.Exists(layout.Save))
+                if(portableSaves)
                 {
                     string oldSave=Path.GetFullPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"..","LocalLow","Streamer Life True","Streamer Life True","career"));
-                    if(PortableStartup.HasLegacySave(oldSave))
+                    if(PortableStartup.ShouldOfferLegacySave(oldSave,layout))
                     {
                         var answer=MessageBox.Show(this,"Перенести сохранение карьеры в папку игры? Старый профиль останется на месте. «Нет» начнёт новый профиль.","Streamer Life",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Question);
                         if(answer==DialogResult.Cancel)return;
-                        if(answer==DialogResult.Yes&&!PortableStartup.ImportSaves(oldSave,layout))throw Wire.Bad("Сохранение не перенесено. Проверьте папку перед запуском.");
+                        if(PlayerIsBusyNow())throw Wire.Bad("Сначала закройте уже запущенную игру.");
+                        if(answer==DialogResult.Yes&&!PortableStartup.ImportSaves(oldSave,layout))throw Wire.Bad("Сохранение не перенесено. Существующие файлы сохранены. Проверьте папку Save.");
+                        if(answer==DialogResult.No)PortableStartup.ChooseNewProfile(layout);
                     }
                 }
                 var info=new ProcessStartInfo(installed.Exe) {UseShellExecute=true,WorkingDirectory=installed.Folder,Arguments=PortableStartup.GameArguments(layout,portableSaves)};
