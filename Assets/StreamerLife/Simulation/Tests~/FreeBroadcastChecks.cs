@@ -7,6 +7,16 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        string install=Path.Combine(Path.GetTempPath(),"streamer-portable-game-"+Guid.NewGuid().ToString("N"));
+        string dataPath=Path.Combine(install,"Game","StreamerLifeTrue_Data"),saveDir=Path.Combine(install,"Save");
+        Check(PortableCareerPaths.Resolve(Array.Empty<string>(),dataPath)==null&&PortableCareerPaths.Resolve(new[]{"-streamerSaveRoot",saveDir},dataPath)==saveDir,"regular launch stays legacy; portable locates sibling Save");
+        foreach(var args in new[]{new[]{"-streamerSaveRoot"},new[]{"-streamerSaveRoot","Save"},new[]{"-streamerSaveRoot",Path.Combine(install,"Other")},new[]{"-streamerSaveRoot",saveDir,"-streamerSaveRoot",saveDir}})
+        {bool rejected=false;try{PortableCareerPaths.Resolve(args,dataPath);}catch(ArgumentException){rejected=true;}Check(rejected,"reject malformed, repeated and unrelated roots");}
+        var pres=new PortablePresentation{Look=1.5f,Scale=1.2f,Master=.9f,Room=.6f,Ui=.8f,Calm=true,Contrast=true,Screen=1,Pixels=2,Frames=2};
+        Check(pres.Write(saveDir)&&PortablePresentation.Load(saveDir).Look==1.5f,"portable presentation round-trip");
+        pres.Look=2.2f;Check(pres.Write(saveDir),"alternate settings persisted");File.WriteAllText(Path.Combine(saveDir,"settings.json"),"truncated");
+        Check(PortablePresentation.Load(saveDir).Look==1.5f&&pres.Write(saveDir)&&PortablePresentation.Load(saveDir).Look==2.2f,"recover backup and repair primary without destroying good backup");
+        var psave=new CareerService(new CareerStore(saveDir));Check(psave.StartNewCareer(false)&&File.Exists(Path.Combine(saveDir,"career.json")),"career beside portable preferences");
         string socials=Path.Combine(Path.GetTempPath(),"streamer-npc-"+Guid.NewGuid().ToString("N"));
         var socialStore=new CareerStore(socials);var npc=new CareerService(socialStore);
         Check(npc.StartNewCareer(false)&&npc.GetCreatorPresence("nika")==CreatorPresence.Available&&npc.GetCreatorPresence("sova")==CreatorPresence.Offline,"local creator schedules differ on one clock");
