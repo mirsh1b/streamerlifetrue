@@ -50,7 +50,11 @@ namespace StreamerLifeTrue
                 p.Master=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.master",.84f),.84f,0,1);
                 p.Room=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.room",.76f),.76f,0,1);
                 p.Interface=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.ui",.77f),.77f,0,1);
-                if(!ContainsSettings(p.settingsRoot))p.Save();
+                if(!ContainsSettings(p.settingsRoot))
+                {
+                    LegacyWindowsPresentation.ReadMissing(p);
+                    p.Save();
+                }
             }
             return p;
         }

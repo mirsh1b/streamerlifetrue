@@ -77,8 +77,9 @@ namespace StreamerLifeTrue
                 QualitySettings.SetQualityLevel(currentQuality, false);
             }
 
-            PlayerSettings.productName = "Streamer Life True";
-            PlayerSettings.companyName = "Streamer Life True";
+            PlayerSettings.productName = "Streamer Life";
+            PlayerSettings.companyName = "Streamer Life";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"com.streamerlifetrue.game");
             // BuildWindows sets the exact requested release/development version. Do not reset it during routine configuration.
             if(string.IsNullOrWhiteSpace(PlayerSettings.bundleVersion))PlayerSettings.bundleVersion = "0.1.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;

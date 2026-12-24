@@ -9,6 +9,22 @@ namespace StreamerLifeTrue
         static PortablePresentation Fixture(float master)=>new PortablePresentation
         {Look=1.35f,Scale=1.2f,Master=master,Room=.34f,Ui=.53f,Calm=true,Frames=1};
         [Test]
+        public void LegacyKeyParsingNeverReadsAnUnrelatedOrAmbiguousFormat()
+        {
+            const string key="afterSix.presentation.v1.look";
+            Assert.True(LegacyWindowsPresentation.Matches(key,key));
+            Assert.True(LegacyWindowsPresentation.Matches(key+"_h3232628825",key));
+            Assert.False(LegacyWindowsPresentation.Matches(key+"_h1_extra",key));
+            Assert.False(LegacyWindowsPresentation.Matches("other"+key,key));
+            Assert.True(LegacyWindowsPresentation.DecodeFloat(3,BitConverter.GetBytes(.55f),0,1,out var gain));
+            Assert.AreEqual(.55f,gain,.0001f);
+            Assert.False(LegacyWindowsPresentation.DecodeFloat(3,BitConverter.GetBytes(float.NaN),0,1,out _));
+            Assert.False(LegacyWindowsPresentation.DecodeFloat(4,BitConverter.GetBytes(.55f),0,1,out _));
+            Assert.True(LegacyWindowsPresentation.DecodeInt(4,BitConverter.GetBytes(2),2,out var choice));
+            Assert.AreEqual(2,choice);
+            Assert.False(LegacyWindowsPresentation.DecodeInt(4,BitConverter.GetBytes(3),2,out _));
+        }
+        [Test]
         public void ExistingLocalSettingsAreIndependentOfCareerAndPortableWins()
         {
             string root=Path.Combine(Path.GetTempPath(),"stl-brand-settings-"+Guid.NewGuid().ToString("N"));
