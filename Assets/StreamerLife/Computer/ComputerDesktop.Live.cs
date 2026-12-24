@@ -11,11 +11,12 @@ namespace StreamerLifeTrue
         {
             var s=career.ActiveSession;
             if(s==null){Show(Page.Studio);return;}
-            var stats=ui.Label(body,"Зрители и таймер",0,0,594,48,"",20,true);
-            var funds=ui.Label(body,"Счёт арены",608,0,501,47,"",16,true,DeskPalette.Mint,TextAnchor.MiddleRight);
+            var stats=ui.Label(body,"Зрители и таймер",0,0,410,48,"",19,true);
+            var funds=ui.Label(body,"Счёт арены",412,0,274,47,"",15,true,DeskPalette.Mint,TextAnchor.MiddleRight);
             bool contour=s.Draft.FormatId=="contour";
+            bool gameVisible=contour&&liveGameOpen;
             Button play=null,mods=null,mode=null;
-            if(contour){
+            if(gameVisible){
                 ui.Fill(body,"Игровое окно",0,54,688,448,DeskPalette.Panel);
                 smallSight=Display(body,"КОНТУР • источник эфира",0,54,688,332,true,false);
                 arenaStats=ui.Label(body,"Счёт матча",12,389,664,40,"",16,true,DeskPalette.White);
@@ -27,23 +28,21 @@ namespace StreamerLifeTrue
                     lobby=(lobby+1)%(cap+1);round=null;preview=null;matchNotice="";
                     Cue("click");RefreshArena();ArenaLabels();Hint("Лобби: "+ContourMap.Name(lobby));
                 });
+            } else if(contour) {
+                ui.Fill(body,"Свободный эфир",0,54,688,448,DeskPalette.Base);
+                ui.Fill(body,"Метка эфира",17,73,4,36,DeskPalette.Salmon);
+                Section(body,"ЭФИР УЖЕ ИДЁТ",32,79,630);
+                ui.Label(body,"Источник",28,136,631,80,"Общение со зрителями",30,true);
+                ui.Label(body,"Пояснение",30,218,620,114,"Можно читать чат, общаться и открыть игру позже. Матч не начинается сам по себе.",19,false,DeskPalette.Soft);
+                preferredFocus=ui.Button(body,"Открыть КОНТУР",28,398,632,56,"Открыть КОНТУР",OpenLiveGame,true);
+                arenaStage?.Sleep();
             }
-            var chat=DeskWidgets.Box(body,"Чат",702,54,410,448);ui.Fill(chat,"Фон",0,0,410,448,DeskPalette.Base);
-            Section(chat,"ЧАТ ЭФИРА",12,5,385);
-            var feed=new StreamChatView(ui,chat,12,39,386,111);scrollPage=feed.Page;
-            ui.Fill(chat,"Перегородка",12,158,386,1,DeskPalette.Rim);
-            var qheader=ui.Label(chat,"Запрос",12,164,386,31,"",15,true,DeskPalette.Iris);
-            var qtext=ui.Label(chat,"Вопрос",12,198,386,68,"",17,false,DeskPalette.White,TextAnchor.UpperLeft);
-            var answer=ui.Button(chat,"Ответ в чат",12,277,386,42,"Ответить   ·   F",TryAnswer);
-            var mix=BuildMixer(chat,12,337,386,false);
-            // Shared controls register first. Optional app children can then clean their own
-            // focus order during a task/page rebuild without disturbing chat or mic controls.
-            if(contour){BuildFullAim();preferredFocus=play;}
-            else BuildFormatSource(s.Draft.FormatId);
+            if(gameVisible){BuildFullAim();preferredFocus=play;}
+            else if(!contour)BuildFormatSource(s.Draft.FormatId);
             updatePage=()=>{
                 var active=career.ActiveSession;if(active==null)return;
                 DeskWidgets.Set(stats,"Зрители: "+active.Viewers+"    /    "+Timecode(active.ElapsedSeconds)+" из "+Timecode(active.DurationSeconds));
-                if(contour){
+                if(gameVisible){
                     DeskWidgets.Set(funds,"КОНТУР   /   "+career.ArenaCredits+" кр.   /   Победы: "+career.ArenaWins);
                     bool inMatch=round!=null&&!round.Done;
                     var text=play.GetComponentInChildren<Text>();
@@ -52,19 +51,14 @@ namespace StreamerLifeTrue
                     mods.interactable=!inMatch;mode.interactable=!inMatch&&ArenaRules.MaxLobby(career.ArenaWins)>0;
                     DeskWidgets.Set(mode.GetComponentInChildren<Text>(),ArenaRules.MaxLobby(career.ArenaWins)==0?"Лобби: от 3 побед":"Сменить лобби");
                 }else{DeskWidgets.Set(funds,OptionName(BroadcastRules.Formats,active.Draft.FormatId));formatView?.Refresh();}
-                feed.Sync(active.Chat);
-                var q=active.ActiveQuestion;answer.interactable=q!=null;
-                DeskWidgets.Set(qheader,q==null?"ЗАПРОС ЗРИТЕЛЯ":q.Nick+"  ·  "+Math.Max(0,(int)Math.Ceiling(q.SecondsLeft))+" с");
-                DeskWidgets.Set(qtext,q==null?"Здесь появится вопрос зрителя.":q.Text);
-                if(q!=null&&q.Id!=lastQuestion){lastQuestion=q.Id;Cue("question");}
-                mix();if(contour)ArenaLabels();
+                if(gameVisible)ArenaLabels();
             };
-            footerDefault=contour?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"F: ответить зрителю   •   Esc: пауза   •   F2: вид монитора.";
+            footerDefault=gameVisible?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"F: ответить зрителю   •   Esc: пауза   •   F2: вид монитора.";
         }
 
         private void TryAnswer()
         {
-            if(page!=Page.Live||suspended||career.ActiveSession?.ActiveQuestion==null)return;
+            if(!seated||suspended||StreamPaused||career.ActiveSession?.ActiveQuestion==null)return;
             string response=career.ActiveSession.ActiveQuestion.Reply;
             if(!career.AnswerQuestion()){Fail();return;}
             Cue("answer");Hint("Ты: "+response,4);Refresh();

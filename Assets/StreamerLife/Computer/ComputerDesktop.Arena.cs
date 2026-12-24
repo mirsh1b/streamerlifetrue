@@ -31,7 +31,8 @@ namespace StreamerLifeTrue
             on=on&&seated&&!suspended&&page==Page.Live&&round!=null&&!round.Done;
             if(captured==on)return;
             captured=on;focusFrame=Time.frameCount;arenaStage?.SetSurfaceDemand(on,IsDirectMonitor);
-            if(fullView!=null)fullView.gameObject.SetActive(on);
+            if(fullView!=null){fullView.gameObject.SetActive(on);if(on)fullView.SetAsLastSibling();}
+            if(chatWindow!=null)SyncChatWindow();
             if(on)Deselect();
             PointerLockChanged?.Invoke();
         }
