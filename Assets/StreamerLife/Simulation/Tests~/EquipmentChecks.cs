@@ -47,10 +47,19 @@ internal static partial class SimulationSmoke
         pc=new CareerService(ps);Check(pc.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor)&&pc.EquipEquipment(EquipmentCatalog.NoMonitor)&&pc.EquipEquipment(EquipmentCatalog.SecondMonitor),"reloading and re-equipping the owned display are free");
         Check(EquipmentCatalog.Get("pc_creator").PriceRubles==119900&&
             EquipmentCatalog.Get("pc_performance").PriceRubles==327500&&
+            EquipmentCatalog.Get("pc_studio_ultra").PriceRubles==499900&&
             EquipmentCatalog.Get("pc_flagship").PriceRubles==2049900&&
             EquipmentCatalog.Get("camera_cinema").PriceRubles==99900&&
             EquipmentCatalog.Get("mic_mk02").PriceRubles==StreamRules.MicrophonePrice,
             "dated market-anchored fictional catalog plus preserved original microphone");
+        string ultraDir=Path.Combine(Path.GetTempPath(),"streamer-ultra-"+Guid.NewGuid().ToString("N"));
+        var ultraStore=new CareerStore(ultraDir);var ultra=FundedEquipmentFixture(ultraStore);int original=ultra.Profile.Balance;
+        Check(ultra.PurchaseEquipment("pc_studio_ultra")&&!ultra.Profile.IsEquipmentOwned("pc_studio_ultra")&&
+            ultra.PickUpDelivery()&&ultra.InstallDelivery()&&ultra.Profile.Balance==original-499900,"studio ultra one invoice then installation");
+        var installed=new CareerService(ultraStore);
+        Check(installed.Profile.EquippedEquipmentId(EquipmentCategory.PC)=="pc_studio_ultra"&&
+            !installed.PurchaseEquipment("pc_studio_ultra")&&EquipmentCatalog.CameraFeed("pc_studio_ultra","camera_cinema").Width==448&&
+            EquipmentCatalog.Get("pc_studio_ultra").GameRenderWidth==1440,"mid-flagship model persists, real capabilities without double charge");
         var low=CareerProfile.New();
         Check(low.EquippedEquipmentId(EquipmentCategory.PC)=="pc_starter"&&
             low.EquippedEquipmentId(EquipmentCategory.Microphone)=="mic_budget"&&
