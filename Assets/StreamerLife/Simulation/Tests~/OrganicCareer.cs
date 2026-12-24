@@ -27,6 +27,8 @@ internal static partial class SimulationSmoke
                 bool play=mode!="idle" && (mode!="varied"||n%3!=0);if(play)s.SetFreeGame(true);
                 for(int sec=0;sec<duration;sec+=2)
                 {
+                    double elapsedHomeMinutes=sec*(double)StreamRules.SimulatedMinutesPerFullStream/StreamRules.DurationSeconds;
+                    s.SetHostNeeds(CareerProfile.Unit(p.SavedEnergy-elapsedHomeMinutes/960.0),CareerProfile.Unit(p.SavedHunger+elapsedHomeMinutes/720.0));
                     s.Advance(Math.Min(2,duration-sec));
                     if(mode!="idle" && s.ActiveQuestion!=null && (n+sec+seed)%9!=0)s.AnswerQuestion();
                     if(play && sec%6==0)

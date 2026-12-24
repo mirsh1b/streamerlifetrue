@@ -34,7 +34,8 @@ namespace StreamerLifeTrue
         internal bool EatFood()
         {
             if(!HoldingFood)return false;HoldingFood=false;FoodEaten++;
-            _appetite=Unit(SavedHunger-.36);_rest=Unit(SavedEnergy+.035);return true;
+            double eatenForHunger=Math.Min(.36,SavedHunger);
+            _appetite=Unit(SavedHunger-.36);_rest=Unit(SavedEnergy+.035*(eatenForHunger/.36));return true;
         }
         internal bool BuyFood()
         {
@@ -65,6 +66,7 @@ namespace StreamerLifeTrue
         {
             if(!HasSave||HasPendingSettlement||!StreamRules.IsFinite(activeSeconds)||activeSeconds<=0||activeSeconds>60)return;
             _pendingWorldMinutes+=activeSeconds*StreamRules.SimulatedMinutesPerFullStream/StreamRules.DurationSeconds;
+            RefreshHostCondition();
             if(_pendingWorldMinutes>=_nextWorldCheckpoint)
             {
                 _nextWorldCheckpoint=_pendingWorldMinutes+36;

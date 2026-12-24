@@ -35,7 +35,7 @@ namespace StreamerLifeTrue
             CareerProfile candidate = CareerProfile.New();
             if (!_store.Commit(candidate, HasSave ? Profile : null, LoadStatus, true, out string error))
                 return Fail(error);
-            Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
+            Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;RefreshHostCondition();
             LoadStatus = CareerLoadStatus.Loaded;
             LastError = null;
             return true;
@@ -135,6 +135,7 @@ namespace StreamerLifeTrue
                 Profile.UpgradedMicrophone, Profile.MicGain, Profile.KnownViewerIds, Profile.FollowerIds,
                 Profile.ArenaSnapshot(), draft: free ? BroadcastRules.FreeDraft(freeTitle) : Profile.BroadcastDraft, history: Profile.History,
                 microphoneId: Profile.EquippedEquipmentId(EquipmentCategory.Microphone), chatBans:Profile.BannedChatViewerIds, memberships:Profile.MembershipsSnapshot(), membershipStart:(long)(Profile.SavedMembershipClock+_pendingWorldMinutes*StreamRules.DurationSeconds*StreamRules.TickRate/StreamRules.SimulatedMinutesPerFullStream),anonymousFollowers:Profile.AnonymousFollowers,groupMemberships:Profile.GroupPassSnapshot(),regulars:Profile.RegularViewers);
+            RefreshHostCondition();
             _autoFinalizeAttempted = false;
             LastError = null;
             return true;
@@ -143,7 +144,7 @@ namespace StreamerLifeTrue
         public void Advance(double activeSeconds)
         {
             if (ActiveSession == null) return;
-            ActiveSession.Advance(activeSeconds);
+            RefreshHostCondition();ActiveSession.Advance(activeSeconds);
             if (ActiveSession.IsComplete && !_autoFinalizeAttempted)
             {
                 _autoFinalizeAttempted = true;
@@ -433,7 +434,7 @@ namespace StreamerLifeTrue
             candidate.PrepareWorld(Profile,_pendingWorldMinutes);
             candidate.Revision = Profile.Revision + 1;
             if (!_store.Commit(candidate, Profile, LoadStatus, false, out string error)) return Fail(error);
-            candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;
+            candidate.WorldPrepared=false;Profile = candidate;_pendingWorldMinutes=0;_nextWorldCheckpoint=36;RefreshHostCondition();
             LoadStatus = CareerLoadStatus.Loaded;
             return Success();
         }

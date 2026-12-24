@@ -175,13 +175,16 @@ namespace StreamerLifeTrue
                 _diaryTimeline.AudioTick(_tick, MicQuality);
                 if (_useFps) { _fps.Tick(); if (IsFreeBroadcast) _freeGameTicks++; }
                 else if (UsesParcelGame && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
-                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : IsFreeBroadcast ? ConversationMomentum : _game.Momentum, _chat.Question?.Viewer ?? -1,
+                double delivery=_useFps?_fps.Momentum:_usesEntertainment?.10:_usesPracticeFormat?FormatMomentum:IsFreeBroadcast?ConversationMomentum:_game.Momentum;
+                // The recorded shot/round and installed mic still have their exact real outcome; only presentation loses pace.
+                delivery=Math.Max(-1,delivery-PresenterStrain*(.13+.25*Math.Max(0,delivery)));
+                _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), delivery, _chat.Question?.Viewer ?? -1,
                     _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || ((_chat.Answers>0||_fps.Hits>0||_fps.Rounds>0)&&(long)_tick-_lastInteraction<=40*StreamRules.TickRate),
                     allowMembership:IsFreeBroadcast && (long)_tick-_lastInteraction<=40*StreamRules.TickRate &&
                         (_chat.Answers>0||_fps.Kills>0||_fps.Rounds>0),membership:_onMembership);
                 _chat.Tick(_tick, _audience, MicQuality);
                 AdvanceActivity();
-                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality,!_useFps&&_tick-_lastConversationAnswer<=18*StreamRules.TickRate);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
+                _reach?.Tick(_tick,_audience.Count,CreatorEvidence,MicQuality,!_useFps&&_tick-_lastConversationAnswer<=18*StreamRules.TickRate,PresenterStrain);if(_reach!=null)_combinedPeak=Math.Max(_combinedPeak,Viewers);
             }
         }
 
@@ -243,7 +246,8 @@ namespace StreamerLifeTrue
         internal bool AnswerQuestion()
         {
             int answeredViewer=_chat.Question?.Viewer??-1;
-            if(IsComplete||!_chat.Answer(_tick,_audience))return false;
+            if(IsComplete||HostAnswerWaitSeconds>0||!_chat.Answer(_tick,_audience))return false;
+            _lastActualAnswer=_tick;
             _regulars?.ActualReply(answeredViewer,_audience);
             _lastInteraction=_tick;
             _lastConversationAnswer=_tick;

@@ -6,7 +6,7 @@ namespace StreamerLifeTrue
     // doesn't grant followers. A slice can convert once, only after staying to watch real content.
     internal sealed class RecommendationFeed
     {
-        private readonly StreamRandom _rng;
+        private readonly StreamRandom _rng,_editor;
         private readonly double _historySignal;
         private double _interest=.75;
         private int _slot,_established;
@@ -15,7 +15,7 @@ namespace StreamerLifeTrue
         internal long Visits{get;private set;}
         internal RecommendationFeed(int seed,IReadOnlyList<StreamResult> h)
         {
-            _rng=new StreamRandom(unchecked(seed^0x51AC3B67));if(h==null)return;
+            _rng=new StreamRandom(unchecked(seed^0x51AC3B67));_editor=new StreamRandom(unchecked(seed^0x255E17C9));if(h==null)return;
             double sum=0,total=0,formats=0;bool games=false,talk=false;
             for(int i=0;i<Math.Min(8,h.Count);i++)
             {
@@ -36,17 +36,17 @@ namespace StreamerLifeTrue
         {
             if(mean<=0)return 0;int n=(int)mean;return n+(_rng.Unit()<mean-n?1:0);
         }
-        internal int Tick(int tick,double fans,int named,int returning,double momentum,bool action,MicQuality quality)
+        internal int Tick(int tick,double fans,int named,int returning,double momentum,bool action,MicQuality quality,double presenterStrain=0)
         {
             if(tick%1200==100) // independent editorial slots; the 5-second poll does not reroll a viral boost
             {
-                double r=_rng.Unit();
-                _interest=r<.15?.10+.28*_rng.Unit():r>.96?2.5+2.5*_rng.Unit():.45+.95*_rng.Unit();
+                double r=_editor.Unit(),strength=_editor.Unit();
+                _interest=r<.15?.10+.28*strength:r>.96?2.5+2.5*strength:.45+.95*strength;
             }
             double qualityFactor=quality==MicQuality.Normal?1:quality==MicQuality.Quiet?.08:0;
             double novelty=1/(1+Math.Pow(fans/270000,.53));
             int room=Math.Max(0,ChannelReach.AudienceLimit-returning);
-            double leave=action?.12:.29;
+            double leave=(action?.12:.29)+.10*presenterStrain;
             _established-=Draw(_established*leave);
             int present=_established;
             for(int i=0;i<_recent.Length;i++){_recent[i]-=Draw(_recent[i]*leave);present+=_recent[i];}

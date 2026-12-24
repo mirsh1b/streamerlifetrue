@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     {
         internal const int FollowingLimit=90000000;
         internal const int AudienceLimit=9000000;
-        private readonly StreamRandom _discovery,_growth,_support;
+        private readonly StreamRandom _discovery,_growth,_support,_ambient;
         internal const int MaxGroupPayments=1000000;
         private const long Hour=PaidMemberships.TermTicks/(30*24);
         private readonly Dictionary<long,int> _paidUntil;
@@ -64,7 +64,7 @@ namespace StreamerLifeTrue
             _listing=new RecommendationFeed(seed,history);
             _clockStart=clockStart;_paidUntil=groups==null?new Dictionary<long,int>():new Dictionary<long,int>(groups);
             foreach(var b in _paidUntil){_paidCount+=b.Value;_nextExpiry=Math.Min(_nextExpiry,b.Key);}
-            _support=new StreamRandom(unchecked(seed^0x44961BBC));
+            _support=new StreamRandom(unchecked(seed^0x44961BBC));_ambient=new StreamRandom(unchecked(seed^0x2145D613));
             _initialAnonymous=Math.Min(FollowingLimit,Math.Max(0,anonymous));
             _initialNamed=Math.Max(0,total-_initialAnonymous);
             _standing=StreamRules.Clamp(reputation/100,0,1);
@@ -74,7 +74,7 @@ namespace StreamerLifeTrue
         {
             if(expected<=0)return 0;int whole=(int)Math.Floor(expected);return whole+(_growth.Unit()<expected-whole?1:0);
         }
-        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false)
+        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false,double presenterStrain=0)
         {
             if(tick%100!=0)return; // five real seconds, O(1) even at millions
             long delta=evidence-_lastEvidence;_lastEvidence=evidence;
@@ -83,16 +83,16 @@ namespace StreamerLifeTrue
             // Events alter likelihood, never guarantee a viral episode. New faces arrive
             // gradually; a poor broadcast can lose real aggregate follows before the next.
             _momentum=StreamRules.Clamp(_momentum*.91+(participating?.135:0),.04,1);
-            if(tick%600==0)_wave=StreamRules.Clamp(_wave+(_discovery.Unit()-.50)*.32,.52,1.36);
+            if(tick%600==0)_wave=StreamRules.Clamp(_wave+(_ambient.Unit()-.50)*.32,.52,1.36);
             double fans=(double)_initialNamed+Followers;
-            double returning=fans*(.012+.056*_standing)*(.43+.57*_momentum)*sound*_wave;
+            double returning=fans*(.012+.056*_standing)*(.43+.57*_momentum)*sound*_wave*(1-.28*presenterStrain);
             double shared=participating?Math.Min(150000,(sample+_regularWatching)*(.015+.055*_momentum))*_discovery.Unit():0;
             // Named participants have already been counted by AudienceModel.
             int target=(int)Math.Min(AudienceLimit,Math.Max(0,returning+shared-sample));
             int gap=target-_regularWatching;
             if(gap!=0){int step=Math.Min(Math.Abs(gap),Draw(Math.Abs(gap)*(.09+_discovery.Unit()*.10)));
                 _regularWatching+=gap>0?step:-step;}
-            int approved=_listing.Tick(tick,fans,sample,_regularWatching,_momentum,participating,audio);
+            int approved=_listing.Tick(tick,fans,sample,_regularWatching,_momentum,participating,audio,presenterStrain);
             if(approved>0)
             {
                 int credited=Math.Min(approved,Math.Min(FollowingLimit-Followers,FollowingLimit-New));
