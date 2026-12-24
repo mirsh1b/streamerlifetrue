@@ -74,7 +74,7 @@ internal static class PortableGuiMigration
         Need(!Path.IsPathRooted(relative)&&relative.IndexOf(':')<0&&!relative.Split('/','\\').Any(x=>x==".."||x=="."),"Invalid path in fixed official ZIP.");
         string f=Path.GetFullPath(Path.Combine(root,relative));Need(f.StartsWith(root+Path.DirectorySeparatorChar,CI),"Outside archive root.");return f;
     }
-    static Process Start(string exe)=>Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(exe)});
+    static Process Start(string exe)=>Process.Start(new ProcessStartInfo(exe){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(exe)});
     static int Main(string[] args)
     {
         try{
