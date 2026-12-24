@@ -121,7 +121,7 @@ def verify_index(path, pair, target):
     return expected
 
 
-def verify_optional(out, pair, target, kind):
+def verify_optional(out, pair, target, kind, base=None):
     index = verify_index(out / INDEX, pair, target)
     if kind == "no-savings":
         return
@@ -149,6 +149,23 @@ def verify_optional(out, pair, target, kind):
             with changed.open(entry) as f:
                 need(hashlib.file_digest(f, "sha256").hexdigest() == index[name][1], "Patch member digest mismatch")
             seen.add(name)
+        # During read-only preparation the complete base ZIP is already independently
+        # authenticated. Prove the changed/new set exactly, not just correct bytes in
+        # whichever entries the packer happened to emit. Deletions live in the index.
+        # The write phase binds this proof via the immutable plan hash.
+        if base is not None:
+            with zipfile.ZipFile(base / ZIP) as original:
+                old = {}
+                for entry in original.infolist():
+                    if entry.is_dir():
+                        continue
+                    need(entry.filename not in old, "Duplicate base ZIP member")
+                    # Only target-path entries can affect changed/new membership.
+                    if entry.filename in index and entry.file_size == index[entry.filename][0]:
+                        with original.open(entry) as f:
+                            old[entry.filename] = (entry.file_size, hashlib.file_digest(f, "sha256").hexdigest())
+                expected_changes = {name for name, binding in index.items() if old.get(name) != binding}
+            need(seen == expected_changes, "Patch omitted or unnecessarily duplicated changed/new file")
 
 
 def run_packer(project, base, pair, out):
@@ -185,7 +202,7 @@ def prepare(pair, out, source, digest, project, gateway=None, packer=None):
             need(names == set(OPTIONAL), "Packer did not produce a complete patch or positive no-saving result")
             kind = "beneficial"
         exact_files(out, names)
-        verify_optional(out, pair, target, kind)
+        verify_optional(out, pair, target, kind, base)
         need(verify_base(gateway.base_snapshot()) == bound, "Official base changed while preparing")
         files = {n: file_binding(pair / n) for n in MANDATORY}
         if kind == "beneficial":
@@ -441,6 +458,18 @@ def signal_document(old):
     return document
 
 
+def require_current_signal(gateway):
+    document = signal_document(gateway.read_signal())
+    need(document.get("gameTag") in (BASE_TAG, TARGET_TAG),
+         "Game signal already moved to another version; refusing any publication mutation")
+
+
+def require_anonymous_invisible(gateway):
+    need(gateway.anonymous_tag(TARGET_TAG) is None, "Anonymous tag lookup exposed the draft")
+    need(not any(r.get("tag_name") == TARGET_TAG for r in gateway.anonymous_list()),
+         "Anonymous ordinary list exposed the draft")
+
+
 def advance_signal(gateway):
     for _ in range(3):
         old = gateway.read_signal()
@@ -463,6 +492,7 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
     files = plan["assets"]
     gateway = gateway or GhReleaseGateway()
     need(verify_base(gateway.base_snapshot()) == plan["base"], "Official base changed after preparation")
+    require_current_signal(gateway)
     marker = "STL_ATOMIC_PLAN_V1 " + source + " " + digest + " " + plan_hash
     before = gateway.find_release(TARGET_TAG)
     if before is not None and not before.get("draft"):
@@ -478,10 +508,14 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
         if before is not None:
             release_identity(before, source, marker, True)
             asset_map(before, files)
+        require_current_signal(gateway)
         gateway.ensure_tag(source)
         draft = before if before is not None else gateway.create_draft(source, marker)
         ident = release_identity(draft, source, marker, True)
         ids = asset_map(draft, files)
+        # Prove the ordinary REST fallback cannot see a draft even before the
+        # first upload (including an interrupted, partially staged draft).
+        require_anonymous_invisible(gateway)
         for name in MANDATORY + OPTIONAL:
             if name not in files:
                 continue
@@ -503,10 +537,8 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
         need(asset_map(complete, files) == ids and set(ids) == set(files), "Draft not complete and exact")
         need(gateway.tag_commit(TARGET_TAG) == source and verify_base(gateway.base_snapshot()) == plan["base"],
              "Tag or official base changed before promotion")
-        # Prove both public discovery paths cannot see this incomplete-stage release.
-        need(gateway.anonymous_tag(TARGET_TAG) is None, "Anonymous tag lookup exposed the draft")
-        need(not any(r.get("tag_name") == TARGET_TAG for r in gateway.anonymous_list()),
-             "Anonymous ordinary list exposed the draft")
+        require_anonymous_invisible(gateway)
+        require_current_signal(gateway)
         promoted = gateway.promote(ident)
         release_identity(promoted, source, marker, False, ident)
         need(asset_map(promoted, files) == ids, "Promotion changed exact asset IDs/bytes")
