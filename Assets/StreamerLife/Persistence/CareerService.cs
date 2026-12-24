@@ -83,6 +83,14 @@ namespace StreamerLifeTrue
             var candidate=Profile.Copy();candidate.ChangeBroadcastDraft(draft);return Save(candidate);
         }
 
+        public bool SetTestHome(string homeId)
+        {
+            if(!HasSave || ActiveSession!=null || (homeId!=CareerProfile.StarterHomeId&&homeId!=CareerProfile.ComfortHomeId))
+                return Fail("Переход через дверь недоступен.");
+            if(Profile.CurrentHomeId==homeId)return Success();
+            var next=Profile.Copy();next.SetCurrentHome(homeId);return Save(next);
+        }
+
         // Can block only a visible, real chat author; cannot target the owner or imaginary ID.
         // Save the change first, so failed disk writes never silently change moderation.
         public bool SetChatBan(int viewerId,bool banned)

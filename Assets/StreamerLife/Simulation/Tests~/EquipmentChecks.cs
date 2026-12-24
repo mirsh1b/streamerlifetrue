@@ -26,6 +26,15 @@ internal static partial class SimulationSmoke
 
     private static void EquipmentChecks()
     {
+        string homes=Path.Combine(Path.GetTempPath(),"streamer-homes-"+Guid.NewGuid().ToString("N"));
+        var hc=new CareerService(new CareerStore(homes));
+        Check(!hc.SetTestHome("comfort")&&hc.StartNewCareer(false)&&hc.Profile.CurrentHomeId=="dorm","new profile begins in starter dorm");
+        int retained=hc.Profile.Balance;long rev=hc.Profile.Revision;
+        Check(!hc.SetTestHome("outside")&&hc.SetTestHome("comfort")&&hc.SetTestHome("comfort")&&hc.Profile.Revision==rev+1&&hc.Profile.Balance==retained,"test door selects one known home at zero cost and no duplicate write");
+        hc=new CareerService(new CareerStore(homes));
+        Check(hc.Profile.CurrentHomeId=="comfort"&&hc.StartFreeStream()&&!hc.SetTestHome("dorm"),"installed home restored; live show blocks move");
+        Check(StreamRules.ViewerNickname(-1)==null&&StreamRules.ViewerNickname(5)==AudienceModel.Nick(5),"moderation shows same public nickname");
+
         Check(EquipmentCatalog.Get("pc_creator").PriceRubles==119900&&
             EquipmentCatalog.Get("pc_performance").PriceRubles==327500&&
             EquipmentCatalog.Get("pc_flagship").PriceRubles==2049900&&

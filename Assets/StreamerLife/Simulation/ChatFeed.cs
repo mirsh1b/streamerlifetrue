@@ -79,6 +79,10 @@ namespace StreamerLifeTrue
             if(Question!=null && Question.Viewer==viewerId)Question=null;
         }
         private readonly StreamRandom _rng;
+        private readonly StreamRandom _phrases;
+        // Bounded independent recent cache: a long-running channel doesn't retain a transcript.
+        private readonly Queue<string> _recentWords = new Queue<string>();
+        private readonly HashSet<string> _recentWordSet = new HashSet<string>();
         private bool _fps;
         private readonly bool _free;
         private static readonly string[] StudioHello={"привет!","здорова, как вечер?","загляну ненадолго","всем добрый","всем чаю"};
@@ -109,6 +113,7 @@ namespace StreamerLifeTrue
 
         public ChatFeed(int seed, bool fps, bool entertainment=false,string practiceFormat=null,bool free=false,IEnumerable<int> bans=null)
         {
+            _phrases=new StreamRandom(unchecked(seed^0x73310ADD));
             _banned=bans==null?new HashSet<int>():new HashSet<int>(bans);
             _free=free;_fps = fps;_entertainment=entertainment;_practice=practiceFormat!=null;_suppressQuestions=practiceFormat=="channel_questions";
             _rng = new StreamRandom(unchecked(seed ^ 0x3379ABCC));
@@ -286,13 +291,30 @@ namespace StreamerLifeTrue
                 string text = pool[(start + i) % pool.Length];
                 if (!_used.Contains(text)) return text;
             }
+            // Template families below are reachable only from their actual source event.
+            int kind=pool==Hello||pool==FpsHello||pool==StudioHello||pool==EntertainmentHello?0:
+                pool==Returning||pool==FpsReturning||pool==StudioReturning||pool==EntertainmentReturning?1:
+                pool==StudioTalk?2:pool==FpsTalk?3:pool==FpsSkill?4:pool==FpsMiss?5:
+                pool==RoundWon?6:pool==RoundLost?7:pool==FixedAudio?8:pool==Skill?9:pool==Miss?10:
+                pool==PracticeTalk?11:-1;
+            if(kind<0)return null;
+            for(int i=0;i<6;i++)
+            {
+                string line=ChannelPhrases.Pick(kind,_phrases);
+                if(_recentWordSet.Add(line))
+                {
+                    _recentWords.Enqueue(line);
+                    if(_recentWords.Count>48)_recentWordSet.Remove(_recentWords.Dequeue());
+                    return line;
+                }
+            }
             return null;
         }
 
         private void Add(int tick, int viewerId, string text, bool markUsed = true)
         {
             if(IsBanned(viewerId))return;
-            if (markUsed) _used.Add(text);
+            if (markUsed && !_recentWordSet.Contains(text)) _used.Add(text);
             _messages.Add(new ChatMessage(_nextId++, viewerId,viewerId<0?"Вы":AudienceModel.Nick(viewerId), text, tick / (double)StreamRules.TickRate));
             if (_messages.Count > 22) _messages.RemoveAt(0);
             _lastLineTick = tick;

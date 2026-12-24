@@ -41,6 +41,7 @@ namespace StreamerLifeTrue
         public const int SubscribersLimit = MaxViewerIdentity;
         public const double DefaultMicGain = 0.39;
 
+        public static string ViewerNickname(int viewerId)=>viewerId>=0&&viewerId<MaxViewerIdentity?AudienceModel.Nick(viewerId):null;
         public static string Rubles(int amount) => Rubles((long)amount);
         public static string Rubles(long amount)
         {
