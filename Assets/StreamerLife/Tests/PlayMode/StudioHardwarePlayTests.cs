@@ -20,7 +20,15 @@ namespace StreamerLifeTrue.Tests
                     var previous=rig.StudioLens;rig.SetStudioEquipment(id,"pc_starter","controller_none");
                     Assert.That(rig.StudioLens,Is.SameAs(previous),"Repeated synchronization should not recreate an owned device.");
                 }
-                rig.SetStudioEquipment("camera_none","pc_starter","controller_none");rig.SetPerformerSeated(false);
+                var seatedSubject=rig.StudioSubject;var actor=seatedSubject.GetComponentInParent<StudioActor>();
+                rig.SetStudioEquipment("camera_none","pc_starter","controller_none");rig.SetPerformerSeated(true);
+                Assert.That(seatedSubject.gameObject.activeInHierarchy,Is.False,"detached camera must not keep an unseen portrait alive");
+                Assert.That(actor.isActiveAndEnabled,Is.False);
+                rig.SetStudioEquipment("camera_hd","pc_starter","controller_none");
+                Assert.That(rig.StudioSubject,Is.SameAs(seatedSubject),"reattach reuses the installed presenter without reimporting");
+                Assert.That(actor.isActiveAndEnabled,Is.True,"already seated when the camera returns");
+                rig.SetPerformerSeated(false);Assert.That(actor.isActiveAndEnabled,Is.False,"standing never leaves a host in the chair");
+                rig.SetStudioEquipment("camera_none","pc_starter","controller_none");
                 Assert.That(rig.StudioLens,Is.Null);rig.SetSecondaryMonitorInstalled(true);
                 Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.True);
                 rig.SetSecondaryMonitorInstalled(false);Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.False);
