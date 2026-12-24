@@ -76,6 +76,22 @@ namespace StreamerLifeTrue
             Click("Пуск или остановка трансляции");yield return null;
             Click("Закончить эфир");yield return null;
             Check(Career.ActiveSession==null,"actual UI ends the isolated camera broadcast");
+            // Camera lifetime regression (paired with the StudioDevices source fix): an owner
+            // can select the already-owned no-camera option without leaving their seat.
+            int after=Career.Profile.Balance;
+            Check(Career.EquipEquipment(EquipmentCatalog.NoCamera),"remove installed virtual camera while still seated");
+            yield return null;yield return null;
+            Check(Flow.Mode==ApartmentMode.Computer&&!Rig.StudioLens&&!actor.gameObject.activeSelf,
+                "removed camera stops drawing and animating the seated performer");
+            Check(Career.EquipEquipment(sku),"reattach already-owned virtual webcam");
+            yield return null;yield return null;
+            Check(Rig.StudioLens&&actor.gameObject.activeSelf&&Rig.GetComponentInChildren<StudioActor>(false)==actor&&Career.Profile.Balance==after,
+                "reattached camera reuses exactly one performer and charges nothing");
+            Click("Студия");yield return null;
+            Check(desk.MayStandFromKeyboard&&Flow.RequestStandAtComputer(),"normal walk-away command after camera broadcast");
+            yield return WaitMode(ApartmentMode.Walking);
+            Check(!actor.gameObject.activeSelf,"standing leaves no live hidden portrait animation");
+
         }
         private IEnumerator SaveWebcam(RenderTexture source)
         {
