@@ -20,7 +20,8 @@ namespace StreamerLifeTrue
         internal int FloorIndex { get; private set; }
         internal int CeilingIndex { get; private set; }
         internal float CeilingDiffuseReturn => CeilingIndex==0 ? 1f : Mathf.Clamp(paints[CeilingIndex].linear.grayscale/.824f,.08f,1.18f);
-        internal ApartmentSurfaceFinishes(Transform root)
+        readonly string floorRoot;
+        internal ApartmentSurfaceFinishes(Transform root,bool starterDorm=false)
         {
             var asset=Resources.Load<TextAsset>(ResourceRoot+"SurfaceFinishPalette");
             if (!asset) throw new InvalidOperationException("Не найдена палитра пола и потолка.");
@@ -32,6 +33,7 @@ namespace StreamerLifeTrue
                 if (string.IsNullOrEmpty(choices.floor[i].map) || !ColorUtility.TryParseHtmlString(choices.ceiling[i].albedo,out paints[i]))
                     throw new InvalidOperationException("Некорректный вариант отделки: "+i);
 
+            floorRoot=starterDorm?"StarterDorm/":ResourceRoot;
             floor=Surface(root,"OakFloor",Map); ceiling=Surface(root,"Ceiling",ColorId);
             floor.GetPropertyBlock(authoredFloor); ceiling.GetPropertyBlock(authoredCeiling);
         }
@@ -51,7 +53,7 @@ namespace StreamerLifeTrue
                 // A whitewash cannot be represented by multiplying a brown photo by a colour.
                 // These physically remapped, aligned photos preserve the grain, and reuse the exact same normal and mask.
                 var texture=floorMaps[index];
-                if (!texture) texture=floorMaps[index]=Resources.Load<Texture2D>(ResourceRoot+choices.floor[index].map);
+                if (!texture) texture=floorMaps[index]=Resources.Load<Texture2D>(floorRoot+choices.floor[index].map);
                 if (!texture) throw new InvalidOperationException("Не найдена текстура пола: "+choices.floor[index].map);
                 floor.GetPropertyBlock(change);change.SetTexture(Map,texture);floor.SetPropertyBlock(change);
             }

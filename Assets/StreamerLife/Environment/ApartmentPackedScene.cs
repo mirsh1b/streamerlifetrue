@@ -16,7 +16,7 @@ namespace StreamerLifeTrue
         private readonly List<Mesh> owned = new List<Mesh>();
         private readonly Dictionary<string, Material> materials = new Dictionary<string, Material>();
         private static readonly string[] Zones = {
-            "Shell", "Entry", "Kitchen", "Cooking", "Living", "Sofa", "Cabinet",
+            "Shell", "Entry", "Kitchen", "Cooking", "Living", "Cabinet",
             "Window", "ShelfPlant", "CeilingLight", "Blackout"
         };
 

@@ -36,7 +36,7 @@ namespace StreamerLifeTrue.Tests
                 return t.GetComponent<Renderer>();
             }
             Renderer side=Pick("Shell/Plaster"),accent=Pick("Shell/Accent"),floor=Pick("Shell/OakFloor"),ceiling=Pick("Shell/Ceiling");
-            var untouched=new[]{Pick("Shell/Trim"),Pick("Sofa/Sofa"),Pick("Blackout/Linen"),Pick("Kitchen/Cabinet")};
+            var untouched=new[]{Pick("Shell/Trim"),Pick("Sleeping nook/Bed/Linen"),Pick("Blackout/Linen"),Pick("Kitchen/Cabinet")};
             var all=room.Root.GetComponentsInChildren<Renderer>(true);
             var originalMaterials=System.Array.ConvertAll(all,r=>r.sharedMaterial);
             Texture floorNormal=floor.sharedMaterial.GetTexture(Normal),floorMask=floor.sharedMaterial.GetTexture(Mask);
@@ -58,6 +58,37 @@ namespace StreamerLifeTrue.Tests
             foreach(var r in untouched) {r.GetPropertyBlock(read);Assert.That(read.isEmpty,Is.True,"Unexpected change on "+r.name);}
             Assert.That(floor.sharedMaterial.GetTexture(Normal),Is.EqualTo(floorNormal));Assert.That(floor.sharedMaterial.GetTexture(Mask),Is.EqualTo(floorMask));
             for(int i=0;i<all.Length;i++)Assert.That(all[i].sharedMaterial,Is.EqualTo(originalMaterials[i]),"Instanced/overwritten: "+all[i].name);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EachRoomUsesItsOwnRegisteredFloorPhotos()
+        {
+            parent=new GameObject("Independent dwelling finishes");
+            ApartmentLayout comfort=ApartmentFactory.Build(parent.transform);
+            ApartmentLayout dorm=ApartmentFactory.BuildDorm(parent.transform);
+            Assert.That(comfort.Root.Find("Sofa"),Is.Null,"retired sofa must not decode and allocate meshes");
+            var a=comfort.Root.Find("Shell/OakFloor").GetComponent<Renderer>();
+            var b=dorm.Root.Find("Shell/OakFloor").GetComponent<Renderer>();
+            var ac=a.sharedMaterial.GetTexture(BaseMap);var bc=b.sharedMaterial.GetTexture(BaseMap);
+            var bn=b.sharedMaterial.GetTexture(Normal);var bm=b.sharedMaterial.GetTexture(Mask);
+            Assert.That(ac,Is.Not.EqualTo(bc));Assert.That(bn,Is.Not.EqualTo(a.sharedMaterial.GetTexture(Normal)));
+            read=new MaterialPropertyBlock();
+            for(int f=1;f<6;f++)
+            {
+                comfort.SetFloorFinish(f);dorm.SetFloorFinish(f);
+                var aa=Resources.Load<Texture2D>("ApartmentArt/"+FloorMaps[f]);
+                var bb=Resources.Load<Texture2D>("StarterDorm/"+FloorMaps[f]);
+                Assert.That(aa,Is.Not.Null);Assert.That(bb,Is.Not.Null);
+                Assert.That(aa,Is.Not.EqualTo(bb));
+                a.GetPropertyBlock(read);Assert.That(read.GetTexture(BaseMap),Is.EqualTo(aa));
+                b.GetPropertyBlock(read);Assert.That(read.GetTexture(BaseMap),Is.EqualTo(bb));
+                Assert.That(read.GetTexture(Normal),Is.Null);Assert.That(read.GetTexture(Mask),Is.Null);
+                Assert.That(b.sharedMaterial.GetTexture(Normal),Is.EqualTo(bn));Assert.That(b.sharedMaterial.GetTexture(Mask),Is.EqualTo(bm));
+            }
+            comfort.SetFloorFinish(0);dorm.SetFloorFinish(0);
+            a.GetPropertyBlock(read);Assert.That(read.isEmpty,Is.True);b.GetPropertyBlock(read);Assert.That(read.isEmpty,Is.True);
+            Assert.That(a.sharedMaterial.GetTexture(BaseMap),Is.EqualTo(ac));Assert.That(b.sharedMaterial.GetTexture(BaseMap),Is.EqualTo(bc));
             yield return null;
         }
 

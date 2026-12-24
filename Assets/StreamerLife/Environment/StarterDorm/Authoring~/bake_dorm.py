@@ -58,6 +58,15 @@ def source(path):
                 at=prim['attributes'];p=attr(at['POSITION'])@a.T+m[:3,3];p[:,1]-=.10
                 n=attr(at['NORMAL'])@np.linalg.inv(a);ix=attr(prim['indices']).reshape(-1,3)
                 if np.linalg.det(a)<0:ix=ix[:,[0,2,1]]
+                if num in (42,44):
+                    # Close both original swing doors, without replacing their mesh or scaling
+                    # its thickness. The original display pose of #42 cut through our parcel
+                    # shelf, #44 projected into a narrow walking aisle. Fit against cabinet
+                    # width, leave a 4mm seam between the retained panels.
+                    d=np.array((.84132176,.54053465) if num==42 else (-.11301859,.99359287))
+                    d/=np.linalg.norm(d);basis=np.array(((d[1],-d[0]),d));xz=p[:,[0,2]]@basis.T
+                    xz-=xz.min(axis=0);xz[:,0]+=1.147;xz[:,1]+=(1.358 if num==42 else .752)
+                    p[:,[0,2]]=xz;n[:,[0,2]]=n[:,[0,2]]@basis.T
                 for f in ix:triangle(zone,mat,p[f],n[f],tile)
         for c in o.get('children',[]):visit(c,m)
     for root in j['scenes'][j.get('scene',0)]['nodes']:visit(root,np.eye(4))

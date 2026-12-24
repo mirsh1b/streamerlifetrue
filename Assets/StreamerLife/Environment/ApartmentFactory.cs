@@ -78,7 +78,7 @@ namespace StreamerLifeTrue
                     Seat=Child(root,"SeatFloor",new Vector3(.715f,0,-.14f),90f),
                     Stand=Child(root,"SafeDismount",new Vector3(.33f,0,.51f),90f)};
                 a.Paint=new ApartmentWallPaint(root);
-                a.Finishes=new ApartmentSurfaceFinishes(root);a.Curtain=new ApartmentCurtainFinish(root);
+                a.Finishes=new ApartmentSurfaceFinishes(root,true);a.Curtain=new ApartmentCurtainFinish(root);
                 a.Lighting=Child(root,"LightRig",Vector3.zero).gameObject.AddComponent<ApartmentLighting>();
                 a.Lighting.Configure(true);
                 return a;

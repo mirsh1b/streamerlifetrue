@@ -34,7 +34,8 @@ namespace StreamerLifeTrue
         {
             // The later apartment used to contain only a sofa here. Use the same 1.04×2.31m
             // occupied footprint and richer comfort-room finishes; do not replace its shell.
-            var oldSofa=layout.Root.Find("Sofa");if(oldSofa)oldSofa.gameObject.SetActive(false);
+            // The retired sofa authoring asset is not loaded into a live room. Building then
+            // disabling it used to inflate boot decode, tangent calculation and mesh memory.
             var bed=Node(layout.Root,"Sleeping nook",new Vector3(-1.052f,0,1.015f));
             bed.gameObject.AddComponent<ApartmentPackedScene>().Populate("StarterDorm/",new[]{"Bed","Bedding"},"ApartmentArt/");
             layout.BedSide=Node(layout.Root,"BedSide",new Vector3(-1.02f,0,.55f));
