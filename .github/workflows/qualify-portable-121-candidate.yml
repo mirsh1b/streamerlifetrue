@@ -1,0 +1,85 @@
+name: Qualify exact portable 1.2.1 on Windows (candidate only)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/qualify-portable-121-candidate.yml'
+permissions:
+  contents: read
+env:
+  CANDIDATE_SOURCE: 3ebd286353333246c31ed32ea1771a11394e6538
+concurrency:
+  group: portable-launcher-acceptance-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  gui:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'qa/isolated-portable-121-candidate'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 3ebd286353333246c31ed32ea1771a11394e6538
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build/package only; never publish or activate Unity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ((git rev-parse HEAD).Trim() -ne $env:CANDIDATE_SOURCE) {throw 'Wrong candidate checkout'}
+          dotnet build Launcher/StreamerLifeTrue.Launcher.csproj -c Release
+          if ($LASTEXITCODE -ne 0) {throw 'Launcher build failed'}
+          dotnet build Launcher/NativeMigration/PortableGuiMigration.csproj -c Release
+          if ($LASTEXITCODE -ne 0) {throw 'GUI acceptance tool build failed'}
+          $binary=Join-Path $PWD 'Launcher/bin/Release/net48/StreamerLifeTrue.Launcher.exe'
+          dotnet run --project Launcher/Packaging/PackageLauncher.csproj -c Release -- $binary $env:CANDIDATE_SOURCE (Join-Path $env:RUNNER_TEMP 'LauncherPair')
+          if ($LASTEXITCODE -ne 0) {throw 'Candidate package validation failed'}
+          $candidateManifest=Join-Path $env:RUNNER_TEMP 'LauncherPair/streamerlifetrue-launcher-win-x64.json'
+          $candidateArchive=Join-Path $env:RUNNER_TEMP 'LauncherPair/StreamerLifeTrue-Launcher-Windows-x64.zip'
+          $m=Get-Content -LiteralPath $candidateManifest -Raw | ConvertFrom-Json
+          $hash=(Get-FileHash -LiteralPath $candidateArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($m.repo -ne 'mirsh1b/streamerlifetrue' -or $m.version -ne '1.2.1' -or $m.commit -ne $env:CANDIDATE_SOURCE -or $m.sha256 -ne $hash) {throw 'Wrong read-only candidate pair provenance'}
+          Expand-Archive -LiteralPath (Join-Path $env:RUNNER_TEMP 'LauncherPair/StreamerLifeTrue-Launcher-Windows-x64.zip') -DestinationPath (Join-Path $env:RUNNER_TEMP 'ExtractedPortableCandidate')
+      - name: Obtain the fixed official legacy fixture before blocking candidate connectivity
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $folder=Join-Path $env:RUNNER_TEMP 'OfficialGame011'
+          New-Item -ItemType Directory -Path $folder | Out-Null
+          $tag='https://github.com/mirsh1b/streamerlifetrue/releases/download/game-0.1.1/'
+          foreach($name in @('streamerlifetrue-win-x64.json','StreamerLifeTrue-Windows-x64.zip')){
+              curl.exe --fail --show-error --silent --location --retry 2 --output (Join-Path $folder $name) ($tag+$name)
+              if ($LASTEXITCODE -ne 0) {throw 'Unable to obtain the fixed 0.1.1 fixture'}
+          }
+      - name: Actual official archive managed rollback and Save migration regressions on Windows
+        shell: pwsh
+        run: |
+          $folder=Join-Path $env:RUNNER_TEMP 'OfficialGame011'
+          dotnet run --project Launcher/Tests/PortableChecks.csproj -c Release -- (Join-Path $folder 'StreamerLifeTrue-Windows-x64.zip') (Join-Path $folder 'streamerlifetrue-win-x64.json')
+          if ($LASTEXITCODE -ne 0) {throw 'Portable managed regression failed on the real Windows fixture'}
+      - name: Real packaged GUI and relocated game while the process proxy rejects GitHub
+        shell: pwsh
+        run: |
+          $runner=Join-Path $PWD 'Launcher/NativeMigration/bin/Release/net48/PortableGuiMigration.exe'
+          $binary=Join-Path $env:RUNNER_TEMP 'ExtractedPortableCandidate/StreamerLifeTrue.Launcher.exe'
+          & $runner $binary (Join-Path $env:RUNNER_TEMP 'OfficialGame011') (Join-Path $PWD 'PortableEvidence')
+          if ($LASTEXITCODE -ne 0) {throw "Actual WinForms migration failed ($LASTEXITCODE). No native acceptance claim."}
+      - name: Retain exact candidate manifest alongside evidence
+        if: always()
+        shell: pwsh
+        run: |
+          $m=Join-Path $env:RUNNER_TEMP 'LauncherPair/streamerlifetrue-launcher-win-x64.json'
+          if (Test-Path -LiteralPath $m) {
+            New-Item -Force -ItemType Directory PortableEvidence | Out-Null
+            Copy-Item -LiteralPath $m -Destination 'PortableEvidence/qualified-candidate-manifest.json'
+          }
+      - name: Collect evidence only, never create a release
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-migration-acceptance
+          path: PortableEvidence/
+          if-no-files-found: warn
+          retention-days: 7
