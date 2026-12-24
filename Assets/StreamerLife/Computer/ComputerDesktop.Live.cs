@@ -64,9 +64,13 @@ namespace StreamerLifeTrue
             footerDefault=gameVisible?"WASD: движение   •   ЛКМ: импульс   •   R: заряд   •   F: чат   •   Tab: курсор   •   Esc: пауза":"F: ответить зрителю   •   Esc: пауза   •   F2: вид монитора.";
         }
 
+        static string AnswerCaption(StreamSession live,string normal)
+            =>live!=null&&live.ActiveQuestion!=null&&live.HostAnswerWaitSeconds>0?"Ответ через "+Math.Ceiling(live.HostAnswerWaitSeconds)+" с":normal;
+        static bool CanAnswer(StreamSession live)=>live?.ActiveQuestion!=null&&live.HostAnswerWaitSeconds<=0;
         private void TryAnswer()
         {
             if(!seated||suspended||StreamPaused||career.ActiveSession?.ActiveQuestion==null)return;
+            if(!CanAnswer(career.ActiveSession)){Hint(AnswerCaption(career.ActiveSession,"Ответить"),3);return;}
             string response=career.ActiveSession.ActiveQuestion.Reply;
             if(!career.AnswerQuestion()){Fail();return;}
             Cue("answer");Hint("Ты: "+response,4);Refresh();

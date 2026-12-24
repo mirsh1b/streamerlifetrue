@@ -74,6 +74,8 @@ namespace StreamerLifeTrue
             var mark=DeskWidgets.Box(pageRoot,"Знак станции",14,5,21,21).gameObject.AddComponent<DeskSymbol>();mark.Kind=12;mark.raycastTarget=false;
             ui.Label(pageRoot,"Рабочая станция",45,0,300,30,"STREAMER LIFE  /  ТИХАЯ ВОЛНА",14,true,DeskPalette.White);
             ui.Fill(pageRoot,"Разрыв строки",339,8,1,13,DeskPalette.Rim);
+            var condition=ui.Button(pageRoot,"Состояние ведущего",351,3,173,24,"",()=>Hint(string.IsNullOrEmpty(career.HostConditionNotice)?"Самочувствие в норме.":career.HostConditionNotice,5));
+            conditionCaption=ui.Label(condition.transform,"Подпись самочувствия",3,0,167,24,"",13,true,DeskPalette.White,TextAnchor.MiddleCenter);
             systemLive=ui.Label(pageRoot,"Время станции",530,0,192,30,"",13,true,DeskPalette.Soft,TextAnchor.MiddleRight);
             balance=ui.Label(pageRoot,"Кошелёк",731,0,165,30,"",17,true,DeskPalette.White,TextAnchor.MiddleRight);
             var toggle=ui.Button(pageRoot,"Вид монитора",915,3,220,24,"",ToggleMonitor);

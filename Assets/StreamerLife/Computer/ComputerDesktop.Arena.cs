@@ -143,7 +143,7 @@ namespace StreamerLifeTrue
                 string energy=round.Reload>0?"Зарядка: "+round.Reload.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" с":round.Cells==0?"R: зарядить":"Заряд: "+round.Cells+"/"+round.CellCapacity;
                 DeskWidgets.Set(fullEnergy,energy+"    /    Щит: "+round.Shield+"%");
                 var q=s?.ActiveQuestion;
-                DeskWidgets.Set(fullQuestion,InPractice?(PracticePartnerName==null?"Локальная игра без эфира.":"Совместная игра с "+PracticePartnerName):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   [F] ответить");
+                DeskWidgets.Set(fullQuestion,InPractice?(PracticePartnerName==null?"Локальная игра без эфира.":"Совместная игра с "+PracticePartnerName):q==null?"Канал открыт. Здесь появится вопрос зрителя.":q.Nick+": "+q.Text+"   "+AnswerCaption(s,"[F] ответить"));
             }
         }
         private ContourReticle Display(Transform p,string name,float x,float y,float width,float height,bool clickable,bool overlayAim)

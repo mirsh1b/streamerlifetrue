@@ -214,6 +214,7 @@ namespace StreamerLifeTrue
             yield return VerifyPublicProgram();
             yield return VerifyWindowUsability(anchor,view);
             yield return VerifyPartnershipJourneys(anchor,view);
+            yield return VerifyHostCondition(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface()

@@ -10,7 +10,7 @@ namespace StreamerLifeTrue
     {
         private RectTransform appWindow;
         private bool appMinimized,liveGameOpen;
-        private Text systemLive,trayClock,trayNotice;
+        private Text systemLive,trayClock,trayNotice,conditionCaption;
         readonly Dictionary<string,Image> taskMarkers=new Dictionary<string,Image>();
         private Vector2 liveWindowPosition=new Vector2(10,-39);
         private void BuildDesktopWallpaper()
@@ -143,6 +143,9 @@ namespace StreamerLifeTrue
             int notifications=NotificationCount();DeskWidgets.Set(trayNotice,notifications==0?"":notifications.ToString());
             Mark("Платформа Волна",portalWanted);Mark("Связь с авторами",messengerWanted);Mark("Окно чата",s!=null&&chatWanted);
             void Mark(string key,bool on){if(taskMarkers.TryGetValue(key,out var marker)&&marker!=null)marker.gameObject.SetActive(on);}
+            bool strained=!string.IsNullOrEmpty(career.HostConditionNotice);
+            DeskWidgets.Set(conditionCaption,strained?"Самочувствие !":"Самочувствие");
+            if(conditionCaption!=null)conditionCaption.color=strained?DeskPalette.Peach:DeskPalette.White;
             if(systemLive!=null)systemLive.color=s==null?DeskPalette.Soft:DeskPalette.Salmon;
         }
     }

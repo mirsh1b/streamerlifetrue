@@ -117,7 +117,7 @@ namespace StreamerLifeTrue
                 if(chatBody!=null)chatBody.gameObject.SetActive(active);
                 DeskWidgets.Set(info,active?"Чат идёт в прямом эфире":"Чат закрыт: эфир ещё не идёт.");
                 field.interactable=active;send.interactable=active&&!string.IsNullOrWhiteSpace(field.text);
-                reply.interactable=live?.ActiveQuestion!=null;
+                reply.interactable=CanAnswer(live);DeskWidgets.Set(reply.GetComponentInChildren<Text>(),AnswerCaption(live,"Ответить зрителю"));
                 if(active)feed.Sync(live.Chat);
             };
         }

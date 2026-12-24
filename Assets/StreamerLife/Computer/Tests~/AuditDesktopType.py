@@ -93,6 +93,11 @@ for name,text,w,h,size,bold in [
  ('platform tab','Партнёры',115,43,17,True),
  ('platform revenue','За карьеру\nЭфиров: 90000000\nВ эфире: 10000 ч 22 мин\nДонаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽\nПрямые договоры: 999 999 999 ₽',380,214,18,False),
  ]:audit(name,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('private needs','Сильная усталость и голод: подача замедлилась. Можно поесть сейчас, поспать — после эфира.',1124,25,13,False),
+ ('owner state','Самочувствие !',167,24,13,True),
+ ('answer delay','Ответ через 28 с',374,42,17,True),
+ ]:audit(name,text,w,h,size,bold,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

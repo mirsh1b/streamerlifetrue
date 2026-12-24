@@ -159,7 +159,7 @@ namespace StreamerLifeTrue
         {
             using var scope=DesktopRefreshMarker.Auto();
             DeskWidgets.Set(balance,StreamRules.Rubles(career.Profile.Balance));
-            if(Time.unscaledTime>=footerUntil)DeskWidgets.Set(footer,timingFeedback?.Invoke()??footerDefault);
+            if(Time.unscaledTime>=footerUntil){string owner=career.HostConditionNotice;DeskWidgets.Set(footer,timingFeedback?.Invoke()??(string.IsNullOrEmpty(owner)?footerDefault:owner));}
             updatePage?.Invoke();
             RefreshSystemBar();RefreshCompanion();if(portal!=null&&portal.gameObject.activeInHierarchy)drawPortal?.Invoke();if(messenger!=null&&messenger.gameObject.activeInHierarchy)RefreshMessenger();
             if(chatWindow!=null&&chatWindow.gameObject.activeInHierarchy)refreshChat?.Invoke();

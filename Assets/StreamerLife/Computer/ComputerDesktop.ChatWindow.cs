@@ -73,7 +73,7 @@ namespace StreamerLifeTrue
             refreshChat=()=>{
                 var active=career.ActiveSession;if(active==null)return;
                 chatFeed.Sync(active.Chat);
-                var q=active.ActiveQuestion;answer.interactable=q!=null;
+                var q=active.ActiveQuestion;answer.interactable=CanAnswer(active);DeskWidgets.Set(answer.GetComponentInChildren<Text>(),AnswerCaption(active,"Ответить   ·   F"));
                 DeskWidgets.Set(qheader,q==null?"ЗАПРОС ЗРИТЕЛЯ":q.Nick+"  ·  "+Math.Max(0,(int)Math.Ceiling(q.SecondsLeft))+" с");
                 DeskWidgets.Set(qtext,q==null?"Здесь появится вопрос зрителя.":q.Text);
                 if(q!=null&&q.Id!=lastQuestion){lastQuestion=q.Id;Cue("question");}
