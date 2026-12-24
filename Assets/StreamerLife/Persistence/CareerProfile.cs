@@ -47,6 +47,17 @@ namespace StreamerLifeTrue
 
         [DataMember(Name = "ArenaWallet")] private ArenaWallet _arenaWallet = new ArenaWallet();
 
+        [DataMember(Name="EncoderHeight",EmitDefaultValue=false)] private int? _encoderHeight;
+        [DataMember(Name="EncoderFps",EmitDefaultValue=false)] private int? _encoderFps;
+        [DataMember(Name="EncoderKbps",EmitDefaultValue=false)] private int? _encoderKbps;
+        public int EncoderHeight=>_encoderHeight??360;
+        public int EncoderFps=>_encoderFps??15;
+        public int EncoderKbps=>_encoderKbps??1200;
+        internal static bool ValidEncoder(int height,int fps,int kbps)=>
+            (height==180||height==360||height==540)&&(fps==10||fps==15||fps==24)&&
+            (kbps==400||kbps==1200||kbps==2500||kbps==4500);
+        internal void SetEncoder(int height,int fps,int kbps){_encoderHeight=height;_encoderFps=fps;_encoderKbps=kbps;}
+
         public const string StarterHomeId="dorm", ComfortHomeId="comfort";
         [DataMember(Name="CurrentHome",EmitDefaultValue=false)] private string _homeId;
         // Absence means the player's actual old apartment, never a forced move after updating.
@@ -198,7 +209,7 @@ namespace StreamerLifeTrue
 
         internal bool IsValid()
         {
-            if ((_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+            if (!ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
                 Balance < 0 || Balance > StreamRules.WealthLimit || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||
