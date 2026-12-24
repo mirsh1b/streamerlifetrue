@@ -49,6 +49,12 @@ namespace StreamerLifeTrue
                     Coord(v);Coord(v);Coord(v);v.BaseStream.Position+=10;
                     for(int k=0;k<4;k++)if(v.ReadByte()>=nb)throw Invalid();
                     int sum=0;for(int k=0;k<4;k++)sum+=v.ReadByte();if(sum!=255)throw Invalid();
+                    // Unity expects descending influences. Some valid sources differ on a near-tie
+                    // after 8-bit quantisation; swap joint/weight pairs together, never the balance.
+                    int o=j*30;for(int k=1;k<4;k++)for(int a=k;a>0&&s.Vertices[o+26+a]>s.Vertices[o+25+a];a--){
+                        byte w=s.Vertices[o+26+a],bone=s.Vertices[o+22+a];
+                        s.Vertices[o+26+a]=s.Vertices[o+25+a];s.Vertices[o+22+a]=s.Vertices[o+21+a];
+                        s.Vertices[o+25+a]=w;s.Vertices[o+21+a]=bone;}
                 }
                 for(int j=0;j<s.Triangles.Length;j+=2)if((s.Triangles[j]|s.Triangles[j+1]<<8)>=s.VertexCount)throw Invalid();
                 if(!JpegMatches(s.Jpeg,s.Width,s.Height))throw Invalid();
