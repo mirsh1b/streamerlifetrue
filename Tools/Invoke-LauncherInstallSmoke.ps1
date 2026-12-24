@@ -32,9 +32,13 @@ try {
         if ($process.MainWindowHandle -ne [IntPtr]::Zero) { $windowSeen=$true }
         if ($windowSeen -and (Test-Path -LiteralPath $pointer)) {
             $installed=Get-Content -LiteralPath $pointer -Raw | ConvertFrom-Json
-            if ($installed.sha256 -ne $expected -or $installed.version -ne '0.1.0') {
-                throw 'GUI installed an unexpected game version; regression test must be pinned to the original live candidate.'
-            }
+            if ($installed.version -notmatch '^(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})$' -or $installed.sha256 -notmatch '^[0-9a-f]{64}$' -or $installed.commit -notmatch '^[0-9a-f]{40}$') { throw 'Invalid installed pointer.' }
+            # A newer official game can ship independently of this launcher. Authenticate the
+            # installed pointer against the exact public tagged release; never trust a client file alone.
+            $officialUri='https://github.com/mirsh1b/streamerlifetrue/releases/download/game-'+$installed.version+'/streamerlifetrue-win-x64.json'
+            $official=Invoke-RestMethod -Uri $officialUri -TimeoutSec 25
+            if ($official.repo -ne 'mirsh1b/streamerlifetrue' -or $official.version -ne $installed.version -or $official.sha256 -ne $installed.sha256 -or $official.commit -ne $installed.commit -or $official.entryPoint -ne 'StreamerLifeTrue.exe') { throw 'GUI did not install an authentic official game.' }
+            if ($installed.version -eq '0.1.0' -and $installed.sha256 -ne $expected) {throw 'The immutable 0.1.0 digest changed.'}
             $folder=Join-Path $root ("Launcher/versions/"+$installed.commit+"-"+$installed.sha256.Substring(0,16))
             $game=Join-Path $folder 'StreamerLifeTrue.exe'
             if (!(Test-Path -LiteralPath (Join-Path $folder 'StreamerLifeTrue_Data/globalgamemanagers')) -or !(Test-Path -LiteralPath $game)) {throw 'Incomplete installed Unity player.'}
