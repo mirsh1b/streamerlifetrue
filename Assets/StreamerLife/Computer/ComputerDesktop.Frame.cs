@@ -13,10 +13,10 @@ namespace StreamerLifeTrue
             CloseAppMenu(false);
             if(page==Page.Browser)browser?.Unmount();
             if(page==Page.Entertainment)entertainment?.Unmount();
-            if(next!=Page.Live){Capture(false);arenaStage?.Sleep();}
+            if(next!=Page.Live&&next!=Page.Practice){Capture(false);arenaStage?.Sleep();}
             FlushGain();page=next;updatePage=null;scrollPage=null;preferredFocus=null;timingFeedback=null;footerUntil=0;fullView=null;fullSight=smallSight=null;ui.TextScale=typeScale;
             Deselect();
-            if(chatWindow!=null)chatWindow.SetParent(viewport,false);DetachPortal();
+            if(chatWindow!=null)chatWindow.SetParent(viewport,false);DetachPortal();if(messenger!=null)messenger.SetParent(viewport,false);
             if(pageRoot!=null){pageRoot.gameObject.SetActive(false);Destroy(pageRoot.gameObject);}
             ui.FocusOrder.Clear();
             pageRoot=DeskWidgets.Box(viewport,"Тихая волна · "+next,0,0,1152,648);
@@ -37,6 +37,8 @@ namespace StreamerLifeTrue
             switch(next) {
                 case Page.Studio:BuildStudio();break;
                 case Page.Director:BuildDirector();break;
+                case Page.Practice:BuildPractice();break;
+                case Page.Groceries:BuildGroceries();break;
                 case Page.Live:BuildLive();break;
                 case Page.Pause:BuildPause();break;
                 case Page.Shop:BuildShop(false);break;
@@ -58,7 +60,7 @@ namespace StreamerLifeTrue
                 case Page.FormatReview:BuildFormatReview();break;
                 case Page.Entertainment:BuildEntertainment();break;
             }
-            SyncChatWindow();SyncPortal();Refresh();
+            SyncChatWindow();SyncPortal();SyncMessenger();Refresh();
             if(seated&&!suspended&&preferredFocus!=null&&preferredFocus.IsInteractable()&&UnityEngine.EventSystems.EventSystem.current!=null)
                 UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(preferredFocus.gameObject);
         }
@@ -77,7 +79,8 @@ namespace StreamerLifeTrue
             mark.Kind=5;mark.raycastTarget=false;
             ui.Label(station,"Рабочая станция",available?36:48,available?0:1,275,available?26:29,available?"ТИХАЯ ВОЛНА   /   ПРИЛОЖЕНИЯ":"ТИХАЯ ВОЛНА   /   РАБОЧАЯ СТАНЦИЯ",12,true,DeskPalette.White);
             ui.Fill(pageRoot,"Разрыв строки",339,8,1,13,DeskPalette.Rim);
-            ui.Button(pageRoot,"Платформа Волна",349,2,164,26,"Волна",OpenPortal);
+            ui.Button(pageRoot,"Платформа Волна",346,2,88,26,"Волна",OpenPortal);
+            ui.Button(pageRoot,"Связь с авторами",437,2,89,26,"Связь",()=>OpenMessenger());
             systemLive=ui.Label(pageRoot,"Время станции",530,0,192,30,"",13,true,DeskPalette.Soft,TextAnchor.MiddleRight);
             balance=ui.Label(pageRoot,"Кошелёк",731,0,165,30,"",17,true,DeskPalette.White,TextAnchor.MiddleRight);
             var toggle=ui.Button(pageRoot,"Вид монитора",915,3,220,24,"",ToggleMonitor);

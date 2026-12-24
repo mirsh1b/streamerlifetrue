@@ -91,7 +91,7 @@ namespace StreamerLifeTrue
             hostFeed.rectTransform.sizeDelta=pip?new Vector2(166,93):new Vector2(640,360);
             DeskWidgets.Set(videoState,scene==BroadcastScene.Room?(cam?"Ожидание кадра игровой камеры":"Вебкамера не подключена"):"Нет игрового сигнала. Раунд можно открыть позже.");
             DeskWidgets.Set(sourceLabel,scene==BroadcastScene.Game?"ПРОГРАММА   /   ИГРОВОЙ ИСТОЧНИК":pip?"ПРОГРАММА   /   ИГРА И КАМЕРА":"ПРОГРАММА   /   ВЕДУЩИЙ");
-            DeskWidgets.Set(studioCounts,live==null?"ОФЛАЙН    •    Фолловеры: "+p.Subscribers:"В ЭФИРЕ   "+Timecode(live.ElapsedSeconds)+"   •   Зрители: "+live.Viewers+"   •   Донаты: "+StreamRules.Rubles(live.GrossDonationsRubles));
+            DeskWidgets.Set(studioCounts,live==null?"ОФЛАЙН    •    Фолловеры: "+p.Subscribers:(CoHost==null?"В ЭФИРЕ":"СОВМЕСТНО   /   "+CoHost)+"   "+Timecode(live.ElapsedSeconds)+"   •   Зрители: "+live.Viewers+"   •   Донаты: "+StreamRules.Rubles(live.GrossDonationsRubles));
             DeskWidgets.Set(encodeMode,encoderHeight+"p   /   "+encoderFps+" кадр/с   /   "+encoderKbps+" кбит/с");
             CameraOutput(out int width,out int height,out int freq);
             DeskWidgets.Set(qualityState,cam?"Выход игровой камеры: "+width+" × "+height+"   /   до "+freq+" кадр/с":p.CameraFeed.Available?"Камера не выведена в программу.":"Вебкамера не установлена. Эфир без неё доступен.");
