@@ -42,6 +42,7 @@ namespace StreamerLifeTrue
         private bool disposed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int RenderedFrames {get;private set;}
+        private int lastLightReport=int.MinValue;
         internal int ProbeVisibleSportBodies {get {int n=0;foreach(var a in athletes)if(a.VisibleBody)n++;return n;}}
         internal bool ProbeFriendVisible(string id)=>shownFriendId==id&&friendActor!=null&&friendActor.gameObject.activeInHierarchy&&friendDisplay!=null&&friendDisplay.VisibleGeometry&&friendVisual!=null&&friendVisual.MarkerVisible;
         internal bool ProbeFriendBandVisible(string id)=>ProbeFriendVisible(id)&&friendVisual.BandVisible;
@@ -73,7 +74,7 @@ namespace StreamerLifeTrue
             camera.clearFlags=CameraClearFlags.SolidColor;
             hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
-            hd.volumeLayerMask=1<<Layer;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
+            hd.volumeLayerMask=1<<Layer;hd.volumeAnchorOverride=cameraObject.transform;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
             surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
             if(!surface.Create())throw new InvalidOperationException("Не удалось создать графическую поверхность мини-игры.");
             camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
@@ -90,6 +91,8 @@ namespace StreamerLifeTrue
             if(rendered!=camera)return;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             RenderedFrames++;
+            int lightingScene=showcaseLens?-2:tier;
+            if(lastLightReport!=lightingScene){lastLightReport=lightingScene;lighting.ReportRendered(rendered,tier,showcaseLens);}
 #endif
             if(freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
         }
@@ -174,7 +177,7 @@ namespace StreamerLifeTrue
             stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();athletes.Clear();friendActor=null;friendDisplay=null;friendVisual=null;shownFriendId=null;
             shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
-            camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
+            camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=ArenaBackdrop(camera.backgroundColor);
             foreach(var b in map.Blocks)
                 Model(stage,"baffle",new Vector3((float)b.X,.24f,(float)b.Z),new Vector3((float)b.W+.02f,.47f,(float)b.D+.02f),atlas);
             // The industrial skyline, glazing and fixtures are baked into the shell.
@@ -223,7 +226,7 @@ namespace StreamerLifeTrue
             if(!surface.IsCreated())surface.Create();
             Map(r.Map);if(!stage.gameObject.activeSelf)stage.gameObject.SetActive(true);
             if(showcase!=null&&showcase.gameObject.activeSelf)showcase.gameObject.SetActive(false);
-            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}if(!camera.enabled)camera.enabled=true;lighting.Set(true,false);
+            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=ArenaBackdrop(camera.backgroundColor);}if(!camera.enabled)camera.enabled=true;lighting.Set(true,false);
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
             if(tube.gameObject.activeSelf==preview)tube.gameObject.SetActive(!preview);
@@ -242,6 +245,13 @@ namespace StreamerLifeTrue
         {
             if(disposed||tube==null)return;
             fx.Fire(r,result,tube.TransformPoint(new Vector3(0,.008f,-.195f)),reduced);
+        }
+        // HDRP clears its scene-linear buffer with this value; our authored palette
+        // consists of sRGB hex swatches. Keep a restrained, readable, non-emissive
+        // backdrop instead of feeding them directly as very bright linear channels.
+        internal static Color ArenaBackdrop(Color srgb)
+        {
+            var linear=srgb.linear*.72f;linear.a=1f;return linear;
         }
         private static Vector3 V(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
         internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;nextObserverRender=0;}}
