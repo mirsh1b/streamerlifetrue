@@ -1,0 +1,102 @@
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace StreamerLifeTrue
+{
+    public sealed partial class ApartmentGameFlow
+    {
+        readonly SeatLookModel seatLook=new SeatLookModel();
+        bool inspecting;
+        float currentLean;
+        Transform focusAnchor,boundPanel,boundPanelRoot;
+        readonly SeatedMonitorApproach approach=new SeatedMonitorApproach();
+        bool enteringMonitor=>approach.Active;
+        void SyncPhysicalDisplays()
+        {
+            var next=rig.SecondaryScreenCenter;var mesh=rig.SecondaryMonitor;
+            if(next!=null&&!next.gameObject.activeInHierarchy)next=null;
+            if(next==boundPanel&&(next==null||mesh==boundPanelRoot))return;
+            boundPanel=next;boundPanelRoot=next!=null?mesh:null;
+            // StudioHardwareBinding owns the physical canvas. The camera only clears stale focus.
+            if(Mode==ApartmentMode.Computer&&focusAnchor!=null&&
+               (focusAnchor==rig.ScreenCenter||focusAnchor.gameObject.activeInHierarchy))return;
+            approach.Cancel();desktop.SetSeatedLookInput(false);focusAnchor=rig.ScreenCenter;
+            if(Mode==ApartmentMode.Computer)FrameComputer();
+        }
+        bool TargetIsMonitor=>enteringMonitor||ComputerView==ComputerViewMode.Focus;
+        void FinishMonitorApproach()
+        {
+            if(!approach.Tick(Time.unscaledDeltaTime,prefs.ReducedMotion))return;
+            desktop.SetSeatedLookInput(false);
+            desktop.SetViewMode(ComputerViewMode.Focus);
+        }
+        Vector3 physicalBaseAngles;Quaternion focusRotation;
+        void SetInspecting(bool value)
+        {
+            if(inspecting==value)return;
+            inspecting=value;desktop.SetSeatedLookInput(value);SyncInput();
+        }
+        void ReadSeatedLook()
+        {
+            float wheel=Input.mouseScrollDelta.y;
+            bool over=wheel!=0&&EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject();
+            ApplySeatedControls(Input.GetMouseButton(1),Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"),wheel,over);
+        }
+        // Normal input and the isolated Player smoke use the same gated gameplay command.
+        internal void ApplySeatedControls(bool held,float dx,float dy,float wheel,bool overUi)
+        {
+            if(!initialized||!focused||IsPaused||Mode!=ApartmentMode.Computer)return;
+            bool available=!enteringMonitor&&ComputerView==ComputerViewMode.Physical&&!desktop.WantsPointerLock&&!desktop.HasSystemPopup;
+            held=held&&available;bool changed=held!=inspecting;
+            if(changed)SetInspecting(held);
+            if(held&&!changed)seatLook.Turn(dx,dy,prefs.Sensitivity);
+            if(wheel!=0&&SeatLookModel.MayUseWheel(available,desktop.WantsPointerLock,desktop.HasSystemPopup,overUi,held))
+                seatLook.Wheel(wheel);
+        }
+        void SelectAimedMonitor()
+        {
+            var cam=Player.Eyes;
+            var ray=inspecting?new Ray(cam.transform.position,cam.transform.forward):cam.ScreenPointToRay(Input.mousePosition);
+            float nearest=float.PositiveInfinity;Transform picked=null;
+            ConsiderGlass(ray,rig.ScreenCenter,MonitorViewport.WidthMeters,ref nearest,ref picked);
+            ConsiderGlass(ray,rig.SecondaryScreenCenter,WorkstationRig.SecondaryPanelWidth,ref nearest,ref picked);
+            if(picked!=null)desktop.SelectPhysicalMonitor(picked);
+            var selected=desktop.SelectedMonitorAnchor;focusAnchor=selected!=null&&selected.gameObject.activeInHierarchy?selected:rig.ScreenCenter;
+        }
+        static void ConsiderGlass(Ray ray,Transform center,float width,ref float nearest,ref Transform picked)
+        {
+            if(center==null||!center.gameObject.activeInHierarchy)return;
+            var plane=new Plane(center.forward,center.position);
+            if(!plane.Raycast(ray,out var t)||t<0||t>=nearest)return;
+            var p=ray.GetPoint(t)-center.position;
+            if(Mathf.Abs(Vector3.Dot(p,center.right))>width*.5f||Mathf.Abs(Vector3.Dot(p,center.up))>width*.5f/MonitorViewport.Aspect)return;
+            if(Physics.Raycast(ray,out var hit,t-.012f,ApartmentWalker.SolidMask,QueryTriggerInteraction.Ignore)&&hit.collider!=null)
+            {
+                // The screen bezel may be a collider a few millimetres in front of the glass.
+                // A nearer parcel/arm or wall is not transparent to a monitor selection.
+                if(t-hit.distance>.045f)return;
+            }
+            nearest=t;picked=center;
+        }
+        void PlaceSeatedEyes()
+        {
+            // The fixed neutral eye is ~0.9 m from the main glass. Dolly only along the desk
+            // axis, away from the player's free head angle. Stop at the first physical obstruction.
+            var cam=Player.Eyes.transform;
+            var direction=Vector3.ProjectOnPlane(rig.ScreenCenter.position-rig.SeatEye.position,Vector3.up).normalized;
+            float next=seatLook.Step(currentLean,Time.unscaledDeltaTime,prefs.ReducedMotion);
+            if(!Mathf.Approximately(next,currentLean))
+            {
+                var pos=rig.SeatEye.position+direction*next;
+                if(SeatTrajectory.SegmentClear(cam.position,pos)){cam.position=pos;currentLean=next;}
+                else seatLook.BlockAt(currentLean);
+            }
+        }
+        Quaternion SeatedRotation()
+        {
+            if(TargetIsMonitor)return focusRotation;
+            return Quaternion.Euler(Mathf.DeltaAngle(0,physicalBaseAngles.x)+seatLook.Pitch,physicalBaseAngles.y+seatLook.Yaw,0);
+        }
+        float PanelWidth(Transform panel)=>panel!=null&&panel==rig.SecondaryScreenCenter?WorkstationRig.SecondaryPanelWidth:MonitorViewport.WidthMeters;
+    }
+}

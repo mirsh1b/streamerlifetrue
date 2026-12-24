@@ -58,6 +58,44 @@ namespace StreamerLifeTrue
 
         static int Main()
         {
+            var focusApproach=new SeatedMonitorApproach();
+            foreach(int rate in new[]{12,30,60,144,300})
+            {
+                focusApproach.Begin();
+                Assert(!focusApproach.Tick(0,false)&&!focusApproach.Tick(float.NaN,false),"paused/corrupt delta cannot create full-screen transition");
+                int completed=0;double at=0;
+                for(int frame=0;frame<rate;frame++)if(focusApproach.Tick(1f/rate,false)){completed++;at=(frame+1)/(double)rate;}
+                Assert(completed==1&&at>=.229&&at<.23+1.01/rate&&!focusApproach.Active,"one completed approach at actual elapsed frame, never immediate");
+                focusApproach.Begin();focusApproach.Tick(.05f,false);focusApproach.Cancel();
+                Assert(!focusApproach.Tick(1,false)&&!focusApproach.Active,"F2 reversal or focus loss cancels delayed switch");
+            }
+            focusApproach.Begin();Assert(focusApproach.Tick(0,true)&&!focusApproach.Tick(0,true),"reduced motion is immediate and singular");
+            foreach(var kind in new[]{HomeGestureKind.Take,HomeGestureKind.Eat,HomeGestureKind.Sleep})
+            foreach(bool reducedMotion in new[]{false,true})foreach(float rate in new[]{15f,60f,144f,300f})
+            {
+                var g=new HomeGesture();g.Start(kind);
+                Assert(!g.Step(0,reducedMotion)&&!g.Step(float.NaN,reducedMotion)&&g.Phase==0,"paused or invalid dt never commits");
+                int milestones=0;
+                for(int frame=0;frame<rate*4;frame++)if(g.Step(1/rate,reducedMotion))milestones++;
+                Assert(milestones==1&&g.Phase==1&&g.Committed,"one persistent action per complete gesture");
+                g.Start(kind);g.Step(.01f,reducedMotion);g.Stop();
+                Assert(!g.Step(1,reducedMotion)&&!g.Committed&&g.Kind==HomeGestureKind.None,"cancel before contact does not spend food or time");
+                g.Start(kind);while(!g.Committed)g.Step(.01f,reducedMotion);g.Stop();
+                Assert(!g.Step(1,reducedMotion),"cancel after contact cannot fire a second transaction");
+            }
+            var head=new SeatLookModel();
+            foreach(bool physical in new[]{false,true})foreach(bool captured in new[]{false,true})
+            foreach(bool popup in new[]{false,true})foreach(bool underUi in new[]{false,true})foreach(bool looking in new[]{false,true})
+                Assert(SeatLookModel.MayUseWheel(physical,captured,popup,underUi,looking)==(physical&&!captured&&!popup&&(!underUi||looking)),"wheel has one owner");
+            head.Turn(1000,-1000,4);head.Turn(1000,-1000,4);Assert(head.Yaw==108&&head.Pitch==54,"bounded head turn");
+            head.Turn(float.NaN,0,1);head.Wheel(float.PositiveInfinity);Assert(head.Yaw==108&&head.DesiredLean==0,"ignore nonfinite input");
+            head.Wheel(9999);Assert(head.DesiredLean==SeatLookModel.Near,"physical approach limit");
+            foreach(int hz in new[]{15,30,60,144,300})
+            {float pos=0;for(int i=0;i<hz;i++){float next=head.Step(pos,1f/hz,false);Assert(next>=pos&&next<=head.DesiredLean,"no lean overshoot");pos=next;}
+             Assert(Math.Abs(pos-SeatLookModel.Near)<.00026f,"equivalent real time across frame rates");}
+            head.BlockAt(.04f);Assert(head.Step(.04f,.1f,false)==.04f,"blocked camera does not hammer colliders");
+            head.Wheel(-9999);Assert(head.DesiredLean==SeatLookModel.Far&&head.Step(.04f,.01f,true)==SeatLookModel.Far,"bounded retreat/reduced motion");
+            head.Reset();Assert(head.DesiredLean==0&&head.Pitch==0&&head.Yaw==0,"new seat starts neutral");
             V3[] approaches = {new V3(-.72f,1.675f,-1.2f),new V3(.72f,1.675f,-1.2f),
                 new V3(0,1.675f,-1.55f),new V3(-.92f,1.675f,-.65f),new V3(.92f,1.675f,-.65f)};
             int rounds=0;
