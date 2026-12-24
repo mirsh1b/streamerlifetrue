@@ -116,7 +116,7 @@ namespace StreamerLifeTrue
                 if (p.OrderStatus == OrderStatus.Available)
                 {
                     f.Add("Сейчас в кошельке: " + Money(p.Balance) + ".");
-                    int target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
+                    long target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
                     if (target > 0) f.Add("Для одной операции вывода с учётом комиссии нужен счёт платформы " + Money(target) +
                         "; накоплено " + Money(p.PendingDonations) + ".");
                 }
@@ -276,12 +276,14 @@ namespace StreamerLifeTrue
             if (p != null)
             {
                 f.Add("Ваш счёт платформы: " + Money(p.PendingDonations) + "; кошелёк: " + Money(p.Balance) + ".");
-                if (p.PendingDonations >= StreamRules.MinimumWithdrawalRubles)
-                    f.Add("При переводе текущей суммы в кошелёк поступит " +
-                        Money(p.PendingDonations - StreamRules.WithdrawalFee(p.PendingDonations)) + ".");
+                if(p.MaximumWithdrawalRubles>=StreamRules.MinimumWithdrawalRubles)
+                    f.Add("При максимальном доступном переводе в кошелёк поступит "+
+                        Money(p.MaximumWithdrawalRubles-StreamRules.WithdrawalFee(p.MaximumWithdrawalRubles))+".");
+                else if(p.PendingDonations>=StreamRules.MinimumWithdrawalRubles)
+                    f.Add("Сумма начислена; для доступного вывода нужно освободить место в кошельке.");
                 if (p.OrderStatus == OrderStatus.Available && p.EquippedEquipmentId(EquipmentCategory.Microphone)==EquipmentCatalog.StarterMic && p.Balance < StreamRules.MicrophonePrice)
                 {
-                    int target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
+                    long target = StreamRules.MinimumPendingForPrice(p.Balance, StreamRules.MicrophonePrice);
                     if (target > 0) f.Add("Чтобы одного вывода хватило на МК-02, целевой остаток счёта " +
                         Money(target) + "; до него " + Money(Math.Max(0, target - p.PendingDonations)) + ".");
                 }

@@ -13,7 +13,10 @@ internal static partial class SimulationSmoke
         {
             int seed=int.Parse(seedText);var p=CareerProfile.New();int spent=0,peak=0,clock=0,lastCheckpoint=0,maxSubs=0,losing=0;
             long visits=0,viaFeed=0;int sleeps=0;
-            string[] shopping={EquipmentCatalog.LegacyMic,"camera_hd","controller_compact","pc_creator","camera_cinema","pc_performance","pc_flagship"};
+            bool audited=Array.IndexOf(args,"--audit-catalog")>=0;
+            string[] shopping=audited?
+                new[]{EquipmentCatalog.LegacyMic,"camera_hd",EquipmentCatalog.SecondMonitor,"controller_compact","pc_creator","camera_4k","mic_broadcast","camera_cinema","pc_performance","pc_studio_ultra","pc_flagship"}.Where(x=>EquipmentCatalog.Get(x)!=null).ToArray():
+                new[]{EquipmentCatalog.LegacyMic,"camera_hd","controller_compact","pc_creator","camera_cinema","pc_performance","pc_flagship"};
             int shoppingIndex=0;
             for(int n=0;clock+duration<=hours*3600;n++)
             {
@@ -24,7 +27,7 @@ internal static partial class SimulationSmoke
                     p.TotalStreamSeconds,p.UpgradedMicrophone,gain,p.KnownViewerIds,p.FollowerIds,p.ArenaSnapshot(),
                     draft:BroadcastRules.FreeDraft("Эфир"),history:p.History,microphoneId:mic,memberships:p.MembershipsSnapshot(),
                     membershipStart:(long)p.SavedMembershipClock,anonymousFollowers:p.AnonymousFollowers,groupMemberships:p.GroupPassSnapshot());
-                bool play=mode!="idle" && (mode!="varied"||n%3!=0);if(play)s.SetFreeGame(true);
+                bool play=mode!="idle"&&mode!="talk"&&(mode!="varied"||n%3!=0);if(play)s.SetFreeGame(true);
                 for(int sec=0;sec<duration;sec+=2)
                 {
                     double elapsedHomeMinutes=sec*(double)StreamRules.SimulatedMinutesPerFullStream/StreamRules.DurationSeconds;
@@ -46,14 +49,16 @@ internal static partial class SimulationSmoke
                 if(!p.ApplyFinished(s,r))throw new Exception("settlement "+n+" "+p.Balance+" "+p.PendingDonations);
                 if(p.Subscribers<last)losing++;
                 peak=Math.Max(peak,r.PeakViewers);maxSubs=Math.Max(maxSubs,p.Subscribers);
-                if(p.PendingDonations>=StreamRules.MinimumWithdrawalRubles)p.Withdraw();
-                if(mode=="varied" && shoppingIndex<shopping.Length)
+                if(p.PendingDonations>=StreamRules.MinimumWithdrawalRubles)
+                {if(!p.Withdraw()&&audited)throw new Exception("withdraw failed despite model plan: "+p.Balance+" + "+p.PendingDonations);}
+
+                if((mode=="varied"||audited&&mode=="talk") && shoppingIndex<shopping.Length)
                 {
                     string item=shopping[shoppingIndex];int price=EquipmentCatalog.Get(item).PriceRubles;
                     if(p.Balance>=price+255&&p.PurchaseStudioEquipment(item))
                     {
                         if(!p.PickUpDelivery()||!p.InstallDelivery())throw new Exception("install "+item);
-                        spent+=price;shoppingIndex++;
+                        spent+=price;shoppingIndex++;if(audited)Console.WriteLine($"BUY seed={seed} style={mode} hours={(clock+duration+prep)/3600.0:F2} {item} {price} RUB");
                     }
                 }
                 if(mode!="idle")
@@ -68,7 +73,7 @@ internal static partial class SimulationSmoke
                 p.WorldPrepared=false;clock+=duration+prep;
                 if(!p.IsValid())throw new Exception("career "+n);
                 if(clock/18000>lastCheckpoint || clock+duration>hours*3600)
-                {lastCheckpoint=clock/18000;Console.WriteLine($"seed={seed} mode={mode} show={duration}s hours={clock/3600.0:F2} followers={p.Subscribers} peak={peak} maxFollowers={maxSubs} lossShows={losing} paidNow={p.PaidSubscribers} spent={spent} cash={p.Balance} supplies={shoppingIndex} shows={p.CompletedStreams} viaFeed={viaFeed} recVisits={visits} meals={p.FoodEaten} sleeps={sleeps}");}
+                {lastCheckpoint=clock/18000;Console.WriteLine($"seed={seed} mode={mode} show={duration}s hours={clock/3600.0:F2} followers={p.Subscribers} peak={peak} maxFollowers={maxSubs} lossShows={losing} paidNow={p.PaidSubscribers} spent={spent} cash={p.Balance} supplies={shoppingIndex} shows={p.CompletedStreams} viaFeed={viaFeed} recVisits={visits} meals={p.FoodEaten} sleeps={sleeps} grossDonations={p.TotalGrossDonations} grossPaid={p.TotalGrossPaidSubscriptions} platformFees={p.TotalPlatformFees} transferFees={p.TotalTransferFees} foodRub={p.FoodSpentRubles} pending={p.PendingDonations}");}
                 if(mode=="idle"&&(p.Subscribers>0||p.TotalCashTransferred>0))throw new Exception("idle mint");
             }
             if(Array.IndexOf(args,"--persist")>=0)

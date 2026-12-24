@@ -34,7 +34,7 @@ internal static partial class SimulationSmoke
         Check(c.StartNewCareer(false)&&String.IsNullOrEmpty(c.HostConditionNotice),"healthy start no nuisance warning");
         for(int i=0;i<29;i++)c.AdvanceWorldTime(60);
         Check(c.FlushWorldTime()&&c.StartFreeStream(456)&&c.ActiveSession.PresenterStrain>.95&&c.HostConditionNotice.Contains("усталость и голод")&&c.ActiveSession.HostConditionNotice==c.HostConditionNotice,"actual in-world depletion warns locally; stream still starts");
-        int wallet=c.Profile.Balance;Check(c.TakeFridgePortion()&&c.EatHeldPortion()&&!c.ActiveSession.HostConditionNotice.Contains("голод")&&c.ActiveSession.HostConditionNotice.Contains("усталость")&&c.ActiveSession.PresenterStrain>0,"real food restores hunger while still live; only true remaining fatigue is shown");
+        long wallet=c.Profile.Balance;Check(c.TakeFridgePortion()&&c.EatHeldPortion()&&!c.ActiveSession.HostConditionNotice.Contains("голод")&&c.ActiveSession.HostConditionNotice.Contains("усталость")&&c.ActiveSession.PresenterStrain>0,"real food restores hunger while still live; only true remaining fatigue is shown");
         Check(!c.SleepHours(8)&&c.FinishStream()&&c.SleepHours(8)&&c.TakeFridgePortion()&&c.EatHeldPortion()&&String.IsNullOrEmpty(c.HostConditionNotice)&&c.Profile.Balance==wallet,"sleep plus food recovers with no fee/hard earnings penalty");
         var recovered=new CareerService(store);Check(recovered.StartFreeStream(456)&&recovered.ActiveSession.PresenterStrain==0&&recovered.ActiveSession.HostConditionNotice==string.Empty,"restored ability survives real save/reopen, no offline aging");
         // Playable path out of a genuinely depleted low-cash save; no seed money or magic recovery item.
@@ -46,14 +46,27 @@ internal static partial class SimulationSmoke
         var hungry=poor.Copy();hungry.PrepareWorld(poor,1800);hungry.WorldPrepared=false;
         Check(hungry.Balance==65&&hungry.FridgePortions==0&&hungry.SavedEnergy==0&&hungry.SavedHunger==1&&hungry.IsValid()&&brokeStore.Commit(hungry,null,CareerLoadStatus.Missing,true,out _),"actual spent savings, empty fridge and no synthetic grant");
         var down=new CareerService(brokeStore);Check(down.SleepHours(8)&&down.Hunger01==1&&!down.BuyFridgePortion(down.Profile.NextFoodPurchaseId),"free rest helps even if player cannot afford food, no negative balance");
-        int needed=0;
+        long revisionBefore=down.Profile.Revision;string budget=down.FoodBudgetNotice;
+        Check(budget.Contains(StreamRules.Rubles(20))&&budget.Contains(StreamRules.Rubles(150))&&down.Profile.Revision==revisionBefore&&down.Profile.Balance==65,
+            "actual low-wallet difference, correct transfer minimum when pending zero, read-only advice");
+        int needed=0;bool showedReady=false;
         while(down.Profile.Balance<CareerProfile.FridgePortionPriceRubles&&needed<160)
         {
             Check(down.StartFreeStream(71557+needed*83)&&down.SetFreeStreamGame(true)&&down.SetMicGain(.55),"hungry novice can start a regular uncapped show");
             for(int sec=0;sec<150;sec+=2){down.Advance(2);if(sec%6==0)down.RecordFpsShot(true,true);if(sec>0&&sec%40==0)down.RecordFpsRound(true);if(down.ActiveSession.ActiveQuestion!=null)down.AnswerQuestion();}
-            Check(down.FinishStream(),"no forced cancellation");if(down.Profile.PendingDonations>=StreamRules.MinimumWithdrawalRubles)down.WithdrawDonations();needed++;
+            Check(down.FinishStream(),"no forced cancellation");
+            if(down.Profile.PendingDonations>=StreamRules.MinimumWithdrawalRubles)
+            {
+                Check(down.FoodBudgetNotice.Contains("после вывода")&&down.Profile.Balance==65,"advice changes only once real pending balance can pay the shortage");
+                var liveSameBalance=new CareerService(brokeStore);
+                Check(liveSameBalance.StartFreeStream(4813)&&liveSameBalance.FoodBudgetNotice.Contains("после завершения эфира")&&
+                    !liveSameBalance.WithdrawDonations()&&liveSameBalance.Profile.Balance==65,
+                    "same real pending funds, but live advice never promises withdrawal before the broadcast ends");
+                showedReady=true;down.WithdrawDonations();
+            }
+            needed++;
         }
-        Check(down.Profile.Balance>=CareerProfile.FridgePortionPriceRubles&&down.BuyFridgePortion(down.Profile.NextFoodPurchaseId)&&down.TakeFridgePortion()&&down.EatHeldPortion()&&down.Hunger01<.8,"verified active exit from low-money hunger without loan, gifted equipment, platform ad or cheat");
+        Check(showedReady&&down.FoodBudgetNotice.Contains(StreamRules.Rubles(CareerProfile.FridgePortionPriceRubles))&&down.Profile.Balance>=CareerProfile.FridgePortionPriceRubles&&down.BuyFridgePortion(down.Profile.NextFoodPurchaseId)&&down.TakeFridgePortion()&&down.EatHeldPortion()&&down.Hunger01<.8,"verified active exit from low-money hunger without loan, gifted equipment, platform ad or cheat");
         Console.WriteLine("65 RUB and an empty fridge: recovered via "+needed+" active test broadcasts, ordinary platform withdrawal and an 85 RUB portion.");
         Console.WriteLine($"Same six seeds / 8 min, 2M following, identical hardware/arena: rested average viewers {good/6:F0}, deprived {bad/6:F0}; successful actual answers {restedAnswers} vs {tiredAnswers} across the six paired streams.");
     }

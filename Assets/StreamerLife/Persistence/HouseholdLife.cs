@@ -86,12 +86,31 @@ namespace StreamerLifeTrue
             if(!HasSave||HasPendingSettlement)return Fail("Карьера недоступна.");
             var c=HouseholdCandidate();if(!c.EatFood())return Fail("Сначала возьмите еду.");return Save(c);
         }
+        /// <summary>Read-only, fee-aware food budget. Never grants money or spends automatically.</summary>
+        public string FoodBudgetNotice
+        {
+            get
+            {
+                if(!HasSave)return string.Empty;
+                int stock=Profile.FridgePortions,price=CareerProfile.FridgePortionPriceRubles;
+                if(stock>=CareerProfile.FridgeCapacity)return "Холодильник заполнен.";
+                if(Profile.Balance>=price)return "Порция стоит "+StreamRules.Rubles(price)+".";
+                long pending=Profile.PendingDonations;
+                long need=StreamRules.MinimumPendingForPrice(Profile.Balance,price);
+                string budget="До порции не хватает "+StreamRules.Rubles(price-Profile.Balance)+".";
+                if(need<=0)return budget;
+                if(pending>=need&&Profile.MaximumWithdrawalRubles<need)return budget+" Сумма начислена, но доступный вывод ограничен пределом учёта.";
+                if(pending>=need)
+                    return budget+(ActiveSession==null?" Её можно оплатить после вывода средств.":" Можно вывести средства после завершения эфира.");
+                return budget+" На платформе "+StreamRules.Rubles(pending)+"; до подходящего вывода нужно ещё "+StreamRules.Rubles(need-pending)+".";
+            }
+        }
         public bool BuyFridgePortion(long expectedPurchaseId)
         {
             if(!HasSave||HasPendingSettlement||expectedPurchaseId<=0)return Fail("Заказ недоступен.");
             if(expectedPurchaseId==Profile.FoodPurchases)return Success();
             if(expectedPurchaseId!=Profile.NextFoodPurchaseId)return Fail("Откройте актуальный заказ.");
-            var c=HouseholdCandidate();if(!c.BuyFood())return Fail("Не хватает места в холодильнике или денег.");return Save(c);
+            var c=HouseholdCandidate();if(!c.BuyFood())return Fail(FoodBudgetNotice);return Save(c);
         }
         public bool SleepHours(int hours)
         {

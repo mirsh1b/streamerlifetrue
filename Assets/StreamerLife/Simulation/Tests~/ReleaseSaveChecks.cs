@@ -21,7 +21,7 @@ internal static partial class SimulationSmoke
         Check(p.ArenaWins==int.Parse(e[15])&&p.ArenaCredits==int.Parse(e[16])&&p.History[0].Id==int.Parse(e[17])&&p.History[0].PayoutRubles==int.Parse(e[18])&&Math.Abs(p.Reputation-double.Parse(e[19],CultureInfo.InvariantCulture))<1e-9,"actual last episode, reputation, arena wins and arena credits are preserved");
         if(e[14]!="")Check(p.IsDeskMatOwned(e[14])&&p.EquippedDeskMatId==e[14],"paid physical desk mat preserved, not recreated");
         Check(p.CurrentHomeId=="comfort"&&!p.IsEquipmentPurchased(EquipmentCatalog.SecondMonitor)&&p.PaidSubscribers==0&&p.RegularViewers.Count==0&&p.DirectIncomeRubles==0&&p.StudioOffer==null,"old apartment retained; no invented memberships, gear, deals, fans");
-        int wallet=p.Balance,episodes=p.CompletedStreams;long revision=p.Revision;
+        long wallet=p.Balance;int episodes=p.CompletedStreams;long revision=p.Revision;
         var stale=new CareerService(store);
         Check(c.SetTestHome("dorm")&&c.SetEncoderSettings(540,24,4500)&&c.TakeFridgePortion()&&c.EatHeldPortion()&&c.SetFollowedCreator("nika",true)&&c.AddCreatorFriend("nika"),"legacy slot can use new home, food, encoder, followed creator and local friends");
         Check(!stale.SetTestHome("dorm"),"concurrent old instance cannot overwrite an advanced revision");

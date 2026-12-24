@@ -360,11 +360,24 @@ namespace StreamerLifeTrue
 
         public bool WithdrawDonations()
         {
-            if (!CanChangeEquipment()) return false;
-            if (Profile.PendingDonations < StreamRules.MinimumWithdrawalRubles)
-                return Fail("Для вывода нужно не менее " + StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles) + ".");
-            var candidate = Profile.Copy();
-            if (!candidate.Withdraw()) return Fail("Не удалось провести перевод.");
+            if(!CanChangeEquipment())return false;
+            return WithdrawSelected(Profile.MaximumWithdrawalRubles);
+        }
+        // Partial requests must identify the precise revision displayed at confirmation.
+        // A double-click or a replay after reload cannot debit the same request twice.
+        public bool WithdrawDonations(long amount,long expectedRevision)
+        {
+            if(!CanChangeEquipment())return false;
+            if(Profile.Revision!=expectedRevision)return Fail("Счёт изменился. Проверьте актуальную сумму вывода.");
+            return WithdrawSelected(amount);
+        }
+        private bool WithdrawSelected(long amount)
+        {
+            if(Profile.PendingDonations<StreamRules.MinimumWithdrawalRubles)
+                return Fail("Для вывода нужно не менее "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles)+".");
+            if(amount<StreamRules.MinimumWithdrawalRubles||amount>Profile.MaximumWithdrawalRubles)
+                return Fail("Выберите сумму от "+StreamRules.Rubles(StreamRules.MinimumWithdrawalRubles)+" до "+StreamRules.Rubles(Profile.MaximumWithdrawalRubles)+".");
+            var candidate=Profile.Copy();if(!candidate.Withdraw(amount))return Fail("Не удалось провести перевод: числовой предел учёта.");
             return Save(candidate);
         }
 

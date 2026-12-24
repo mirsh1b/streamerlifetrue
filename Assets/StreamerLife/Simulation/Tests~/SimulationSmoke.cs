@@ -17,10 +17,12 @@ internal static partial class SimulationSmoke
     {
         try
         {
+            if(args.Length==2&&args[0]=="--verify-wallet-v5"){VerifyWalletV5(args[1]);return 0;}
             if(args.Length==2&&args[0]=="--verify-release-save"){ReleaseSaveChecks(args[1]);return 0;}
             if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
             if(args.Contains("--friend-inbox-only")){CreatorInboxChecks();Console.WriteLine($"PASS: {_checks} creator inbox checks");return 0;}
+            if(args.Contains("--wide-wallet-only")){WideWalletChecks();Console.WriteLine($"PASS: {_checks} wide-wallet checks");return 0;}
             if(args.Contains("--needs-only")){PresenterNeedsChecks();Console.WriteLine($"PASS: {_checks} presenter-condition checks");return 0;}
             if(args.Contains("--regulars-only")){ReturningViewerChecks();Console.WriteLine($"PASS: {_checks} regular-viewer checks");return 0;}
             if(args.Contains("--deals-only")){StudioDealChecks();Console.WriteLine($"PASS: {_checks} deal checks");return 0;}
@@ -43,6 +45,7 @@ internal static partial class SimulationSmoke
             StudioDealChecks();
             ReturningViewerChecks();
             PresenterNeedsChecks();
+            WideWalletChecks();
             CreatorInboxChecks();
             BrowserChecks();
             DeskMatDeliveryChecks();

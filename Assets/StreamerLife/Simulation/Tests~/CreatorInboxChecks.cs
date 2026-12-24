@@ -33,7 +33,7 @@ internal static partial class SimulationSmoke
         long n=c.Profile.CreatorInviteNumber(id);double until=c.Profile.CreatorInviteUntil(id);
         Check(!c.IsBroadcastLive&&c.GetCreatorPresence(id)==CreatorPresence.Available&&c.Profile.CreatorMessages(id).Last().FromPlayer==false&&until>c.WorldMinutes,
             "invitation from actual online friend with a concrete unexpired window; no automatic game or fake payer");
-        var refused=DealCopy(store);int initial=refused.Profile.Balance;int paid=refused.Profile.PaidSubscribers;
+        var refused=DealCopy(store);long initial=refused.Profile.Balance;int paid=refused.Profile.PaidSubscribers;
         Check(refused.ReplyToCreatorInvitation(id,n,false)&&!refused.ReplyToCreatorInvitation(id,n,true)&&refused.Profile.Balance==initial&&refused.Profile.IsCreatorFriend(id)&&refused.Profile.PaidSubscribers==paid,"decline freely, cannot reverse an already answered packet, no monetary or social penalty");
         long declinedNumber=refused.Profile.CreatorInviteNumber(id);WaitInbox(refused,refused.WorldMinutes+1440);Check(declinedNumber==refused.Profile.CreatorInviteNumber(id),"same NPC will not spam the next day");
         var timed=DealCopy(store);WaitInbox(timed,until+1);Check(timed.Profile.GetCreatorInvite(id)==CreatorInviteStage.Declined&&!timed.ReplyToCreatorInvitation(id,n,true)&&!timed.BeginCreatorSession(id),"actual game clock expires invitation without starting anything");

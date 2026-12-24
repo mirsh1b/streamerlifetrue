@@ -18,10 +18,10 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired=true)] public int NewViewers { get; private set; }
         [DataMember(IsRequired=true)] public int ReturningViewers { get; private set; }
         [DataMember(IsRequired=true)] public bool ViewerHistoryComplete { get; private set; }
-        [DataMember(IsRequired=true)] public int PendingAfterSettlementRubles { get; private set; }
+        [DataMember(IsRequired=true)] public long PendingAfterSettlementRubles { get; private set; }
         [DataMember(IsRequired=true)] public int WithdrawalThresholdAtSettlementRubles { get; private set; }
-        [DataMember(IsRequired=true)] public int WithdrawalFeeAtSettlementRubles { get; private set; }
-        [DataMember(IsRequired=true)] public int WithdrawableAfterSettlementRubles { get; private set; }
+        [DataMember(IsRequired=true)] public long WithdrawalFeeAtSettlementRubles { get; private set; }
+        [DataMember(IsRequired=true)] public long WithdrawableAfterSettlementRubles { get; private set; }
         [DataMember(IsRequired=true)] public string Insight { get; private set; }
         [DataMember(IsRequired=true)] public int InsightEventId { get; private set; }
         [DataMember(EmitDefaultValue=false)] public bool VarietyBonusApplied { get; private set; }
@@ -36,7 +36,7 @@ namespace StreamerLifeTrue
         public int WeekIndex=>BroadcastRules.WeekAtTick(EndCareerTick);
 
         internal BroadcastRecap(BroadcastDraft draft,StreamResult result,long startCareerTick,int distinct,int returning,
-            bool historyComplete,int pending,List<BroadcastEvent> events,List<BroadcastFormatOutcome> formatOutcomes)
+            bool historyComplete,long pending,List<BroadcastEvent> events,List<BroadcastFormatOutcome> formatOutcomes)
         {
             Title=draft.Title;FormatId=draft.FormatId;GoalId=draft.GoalId;
             GoalAchieved=BroadcastRules.GoalAchieved(GoalId,result);
@@ -107,7 +107,7 @@ namespace StreamerLifeTrue
                 EndCareerTick-StartCareerTick!=(long)Math.Round(result.ElapsedSeconds*StreamRules.TickRate)||
                 DistinctViewers<result.PeakViewers-result.AnonymousPeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
                 NewViewers<0||ReturningViewers<0||NewViewers+ReturningViewers!=DistinctViewers||
-                PendingAfterSettlementRubles<result.PayoutRubles||PendingAfterSettlementRubles>StreamRules.WealthLimit||
+                PendingAfterSettlementRubles<result.PayoutRubles||
                 WithdrawalThresholdAtSettlementRubles<1||WithdrawalThresholdAtSettlementRubles>StreamRules.WealthLimit||
                 WithdrawalFeeAtSettlementRubles<0||WithdrawalFeeAtSettlementRubles>PendingAfterSettlementRubles||
                 (PendingAfterSettlementRubles<WithdrawalThresholdAtSettlementRubles&&WithdrawalFeeAtSettlementRubles!=0)||

@@ -28,7 +28,7 @@ internal static partial class SimulationSmoke
             if(run==0){Check(c.Profile.SuccessfulCreatorCollaborations==1&&!c.RefreshStudioOffer(),"one meeting does not mint a deal");c.AdvanceWorldTime(44);}
         }
         Check(c.Profile.SuccessfulCreatorCollaborations==2&&c.RefreshStudioOffer(),"second valid co-stream unlocks optional partner");
-        long id=c.Profile.StudioOffer.Id;int initial=c.Profile.Balance;var offer=c.Profile.StudioOffer;
+        long id=c.Profile.StudioOffer.Id;long initial=c.Profile.Balance;var offer=c.Profile.StudioOffer;
         Check(offer.Stage==StudioDealStage.Offered&&offer.BaseRubles==1800&&offer.BonusRubles==400&&offer.FirstWindow<=c.WorldMinutes&&offer.SecondWindow>c.WorldMinutes&&c.Profile.Balance==initial&&!c.RefreshStudioOffer(),"frozen terms, distinct usable windows, no payment for viewing");
         var no=DealCopy(store);Check(no.DeclineStudioOffer(id)&&no.DeclineStudioOffer(id)&&!no.AcceptStudioOffer(id,1)&&no.Profile.Balance==initial&&no.StartFreeStream(989)&&no.FinishStream(),"decline preserves normal free career");
         var late=DealCopy(store);Check(late.AcceptStudioOffer(id,2)&&!late.AcceptStudioOffer(id,1)&&late.MoveStudioOffer(id,1)&&!late.MoveStudioOffer(id,2)&&late.Profile.StudioOffer.Moved,"schedule once, one deliberate revision only");
@@ -45,12 +45,12 @@ internal static partial class SimulationSmoke
         var baseOnly=DealCopy(store);Check(baseOnly.StartFreeStream(332)&&baseOnly.SetFreeStreamGame(true)&&baseOnly.DiscloseStudioOffer(id),"explicitly announce again after restart");
         baseOnly.Advance(42);Check(baseOnly.RecordFpsRound(false)&&baseOnly.FinishStream()&&baseOnly.Profile.Balance==initial+1800&&baseOnly.Profile.StudioOffer.PaidBonusRubles==0,"actual round pays fixed amount even after loss and without optional bonus");
         for(int i=0;i<350;i+=2){c.Advance(2);if(c.ActiveSession.ActiveQuestion!=null)c.ActiveSession.AnswerQuestion();if(i==30)c.RecordFpsShot(true,true);if(i==70)c.RecordFpsRound(true);}
-        long before=c.Profile.TotalCashTransferred;int priorPending=c.Profile.PendingDonations;var real=c.ActiveSession;
-        var cap=c.Profile.Copy();int delta=StreamRules.WealthLimit-cap.Balance;cap.TotalGrossDonations+=delta;cap.TotalCashTransferred+=delta;cap.Balance+=delta;
-        Check(cap.IsValid(),"explicit historical ledger fixture at maximum wallet; not default game money");
+        long before=c.Profile.TotalCashTransferred;long priorPending=c.Profile.PendingDonations;var real=c.ActiveSession;
+        var cap=c.Profile.Copy();long delta=StreamRules.WealthLimit-cap.Balance;cap.TotalGrossDonations+=delta;cap.TotalCashTransferred+=delta;cap.Balance+=delta;
+        Check(cap.IsValid(),"explicit historical ledger fixture at former maximum wallet; not default game money");
         var frozen=real.Freeze();Check(cap.ApplyFinished(real,frozen)&&cap.SettleStudioOffer(real,frozen)&&cap.IsValid()&&
-            cap.DeferredDirectRubles==2200&&cap.Balance==StreamRules.WealthLimit&&cap.StudioReceipts[0].Deferred&&!cap.RedeemStudio(),"full wallet retains payment separately without blocking broadcast settlement");
-        Check(cap.BuyFood()&&cap.RedeemStudio()&&cap.DeferredDirectRubles==2200-CareerProfile.FridgePortionPriceRubles&&cap.IsValid(),"only newly available wallet room is claimed; no duplicate income");
+            cap.DeferredDirectRubles==0&&cap.Balance==StreamRules.WealthLimit+2200L&&!cap.StudioReceipts[0].Deferred&&!cap.RedeemStudio(),
+            "former billion-ruble limit no longer defers ordinary direct payment");
         using(var held=new FileStream(Path.Combine(dir,"career.lock"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
         {Check(!c.FinishStream()&&c.Profile.DirectIncomeRubles==0&&c.Profile.Balance==initial&&c.Profile.StudioReceipts.Count==0,"failed atomic commit leaves both wallet and contract unpaid");}
         Check(real.ChannelAnswerCount>=2&&real.FpsRounds>=1&&c.FinishStream()&&!c.FinishStream(),"real post-disclosure game and community segment");

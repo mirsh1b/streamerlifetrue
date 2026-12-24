@@ -33,7 +33,7 @@ namespace StreamerLifeTrue
         [DataMember] public int StreamId{get;internal set;}
         [DataMember] public int BaseRubles{get;internal set;}
         [DataMember] public int BonusRubles{get;internal set;}
-        [DataMember] public int WalletAfter{get;internal set;}
+        [DataMember] public long WalletAfter{get;internal set;}
         [DataMember] public bool Deferred{get;internal set;}
         public int TotalRubles=>BaseRubles+BonusRubles;
     }
@@ -82,8 +82,8 @@ namespace StreamerLifeTrue
             int amount=d.BaseRubles+(bonusDone?d.BonusRubles:0);
             if(_studioReceipts!=null&&_studioReceipts.Exists(x=>x.OfferId==d.Id))return false;
             d.Stage=StudioDealStage.Paid;d.PaidBaseRubles=d.BaseRubles;d.PaidBonusRubles=bonusDone?d.BonusRubles:0;
-            DirectIncomeRubles+=amount;bool defer=(long)Balance+amount>StreamRules.WealthLimit;
-            if(defer)DeferredDirectRubles+=amount;else Balance+=amount;
+            DirectIncomeRubles=checked(DirectIncomeRubles+amount);bool defer=Balance>long.MaxValue-amount;
+            if(defer)DeferredDirectRubles=checked(DeferredDirectRubles+amount);else Balance=checked(Balance+amount);
             if(_studioReceipts==null)_studioReceipts=new List<StudioReceipt>();
             _studioReceipts.Add(new StudioReceipt{OfferId=d.Id,StreamId=result.Id,BaseRubles=d.PaidBaseRubles,BonusRubles=d.PaidBonusRubles,WalletAfter=Balance,Deferred=defer});
             if(_studioReceipts.Count>20){_archivedStudioRubles+=_studioReceipts[0].TotalRubles;_studioReceipts.RemoveAt(0);}
@@ -91,8 +91,8 @@ namespace StreamerLifeTrue
         }
         internal bool RedeemStudio()
         {
-            long transfer=Math.Min(DeferredDirectRubles,StreamRules.WealthLimit-(long)Balance);
-            if(transfer<=0)return false;Balance+=(int)transfer;DeferredDirectRubles-=transfer;return true;
+            long transfer=Math.Min(DeferredDirectRubles,long.MaxValue-Balance);
+            if(transfer<=0)return false;Balance=checked(Balance+transfer);DeferredDirectRubles-=transfer;return true;
         }
         private bool ValidStudioPartnership()
         {
@@ -101,7 +101,7 @@ namespace StreamerLifeTrue
             long sum=_archivedStudioRubles,prev=0;int last=0;
             if(_studioReceipts!=null)foreach(var r in _studioReceipts)
             {
-                if(r==null||r.OfferId<=prev||r.StreamId<=last||r.StreamId>CompletedStreams||r.WalletAfter<0||r.WalletAfter>StreamRules.WealthLimit||
+                if(r==null||r.OfferId<=prev||r.StreamId<=last||r.StreamId>CompletedStreams||r.WalletAfter<0||
                     r.BaseRubles<=0||r.BaseRubles>1000000||r.BonusRubles<0||r.BonusRubles>1000000)return false;
                 prev=r.OfferId;last=r.StreamId;sum+=r.TotalRubles;
             }
