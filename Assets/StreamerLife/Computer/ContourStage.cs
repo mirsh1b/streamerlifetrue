@@ -19,7 +19,7 @@ namespace StreamerLifeTrue
         private bool showcaseLens;
         private readonly RenderTexture surface;
         private readonly ContourMeshBank bank;
-        private readonly Material atlas,garden,tubeFinish;
+        private readonly Material atlas,tubeFinish;
         private readonly ContourLighting lighting;
         private readonly ContourPulseFx fx;
         private int finish=-1;
@@ -40,22 +40,22 @@ namespace StreamerLifeTrue
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
         internal Vector3 World(ContourPoint p)=>root.transform.position+new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal ContourStage(Transform owner)
+        internal ContourStage(Transform owner,bool spectator=false)
         {
             root=new GameObject("КОНТУР • изолированная мини-арена");
             if(owner.gameObject.scene.IsValid()&&root.scene!=owner.gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,owner.gameObject.scene);
-            root.transform.position=new Vector3(2176,-4096,2176);
+            // A local channel feed has its own camera/volume/geometry; it never moves the player match.
+            root.transform.position=new Vector3(2176,spectator?-8192:-4096,2176);
             root.layer=Layer;
             try {
             bank=new ContourMeshBank();
             var seed=Resources.Load<Material>("Volna/ContourCeramic");
             if(seed==null)throw new InvalidOperationException("Не найден материал КОНТУРА.");
             atlas=new Material(seed){name="КОНТУР • палитра Kenney"};
-            var playerPalette=Resources.Load<Texture2D>("Volna/ContourPalette");var plantPalette=Resources.Load<Texture2D>("Volna/ContourGardenPalette");
-            if(playerPalette==null||plantPalette==null)throw new InvalidOperationException("Не найдена цветовая палитра арены.");
+            var playerPalette=Resources.Load<Texture2D>("Volna/ContourPalette");
+            if(playerPalette==null)throw new InvalidOperationException("Не найдена цветовая палитра арены.");
             atlas.SetTexture("_DetailMap",null);atlas.DisableKeyword("_DETAIL_MAP");atlas.SetTexture("_BaseColorMap",playerPalette);atlas.SetColor("_BaseColor",Color.white);atlas.SetFloat("_Smoothness",.32f);
-            garden=new Material(atlas){name="КОНТУР • мини-арена Kenney"};garden.SetTexture("_BaseColorMap",plantPalette);garden.SetFloat("_Smoothness",.18f);
             lighting=new ContourLighting(root.transform,Layer);
             var cameraObject=new GameObject("Камера арены",typeof(Camera));
             cameraObject.transform.SetParent(root.transform,false);cameraObject.layer=Layer;camera=cameraObject.GetComponent<Camera>();
@@ -163,28 +163,13 @@ namespace StreamerLifeTrue
             if(map.Tier==tier)return;tier=map.Tier;
             if(stage!=null){stage.gameObject.SetActive(false);UnityEngine.Object.Destroy(stage.gameObject);}
             stage=Node(root.transform,"Станция "+ContourMap.Name(tier)).transform;actors.Clear();lamps.Clear();
-            float x=(float)map.HalfX,z=(float)map.HalfZ;
             shell?.Dispose();lighting.Tier(tier);var architecture=new ContourArchitecture(map);
             shell=new ContourArchitectureView(stage.gameObject,architecture,atlas);
             camera.backgroundColor=DeskPalette.Hex(architecture.Sky);hd.backgroundColorHDR=camera.backgroundColor;
             foreach(var b in map.Blocks)
                 Model(stage,"baffle",new Vector3((float)b.X,.24f,(float)b.Z),new Vector3((float)b.W+.02f,.47f,(float)b.D+.02f),atlas);
-            for(int k=0;k<8;k++){
-                float angle=(k*45+17)*Mathf.Deg2Rad;
-                float u=Mathf.Sin(angle),v=Mathf.Cos(angle),scale=Mathf.Max(Mathf.Abs(u),Mathf.Abs(v));
-                Vector3 pos=new Vector3(u/scale*(x+2.6f),0,v/scale*(z+2.6f));
-                Model(stage,"plinth",pos+Vector3.up*2.35f,new Vector3(2.4f,.42f,2.4f),atlas);
-                var plant=Model(stage,"tree",pos+Vector3.up*(4.15f+(k%3)*.10f),new Vector3(2.8f,3.55f+(k%3)*.20f,2.9f),garden);
-                plant.localRotation=Quaternion.Euler(0,k*53,0);
-                if(k%2==1)Model(stage,"column",pos*.97f+Vector3.up*2.41f,new Vector3(.86f,4.82f,.86f),garden);
-                if(k%2==0)Model(stage,"cloud",pos*2.6f+Vector3.up*(8+k*.24f),new Vector3(6,1.5f,3.8f),atlas);
-            }
-            for(int i=-1;i<=1;i+=2){
-                var banner=Model(stage,"banner",new Vector3(i*(x-.43f),2.72f,z+.26f),new Vector3(1.13f,2.45f,.48f),garden);
-                banner.localRotation=Quaternion.Euler(0,180,0);
-                Model(stage,"masonry",new Vector3(i*(x+.47f),1.68f,z-1.10f),new Vector3(1.1f,3.36f,2.2f),garden);
-            }
-            Model(stage,"trophy",new Vector3(0,4.69f,z+2.15f),new Vector3(.85f,.77f,.54f),garden);
+            // The industrial skyline, glazing and fixtures are baked into the shell.
+            // No floating cloud, isolated stone columns or decorative trophy renderers.
             for(int i=0;i<map.BotCount;i++){
                 var a=Node(stage,"Соперник "+(i+1)).transform;
                 Model(a,"opponent",new Vector3(0,1.13f,0),new Vector3(1.03f,1.19f,.86f),atlas).localRotation=Quaternion.Euler(0,180,0);
@@ -231,7 +216,7 @@ namespace StreamerLifeTrue
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}
             if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}bank?.Dispose();shell?.Dispose();lighting?.Dispose();
-            if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(garden!=null)UnityEngine.Object.Destroy(garden);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
+            if(atlas!=null)UnityEngine.Object.Destroy(atlas);if(tubeFinish!=null)UnityEngine.Object.Destroy(tubeFinish);if(sampleFinish!=null)UnityEngine.Object.Destroy(sampleFinish);
             foreach(var m in swatches.Values)UnityEngine.Object.Destroy(m);
         }
     }

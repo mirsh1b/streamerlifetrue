@@ -62,6 +62,12 @@ namespace StreamerLifeTrue
             ApplyVolumes();
         }
 
+        internal void MoveRoomSources(Transform window)
+        {
+            if(fan && sourcePc)fan.transform.position=sourcePc.TransformPoint(new Vector3(0,.27f,.10f));
+            if(windowBed && window)windowBed.transform.position=window.position;
+        }
+
         // Unity may refuse exposed AudioMixer values during Awake. Set again in Start, after DSP initialization.
         private void Start(){ mixerCanSet=true; ApplyVolumes(); }
         private AudioSource[] MakePool(int count,bool spatial)
@@ -81,6 +87,11 @@ namespace StreamerLifeTrue
             if(clips.TryGetValue(clip,out var c)){s.clip=c;s.Play();} return s;
         }
 
+        public void UsePortableVolumes(float master,float room,float ui)
+        {
+            // Portable presentation owns serialization; a legacy preference is only read during migration.
+            persistPreferences=false;settingsDirty=false;SetVolumes(master,room,ui);
+        }
         public void SetVolumes(float master,float room,float ui)
         {
             MasterVolume=Gain(master,MasterVolume);RoomVolume=Gain(room,RoomVolume);UiVolume=Gain(ui,UiVolume);

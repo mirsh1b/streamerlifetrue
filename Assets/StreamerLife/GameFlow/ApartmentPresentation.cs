@@ -6,7 +6,7 @@ namespace StreamerLifeTrue
     // Projects a persisted order status into the room. One physical box across all order states.
     internal sealed class ApartmentPresentation
     {
-        readonly Transform parcelLocation;
+        Transform parcelLocation;
         readonly ApartmentWalker walker;
         readonly WorkstationRig rig;
         GameObject parcel;
@@ -135,6 +135,14 @@ namespace StreamerLifeTrue
             foreach(var renderer in boxRenderers)renderer.enabled=value;
         }
 
+        internal void MoveDeliveryShelf(Transform next)
+        {
+            parcelLocation=next;
+            if (parcel && shownPlace==ParcelPlace.Door) {
+                parcel.transform.SetParent(next,false);
+                parcel.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
+            }
+        }
         public void Dispose()=>ClearParcel();
 
         public static string Hint(ApartmentAction action, CareerProfile p)
@@ -146,6 +154,8 @@ namespace StreamerLifeTrue
                     return p.ActiveDeliveryStatus==OrderStatus.Carried
                         ?(p.PendingDeliveryKind==DeliveryKind.DeskMat?"E   Положить новый коврик":"E   Установить микрофон")
                         :"E   Сесть за компьютер";
+                case ApartmentAction.TestHomeDoor:
+                    return "E   Перейти в другую квартиру · бесплатно";
                 case ApartmentAction.Delivery:
                     return p.ActiveDeliveryStatus==OrderStatus.AtDoor
                         ?(p.PendingDeliveryKind==DeliveryKind.DeskMat?"E   Взять посылку с ковриком":"E   Взять микрофон") : null;

@@ -159,3 +159,11 @@ crashlytics-build.properties
 /RuntimePair/
 /RuntimePlayer/
 /RuntimeSmoke/
+
+# Personal avatar packages are local data, not redistribution assets.
+*.studioactor
+/Avatar/
+/Assets/LocalOnly/
+/Tools/Avatar/Checks/bin/
+/Tools/Avatar/Checks/obj/
+!Tools/Avatar/Checks/ActorChecks.csproj

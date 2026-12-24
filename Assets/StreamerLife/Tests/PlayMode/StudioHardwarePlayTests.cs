@@ -1,0 +1,48 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+namespace StreamerLifeTrue.Tests
+{
+    public sealed class StudioHardwarePlayTests
+    {
+        [UnityTest] public IEnumerator FittedCameraHasAVisibleWorldLensAndNoFakeOwnership()
+        {
+            var root=new GameObject("Hardware test only");try{
+                var rig=WorkstationRig.Create(root.transform);
+                Assert.That(rig.StudioLens,Is.Null);Assert.That(rig.SecondaryScreenCenter,Is.Null);
+                foreach(string id in new[]{"camera_hd","camera_4k","camera_cinema"}){
+                    rig.SetStudioEquipment(id,"pc_starter","controller_none");rig.SetPerformerSeated(true);yield return null;
+                    Assert.That(rig.StudioLens,Is.Not.Null);Assert.That(rig.StudioSubject.gameObject.activeInHierarchy,Is.True);
+                    Assert.That(rig.StudioLens.GetComponentInParent<WorkstationRig>(),Is.EqualTo(rig));
+                    Assert.That(Vector3.Distance(rig.StudioLens.position,rig.StudioSubject.position),Is.InRange(.45f,1.55f));
+                    Assert.That(rig.StudioSubject.gameObject.layer,Is.EqualTo(StudioActor.PortraitLayer));
+                    var previous=rig.StudioLens;rig.SetStudioEquipment(id,"pc_starter","controller_none");
+                    Assert.That(rig.StudioLens,Is.SameAs(previous),"Repeated synchronization should not recreate an owned device.");
+                }
+                rig.SetStudioEquipment("camera_none","pc_starter","controller_none");rig.SetPerformerSeated(false);
+                Assert.That(rig.StudioLens,Is.Null);rig.SetSecondaryMonitorInstalled(true);
+                Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.True);
+                rig.SetSecondaryMonitorInstalled(false);Assert.That(rig.SecondaryScreenCenter.gameObject.activeInHierarchy,Is.False);
+                foreach(string id in new[]{"pc_starter","pc_creator","pc_performance","pc_flagship","camera_hd","camera_4k","camera_cinema","controller_compact",EquipmentCatalog.LegacyMic,"monitor_second_21"}){
+                    var m=EquipmentPreviewMaker.Create(id,root.transform);Assert.That(m,Is.Not.Null,id);Assert.That(m.GetComponentsInChildren<Renderer>().Length,Is.GreaterThan(0),id);
+                    Assert.That(m.GetComponentsInChildren<Camera>().Length,Is.Zero,"The product is geometry, never a real-world stream");Object.Destroy(m);
+                }
+                Assert.That(EquipmentPreviewMaker.Create("nonexistent",root.transform),Is.Null);
+            }finally{Object.Destroy(root);}
+            yield return null;
+        }
+        [UnityTest] public IEnumerator FoodHasIndependentSpoonFoilAndHands()
+        {
+            var root=new GameObject("Food visual fixture");try{
+                var visual=FoodPortionVisual.Create(root.transform,"food_curd_180").GetComponent<FoodPortionVisual>();
+                Assert.That(visual.Spoon,Is.Not.Null);var parked=visual.Lid.localRotation;
+                visual.SetOpen(1f);Assert.That(Quaternion.Angle(parked,visual.Lid.localRotation),Is.GreaterThan(110));
+                var wrist=FirstPersonHandVisual.Create(root.transform,true);
+                visual.Spoon.SetParent(wrist.transform,false);Assert.That(visual.Spoon.parent,Is.EqualTo(wrist.transform));visual.SetBite(1);
+                Assert.That(wrist.GetComponentsInChildren<Renderer>().Length,Is.GreaterThan(0));
+            }finally{Object.Destroy(root);}
+            yield return null;
+        }
+    }
+}

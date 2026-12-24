@@ -33,6 +33,9 @@ namespace StreamerLifeTrue
         private readonly HashSet<int> _activeIds = new HashSet<int>();
         private readonly HashSet<int> _known;
         private readonly HashSet<int> _followers;
+        private readonly StreamRandom _memberRng;
+        internal PaidMemberships Memberships {get;}
+        private readonly long _membershipStart;
         private readonly int[] _returningFollowers;
         private readonly int[] _returningKnown;
         private readonly HashSet<int> _newFollowers = new HashSet<int>();
@@ -56,9 +59,10 @@ namespace StreamerLifeTrue
         public IEnumerable<int> NewFollowerIds => _newFollowers;
         public IEnumerable<int> SeenIds => _seenOrder;
         internal AudienceModel(int seed, int subscribers, double reputation, long careerTime,
-            IEnumerable<int> known, IEnumerable<int> followers)
+            IEnumerable<int> known, IEnumerable<int> followers, bool startEmpty=false,Dictionary<int,long> memberships=null,long membershipStart=0)
         {
             _rng = new StreamRandom(unchecked(seed ^ 0x3928412));
+            _memberRng=new StreamRandom(unchecked(seed^0x3258CB9A));Memberships=new PaidMemberships(memberships);_membershipStart=membershipStart;
             _donationRng = new StreamRandom(unchecked(seed ^ 0x7AC47B11));
             _followRng = new StreamRandom(unchecked(seed ^ 0x1745322));
             _known = new HashSet<int>(known ?? new int[0]);
@@ -71,7 +75,7 @@ namespace StreamerLifeTrue
             _poolSize = Math.Max(40, _cap * 16);
             _organicTarget = AudienceProgression.OrganicTarget(subscribers, reputation, _cap);
             _wave = 0.75 + 0.5 * _rng.Unit();
-            int starters = Math.Max(1, Math.Min(_cap, (int)Math.Round(_organicTarget * 0.40)));
+            int starters = startEmpty ? 0 : Math.Max(1, Math.Min(_cap, (int)Math.Round(_organicTarget * 0.40)));
             for (int i = 0; i < starters; i++) Join(0);
         }
 
@@ -95,7 +99,7 @@ namespace StreamerLifeTrue
         }
 
         public void Tick(int tick, MicQuality audio, double microphoneClarity, double skill, int protectedViewer,
-            Action<int> joined, Action<int, int> donated, Action<int> followed)
+            Action<int> joined, Action<int, int> donated, Action<int> followed,bool allowSupport=true, bool allowMembership=false,Action<int> membership=null)
         {
             if (tick % 50 != 0) return; // arrivals/departures every 2.5 real seconds
             _engagement *= 0.94;
@@ -132,7 +136,7 @@ namespace StreamerLifeTrue
                 {
                     AudienceMember person = _active[i];
                     int age = tick - person.JoinedTick;
-                    if (tick >= 600 && age >= 400 && !_followers.Contains(person.Id) &&
+                    if (allowSupport && tick >= 600 && age >= 400 && !_followers.Contains(person.Id) &&
                         !_newFollowers.Contains(person.Id))
                     {
                         double followProbability = (0.0015 + quality * quality * 0.0065) * audioFactor;
@@ -150,7 +154,13 @@ namespace StreamerLifeTrue
                             (audioFactor < 0.60 ? 0.009 : 0.0018);
                         if (_followRng.Unit() < departureRisk) _lostFollowers.Add(person.Id);
                     }
-                    if (tick < 500 || age < 400 || _donors.Contains(person.Id)) continue;
+                    // Only actual present, established followers who watched a recent personal
+                    // interaction can voluntarily buy a pass. This separate RNG cannot alter donors.
+                    if(allowMembership && age>=900 && _followers.Contains(person.Id) && !_lostFollowers.Contains(person.Id) &&
+                        Memberships.CanJoin(person.Id,_membershipStart+tick) &&
+                        _memberRng.Unit()<.0018*quality*audioFactor && Memberships.Join(person.Id,_membershipStart+tick))
+                        membership?.Invoke(person.Id);
+                    if (!allowSupport || tick < 500 || age < 400 || _donors.Contains(person.Id)) continue;
                     // Some watchers almost never donate. Even great streams can pay exactly zero.
                     double generosity = person.Id % 9 == 0 ? 2.1 : person.Id % 3 == 0 ? 0.95 : 0.38;
                     double donationProbability = (0.00025 + quality * quality * 0.0025) *

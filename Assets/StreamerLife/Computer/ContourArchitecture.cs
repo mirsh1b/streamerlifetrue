@@ -7,12 +7,17 @@ namespace StreamerLifeTrue
     // No collision lives here: all solid playing volumes are constructed from ContourMap.Blocks.
     internal sealed partial class ContourArchitecture
     {
+        internal enum Finish { Ink, Concrete, Plaster, Metal }
+        private Finish finish;
+        internal int FloorTint => tile;
+        internal int WallTint => stone;
         internal readonly struct Quad
         {
             internal readonly ContourPoint A,B,C,D;
             internal readonly int Color;
-            internal Quad(ContourPoint a,ContourPoint b,ContourPoint c,ContourPoint d,int color)
-            { A=a;B=b;C=c;D=d;Color=color; }
+            internal readonly Finish Surface;
+            internal Quad(ContourPoint a,ContourPoint b,ContourPoint c,ContourPoint d,int color,Finish surface)
+            { A=a;B=b;C=c;D=d;Color=color;Surface=surface; }
         }
         internal readonly List<Quad> Faces=new List<Quad>(1400);
         internal readonly int Sky;
@@ -28,11 +33,13 @@ namespace StreamerLifeTrue
             int[] bands={0xd8af74,0x82c9bd,0xb5b0d7,0xd1ae92,0xb5a6d4,0x8dbdcd};
             Sky=skies[t];tile=tiles[t];stone=stones[t];band=bands[t];
             ink=Shade(tile,.49);trim=Shade(tile,.72);light=Shade(stone,1.10);landmark=Shade(stone,.71);
-            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);Relay(t);Variant(t);
+            Shell();Ground();Boundaries(t);Covers(map);Roofline(t);Board(t);Relay(t);Variant(t);ServiceYard(t);
         }
         private void Shell()
         {
+            finish=Finish.Concrete;
             Box(0,-.17,0,2*x,.34,2*z,tile);
+            finish=Finish.Ink;
             // Bolt-down replacement panels around the outer lane; flat decal thickness only.
             for(int i=-1;i<=1;i+=2){
                 Box(i*(x-.77),.006,0,1.48,.013,2*z,Shade(tile,.91));
@@ -55,13 +62,17 @@ namespace StreamerLifeTrue
             for(int side=0;side<4;side++){
                 bool alongX=side>=2;double span=alongX?x:z;int sign=side%2==0?1:-1;
                 // All posts and displays are flush to, or outside of, the simulation boundary.
+                finish=Finish.Plaster;
                 WallBox(alongX,sign,0,1.325,.12,span*2+.32,2.65,.24,stone);
+                finish=Finish.Ink;
                 WallBox(alongX,sign,0,.18,.005,span*2,.36,.065,trim);
                 WallBox(alongX,sign,0,2.59,.065,span*2+.4,.14,.29,light);
                 int n=(int)Math.Ceiling(span/1.65f);double step=span*2/n;
                 for(int i=0;i<n;i++){
                     double a=-span+(i+.5)*step;
+                    finish=Finish.Plaster;
                     WallBox(alongX,sign,a,1.02,-.018,step-.12,1.07,.05,(i+side)%3==0?Shade(stone,.90):Shade(stone,.94));
+                    finish=Finish.Ink;
                     WallBox(alongX,sign,a,1.83,-.021,step-.10,.062,.06,band);
                     WallBox(alongX,sign,a+step*.5,1.4,.02,.095,2.42,.19,landmark);
                     if((i+side)%2==0)WallBox(alongX,sign,a,.66,-.054,step*.49,.04,.034,landmark);
@@ -76,7 +87,9 @@ namespace StreamerLifeTrue
         private void Covers(ContourMap map)
         {
             foreach(var b in map.Blocks){
+                finish=Finish.Metal;
                 Bevel(b.X,b.H/2,b.Z,b.W,b.H,b.D,.15,trim);
+                finish=Finish.Ink;
                 Bevel(b.X,b.H-.077,b.Z,b.W+.032,.11,b.D+.032,.13,band);
                 Bevel(b.X,b.H-.014,b.Z,b.W-.04,.044,b.D-.04,.10,light);
                 // Face-mounted equipment plates: no silhouette or hitbox change.
@@ -95,14 +108,12 @@ namespace StreamerLifeTrue
         private void Roofline(int t)
         {
             for(int i=0;i<8;i++){
-                double th=(i*45+17)*Math.PI/180,u=Math.Sin(th),v=Math.Cos(th),scale=Math.Max(Math.Abs(u),Math.Abs(v));
-                Box(u/scale*(x+2.6),1.09,v/scale*(z+2.6),1.77,2.18,1.77,landmark);
-            }
-            for(int i=0;i<8;i++){
                 double a=(i+.35)*Math.PI/4,bx=Math.Sin(a)*(x+10),bz=Math.Cos(a)*(z+10);
                 double height=3.0+((i*5+t*3)%7)*.43;
                 int color=Shade(landmark,1.0+.04*(i%2));
+                finish=Finish.Plaster;
                 Box(bx,height/2,bz,4.2,height,3.8,color);
+                finish=Finish.Ink;
                 Box(bx,height-.05,bz,4.5,.20,4.1,light);
                 Box(bx,height+.20,bz,2.7,.41,2.4,color);
                 for(int j=0;j<3;j++)
@@ -146,7 +157,7 @@ namespace StreamerLifeTrue
             return r<<16|g<<8|b;
         }
         private static ContourPoint P(double x,double y,double z)=>new ContourPoint(x,y,z);
-        private void Face(ContourPoint a,ContourPoint b,ContourPoint c,ContourPoint d,int col)=>Faces.Add(new Quad(a,b,c,d,col));
+        private void Face(ContourPoint a,ContourPoint b,ContourPoint c,ContourPoint d,int col)=>Faces.Add(new Quad(a,b,c,d,col,finish));
         private void Box(double cx,double cy,double cz,double w,double h,double d,int col)
         {
             double l=cx-w*.5,r=cx+w*.5,b=cy-h*.5,t=cy+h*.5,n=cz-d*.5,f=cz+d*.5;

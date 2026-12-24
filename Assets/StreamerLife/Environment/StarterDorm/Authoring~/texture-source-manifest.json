@@ -1,0 +1,237 @@
+{
+  "sources": [
+    {
+      "asset": "decrepit_wallpaper",
+      "file": "decrepit_wallpaper/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/decrepit_wallpaper/decrepit_wallpaper_diff_2k.jpg",
+      "bytes": 3325490,
+      "sha256": "6a16d2c30016b98cce1176e85c64075fe48255d0302e7d7b9f71198fbe818cf1",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "decrepit_wallpaper",
+      "file": "decrepit_wallpaper/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/decrepit_wallpaper/decrepit_wallpaper_nor_gl_2k.jpg",
+      "bytes": 2906832,
+      "sha256": "95507032d5039128729d132c0a5ce76e3fa0e43c8db077b480498ab6cbb42ed9",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "decrepit_wallpaper",
+      "file": "decrepit_wallpaper/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/decrepit_wallpaper/decrepit_wallpaper_arm_2k.jpg",
+      "bytes": 1948954,
+      "sha256": "e89b1111b3c9567e2f46b58338e1f8158eac9b1f4b59cf762bb65db2fb965525",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "old_wooden_floor_02",
+      "file": "old_wooden_floor_02/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/old_wooden_floor_02/old_wooden_floor_02_diff_2k.jpg",
+      "bytes": 3473257,
+      "sha256": "3865f2bed4cf95fae06ce740bf659161dfdc075b80c70f87179f185fede5a68b",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "old_wooden_floor_02",
+      "file": "old_wooden_floor_02/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/old_wooden_floor_02/old_wooden_floor_02_nor_gl_2k.jpg",
+      "bytes": 2455839,
+      "sha256": "2161e373f1965fd082cc3adde86a1624dcb28bcbd5e83743a679a263f267c874",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "old_wooden_floor_02",
+      "file": "old_wooden_floor_02/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/old_wooden_floor_02/old_wooden_floor_02_arm_2k.jpg",
+      "bytes": 1849709,
+      "sha256": "f3b49a9acf5371b53fa4a3f967d421759797fa3ef7466544ed540b469dec76a0",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "painted_plaster_wall",
+      "file": "painted_plaster_wall/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_diff_2k.jpg",
+      "bytes": 3132937,
+      "sha256": "6fd812ed8dd5be1873c29aeef38ce9bf1fb30a22c6d4b3a12db725e98c26a1be",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "painted_plaster_wall",
+      "file": "painted_plaster_wall/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_nor_gl_2k.jpg",
+      "bytes": 4048392,
+      "sha256": "2d601a46ed5ce2af866741c53cafa3cba472620c272e633b6484d4de16a80eb1",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "painted_plaster_wall",
+      "file": "painted_plaster_wall/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/painted_plaster_wall/painted_plaster_wall_arm_2k.jpg",
+      "bytes": 2159906,
+      "sha256": "8d6a2e391e87130aabb1dc6fea23e6ebcc80aca6559a0aa82e57b75729055be5",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "asset": "wood_cabinet_worn_long",
+      "file": "wood_cabinet_worn_long/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_cabinet_worn_long/wood_cabinet_worn_long_diff_1k.jpg",
+      "bytes": 420840,
+      "sha256": "97edb74098efc27ca9891cb9dbab6d74b91f635d9fad5eba4f317b1e8e408a55",
+      "size": [
+        1024,
+        512
+      ]
+    },
+    {
+      "asset": "wood_cabinet_worn_long",
+      "file": "wood_cabinet_worn_long/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_cabinet_worn_long/wood_cabinet_worn_long_nor_gl_1k.jpg",
+      "bytes": 443331,
+      "sha256": "3e77e82f34f5d527f63299c8154905a7e3e9a87644b2054ab6194ac776adc7db",
+      "size": [
+        1024,
+        512
+      ]
+    },
+    {
+      "asset": "wood_cabinet_worn_long",
+      "file": "wood_cabinet_worn_long/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_cabinet_worn_long/wood_cabinet_worn_long_arm_1k.jpg",
+      "bytes": 370628,
+      "sha256": "00b4b9181f697f17de6cb16a6fd98c1ab829154b7d828662110e1b8b2f90db6b",
+      "size": [
+        1024,
+        512
+      ]
+    },
+    {
+      "asset": "wood_table_worn",
+      "file": "wood_table_worn/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_worn/wood_table_worn_diff_1k.jpg",
+      "bytes": 761543,
+      "sha256": "092ab3465a6a24b24d092ea86865f332c3bd239b8eb2fd664b70357082031a3f",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "wood_table_worn",
+      "file": "wood_table_worn/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_worn/wood_table_worn_nor_gl_1k.jpg",
+      "bytes": 747433,
+      "sha256": "0d494f3fe08320a05f0f966a7a3ca3c4cd6e3f7cde5b176b9bc167b5593fd00d",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "wood_table_worn",
+      "file": "wood_table_worn/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_table_worn/wood_table_worn_arm_1k.jpg",
+      "bytes": 739348,
+      "sha256": "b4f07c36a701bfd8dfe95e1fa836b32ae9dd5c0b4b73346cfdf5e1bacbb98435",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "fabric_pattern_05",
+      "file": "fabric_pattern_05/col_01.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_col_01_1k.jpg",
+      "bytes": 797220,
+      "sha256": "b9ece89a45044945ce4d1402672cfd605f1f074b313cb3cc12b7b2ea66fad7fe",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "fabric_pattern_05",
+      "file": "fabric_pattern_05/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_nor_gl_1k.jpg",
+      "bytes": 903085,
+      "sha256": "caa5a948c768c7173b1d8647aa2618d39b4ec5ba4575820e02fb500dac54596d",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "fabric_pattern_05",
+      "file": "fabric_pattern_05/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_arm_1k.jpg",
+      "bytes": 146593,
+      "sha256": "51e0a39d7b9e9a293217dc80a702d2c022111d1eaefd83116e038baaa383af24",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "dirty_carpet",
+      "file": "dirty_carpet/diff.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirty_carpet/dirty_carpet_diff_1k.jpg",
+      "bytes": 978020,
+      "sha256": "b0ef2b248cb7dfa1d33f1b2215fb3b83e815527d4091a2c3a423bdcd63bef60a",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "dirty_carpet",
+      "file": "dirty_carpet/nor_gl.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirty_carpet/dirty_carpet_nor_gl_1k.jpg",
+      "bytes": 1089297,
+      "sha256": "ba96f6f098ac64456f4cc310469200ff702596a9070d2553f990da8f7b86d29f",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "asset": "dirty_carpet",
+      "file": "dirty_carpet/arm.jpg",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/dirty_carpet/dirty_carpet_arm_1k.jpg",
+      "bytes": 1054681,
+      "sha256": "c7d89d591dcc3691d28cec7eddb3a75126a1e0a49e9808b521c7c33450f9e50e",
+      "size": [
+        1024,
+        1024
+      ]
+    }
+  ],
+  "license": "CC0",
+  "licenseUrl": "https://polyhaven.com/license"
+}

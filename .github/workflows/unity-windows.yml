@@ -1,18 +1,18 @@
 name: Unity Windows x64 (licensed)
 on:
-  # A trusted main integration or deliberate retry (native import / development probes) starts a
-  # build; ordinary source pushes do not consume additional license seats.
+  # Only a deliberate request record or an explicit dispatch starts Unity; source, docs,
+  # and workflow maintenance alone do not consume a licensed build.
   push:
     branches:
       - main
     paths:
-      - '.github/workflows/unity-windows.yml'
+      - '.github/release-requests/windows-player.json'
   workflow_dispatch:
     inputs:
       version:
         description: Candidate build version (not a published release)
         type: string
-        default: '0.1.1'
+        default: '0.1.2'
         required: true
       development_probe:
         description: Development Player only for actual Windows probes, never a public game release
@@ -62,16 +62,11 @@ jobs:
       - name: Validate source-controlled candidate version
         id: candidate
         env:
-          BUILD_VERSION: ${{ inputs.version || '0.1.1' }}
-          DEVELOPMENT: ${{ inputs.development_probe }}
-        shell: bash
+          DISPATCH_VERSION: ${{ inputs.version }}
+          DISPATCH_DEVELOPMENT: ${{ inputs.development_probe }}
         run: |
-          [[ ${#BUILD_VERSION} -le 40 && "$BUILD_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]
-          echo "version=$BUILD_VERSION" >> "$GITHUB_OUTPUT"
-          if [[ "$DEVELOPMENT" == true ]]; then
-            echo 'parameter=-streamerDevelopment' >> "$GITHUB_OUTPUT"
-            echo 'packaging=--development' >> "$GITHUB_OUTPUT"
-          fi
+          python3 Tools/native_build_request.py --selftest
+          python3 Tools/native_build_request.py
       - name: Require actual startup scene and valid source structure
         run: python3 Tools/verify_project.py --require-startup
       - name: Free space on ephemeral standard runner for Unity/HDRP import
@@ -85,7 +80,7 @@ jobs:
         if: inputs.build_cache != 'cold'
         continue-on-error: true
         env:
-          DEVELOPMENT: ${{ inputs.development_probe }}
+          DEVELOPMENT: ${{ steps.candidate.outputs.development }}
         run: |
           profile=shipping
           [[ "$DEVELOPMENT" != "true" ]] || profile=development
@@ -122,6 +117,26 @@ jobs:
       - name: Reject a partial or unsafe cache before Unity import
         if: inputs.build_cache != 'cold' && steps.cache_keys.outcome == 'success'
         run: python3 Tools/unity_build_cache.py verify-restored
+      - name: Prepare exact native-run identity in the runner-owned workspace
+        env:
+          BUILD_VERSION: ${{ steps.candidate.outputs.version }}
+          DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          record = {
+              "schemaVersion": 1,
+              "nativeRunId": os.environ["GITHUB_RUN_ID"],
+              "sourceCommit": os.environ["GITHUB_SHA"],
+              "version": os.environ["BUILD_VERSION"],
+              "buildKind": "development" if os.environ.get("DEVELOPMENT_ARG") == "--development" else "release",
+          }
+          # Unity runs as root in Docker; never write metadata inside its Build tree.
+          destination = Path("NativeRecovery")
+          destination.mkdir(mode=0o700, exist_ok=False)
+          (destination / "RawPlayerProvenance.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+          PY
       - name: Record actual native-build start time
         id: unity_clock
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -154,33 +169,15 @@ jobs:
         run: |
           echo "Unity builder + activation/image time: $(( $(date +%s) - STARTED )) seconds" >> "$GITHUB_STEP_SUMMARY"
           echo "Cache mode: $MODE. Exact shader hit: ${SHADER_MATCH:-none}; exact import hit: ${IMPORT_MATCH:-none} (partial fallback is logged by actions/cache)." >> "$GITHUB_STEP_SUMMARY"
-      - name: Write native raw-build provenance for recovery without another Unity build
-        if: steps.unity.outcome == 'success'
-        env:
-          BUILD_VERSION: ${{ steps.candidate.outputs.version }}
-          DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          record = {
-              "schemaVersion": 1,
-              "nativeRunId": os.environ["GITHUB_RUN_ID"],
-              "sourceCommit": os.environ["GITHUB_SHA"],
-              "version": os.environ["BUILD_VERSION"],
-              "buildKind": "development" if os.environ.get("DEVELOPMENT_ARG") == "--development" else "release",
-          }
-          Path("Build/RawPlayerProvenance.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-          PY
       - name: Preserve the actual native build tree before packaging (recovery artifact)
         # A packaging/post-processing error must never lose a successful Unity build again.
-        if: steps.unity.outcome == 'success'
+        if: always() && steps.unity.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: raw-windows-player-recovery
           path: |
-            Build/RawPlayerProvenance.json
+            NativeRecovery/RawPlayerProvenance.json
             Build/StandaloneWindows64/**
             !Build/StandaloneWindows64/**/*BackUpThisFolder_ButDontShipItWithYourGame*/**
             !Build/StandaloneWindows64/**/*BurstDebugInformation_DoNotShip*/**
@@ -229,11 +226,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
           compression-level: 0 # ZIP is already compressed; do not compress it again.
-      # Save only after successful native build AND verified package. Never cache home,
+      # Save only after successful native build, even if a later packaging step failed. Never cache home,
       # licensing, logs, PackageCache, Build, ScriptAssemblies, or project settings.
       - name: Measure approved cache data and stay inside the included repository storage
         id: save_cache
-        if: inputs.build_cache != 'cold' && steps.cache_keys.outcome == 'success' && steps.unity.outcome == 'success'
+        if: always() && !cancelled() && inputs.build_cache != 'cold' && steps.cache_keys.outcome == 'success' && steps.unity.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -250,14 +247,14 @@ jobs:
           [[ "$IMPORT_HIT" == "true" ]] || args+=(--import-miss)
           python3 Tools/unity_build_cache.py choose-saves --repository-used "$used" "${args[@]}" --github-output "$GITHUB_OUTPUT"
       - name: Save approved shader cache for the next source revision
-        if: steps.save_cache.outputs.shader == 'true'
+        if: always() && !cancelled() && steps.unity.outcome == 'success' && steps.save_cache.outcome == 'success' && steps.save_cache.outputs.shader == 'true'
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: Library/ShaderCache
           key: ${{ steps.cache_keys.outputs.shader_key }}
       - name: Save approved import cache for the next source revision
-        if: steps.save_cache.outputs.import == 'true'
+        if: always() && !cancelled() && steps.unity.outcome == 'success' && steps.save_cache.outcome == 'success' && steps.save_cache.outputs.import == 'true'
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

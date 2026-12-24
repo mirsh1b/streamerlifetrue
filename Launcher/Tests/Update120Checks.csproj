@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems><StartupObject>StreamerLife.Launcher.Update120Checks</StartupObject></PropertyGroup>
+ <ItemGroup><Compile Include="Update120Checks.cs"/><Compile Include="Update120Checks.Poll.cs"/><Compile Include="Update120Checks.Delta.cs"/>
+  <Compile Include="../Packaging/PackageGameDelta.cs"/>
+  <Compile Include="../Source/*.cs" Exclude="../Source/Program.cs;../Source/UpdateHandoff.cs;../Source/LauncherWindow*.cs"/>
+ </ItemGroup>
+</Project>

@@ -74,11 +74,12 @@ namespace StreamerLifeTrue
                     Workstation, audio, desktop,
                     evening => Layout.Lighting.SetEvening(evening),
                     null, IsolatedSaveDirectory,
-                    setWallPaint: Layout.SetWallPaint,
-                    setFloorFinish: Layout.SetFloorFinish,
-                    setCeilingPaint: Layout.SetCeilingPaint,
-                    setCurtainFinish: Layout.SetCurtainFinish,
-                    refreshReflections: Layout.RefreshReflections);
+                    setWallPaint: value => Layout.SetWallPaint(value),
+                    setFloorFinish: value => Layout.SetFloorFinish(value),
+                    setCeilingPaint: value => Layout.SetCeilingPaint(value),
+                    setCurtainFinish: value => Layout.SetCurtainFinish(value),
+                    refreshReflections: () => Layout.RefreshReflections());
+                GameFlow.ConfigureHomes(new ApartmentHomes(worldRoot.transform, Layout, Workstation, next => Layout=next));
 
                 ConfigureCamera(GameFlow.Player.Eyes);
                 Physics.SyncTransforms();

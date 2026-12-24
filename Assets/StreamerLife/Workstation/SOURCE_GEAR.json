@@ -1,0 +1,94 @@
+[
+  {
+    "asset": "camera",
+    "author": "Grab3D",
+    "url": "https://grab3d.com/models/electronics/camera/",
+    "license": "CC0-1.0",
+    "sha256": "b9d89959ab583dfb2179222fba348da040c6d509fb7d0fd7e86dce77e4315921",
+    "bytes": 1482680,
+    "outputs": [
+      "CameraCinema"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://grab3d.com/dl/camera/camera.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Procedural Blender model, AI-assisted authoring scripts (Grab3D disclosure)."
+  },
+  {
+    "asset": "webcam",
+    "author": "Grab3D",
+    "url": "https://grab3d.com/models/electronics/webcam/",
+    "license": "CC0-1.0",
+    "sha256": "d468651eaad65540a7a0f7b196f22028e594160f223cb0cd7230232c42d3d831",
+    "bytes": 1069148,
+    "outputs": [
+      "CameraHd"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://grab3d.com/dl/webcam/webcam.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Procedural Blender model, AI-assisted authoring scripts (Grab3D disclosure)."
+  },
+  {
+    "asset": "mint-webcam",
+    "author": "Mint",
+    "url": "https://mint.gg/free-3d-models/webcam",
+    "license": "CC0-1.0",
+    "sha256": "3c867275eedb2739c31de99a1386940b68e48e37614ec93883b1394ac7a0fe6e",
+    "bytes": 1417192,
+    "outputs": [
+      "Camera4K"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://mint.gg/free-3d-models/download/webcam.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Mint Modeler"
+  },
+  {
+    "asset": "desktop-pc",
+    "author": "Grab3D",
+    "url": "https://grab3d.com/models/electronics/desktop-pc/",
+    "license": "CC0-1.0",
+    "sha256": "86a17fa9cbe0c890ca0f9c3b46a244bb3af5417da08dad19854cebaacddba2c6",
+    "bytes": 1068112,
+    "outputs": [
+      "PcCreator"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://grab3d.com/dl/desktop-pc/desktop-pc.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Procedural Blender model, AI-assisted authoring scripts (Grab3D disclosure)."
+  },
+  {
+    "asset": "pc-case",
+    "author": "Grab3D",
+    "url": "https://grab3d.com/models/electronics/pc-case/",
+    "license": "CC0-1.0",
+    "sha256": "d046d4328ba9eb6dea6c126a558f39abb0e2bdf1c64fd1c3815f0920b4d3e612",
+    "bytes": 1076884,
+    "outputs": [
+      "PcPerformance"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://grab3d.com/dl/pc-case/pc-case.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Procedural Blender model, AI-assisted authoring scripts (Grab3D disclosure)."
+  },
+  {
+    "asset": "pc-glass",
+    "author": "Grab3D",
+    "url": "https://grab3d.com/models/electronics/gaming-pc/",
+    "license": "CC0-1.0",
+    "sha256": "c9f71b135a345d1869ccab053a3e4e414d942b5c4bea5b07fe49d10f618a0cf0",
+    "bytes": 2309348,
+    "outputs": [
+      "PcFlagship",
+      "PcPerformance",
+      "FanRotor"
+    ],
+    "changes": "Converted to packed Unity mesh, calibrated in metres, recolored and repacked PBR maps; PC builds separate fan assemblies when fitted.",
+    "download": "https://grab3d.com/dl/gaming-pc/gaming-pc.glb",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "generatedOrigin": "Procedural Blender model, AI-assisted authoring scripts (Grab3D disclosure)."
+  }
+]

@@ -77,7 +77,7 @@ namespace StreamerLife.Launcher
                     }
                     mock.Respond=u=>{var r=new HttpResponseMessage(HttpStatusCode.Forbidden);r.Headers.Add("X-RateLimit-Remaining","0");return r;};
                     try{await client.Latest(default);throw new Exception("rate limit accepted");}
-                    catch(ReleaseRequestFailure e){Check(e.RateLimited&&client.RetryAfterUtc>DateTime.UtcNow,"explicit HTTP 403 rate limit schedules retry");}
+                    catch(ReleaseRequestFailure e){Check(e.RateLimited&&client.ApiRetryAfterUtc>DateTime.UtcNow,"explicit HTTP 403 rate limit schedules retry");}
                     var dns=new HttpRequestException("private proxy",new WebException("private host",WebExceptionStatus.NameResolutionFailure));
                     var tls=new HttpRequestException("private proxy",new WebException("private cert",WebExceptionStatus.TrustFailure));
                     Check(ReleaseRequestFailure.Describe(dns).Contains("DNS")&&!ReleaseRequestFailure.Describe(dns).Contains("private"),"DNS error reason without local host details");
@@ -118,8 +118,8 @@ namespace StreamerLife.Launcher
                 Check(ArchiveInstall.Relative("StreamerLifeTrue_Data/Managed/System.dll")=="StreamerLifeTrue_Data/Managed/System.dll","normal managed game asset path");
                 man.EntryPoint="../foreign.exe";Bad(()=>man.Validate(),"unapproved entry point rejected");
                 var now=DateTime.UtcNow;var polling=new PollPlan();
-                Check(polling.Delay(true,now,now)==TimeSpan.FromSeconds(60),"idle poll repeats once per minute");
-                Check(polling.Delay(false,now,now)==TimeSpan.FromSeconds(30)&&polling.Delay(false,now,now)==TimeSpan.FromSeconds(60),"network error backoff increases");
+                Check(polling.Delay(true,now,now)==TimeSpan.FromSeconds(15),"idle lightweight poll repeats every fifteen seconds");
+                Check(polling.Delay(false,now,now)==TimeSpan.FromSeconds(15)&&polling.Delay(false,now,now)==TimeSpan.FromSeconds(30),"network error backoff increases");
                 Check(polling.Delay(false,now,now.AddMinutes(11))>=TimeSpan.FromMinutes(11),"honour GitHub rate-limit reset");
                 Check(!PollPlan.MayInstall(true,false)&&!PollPlan.MayInstall(false,true)&&PollPlan.MayInstall(false,false),"do not install during play or shutdown");
                 if(args.Length==1)await VerifySelf(scratch,Path.GetFullPath(args[0]));
@@ -142,7 +142,7 @@ namespace StreamerLife.Launcher
                 bundle=memory.ToArray();
             }
             var desc=Manifest(bundle,'c');desc.Version=version;desc.Archive=Wire.LauncherArchive;desc.EntryPoint=Wire.LauncherExe;desc.Validate(true);
-            Check(LauncherUpdates.Newer(desc,new Version(1,1,0,0)),"current release is available to installed 1.1.0");
+            Check(LauncherUpdates.Newer(desc,new Version(1,1,3,0)),"current release is available to installed hotfix 1.1.3");
             Check(LauncherUpdates.Newer(desc,new Version(1,0,0,0))&&!LauncherUpdates.Newer(desc,Version.Parse(version))&&!LauncherUpdates.Newer(desc,new Version(99,0,0)),"strict self-update version ordering (no loop or downgrade)");
             var tag="launcher-v"+version;
             var entryRelease=new GitRelease {Tag=tag,Published=desc.BuiltUtc,Draft=false,Prerelease=false,Assets=new List<GitAsset>{

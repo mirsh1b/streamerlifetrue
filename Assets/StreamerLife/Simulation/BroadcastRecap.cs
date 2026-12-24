@@ -89,7 +89,7 @@ namespace StreamerLifeTrue
                 Insight="В эфире зарегистрирована операция виртуального развлечения; это не донат и не доход канала.";
                 InsightEventId=entertainment.Id;
             }
-            else if(result.GrossDonationsRubles==0)
+            else if(result.GrossDonationsRubles==0&&result.GrossPaidSubscriptionsRubles==0)
                 Insight="В этот раз донатов не было. Доход от эфира не гарантирован.";
             else Insight="Зафиксировано "+DistinctViewers+" разных зрителей за эфир; поддержка учтена в выписке.";
         }
@@ -103,9 +103,9 @@ namespace StreamerLifeTrue
         {
             if(result==null||!BroadcastRules.ValidTitle(Title)||!BroadcastRules.IsFormatKnown(FormatId)||
                 !BroadcastRules.IsGoalAvailable(FormatId,GoalId)||GoalAchieved!=BroadcastRules.GoalAchieved(GoalId,result)||
-                StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>(long)int.MaxValue*StreamRules.DurationSeconds*StreamRules.TickRate||
+                StartCareerTick<0||EndCareerTick<StartCareerTick||EndCareerTick>StreamRules.MaxCareerTicks||
                 EndCareerTick-StartCareerTick!=(long)Math.Round(result.ElapsedSeconds*StreamRules.TickRate)||
-                DistinctViewers<result.PeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
+                DistinctViewers<result.PeakViewers-result.AnonymousPeakViewers||DistinctViewers>StreamRules.MaxViewerIdentity||
                 NewViewers<0||ReturningViewers<0||NewViewers+ReturningViewers!=DistinctViewers||
                 PendingAfterSettlementRubles<result.PayoutRubles||PendingAfterSettlementRubles>StreamRules.WealthLimit||
                 WithdrawalThresholdAtSettlementRubles<1||WithdrawalThresholdAtSettlementRubles>StreamRules.WealthLimit||
