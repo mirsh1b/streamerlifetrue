@@ -263,6 +263,7 @@ namespace StreamerLifeTrue
             if (audience.Count > 0) Comment(tick, audience, FixedAudio, true);
         }
 
+        public void Membership(int tick,int viewer)=>Add(tick,viewer,"Оформил платную подписку на канал.",false);
         public void Donation(int tick, int viewer, int amount)
         {
             // Donation occurs only from an active simulated watcher and the amount comes from economy.

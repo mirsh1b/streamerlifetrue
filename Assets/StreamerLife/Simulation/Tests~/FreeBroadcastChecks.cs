@@ -7,6 +7,28 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        var pass=new PaidMemberships(null);
+        Check(pass.Join(8,0)&&!pass.Join(8,1)&&pass.Count(PaidMemberships.TermTicks-1)==1&&pass.Count(PaidMemberships.TermTicks)==0,"a membership lasts thirty simulated days, never renews or charges twice by itself");
+        var mdir=Path.Combine(Path.GetTempPath(),"streamer-member-"+Guid.NewGuid().ToString("N"));
+        var mstore=new CareerStore(mdir);var mp=CareerProfile.New();
+        // Rich-audience fixture constructed only in this isolated test; no production cheats.
+        ((System.Collections.Generic.List<int>)mp.FollowerIds).AddRange(Enumerable.Range(0,1000));mp.LifetimeFollows=1000;mp.Reputation=80;
+        var mark=typeof(CareerProfile).GetMethod("MarkViewer",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+        foreach(int viewer in mp.FollowerIds)mark.Invoke(mp,new object[]{viewer});
+        Check(mstore.Commit(mp,null,CareerLoadStatus.Missing,true,out string fixtureError),"valid fixture of established unpaid followers: "+fixtureError);
+        var mc=new CareerService(mstore);Check(mc.StartFreeStream(993)&&mc.SetFreeStreamGame(true),"fixture opens a real voluntary broadcast");
+        var ms=mc.ActiveSession;mc.Advance(180);Check(ms.PaidSubscribers==0,"no paid signups while AFK, even with many returning followers");
+        for(int second=0;second<7200&&ms.NewPaidSubscriptions==0;second++)
+        {
+            mc.Advance(1);if(second%2==0)mc.RecordFpsShot(true,true);
+            if(ms.ActiveQuestion!=null)mc.AnswerQuestion();
+        }
+        Check(ms.NewPaidSubscriptions>0&&ms.PaidSubscribers==ms.NewPaidSubscriptions&&ms.GrossPaidSubscriptionsRubles==ms.NewPaidSubscriptions*149,"a genuine returning follower buys a distinct paid pass on an engaged show");
+        Check(mc.FinishStream()&&!mc.FinishStream(),"shared platform ledger settles once");
+        var marg=new CareerService(mstore);var mr=marg.Profile.History[0];
+        Check(marg.Profile.PaidSubscribers>0&&marg.Profile.PaidSubscribers<marg.Profile.Subscribers&&marg.Profile.TotalGrossPaidSubscriptions==mr.GrossPaidSubscriptionsRubles,"paid signups & gross persist separately from followers/donations");
+        int received=mr.GrossDonationsRubles+mr.GrossPaidSubscriptionsRubles;
+        Check(marg.Profile.PendingDonations==received-StreamRules.PlatformFee(received)&&mr.PlatformFeeRubles==StreamRules.PlatformFee(received),"one fee and exact combined withdrawable platform amount");
         var seenLines=new System.Collections.Generic.HashSet<string>();
         for(int kind=0;kind<ChannelPhrases.FamilyCount;kind++)
             for(int index=0;index<ChannelPhrases.FormsPerFamily;index++)

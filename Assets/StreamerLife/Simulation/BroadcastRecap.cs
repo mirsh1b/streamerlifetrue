@@ -89,7 +89,7 @@ namespace StreamerLifeTrue
                 Insight="В эфире зарегистрирована операция виртуального развлечения; это не донат и не доход канала.";
                 InsightEventId=entertainment.Id;
             }
-            else if(result.GrossDonationsRubles==0)
+            else if(result.GrossDonationsRubles==0&&result.GrossPaidSubscriptionsRubles==0)
                 Insight="В этот раз донатов не было. Доход от эфира не гарантирован.";
             else Insight="Зафиксировано "+DistinctViewers+" разных зрителей за эфир; поддержка учтена в выписке.";
         }

@@ -38,11 +38,18 @@ namespace StreamerLifeTrue
         private readonly Action<int> _onJoin;
         private readonly Action<int, int> _onDonate;
         private readonly Action<int> _onFollow;
+        private readonly Action<int> _onMembership;
+        private readonly long _membershipStart;
+        public int PaidSubscribers=>_audience.Memberships.Count(_membershipStart+_tick);
+        public int NewPaidSubscriptions=>_audience.Memberships.Joined;
+        public int GrossPaidSubscriptionsRubles=>NewPaidSubscriptions*PaidMemberships.PriceRubles;
+        internal Dictionary<int,long> MembershipSnapshot()=>_audience.Memberships.Snapshot(_membershipStart+_tick);
+
 
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null, Dictionary<int,long> memberships = null, long membershipStart=0)
         {
             Id = id;
             Seed = seed;
@@ -56,11 +63,13 @@ namespace StreamerLifeTrue
             _usesPracticeFormat = BroadcastRules.IsPracticeFormat(Draft.FormatId);
             _useFps = !IsFreeBroadcast&&useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
-            _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast);
+            _membershipStart=membershipStart;
+            _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast,memberships:memberships,membershipStart:membershipStart);
             _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast, bans:chatBans);
             InitializeFormats(seed,history);
             _onJoin = viewer => _chat.Joined(_tick, _audience, viewer);
             _onDonate = (viewer, amount) => _chat.Donation(_tick, viewer, amount);
+            _onMembership=viewer=>_chat.Membership(_tick,viewer);
             _onFollow = viewer => _chat.Followed(_tick, viewer);
         }
 
@@ -132,7 +141,9 @@ namespace StreamerLifeTrue
                 if (_useFps) { _fps.Tick(); if (IsFreeBroadcast) _freeGameTicks++; }
                 else if (UsesParcelGame && _game.Tick(_tick)) _chat.Sorted(_tick, _audience, false, 0);
                 _audience.Tick(_tick, MicQuality, StreamRules.MicClarity(MicrophoneProductId), _useFps ? _fps.Momentum : _usesEntertainment ? .10 : _usesPracticeFormat ? FormatMomentum : IsFreeBroadcast ? 0 : _game.Momentum, _chat.Question?.Viewer ?? -1,
-                    _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || (long)_tick - _lastInteraction <= 40*StreamRules.TickRate);
+                    _onJoin, _onDonate, _onFollow, allowSupport: !IsFreeBroadcast || (long)_tick - _lastInteraction <= 40*StreamRules.TickRate,
+                    allowMembership:IsFreeBroadcast && (long)_tick-_lastInteraction<=40*StreamRules.TickRate &&
+                        (_chat.Answers>0||_fps.Kills>0||_fps.Rounds>0),membership:_onMembership);
                 _chat.Tick(_tick, _audience, MicQuality);
                 AdvanceActivity();
             }
@@ -219,14 +230,14 @@ namespace StreamerLifeTrue
             FreezeFormat();
             double normal = _tick == 0 ? 0 : _normalSoundTicks / (double)_tick;
             int gross = GrossDonationsRubles;
-            int fee = StreamRules.PlatformFee(gross);
+            int fee = StreamRules.PlatformFee(gross+GrossPaidSubscriptionsRubles);
             var results = new StreamResult
             {
                 IsFreeBroadcast = IsFreeBroadcast, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,
-                PayoutRubles = gross - fee,
+                PayoutRubles = gross + GrossPaidSubscriptionsRubles - fee, NewPaidSubscriptions=NewPaidSubscriptions, GrossPaidSubscriptionsRubles=GrossPaidSubscriptionsRubles,
                 DonorCount = _audience.DonorCount,
                 CorrectSorts = !UsesParcelGame ? 0 : _game.Score, Misses = !UsesParcelGame ? 0 : _game.Misses,
                 FpsShots = _fps.Shots, FpsHits = _fps.Hits, FpsKills = _fps.Kills,
