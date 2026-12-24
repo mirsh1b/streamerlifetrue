@@ -51,7 +51,56 @@ namespace StreamerLifeTrue
                 finish=Finish.Metal;
                 for(int j=0;j<12;j++)Box(cx,.041,cz-.508+j*.092,.36,.011,.029,light);
             }
+            UtilityBridge(sector);
             finish=Finish.Ink;
+        }
+
+        // One connected service gantry instead of disconnected toy skyline props. Two
+        // gantry legs, base plates and a tapered lateral truss stand on the exterior side.
+        // The court remains physically and visually open above every playable position.
+        private void UtilityBridge(int sector)
+        {
+            int side=(sector%2==0)?1:-1;
+            double bx=side*(x+2.2),h=4.60+sector*.08,span=z*.72;
+            for(int i=-1;i<=1;i+=2)
+            {
+                double zz=i*span;
+                finish=Finish.Concrete;
+                Bevel(bx,.22,zz,.64,.44,.74,.08,stone);
+                finish=Finish.Metal;
+                Box(bx,.49,zz,.51,.1,.60,trim);
+                Box(bx,(h+.53)/2,zz,.16,h-.53,.22,landmark);
+                for(int n=-1;n<=1;n+=2)Box(bx+n*.095,(h+.53)/2,zz,.047,h-.53,.29,light);
+                Beam(P(bx,h-.78,zz),P(bx,h-.12,zz-i*.70),.09,.09,trim);
+            }
+            double bx2=bx+side*.45;
+            for(int rail=0;rail<2;rail++)
+            {
+                double xx=rail==0?bx:bx2;
+                Box(xx,h,0,.075,.10,2*span+.16,trim);
+                Box(xx,h+.48,0,.075,.10,2*span+.16,light);
+                for(int k=0;k<8;k++)
+                {
+                    double a=-span+span*k/4,b=-span+span*(k+1)/4;
+                    Beam(P(xx,h+(k%2)*.48,a),P(xx,h+((k+1)%2)*.48,b),.055,.065,landmark);
+                    if(rail==0)Box((bx+bx2)/2,h+.5,a,.53,.05,.06,trim);
+                }
+            }
+            // A pair of weatherproof linear luminaires with end caps, diffusers, two
+            // hangers and a feeder conduit. No extra dynamic lights, shadow maps or draws.
+            for(int j=-1;j<=1;j+=2)
+            {
+                double cz=j*span*.51,xx=(bx+bx2)/2;
+                finish=Finish.Metal;
+                for(int end=-1;end<=1;end+=2)
+                {
+                    Box(xx,h-.13,cz+end*.47,.046,.27,.049,trim);
+                    Box(xx,h-.28,cz+end*.64,.24,.14,.065,ink);
+                }
+                Bevel(xx,h-.27,cz,.22,.14,1.28,.035,landmark);
+                finish=Finish.Ink;
+                Box(xx,h-.35,cz,.18,.032,1.21,0xe9e7d8);
+            }
         }
     }
 }

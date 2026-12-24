@@ -108,10 +108,6 @@ namespace StreamerLifeTrue
         private void Roofline(int t)
         {
             for(int i=0;i<8;i++){
-                double th=(i*45+17)*Math.PI/180,u=Math.Sin(th),v=Math.Cos(th),scale=Math.Max(Math.Abs(u),Math.Abs(v));
-                Box(u/scale*(x+2.6),1.09,v/scale*(z+2.6),1.77,2.18,1.77,landmark);
-            }
-            for(int i=0;i<8;i++){
                 double a=(i+.35)*Math.PI/4,bx=Math.Sin(a)*(x+10),bz=Math.Cos(a)*(z+10);
                 double height=3.0+((i*5+t*3)%7)*.43;
                 int color=Shade(landmark,1.0+.04*(i%2));
