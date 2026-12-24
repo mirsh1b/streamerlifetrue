@@ -1,5 +1,9 @@
 name: Verified file delta between existing Windows releases
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-requests/game-delta-0.1.0-to-0.1.1.txt'
   workflow_dispatch:
     inputs:
       base_version:
@@ -20,8 +24,40 @@ concurrency:
   group: game-delta-publication
   cancel-in-progress: false
 jobs:
-  prepare:
+  request:
     if: github.ref == 'refs/heads/main' && github.repository == 'mirsh1b/streamerlifetrue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Accept manual run or the deliberate first addition of the fixed release request
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch ]]; then echo 'run=true' >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo 'run=false' >> "$GITHUB_OUTPUT"
+          path='.github/release-requests/game-delta-0.1.0-to-0.1.1.txt'
+          [[ "$EVENT" == push && "$BEFORE" =~ ^[0-9a-f]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 && -f "$path" && ! -L "$path" ]] || exit 0
+          git fetch --depth=1 --no-tags origin "$BEFORE"
+          if git cat-file -e "$BEFORE:$path" 2>/dev/null; then exit 0; fi
+          grep -Fxq 'publish verified delta game-0.1.0 -> game-0.1.1' "$path"
+          [[ "$(wc -l < "$path")" == 1 ]]
+          # No Unity build, no secret/seat, no release mutation until all three original tags exist.
+          for tag in launcher-1.2.0 game-0.1.0 game-0.1.1; do
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e --arg tag "$tag" '.tag_name==$tag and .draft==false and .prerelease==false and (.assets | length>=2)' >/dev/null
+          done
+          echo 'run=true' >> "$GITHUB_OUTPUT"
+  prepare:
+    needs: request
+    if: needs.request.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -38,8 +74,8 @@ jobs:
       - name: Verify published pairs; rebuild and compare the complete target using the shipping patcher
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_VERSION: ${{ inputs.base_version }}
-          TARGET_VERSION: ${{ inputs.target_version }}
+          BASE_VERSION: ${{ github.event_name == 'push' && '0.1.0' || inputs.base_version }}
+          TARGET_VERSION: ${{ github.event_name == 'push' && '0.1.1' || inputs.target_version }}
         run: python3 Tools/publish_game_delta.py prepare "$BASE_VERSION" "$TARGET_VERSION" GameDelta --packer-project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -49,7 +85,7 @@ jobs:
           retention-days: 1
   publish:
     needs: prepare
-    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'mirsh1b/streamerlifetrue' }}
+    if: ${{ (inputs.publish || github.event_name == 'push') && github.ref == 'refs/heads/main' && github.repository == 'mirsh1b/streamerlifetrue' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -65,6 +101,6 @@ jobs:
       - name: Reconfirm both unchanged releases and append only missing verified delta files
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_VERSION: ${{ inputs.base_version }}
-          TARGET_VERSION: ${{ inputs.target_version }}
+          BASE_VERSION: ${{ github.event_name == 'push' && '0.1.0' || inputs.base_version }}
+          TARGET_VERSION: ${{ github.event_name == 'push' && '0.1.1' || inputs.target_version }}
         run: python3 Tools/publish_game_delta.py upload "$BASE_VERSION" "$TARGET_VERSION" GameDelta
