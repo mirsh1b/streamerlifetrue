@@ -103,6 +103,7 @@ namespace StreamerLifeTrue
             VerifyComposition(false);
             Flow.StartCareer(false);yield return null;
             Check(Flow.Mode==ApartmentMode.Walking&&!Flow.IsPaused&&Career.HasSave,"fresh isolated player at entrance");
+            yield return HousingJourney();
             yield return PerformanceWindow("walk-idle",72,true);
             yield return MonitorJourney();
             yield return EquipmentJourney();

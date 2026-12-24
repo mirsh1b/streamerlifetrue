@@ -19,7 +19,7 @@ namespace StreamerLifeTrue
         public bool IsEvening => transition.IsEvening;
         public bool LampOn => false; // Compatibility with old save/build callers; no separate lamp remains.
 
-        internal void Configure()
+        internal void Configure(bool dorm = false)
         {
             var volume = gameObject.AddComponent<Volume>();
             volume.isGlobal = true;
@@ -41,30 +41,33 @@ namespace StreamerLifeTrue
             // Point units are candelas; rectangle units are nits. Put the emitting points at
             // the measured centres of the opal diffusers, not beneath opaque shadow discs.
             living = Make("Living room opal pendant",LightType.Point,
-                new Vector3(-.58f,2.292f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
+                dorm ? new Vector3(0,2.437f,-.08f) : new Vector3(-.58f,2.292f,.61f),Vector3.down,LightUnit.Candela,true,5.8f);
             living.shapeRadius=.085f;
             kitchen = Make("Kitchen opal pendant",LightType.Point,
-                new Vector3(.89f,2.239f,-1.272f),Vector3.down,LightUnit.Candela,true,4.9f);
+                dorm ? new Vector3(-.68f,2.32f,-1.16f) : new Vector3(.89f,2.239f,-1.272f),Vector3.down,LightUnit.Candela,true,4.9f);
             kitchen.shapeRadius=.095f;
+            if (dorm) kitchen.enabled=false; // This room has one real ceiling fixture, no pretend second lamp.
             taskStrip=Make("Undercabinet working light",LightType.Rectangle,
                 new Vector3(.527f,1.473f,-2.496f),Vector3.down,LightUnit.Nits,false,2f);
             taskStrip.areaSize=new Vector2(1.18f,.031f);
+            if (dorm) taskStrip.enabled=false;
             // The real idle desktop stays on in both time states. Realtime HDRP emissive UI
             // does not spill onto neighbouring opaque geometry without ray-traced GI.
             // Approximate just that indirect 16:9 panel contribution: 23 nits across 0.18m².
             var screen = Make("Monitor spill • powered screen",LightType.Rectangle,
-                new Vector3(.65f,1.0284f,1.9088f),new Vector3(0,.05234f,-.99863f),
+                dorm ? new Vector3(1.59f,1.0284f,-.14f) : new Vector3(.65f,1.0284f,1.9088f),
+                dorm ? new Vector3(-.99863f,.05234f,0) : new Vector3(0,.05234f,-.99863f),
                 LightUnit.Nits,false,1.45f);
             screen.areaSize=new Vector2(.558f,.310f);
             screen.colorTemperature=6400f;screen.intensity=23f;
             // HDRP without baked GI sees direct lamps and almost no diffuse room return. Use
             // only broad, low-luminance reflected indoor light, not another visible lamp or sun.
             bounce=Make("Interior diffuse wall return",LightType.Rectangle,
-                new Vector3(-2.31f,1.61f,-.38f),Vector3.right,LightUnit.Nits,false,4.6f);
+                dorm ? new Vector3(-1.84f,1.48f,-.21f) : new Vector3(-2.31f,1.61f,-.38f),Vector3.right,LightUnit.Nits,false,4.6f);
             bounce.areaSize=new Vector2(1.55f,1.64f);
             ceilingReturn=Make("Interior diffuse ceiling return",LightType.Rectangle,
-                new Vector3(-.08f,2.61f,.06f),Vector3.down,LightUnit.Nits,false,5.1f);
-            ceilingReturn.areaSize=new Vector2(3.9f,4.22f);
+                dorm ? new Vector3(.02f,2.44f,.16f) : new Vector3(-.08f,2.61f,.06f),Vector3.down,LightUnit.Nits,false,5.1f);
+            ceilingReturn.areaSize=dorm ? new Vector2(3.45f,3.5f) : new Vector2(3.9f,4.22f);
             ceilingDiffuser=transform.parent.Find("CeilingLight/GlobeGlass")?.GetComponent<Renderer>();
             taskDiffuser=transform.parent.Find("Kitchen/GlobeGlass")?.GetComponent<Renderer>();
             // Real opal shades transmit their own light. An opaque shadow from the visual
@@ -75,7 +78,7 @@ namespace StreamerLifeTrue
             block=new MaterialPropertyBlock();
             var refl=new GameObject("Local room reflections (on demand)");
             refl.transform.SetParent(transform,false);refl.transform.localPosition=new Vector3(.1f,1.34f,.15f);
-            reflections=refl.AddComponent<ApartmentReflection>();reflections.Configure();
+            reflections=refl.AddComponent<ApartmentReflection>();reflections.Configure(dorm ? new Vector3(3.85f,2.50f,3.85f) : new Vector3(4.86f,2.72f,5.66f));
             SetEvening(false,true);
         }
 

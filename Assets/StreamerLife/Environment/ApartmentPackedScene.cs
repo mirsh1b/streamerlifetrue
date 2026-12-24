@@ -22,7 +22,7 @@ namespace StreamerLifeTrue
 
         internal void Populate() => Populate(PathPrefix, Zones);
 
-        internal void Populate(string resourceRoot, string[] zones)
+        internal void Populate(string resourceRoot, string[] zones, string materialRoot=null)
         {
             foreach (string zone in zones)
             {
@@ -39,7 +39,7 @@ namespace StreamerLifeTrue
                     if (reader.ReadUInt32() != 0x31545041u) throw new InvalidDataException("Версия меша: " + zone);
                     int count = reader.ReadInt32();
                     if (count < 1 || count > 128) throw new InvalidDataException(zone);
-                    for (int i = 0; i < count; ++i) ReadBatch(reader, group.transform, resourceRoot);
+                    for (int i = 0; i < count; ++i) ReadBatch(reader, group.transform, materialRoot ?? resourceRoot);
                 }
             }
         }

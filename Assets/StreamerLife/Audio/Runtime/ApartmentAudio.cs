@@ -62,6 +62,12 @@ namespace StreamerLifeTrue
             ApplyVolumes();
         }
 
+        internal void MoveRoomSources(Transform window)
+        {
+            if(fan && sourcePc)fan.transform.position=sourcePc.TransformPoint(new Vector3(0,.27f,.10f));
+            if(windowBed && window)windowBed.transform.position=window.position;
+        }
+
         // Unity may refuse exposed AudioMixer values during Awake. Set again in Start, after DSP initialization.
         private void Start(){ mixerCanSet=true; ApplyVolumes(); }
         private AudioSource[] MakePool(int count,bool spatial)

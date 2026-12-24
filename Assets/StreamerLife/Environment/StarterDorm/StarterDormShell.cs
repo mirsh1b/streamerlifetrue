@@ -49,9 +49,7 @@ namespace StreamerLifeTrue
             Delivery=Anchor("DeliveryShelf",.61f,.752f,1.66f);
             Window=Anchor("ClosedWindow",.54f,1.4f,-1.90f);
             BedSide=Anchor("BedSide",.035f,0,-.47f,270);
-            FridgeShelf=Anchor("FoodShelf",-1.55f,.563f,1.35f,90);
-            FridgeDoor=transform.Find("FridgeDoor");
-            FridgeDoor.localPosition=new Vector3(-1.369f,0,1.095f);
+            HomeFurniture.BindFridge(transform,out var shelf,out var door);FridgeShelf=shelf;FridgeDoor=door;
             var t=Anchor("Simple collision",0,0,0);
             Solid(t,"Floor",new Vector3(0,-.05f,0),new Vector3(4.2f,.10f,4.2f));
             Solid(t,"Ceiling",new Vector3(0,2.55f,0),new Vector3(4.2f,.10f,4.2f));
@@ -61,17 +59,12 @@ namespace StreamerLifeTrue
             Solid(t,"North left",new Vector3(-1.45f,1.25f,2),new Vector3(1.3f,2.5f,.20f));
             Solid(t,"North right",new Vector3(1.1f,1.25f,2),new Vector3(2f,2.5f,.20f));
             Solid(Door,"Entry panel",new Vector3(0,1.04f,0),new Vector3(.86f,2.08f,.055f));
-            Solid(t,"Bed",new Vector3(-.79f,.26f,-.735f),new Vector3(1.04f,.52f,2.31f));
-            Solid(t,"Bed headboard",new Vector3(-.79f,.45f,-1.865f),new Vector3(1.01f,.90f,.05f));
+            HomeFurniture.BedSolid(BedSide,t,"Bed",new Vector3(-.79f,.26f,-.735f),new Vector3(1.04f,.52f,2.31f));
+            HomeFurniture.BedSolid(BedSide,t,"Bed headboard",new Vector3(-.79f,.45f,-1.865f),new Vector3(1.01f,.90f,.05f));
             Solid(t,"Wardrobe",new Vector3(1.55f,1f,1.355f),new Vector3(.73f,2.03f,1.21f));
             Solid(t,"Writing table",new Vector3(.835f,.38f,-1.56f),new Vector3(2.17f,.756f,.70f));
             Solid(t,"Parcel shelf",new Vector3(.61f,.73f,1.66f),new Vector3(.65f,.044f,.40f));
-            Solid(t,"Fridge back",new Vector3(-1.854f,.41f,1.35f),new Vector3(.035f,.82f,.51f));
-            foreach(float z in new[]{1.102f,1.598f})
-                Solid(t,"Fridge side",new Vector3(-1.61f,.41f,z),new Vector3(.52f,.82f,.037f));
-            foreach(float h in new[]{.065f,.32f,.55f,.795f})
-                Solid(t,"Fridge shelf",new Vector3(-1.61f,h,1.35f),new Vector3(.50f,.026f,.47f));
-            Solid(FridgeDoor,"Door panel",new Vector3(.030f,.431f,.255f),new Vector3(.055f,.735f,.518f));
+
         }
     }
 }
