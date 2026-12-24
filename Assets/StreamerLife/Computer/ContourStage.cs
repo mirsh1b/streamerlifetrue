@@ -221,12 +221,12 @@ namespace StreamerLifeTrue
             frozenPreview=rest?r:null;freezeAfterRender=rest||!controlling;
             lightsOffAfterRender=rest;
             if(!surface.IsCreated())surface.Create();
-            Map(r.Map);stage.gameObject.SetActive(true);
-            if(showcase!=null)showcase.gameObject.SetActive(false);
-            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}camera.enabled=true;lighting.Set(true,false);
+            Map(r.Map);if(!stage.gameObject.activeSelf)stage.gameObject.SetActive(true);
+            if(showcase!=null&&showcase.gameObject.activeSelf)showcase.gameObject.SetActive(false);
+            if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=camera.backgroundColor;}if(!camera.enabled)camera.enabled=true;lighting.Set(true,false);
             var rot=Quaternion.Euler((float)-r.Pitch,(float)r.Yaw,0);
             camera.transform.SetPositionAndRotation(World(r.Eye),rot);
-            tube.gameObject.SetActive(!preview);
+            if(tube.gameObject.activeSelf==preview)tube.gameObject.SetActive(!preview);
             if(!preview){tube.localRotation=Quaternion.Euler(V(ContourViewRecipe.ToolEuler)+Vector3.left*(reduced?0:(float)r.PulseFlash*5));fx.Tick(r,reduced);}
             var eye=V(r.Eye);
             for(int i=0;i<actors.Count;i++){

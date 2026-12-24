@@ -82,6 +82,7 @@ namespace StreamerLifeTrue
             readonly ContourRivalBank bank;readonly Transform model;readonly Transform[] bones=new Transform[Bones];
             readonly SkinnedMeshRenderer skin;
             Vector3 last;double clock=-1;float travel,blend,yaw;bool valid;
+            ContourDisplayPolicy presentation;
             internal Display(ContourRivalBank b,Transform container,int ordinal)
             {
                 bank=b;var go=new GameObject("Спортсмен • клуб КОНТУР");go.layer=container.gameObject.layer;model=go.transform;model.SetParent(container,false);
@@ -116,9 +117,11 @@ namespace StreamerLifeTrue
                     yaw=Mathf.MoveTowardsAngle(yaw,heading,dt*300f);
                 }
                 last=pos;clock=now;valid=true;
-                int l=cameraDistanceSquared>15f*15f?1:0;if(skin.sharedMesh!=bank.lod[l])skin.sharedMesh=bank.lod[l];
+                int l=presentation.SelectLod(cameraDistanceSquared);if(skin.sharedMesh!=bank.lod[l])skin.sharedMesh=bank.lod[l];
+                model.localRotation=Quaternion.Euler(0,yaw-facing,0);
+                if(!presentation.NeedsSkin(reset,blend,travel))return;
                 float phase=travel*16f;int a=(int)phase,b=(a+1)%16;float t=phase-a;a++;
-                b++;model.localRotation=Quaternion.Euler(0,yaw-facing,0);
+                b++;
                 for(int i=0;i<Bones;i++)bones[i].localRotation=Quaternion.SlerpUnclamped(bank.poses[0,i],Quaternion.SlerpUnclamped(bank.poses[a,i],bank.poses[b,i],t),blend);
                 // Floor correction measured on the skinned shoe sole, including intermediate
                 // idle/walk blends. Linear interpolation of only the two ends sinks the foot.
