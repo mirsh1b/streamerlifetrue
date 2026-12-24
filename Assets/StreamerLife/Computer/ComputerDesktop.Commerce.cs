@@ -12,7 +12,8 @@ namespace StreamerLifeTrue
             Section(body,"У СТОЛА  /  ЛАВКА ОБОРУДОВАНИЯ",10,0,1088);
             Title(body,review?"Проверь заказ":"Микрофон для эфира",10,25,1090);
             if(!review){
-                ui.Button(body,"Продукты из магазина",630,28,201,40,"Продукты",()=>Show(Page.Groceries));
+                ui.Button(body,"Витрина электроники",501,28,177,40,"Вся техника",OpenEquipment);
+                ui.Button(body,"Продукты из магазина",692,28,140,40,"Продукты",()=>Show(Page.Groceries));
                 ui.Button(body,"К коврикам",847,28,265,40,"Коврики для стола",()=>{Cue("click");Show(Page.Mats);});
             }
             var shot=DeskWidgets.Box(body,"Карточка товара",0,91,493,406).gameObject.AddComponent<DeskEquipmentPrint>();

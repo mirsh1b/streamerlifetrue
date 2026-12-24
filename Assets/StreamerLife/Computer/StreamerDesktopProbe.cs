@@ -190,7 +190,7 @@ namespace StreamerLifeTrue
             VerifyEntertainment(anchor,view);
             VerifyEntertainmentLive(anchor,view);
             VerifyFormatJourneys(anchor,view);
-            VerifyPlatformJourneys(anchor,view);VerifySocialJourneys(anchor,view);
+            VerifyPlatformJourneys(anchor,view);VerifySocialJourneys(anchor,view);VerifyEquipmentMerchant(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface()

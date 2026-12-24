@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
     /// <summary>Presentation only. The caller owns focus/cursor, the chair transition and the one simulation clock.</summary>
     public sealed partial class ComputerDesktop : MonoBehaviour
     {
-        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director, Practice, Groceries }
+        private enum Page { Studio, Shop, Journal, Live, Result, Pause, OrderReview, TransferReview, Modules, Finishes, Career, RetrySave, Interior, Browser, Mats, MatReview, Draft, ResultDetail, DiaryWeek, Entertainment, FormatReview, Director, Practice, Groceries, Equipment, EquipmentReview }
         private CareerService career;
         private DeskWidgets ui;
         private Canvas overlay;
@@ -111,6 +111,8 @@ namespace StreamerLifeTrue
             if(page==Page.Studio&&career.ActiveSession==null)return false;
             if(appMinimized){RestorePrimary();return true;}
             if(page==Page.RetrySave)return true;
+            if(page==Page.EquipmentReview){Show(Page.Equipment);return true;}
+            if(page==Page.Equipment){Show(Page.Shop);return true;}
             if(page==Page.Groceries){Show(Page.Shop);return true;}
             if(InPractice){if(captured){Capture(false);return true;}Show(Page.Studio);return true;}
             if(page==Page.Finishes){Show(Page.Modules);return true;}
@@ -185,7 +187,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();DropGearPreview();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;
         }

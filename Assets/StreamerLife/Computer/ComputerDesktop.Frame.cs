@@ -9,7 +9,7 @@ namespace StreamerLifeTrue
         private void Show(Page next)
         {
             if(page==Page.Draft&&next!=Page.Draft&&!resetDraftView&&draftDirty&&!CommitDraft())return;
-            DropFormatView();
+            DropGearPreview();DropFormatView();
             CloseAppMenu(false);
             if(page==Page.Browser)browser?.Unmount();
             if(page==Page.Entertainment)entertainment?.Unmount();
@@ -39,6 +39,8 @@ namespace StreamerLifeTrue
                 case Page.Director:BuildDirector();break;
                 case Page.Practice:BuildPractice();break;
                 case Page.Groceries:BuildGroceries();break;
+                case Page.Equipment:BuildEquipmentShop(false);break;
+                case Page.EquipmentReview:BuildEquipmentShop(true);break;
                 case Page.Live:BuildLive();break;
                 case Page.Pause:BuildPause();break;
                 case Page.Shop:BuildShop(false);break;
