@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems><StartupObject>StreamerLife.Launcher.PortableChecks</StartupObject></PropertyGroup>
- <ItemGroup><Compile Include="PortableChecks.cs"/><Compile Include="../Source/*.cs" Exclude="../Source/Program.cs;../Source/UpdateHandoff.cs"/></ItemGroup>
+ <ItemGroup><EmbeddedResource Include="../Migration/game-0.1.0-files.json" LogicalName="legacy-game-0.1.0-files.json"/><Compile Include="PortableChecks.cs"/><Compile Include="../Source/*.cs" Exclude="../Source/Program.cs;../Source/UpdateHandoff.cs"/></ItemGroup>
 </Project>

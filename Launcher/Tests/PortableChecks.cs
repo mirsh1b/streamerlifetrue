@@ -22,6 +22,8 @@ namespace StreamerLife.Launcher
         static PortableGameDirectory Layout(string root,string name)
         {string p=Path.Combine(root,name);Directory.CreateDirectory(p);return new PortableGameDirectory(p);}
         sealed class PowerCut:Exception{}
+        sealed class SynchronousProgress:IProgress<int>
+        {readonly Action<int> action;public SynchronousProgress(Action<int> a){action=a;}public void Report(int p){action(p);}}
         static void StopAfter(PortableGameDirectory p,string step)
         {
             try{p.Promote(Stage(p,'b'),M('b'),()=>false,at=>{if(at==step)throw new PowerCut();});throw new Exception("injection missing");}
@@ -64,7 +66,31 @@ namespace StreamerLife.Launcher
                     string stage=Path.Combine(p.NewWorkDirectory(),"game");ArchiveInstall.Extract(args[0],stage,m,CancellationToken.None);
                     var installed=new InstallStore(p,()=>false).Commit(stage,m);Check(installed.Folder==p.Live,"official source promoted");
                     Check(ArchiveInstall.LooksLikeGame(p.Live),"real Player PE and data");Check(p.Current().Manifest.Sha256==m.Sha256,"actual package manifest");
-                    Console.WriteLine("Official package "+m.Version+" "+m.Sha256+" stable EXE verified");
+                    var legacyDir=Path.Combine(scratch,"legacy");var versions=Path.Combine(legacyDir,"versions");
+                    Directory.CreateDirectory(versions);var old=new InstallStore(legacyDir);
+                    var extracted=Path.Combine(scratch,"extracted-before-migration");
+                    ArchiveInstall.Extract(args[0],extracted,m,CancellationToken.None);
+                    var source=old.Commit(extracted,m);
+                    var unmanaged=Path.Combine(source.Folder,"user-notes.txt");File.WriteAllText(unmanaged,"untouched");
+                    var migrated=Layout(scratch,"Папка рядом с лаунчером");
+                    Directory.CreateDirectory(migrated.Save);var saveFile=Path.Combine(migrated.Save,"player.json");File.WriteAllText(saveFile,"leave as is");
+                    var changed=PortableMigration.Import(old,migrated,()=>false,null,CancellationToken.None);
+                    Check(changed.Exe==Path.Combine(migrated.Root,"Game",Wire.Exe)&&changed.Manifest.Sha256==m.Sha256,"no-network migration stable path");
+                    Check(Directory.EnumerateFiles(migrated.Live,"*",SearchOption.AllDirectories).Count()==190,"exactly 189 published files plus owned marker");
+                    Check(!File.Exists(Path.Combine(migrated.Live,"user-notes.txt"))&&File.ReadAllText(unmanaged)=="untouched","do not follow extra files");
+                    Check(old.Current().Manifest.Sha256==m.Sha256&&File.ReadAllText(saveFile)=="leave as is","original and destination save survive");
+                    Check(PortableMigration.Import(old,migrated,()=>false,null,CancellationToken.None).Exe==changed.Exe,"repeat import is idempotent");
+                    var busy=Layout(scratch,"busy");Reject(()=>PortableMigration.Import(old,busy,()=>true,null,CancellationToken.None));
+                    Check(!Directory.Exists(busy.Live),"running legacy player prevents import");
+                    var cancelled=Layout(scratch,"cancel");var cts=new CancellationTokenSource();
+                    try{PortableMigration.Import(old,cancelled,()=>false,new SynchronousProgress(_=>cts.Cancel()),cts.Token);throw new Exception("cancel missing");}
+                    catch(OperationCanceledException){}
+                    Check(!Directory.Exists(cancelled.Live)&&old.Current()!=null&&!Directory.GetDirectories(cancelled.Data,"work-*").Any(),"cancel cleans owned stage only");
+                    var veto=Layout(scratch,"veto");var file=Path.Combine(source.Folder,"UnityPlayer.dll");using(var stream=new FileStream(file,FileMode.Open,FileAccess.ReadWrite))
+                    {int b=stream.ReadByte();stream.Position=0;stream.WriteByte((byte)(b^1));}
+                    Reject(()=>PortableMigration.Import(old,veto,()=>false,null,CancellationToken.None));
+                    Check(!Directory.Exists(veto.Live)&&old.Current()!=null&&File.Exists(unmanaged),"modified byte disqualifies old package without editing source");
+                    Console.WriteLine("Official package "+m.Version+" "+m.Sha256+" verified; 189 files migrated from local cache without network.");
                 }
                 Console.WriteLine("Portable stable-path checks passed: "+passed);
             }

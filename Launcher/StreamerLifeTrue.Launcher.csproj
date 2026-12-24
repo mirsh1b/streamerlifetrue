@@ -5,7 +5,7 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo><GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Deterministic>true</Deterministic><LangVersion>latest</LangVersion><ApplicationManifest>Source/app.manifest</ApplicationManifest><ApplicationIcon>Artwork/StreamerLife.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Migration/game-0.1.0-files.json" LogicalName="legacy-game-0.1.0-files.json"/>
     <Compile Include="Source/*.cs"/>
     <EmbeddedResource Include="Artwork/apartment.jpg" LogicalName="apartment.jpg"/>
     <EmbeddedResource Include="Artwork/brand-256.png" LogicalName="brand.png"/>
