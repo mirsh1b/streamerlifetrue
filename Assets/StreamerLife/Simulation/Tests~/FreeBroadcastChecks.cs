@@ -7,6 +7,27 @@ internal static partial class SimulationSmoke
 {
     static void FreeBroadcastChecks()
     {
+        // Use real, settled interactive histories. A display count, a blank history, arbitrary
+        // control clicks, empty shows or time spent AFK must not start a recommendation campaign.
+        var feedHost=new CareerService(new CareerStore(Path.Combine(Path.GetTempPath(),"streamer-discover-"+Guid.NewGuid().ToString("N"))));
+        Check(feedHost.StartNewCareer(false),"new discovery fixture");
+        for(int archiveIndex=0;archiveIndex<5;archiveIndex++)
+        {
+            Check(feedHost.StartFreeStream(420+archiveIndex)&&feedHost.SetFreeStreamGame(true),"genuine historical show");
+            feedHost.ActiveSession.SetMicGain(.55);
+            for(int i=0;i<150;i+=2){feedHost.Advance(2);if(feedHost.ActiveSession.ActiveQuestion!=null)feedHost.ActiveSession.AnswerQuestion();if(i%6==0)feedHost.RecordFpsShot(true,true);if(i%40==0&&i>0)feedHost.RecordFpsRound(true);}
+            Check(feedHost.FinishStream(),"record actual past show");
+        }
+        var promoted=new RecommendationFeed(987,feedHost.Profile.History);
+        var duplicate=new RecommendationFeed(987,feedHost.Profile.History);
+        var cold=new RecommendationFeed(987,null);var inactive=new RecommendationFeed(987,feedHost.Profile.History);
+        int converted=0,duplicateConverted=0;
+        for(int i=100;i<=6000;i+=100){converted+=promoted.Tick(i,10000,50,120,1,true,MicQuality.Normal);
+            duplicateConverted+=duplicate.Tick(i,10000,50,120,1,true,MicQuality.Normal);
+            cold.Tick(i,10000,50,120,1,true,MicQuality.Normal);inactive.Tick(i,10000,50,120,1,false,MicQuality.Normal);
+            if(i<1000)Check(converted==0,"no follow before recommended visit has watched");
+        }
+        Check(cold.Visits==0&&inactive.Visits==0&&promoted.Visits>0&&converted>0&&converted<=promoted.Visits&&converted==duplicateConverted&&promoted.Visits==duplicate.Visits,"recommendation needs attributable past/current engagement; free preview visits convert once");
         var speechDir=Path.Combine(Path.GetTempPath(),"streamer-ceiling-check-"+Guid.NewGuid().ToString("N"));
         var speaking=new CareerService(new CareerStore(speechDir));Check(speaking.StartNewCareer(false)&&!speaking.SendChannelMessage("Привет")&&speaking.StartFreeStream(991),"public text allowed only while live");
         for(int i=0;i<40&&speaking.ActiveSession.ActiveQuestion==null;i++)speaking.Advance(2);

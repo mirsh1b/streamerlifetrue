@@ -17,6 +17,7 @@ internal static partial class SimulationSmoke
     {
         try
         {
+            if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
             if(args.Contains("--studio-only"))
             {

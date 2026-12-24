@@ -80,7 +80,7 @@ namespace StreamerLifeTrue
             _useFps = !IsFreeBroadcast&&useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
             _membershipStart=membershipStart;_inheritedGroups=groupMemberships;
-            if(IsFreeBroadcast)_reach=new ChannelReach(seed,subscribers,anonymousFollowers,reputation,groupMemberships,membershipStart);
+            if(IsFreeBroadcast)_reach=new ChannelReach(seed,subscribers,anonymousFollowers,reputation,groupMemberships,membershipStart,history);
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast,memberships:memberships,membershipStart:membershipStart);
             _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast, bans:chatBans);
             InitializeFormats(seed,history);
@@ -101,6 +101,8 @@ namespace StreamerLifeTrue
         public double DurationSeconds => IsFreeBroadcast ? double.PositiveInfinity : StreamRules.DurationSeconds;
         private int LastTick => IsFreeBroadcast ? StreamRules.MaxRecordedTicks : StreamRules.DurationSeconds * StreamRules.TickRate;
         public int Viewers => _audience.Count+(_reach?.Watching??0);
+        public long RecommendedVisits=>_reach?.RecommendedVisits??0;
+        public int RecommendationFollows=>_reach?.RecommendationFollows??0;
         public int AnonymousViewers=>_reach?.Watching??0;
         public int PeakViewers => _reach==null?_audience.Peak:_combinedPeak;
         public double AverageViewers => _tick == 0 ? 0 : _viewerTicks / (double)_tick;
@@ -254,7 +256,7 @@ namespace StreamerLifeTrue
             int fee = StreamRules.PlatformFee(gross+GrossPaidSubscriptionsRubles);
             var results = new StreamResult
             {
-                IsFreeBroadcast = IsFreeBroadcast, PaidPriceAtSettlement=NewPaidSubscriptions>0?(int?)PaidMemberships.PriceRubles:null, AnonymousPeakViewers=_reach?.Peak??0, NewAnonymousFollowers=_reach?.New??0, LostAnonymousFollowers=_reach?.Lost??0, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
+                IsFreeBroadcast = IsFreeBroadcast, RecommendedVisits=RecommendedVisits, RecommendationFollows=RecommendationFollows, PaidPriceAtSettlement=NewPaidSubscriptions>0?(int?)PaidMemberships.PriceRubles:null, AnonymousPeakViewers=_reach?.Peak??0, NewAnonymousFollowers=_reach?.New??0, LostAnonymousFollowers=_reach?.Lost??0, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,
