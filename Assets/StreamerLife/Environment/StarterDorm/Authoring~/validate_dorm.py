@@ -32,6 +32,14 @@ for h in np.linspace(-1.45,1.45,17):
         d=np.array([math.cos(a)*math.cos(h),math.sin(h),math.sin(a)*math.cos(h)]);ds=hit(shell,origin,d)
         assert ds<5.0,(d,ds)
         rays+=1
+# Grazing ceiling-wall intersections were not sampled by the coarse radial rays.
+# Use a valid interior origin and rays toward the exact original 5mm wall slit.
+ceilingSeams=0
+for x,z in [(1.9,0),(-1.9,0),(0,1.9),(0,-1.9)]:
+    for off in np.linspace(-1.73,1.73,39):
+        for h in np.linspace(2.486,2.507,23):
+            o=np.array([0.,2.44,0.]);p=np.array([x if x else off,h,z if z else off])
+            d=p-o;d/=np.linalg.norm(d);assert hit(shell,o,d)<3.,(p,d);ceilingSeams+=1
 # Actual closed fabric rather than relying on the solid physics wall or black clear color.
 cur=tris('Blackout')
 for x in np.linspace(.14,.94,9):
@@ -78,4 +86,4 @@ for route in [[(-.35,1.2),(.2,.88),(.34,.51)],[(.34,.51),(.035,.24),(.035,-.47)]
 assert 'Linen' in groups['Blackout'] and 'GlobeGlass' in groups['CeilingLight']
 assert {'Accent','Plaster','OakFloor','Ceiling'}<=set(groups['Shell'])
 assert set(groups)>={'FridgeDoor','FridgeBody','Bed','Bedding','Wardrobe','WritingDesk'}
-print(f'PASS: {len(groups)} authored regions / {faces} triangles, {rays} closed-shell rays, 81 blackout rays, {bedchecks} duvet clearances, routes incl. capsule skin. CPU geometry only.')
+print(f'PASS: {len(groups)} authored regions / {faces} triangles, {rays} closed-shell rays, 81 blackout rays, {bedchecks} duvet clearances, routes incl. capsule skin, {ceilingSeams} grazing ceiling seams. CPU geometry only.')

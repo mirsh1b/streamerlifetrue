@@ -52,7 +52,7 @@ namespace StreamerLifeTrue
             HomeFurniture.BindFridge(transform,out var shelf,out var door);FridgeShelf=shelf;FridgeDoor=door;
             var t=Anchor("Simple collision",0,0,0);
             Solid(t,"Floor",new Vector3(0,-.05f,0),new Vector3(4.2f,.10f,4.2f));
-            Solid(t,"Ceiling",new Vector3(0,2.55f,0),new Vector3(4.2f,.10f,4.2f));
+            Solid(t,"Ceiling",new Vector3(0,2.544f,0),new Vector3(4.2f,.112f,4.2f));
             Solid(t,"West",new Vector3(-2,1.25f,0),new Vector3(.20f,2.5f,4.2f));
             Solid(t,"East",new Vector3(2,1.25f,0),new Vector3(.20f,2.5f,4.2f));
             Solid(t,"South and closed casement",new Vector3(0,1.25f,-2),new Vector3(4.2f,2.5f,.2f));

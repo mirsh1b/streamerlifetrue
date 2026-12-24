@@ -92,6 +92,39 @@ namespace StreamerLifeTrue.Tests
             yield return null;
         }
 
+        [UnityTest]
+        public IEnumerator TwoHomesShareImmutableFurnitureWithoutSharingTheirMaterialsOrLifetime()
+        {
+            parent=new GameObject("Two actual room mesh leases");
+            string[] paths={"StarterDorm/Bed","StarterDorm/Bedding","StarterDorm/FridgeBody","StarterDorm/FridgeDoor"};
+            int[] before=System.Array.ConvertAll(paths,ApartmentPackedScene.ProbeLeaseCount);
+            ApartmentLayout comfort=ApartmentFactory.Build(parent.transform);
+            ApartmentLayout dorm=ApartmentFactory.BuildDorm(parent.transform);
+            for(int i=0;i<paths.Length;i++)Assert.That(ApartmentPackedScene.ProbeLeaseCount(paths[i]),Is.EqualTo(before[i]+2));
+            MeshFilter A(string path)=>comfort.Root.Find(path).GetComponent<MeshFilter>();
+            MeshFilter B(string path)=>dorm.Root.Find(path).GetComponent<MeshFilter>();
+            var shared=new[]{
+                A("Sleeping nook/Bed/Linen").sharedMesh,
+                A("Sleeping nook/Bedding/Rug").sharedMesh,
+                A("Kitchen refrigerator/FridgeBody/Enamel").sharedMesh,
+                A("Kitchen refrigerator/FridgeDoor/Enamel").sharedMesh };
+            Assert.That(B("Bed/Linen").sharedMesh==shared[0],Is.True);
+            Assert.That(B("Bedding/Rug").sharedMesh==shared[1],Is.True);
+            Assert.That(B("FridgeBody/Enamel").sharedMesh==shared[2],Is.True);
+            Assert.That(B("FridgeDoor/Enamel").sharedMesh==shared[3],Is.True);
+            Assert.That(A("Sleeping nook/Bed/Linen").GetComponent<Renderer>().sharedMaterial,
+                Is.Not.SameAs(B("Bed/Linen").GetComponent<Renderer>().sharedMaterial));
+            Object.Destroy(comfort.Root.gameObject);yield return null;yield return null;
+            foreach(var mesh in shared)Assert.That(mesh!=null,Is.True,"destroying a room disposed another room's mesh");
+            for(int i=0;i<paths.Length;i++)Assert.That(ApartmentPackedScene.ProbeLeaseCount(paths[i]),Is.EqualTo(before[i]+1));
+            Assert.That(B("Bed/Linen").sharedMesh==shared[0],Is.True);
+            Object.Destroy(dorm.Root.gameObject);yield return null;yield return null;
+            for(int i=0;i<paths.Length;i++){
+                Assert.That(ApartmentPackedScene.ProbeLeaseCount(paths[i]),Is.EqualTo(before[i]),"each fixture restores the pre-test cache");
+                Assert.That(shared[i]==null,Is.EqualTo(before[i]==0),"last lease did not release its runtime mesh");
+            }
+        }
+
         private void AssertTint(Renderer target,int index,string[] values)
         {
             target.GetPropertyBlock(read);

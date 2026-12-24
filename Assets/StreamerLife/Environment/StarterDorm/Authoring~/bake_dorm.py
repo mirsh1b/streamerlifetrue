@@ -76,7 +76,9 @@ def complete():
     # True doorway in new north wall. Frame/lintel cover the leaf, not a floating texture.
     for x,w in [(-1.45,1.30),(1.10,2.0)]:box('Shell','Plaster',x,1.25,2.0,w,2.5,.2,1.6)
     box('Shell','Plaster',-.35,2.315,2.0,.90,.37,.20,1.6)
-    box('Shell','Ceiling',0,2.55,0,4.2,.10,4.2,1.6)
+    # Authored south/east walls finish at Y=2.4949. Overlap their top by 7 mm;
+    # an exact 2.50 ceiling left a true grazing daylight slit.
+    box('Shell','Ceiling',0,2.544,0,4.2,.112,4.2,1.6)
     for x in (-1.89,1.89):box('Shell','Walnut',x,.05,0,.026,.1,3.82)
     box('Shell','Walnut',0,.05,-1.89,3.82,.1,.026)
     for x,w in [(-1.356,1.09),(1.005,1.77)]:box('Shell','Walnut',x,.05,1.89,w,.1,.026)
