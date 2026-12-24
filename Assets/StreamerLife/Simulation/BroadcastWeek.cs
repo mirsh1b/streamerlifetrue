@@ -16,6 +16,7 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired=true)] private long _viewerTicks;
         [DataMember(IsRequired=true)] public int PeakViewers { get; private set; }
         [DataMember(IsRequired=true)] public long GrossDonationsRubles { get; private set; }
+        [DataMember(EmitDefaultValue=false)] public long GrossPaidSubscriptionsRubles {get;private set;}
         [DataMember(IsRequired=true)] public long PlatformFeeRubles { get; private set; }
         [DataMember(IsRequired=true)] public long PayoutRubles { get; private set; }
         [DataMember(IsRequired=true)] public long NewSubscribers { get; private set; }
@@ -45,6 +46,7 @@ namespace StreamerLifeTrue
             next._viewerTicks+=(long)Math.Round(entry.AverageViewers*ticks);
             next.PeakViewers=Math.Max(PeakViewers,entry.PeakViewers);
             next.GrossDonationsRubles+=entry.GrossDonationsRubles;
+            next.GrossPaidSubscriptionsRubles+=entry.GrossPaidSubscriptionsRubles;
             next.PlatformFeeRubles+=entry.PlatformFeeRubles;
             next.PayoutRubles+=entry.PayoutRubles;
             next.NewSubscribers+=entry.NewSubscribers;next.LostSubscribers+=entry.LostSubscribers;
@@ -59,8 +61,8 @@ namespace StreamerLifeTrue
                 StreamRules.ValidCareerTicks(_activeTicks,CompletedStreams)&&
                 PeakViewers>=0&&PeakViewers<=StreamRules.MaxViewers&&_viewerTicks>=0&&
                 _viewerTicks<=_activeTicks*PeakViewers&&GrossDonationsRubles>=0&&
-                PlatformFeeRubles>=0&&PlatformFeeRubles<=GrossDonationsRubles&&
-                PayoutRubles==GrossDonationsRubles-PlatformFeeRubles&&
+                GrossPaidSubscriptionsRubles>=0&&PlatformFeeRubles>=0&&PlatformFeeRubles<=GrossDonationsRubles+GrossPaidSubscriptionsRubles&&
+                PayoutRubles==GrossDonationsRubles+GrossPaidSubscriptionsRubles-PlatformFeeRubles&&
                 NewSubscribers>=0&&LostSubscribers>=0&&NewViewerVisits>=0&&ReturningViewerVisits>=0&&
                 NewViewerVisits+ReturningViewerVisits<=(long)CompletedStreams*StreamRules.MaxViewerIdentity;
         }

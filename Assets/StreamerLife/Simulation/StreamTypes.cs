@@ -212,6 +212,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int NewSubscribers { get; internal set; }
         [DataMember] public int LostSubscribers { get; internal set; }
         public int SubscriberDelta => NewSubscribers - LostSubscribers;
+        [DataMember(EmitDefaultValue=false)] public int NewPaidSubscriptions {get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public int GrossPaidSubscriptionsRubles {get;internal set;}
         [DataMember(IsRequired = true)] public int GrossDonationsRubles { get; internal set; }
         [DataMember(IsRequired = true)] public int PlatformFeeRubles { get; internal set; }
         [DataMember] internal int? FeePercentAtSettlement { get; set; }
@@ -258,9 +260,10 @@ namespace StreamerLifeTrue
                 NewSubscribers <= StreamRules.MaxViewerIdentity && LostSubscribers >= 0 && LostSubscribers <= StreamRules.MaxViewerIdentity &&
                 DonorCount >= 0 && DonorCount <= StreamRules.MaxViewerIdentity &&
                 GrossDonationsRubles >= DonorCount * 30 && GrossDonationsRubles <= DonorCount * StreamRules.MaxDonationPerViewer &&
+                NewPaidSubscriptions>=0 && NewPaidSubscriptions<=StreamRules.MaxViewerIdentity && GrossPaidSubscriptionsRubles==NewPaidSubscriptions*PaidMemberships.PriceRubles &&
                 AppliedPlatformFeePercent >= 0 && AppliedPlatformFeePercent <= 100 &&
-                PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles, AppliedPlatformFeePercent) &&
-                PayoutRubles == GrossDonationsRubles - PlatformFeeRubles &&
+                PlatformFeeRubles == StreamRules.PlatformFeeAtRate(GrossDonationsRubles+GrossPaidSubscriptionsRubles, AppliedPlatformFeePercent) &&
+                PayoutRubles == GrossDonationsRubles + GrossPaidSubscriptionsRubles - PlatformFeeRubles &&
                 CorrectSorts >= 0 && CorrectSorts <= 120 && Misses >= 0 && Misses <= 120 &&
                 BestStreak >= 0 && BestStreak <= CorrectSorts && Answers >= 0 && Answers <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&
                 MissedQuestions >= 0 && MissedQuestions <= (IsFreeBroadcast ? Math.Max(30,ElapsedSeconds*StreamRules.TickRate) : 30) &&

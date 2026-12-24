@@ -99,6 +99,18 @@ namespace StreamerLifeTrue
         internal bool PurchaseArenaUpgrade(ArenaUpgrade upgrade) => _arenaWallet.Purchase(upgrade);
 
         public IReadOnlyList<StreamResult> History => _historyView ?? (_historyView = _history.AsReadOnly());
+        [DataMember(Name="LocalMemberships",EmitDefaultValue=false)] private Dictionary<int,long> _memberships;
+        [DataMember(EmitDefaultValue=false)] public long TotalGrossPaidSubscriptions {get;private set;}
+        public int PaidSubscribers=>_memberships?.Count??0;
+        internal Dictionary<int,long> MembershipsSnapshot()=>_memberships==null?null:new Dictionary<int,long>(_memberships);
+        private bool ValidMemberships()
+        {
+            if(TotalGrossPaidSubscriptions<0||TotalGrossPaidSubscriptions>StreamRules.WealthLimit*100L ||
+                PaidSubscribers>StreamRules.MaxViewerIdentity||PaidSubscribers*(long)PaidMemberships.PriceRubles>TotalGrossPaidSubscriptions)return false;
+            if(_memberships!=null)foreach(var p in _memberships)
+                if(p.Key<0||p.Key>=StreamRules.MaxViewerIdentity||p.Value<=TotalStreamTicks||p.Value>TotalStreamTicks+PaidMemberships.TermTicks)return false;
+            return true;
+        }
         public int Subscribers => _followers.Count;
         public long TotalStreamSeconds => TotalStreamTicks / StreamRules.TickRate;
         public CareerTier Tier => AudienceProgression.Tier(TotalStreamSeconds, Subscribers, Reputation);
@@ -169,6 +181,8 @@ namespace StreamerLifeTrue
             if (_history.Count > StreamRules.HistoryLimit)
                 _history.RemoveAt(_history.Count - 1);
 
+            _memberships=stream.MembershipSnapshot();
+            TotalGrossPaidSubscriptions+=result.GrossPaidSubscriptionsRubles;
             TotalGrossDonations += result.GrossDonationsRubles;
             TotalPlatformFees += result.PlatformFeeRubles;
             PendingDonations = (int)pending;
@@ -217,10 +231,10 @@ namespace StreamerLifeTrue
                 (OrderStatus == OrderStatus.Available ? MicrophonePaidRubles != 0 : MicrophonePaidRubles <= 0) ||
                 PendingDonations < 0 || PendingDonations > StreamRules.WealthLimit ||
                 TotalGrossDonations < 0 || TotalGrossDonations > StreamRules.WealthLimit * 100L ||
-                TotalPlatformFees < 0 || TotalPlatformFees > TotalGrossDonations ||
+                TotalPlatformFees < 0 || TotalPlatformFees > TotalGrossDonations + TotalGrossPaidSubscriptions ||
                 TotalTransferFees < 0 || TotalCashTransferred < 0 ||
                 TotalCashTransferred > StreamRules.WealthLimit * 100L ||
-                TotalTransferFees > TotalGrossDonations - TotalPlatformFees ||
+                !ValidMemberships() || TotalTransferFees > TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees ||
                 LifetimeFollows < 0 || LifetimeUnfollows < 0 || LifetimeFollows < LifetimeUnfollows ||
                 !StreamRules.ValidCareerTicks(TotalStreamTicks,CompletedStreams) ||
                 !StreamRules.IsFinite(Reputation) || Reputation < 0 || Reputation > 100 ||
@@ -240,23 +254,23 @@ namespace StreamerLifeTrue
                 !ValidateEquipmentState(out long paidEquipment)) return false;
             long spend = MicrophonePaidRubles + paidMats + paidEquipment;
             if (Balance != (decimal)InitialSavingsRubles + TotalCashTransferred - spend - EntertainmentSpentRubles + EntertainmentReturnedRubles ||
-                PendingDonations != TotalGrossDonations - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
+                PendingDonations != TotalGrossDonations + TotalGrossPaidSubscriptions - TotalPlatformFees - TotalTransferFees - TotalCashTransferred)
                 return false;
 
             int expected = CompletedStreams;
             long recentGross = 0;
-            long recentFees = 0;
+            long recentFees = 0, recentPaid=0;
             int recentSubscribers = 0;
             int recentUnfollows = 0;
             foreach (StreamResult entry in _history)
             {
                 if (entry == null || !entry.IsValid() || entry.Id != expected--) return false;
-                recentGross += entry.GrossDonationsRubles;
+                recentGross += entry.GrossDonationsRubles;recentPaid+=entry.GrossPaidSubscriptionsRubles;
                 recentFees += entry.PlatformFeeRubles;
                 recentSubscribers += entry.NewSubscribers;
                 recentUnfollows += entry.LostSubscribers;
             }
-            return recentGross <= TotalGrossDonations && recentFees <= TotalPlatformFees &&
+            return recentPaid<=TotalGrossPaidSubscriptions && recentGross <= TotalGrossDonations && recentFees <= TotalPlatformFees &&
                 recentSubscribers <= LifetimeFollows && recentUnfollows <= LifetimeUnfollows;
         }
 
