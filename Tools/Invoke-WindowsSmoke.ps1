@@ -65,13 +65,24 @@ if($BuildKind -eq 'development'){
             if(-not $test.HasExited){$test.CloseMainWindow() | Out-Null;if(-not $test.WaitForExit(10000)){$test.Kill();$test.WaitForExit()}}
         }
     }
-    try {
-        Invoke-DevelopmentProbe 'apartment' '-probeStreamerApartment' '-streamerCaptureDir' 'STL_APARTMENT_PROBE'
-        Invoke-DevelopmentProbe 'desktop' '-probeStreamerDesktop' '-streamerDesktopCaptureDir' 'STL_DESKTOP_PROBE'
-        Invoke-DevelopmentProbe 'player' '-probeApartmentPlayer' '' 'STL_PLAYER_PROBE'
-        "Development Player actual WARP scene/UI/world probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
-        Get-Content $summary
-    } catch { "FAIL: $($_.Exception.Message)" | Add-Content $summary; throw }
+    # Run isolated processes independently. A failing art check cannot erase otherwise
+    # useful PC/player evidence, and no failed or skipped check can turn into a pass.
+    $failures=@()
+    foreach ($spec in @(
+        @{n='apartment'; flag='-probeStreamerApartment'; dir='-streamerCaptureDir'; marker='STL_APARTMENT_PROBE'},
+        @{n='desktop'; flag='-probeStreamerDesktop'; dir='-streamerDesktopCaptureDir'; marker='STL_DESKTOP_PROBE'},
+        @{n='player'; flag='-probeApartmentPlayer'; dir=''; marker='STL_PLAYER_PROBE'}
+    )) {
+        try { Invoke-DevelopmentProbe $spec.n $spec.flag $spec.dir $spec.marker }
+        catch {
+            $message=($spec.n+': '+$_.Exception.Message)
+            $failures+=@($message)
+            ('FAIL: '+$message) | Add-Content $summary
+        }
+    }
+    if ($failures.Count -gt 0) { throw ('Development qualification failed: '+($failures -join '; ')) }
+    "Development Player actual WARP scene/UI/world probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
+    Get-Content $summary
     return
 }
 $start=[Diagnostics.ProcessStartInfo]::new()
