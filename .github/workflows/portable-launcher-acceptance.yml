@@ -45,6 +45,12 @@ jobs:
               curl.exe --fail --show-error --silent --location --retry 2 --output (Join-Path $folder $name) ($tag+$name)
               if ($LASTEXITCODE -ne 0) {throw 'Unable to obtain the fixed 0.1.1 fixture'}
           }
+      - name: Actual official archive managed rollback and Save migration regressions on Windows
+        shell: pwsh
+        run: |
+          $folder=Join-Path $env:RUNNER_TEMP 'OfficialGame011'
+          dotnet run --project Launcher/Tests/PortableChecks.csproj -c Release -- (Join-Path $folder 'StreamerLifeTrue-Windows-x64.zip') (Join-Path $folder 'streamerlifetrue-win-x64.json')
+          if ($LASTEXITCODE -ne 0) {throw 'Portable managed regression failed on the real Windows fixture'}
       - name: Real packaged GUI and relocated game while the process proxy rejects GitHub
         shell: pwsh
         run: |
