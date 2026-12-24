@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -33,6 +35,10 @@ internal static class PortableGuiMigration
     [DllImport("user32.dll")]static extern IntPtr GetDlgItem(IntPtr dialog,int id);
     [DllImport("user32.dll")]static extern bool PostMessage(IntPtr button,uint message,IntPtr w,IntPtr l);
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
+    [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr hwnd,out NativeRect rect);
+    [DllImport("user32.dll")]static extern bool PrintWindow(IntPtr hwnd,IntPtr dc,uint flags);
+
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true,SetLastError=true)]
     static extern SafeFileHandle CreateFileW(string path,uint access,uint sharing,IntPtr security,uint disposition,uint flags,IntPtr template);
     static string ReadZone(string exe)
@@ -60,6 +66,35 @@ internal static class PortableGuiMigration
                     if(label.Current.Name.StartsWith("Найдена старая игра.",StringComparison.Ordinal))return w;
             }
         }return null;
+    }
+    static void CaptureWindow(Process p,string evidence,string phase)
+    {
+        var own=Window(p,false);Need(own!=null,"Native launcher window unavailable for capture.");
+        IntPtr hwnd=new IntPtr(own.Current.NativeWindowHandle);uint owner;
+        GetWindowThreadProcessId(hwnd,out owner);
+        Need(owner==(uint)p.Id,"Capture must be only this verified candidate's HWND.");
+        Need(GetWindowRect(hwnd,out var r),"Could not query actual launcher HWND dimensions.");
+        int width=r.Right-r.Left,height=r.Bottom-r.Top;
+        Need(width>=240&&height>=240&&width<=1800&&height<=1400,"Invalid actual launcher window dimensions.");
+        string path=Path.Combine(evidence,"launcher-"+phase+"-"+width+"x"+height+".png");
+        using(var bitmap=new Bitmap(width,height,PixelFormat.Format24bppRgb))
+        {
+            using(var graphics=Graphics.FromImage(bitmap))
+            {
+                IntPtr dc=graphics.GetHdc();bool printed;
+                try{printed=PrintWindow(hwnd,dc,2)||PrintWindow(hwnd,dc,0);}finally{graphics.ReleaseHdc(dc);}
+                Need(printed,"Native HWND picture unavailable; refuse desktop fallback.");
+            }
+            var colors=new HashSet<int>();
+            for(int y=4;y<height;y+=Math.Max(4,height/28))
+            for(int x=4;x<width;x+=Math.Max(4,width/28))colors.Add(bitmap.GetPixel(x,y).ToArgb());
+            Need(colors.Count>20,"Native HWND capture is blank or incomplete.");
+            bitmap.Save(path,ImageFormat.Png);
+        }
+        string version=FileVersionInfo.GetVersionInfo(p.MainModule.FileName).FileVersion;
+        File.WriteAllText(Path.Combine(evidence,"launcher-"+phase+"-window.txt"),
+            "Actual PrintWindow of owned launcher HWND only. Version "+version+"; size "+width+"x"+height+
+            "; image SHA256 "+HashFile(path)+"; EXE SHA256 "+HashFile(p.MainModule.FileName)+". No desktop or other windows.");
     }
     static void Until(Process p,Func<bool> success,int seconds,string state)
     {
@@ -129,9 +164,11 @@ internal static class PortableGuiMigration
                 Need(Directory.GetFiles(gameDir,"*",SearchOption.AllDirectories).Length==190&&!File.Exists(Path.Combine(gameDir,"user-file.txt"))&&File.ReadAllText(Path.Combine(old,"user-file.txt"))=="preserve","Foreign files copied or altered.");
                 Need(ReadZone(live).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Contains("ZoneId=3"),"Native Internet zone missing.");
                 Until(p,()=>{var w=Window(p,false);if(w==null)return false;var btn=w.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Играть"));return btn!=null&&btn.Current.IsEnabled&&Volatile.Read(ref denied)>0;},45,"real enabled Play button after denied network check");
+                CaptureWindow(p,evidence,"migrated");
                 OwnedStop(p);p.Dispose();p=null;
                 string moved=Path.Combine(scratch,"Игра после переноса");Directory.Move(target,moved);p=Start(Path.Combine(moved,Product));
                 Until(p,()=>{var w=Window(p,false);if(w==null)return false;var btn=w.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Играть"));return btn!=null&&btn.Current.IsEnabled;},45,"Play after physically relocating the whole portable directory");
+                CaptureWindow(p,evidence,"relocated");
                 Need(File.Exists(Path.Combine(moved,"Game",Game))&&File.Exists(Path.Combine(oldRoot,"current.json"))&&!Directory.Exists(target),"Portable game lost when moved.");
                 File.WriteAllText(Path.Combine(evidence,"native-portable-gui.txt"),"PASS: actual packaged 1.2.1 UI; "+m.Version+" / "+m.Hash+"; 189 file digests matched before and after migration; scalar NTFS zone; origin retained; Play enabled after moving chosen root. Denied proxy connections: "+denied+". This is not a native Unity Player render or legacy picker acceptance.");
                 Console.WriteLine("PASS: real packaged WinForms migration and relocated offline Play; "+m.Version);
