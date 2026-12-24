@@ -15,7 +15,7 @@ using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using System.Windows.Automation;
+
 
 // Native, isolated process acceptance; intentionally not compiled into the end-user launcher.
 internal static class PortableGuiMigration
@@ -32,8 +32,6 @@ internal static class PortableGuiMigration
         [DataMember(Name="sizeBytes")]public long Size{get;set;}
         [DataMember(Name="entryPoint")]public string Entry{get;set;}
     }
-    [DllImport("user32.dll")]static extern IntPtr GetDlgItem(IntPtr dialog,int id);
-    [DllImport("user32.dll")]static extern bool PostMessage(IntPtr button,uint message,IntPtr w,IntPtr l);
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [StructLayout(LayoutKind.Sequential)] struct NativeRect { public int Left,Top,Right,Bottom; }
     [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr hwnd,out NativeRect rect);
@@ -54,23 +52,10 @@ internal static class PortableGuiMigration
     static Manifest Read(string p){using(var f=File.OpenRead(p))return (Manifest)new DataContractJsonSerializer(typeof(Manifest)).ReadObject(f);}
     static void Absent(string p){Need(!File.Exists(p)&&!Directory.Exists(p),"Refusing to alter existing fixture or installation: "+Path.GetFileName(p));}
     static void OwnedStop(Process p){if(p!=null&&!p.HasExited){p.CloseMainWindow();if(!p.WaitForExit(5000)){p.Kill();p.WaitForExit();}}}
-    static AutomationElement Window(Process p,bool prompt)
-    {
-        var filter=new PropertyCondition(AutomationElement.ProcessIdProperty,p.Id);
-        foreach(AutomationElement w in AutomationElement.RootElement.FindAll(TreeScope.Children,filter)){
-            if(w.Current.Name!="Streamer Life")continue;
-            if(!prompt&&w.Current.ClassName!="#32770")return w;
-            if(prompt&&w.Current.ClassName=="#32770"){
-                var text=new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Text);
-                foreach(AutomationElement label in w.FindAll(TreeScope.Descendants,text))
-                    if(label.Current.Name.StartsWith("Найдена старая игра.",StringComparison.Ordinal))return w;
-            }
-        }return null;
-    }
     static void CaptureWindow(Process p,string evidence,string phase)
     {
-        var own=Window(p,false);Need(own!=null,"Native launcher window unavailable for capture.");
-        IntPtr hwnd=new IntPtr(own.Current.NativeWindowHandle);uint owner;
+        IntPtr hwnd=OwnedNativeWindows.MainWindow(p);Need(hwnd!=IntPtr.Zero,"Native launcher window unavailable for capture.");
+        uint owner;
         GetWindowThreadProcessId(hwnd,out owner);
         Need(owner==(uint)p.Id,"Capture must be only this verified candidate's HWND.");
         Need(GetWindowRect(hwnd,out var r),"Could not query actual launcher HWND dimensions.");
@@ -100,7 +85,7 @@ internal static class PortableGuiMigration
     {
         var deadline=DateTime.UtcNow.AddSeconds(seconds);
         do{if(p.HasExited)throw new IOException("Candidate exited before "+state+" ("+p.ExitCode+").");
-           try{if(success())return;}catch(ElementNotAvailableException){}
+           if(success())return;
            Thread.Sleep(150);
         }while(DateTime.UtcNow<deadline);
         throw new TimeoutException("Native gate did not observe "+state+".");
@@ -110,6 +95,7 @@ internal static class PortableGuiMigration
         string f=Path.GetFullPath(Path.Combine(root,relative));Need(f.StartsWith(root+Path.DirectorySeparatorChar,CI),"Outside archive root.");return f;
     }
     static Process Start(string exe)=>Process.Start(new ProcessStartInfo(exe){UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(exe)});
+    [STAThread]
     static int Main(string[] args)
     {
         try{
@@ -150,29 +136,41 @@ internal static class PortableGuiMigration
             var config="<configuration><system.net><defaultProxy enabled=\"true\"><proxy usesystemdefault=\"false\" bypassonlocal=\"false\" proxyaddress=\"http://127.0.0.1:"+port+"\"/></defaultProxy></system.net></configuration>";
             File.WriteAllText(exe+".config",config);
             string gameDir=Path.Combine(target,"Game"),liveMeta=Path.Combine(gameDir,".installed.json");
-            Process p=null;try{
+            Process p=null;string phase="initial-migration";try{
                 p=Start(exe);Until(p,()=>{
-                    var dialog=Window(p,true);if(dialog==null)return false;
-                    var hwnd=new IntPtr(dialog.Current.NativeWindowHandle);var yes=GetDlgItem(hwnd,6);
-                    uint id;GetWindowThreadProcessId(yes,out id);
-                    Need(yes!=IntPtr.Zero&&id==(uint)p.Id,"Wrong confirmation control/process.");
-                    Need(PostMessage(yes,0x00F5,IntPtr.Zero,IntPtr.Zero),"Could not accept migration confirmation.");
+                    var hwnd=OwnedNativeWindows.MigrationDialog(p);if(hwnd==IntPtr.Zero)return false;
+                    OwnedNativeWindows.Report(p,evidence,"before-migration",target,oldRoot,Volatile.Read(ref denied));
+                    OwnedNativeWindows.ConfirmCopy(p,hwnd);
                     return true;},35,"actual migration consent dialog");
-                Until(p,()=>File.Exists(liveMeta)&&Window(p,false)!=null,120,"adjacent installed game and responsive main window");
+                phase="copied-files";
+                Until(p,()=>File.Exists(liveMeta)&&OwnedNativeWindows.MainWindow(p)!=IntPtr.Zero,120,"adjacent installed game and responsive main window");
                 string live=Path.Combine(gameDir,Game);Need(Read(liveMeta).Hash==m.Hash&&HashFile(live)==original[Game],"Stable executable identity changed.");
                 foreach(var f in original)Need(HashFile(SafeChild(gameDir,f.Key))==f.Value&&HashFile(SafeChild(old,f.Key))==f.Value,"Published byte changed: "+f.Key);
                 Need(Directory.GetFiles(gameDir,"*",SearchOption.AllDirectories).Length==190&&!File.Exists(Path.Combine(gameDir,"user-file.txt"))&&File.ReadAllText(Path.Combine(old,"user-file.txt"))=="preserve","Foreign files copied or altered.");
                 Need(ReadZone(live).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Contains("ZoneId=3"),"Native Internet zone missing.");
-                Until(p,()=>{var w=Window(p,false);if(w==null)return false;var btn=w.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Играть"));return btn!=null&&btn.Current.IsEnabled&&Volatile.Read(ref denied)>0;},45,"real enabled Play button after denied network check");
+                phase="migrated-play";
+                Until(p,()=>OwnedNativeWindows.PlayEnabled(p)&&Volatile.Read(ref denied)>0,45,"real enabled Play button after denied network check");
+                OwnedNativeWindows.Report(p,evidence,"migrated",target,oldRoot,Volatile.Read(ref denied));
                 CaptureWindow(p,evidence,"migrated");
                 OwnedStop(p);p.Dispose();p=null;
-                string moved=Path.Combine(scratch,"Игра после переноса");Directory.Move(target,moved);p=Start(Path.Combine(moved,Product));
-                Until(p,()=>{var w=Window(p,false);if(w==null)return false;var btn=w.FindFirst(TreeScope.Descendants,new PropertyCondition(AutomationElement.NameProperty,"Играть"));return btn!=null&&btn.Current.IsEnabled;},45,"Play after physically relocating the whole portable directory");
+                var originalTarget=target;
+                string moved=Path.Combine(scratch,"Игра после переноса");Directory.Move(target,moved);target=moved;phase="relocated-play";p=Start(Path.Combine(moved,Product));
+                Until(p,()=>OwnedNativeWindows.PlayEnabled(p),45,"Play after physically relocating the whole portable directory");
+                OwnedNativeWindows.Report(p,evidence,"relocated",target,oldRoot,Volatile.Read(ref denied));
                 CaptureWindow(p,evidence,"relocated");
-                Need(File.Exists(Path.Combine(moved,"Game",Game))&&File.Exists(Path.Combine(oldRoot,"current.json"))&&!Directory.Exists(target),"Portable game lost when moved.");
+                Need(File.Exists(Path.Combine(moved,"Game",Game))&&File.Exists(Path.Combine(oldRoot,"current.json"))&&!Directory.Exists(originalTarget),"Portable game lost when moved.");
                 File.WriteAllText(Path.Combine(evidence,"native-portable-gui.txt"),"PASS: actual packaged 1.2.1 UI; "+m.Version+" / "+m.Hash+"; 189 file digests matched before and after migration; scalar NTFS zone; origin retained; Play enabled after moving chosen root. Denied proxy connections: "+denied+". This is not a native Unity Player render or legacy picker acceptance.");
                 Console.WriteLine("PASS: real packaged WinForms migration and relocated offline Play; "+m.Version);
-            }finally{if(p!=null){OwnedStop(p);p.Dispose();}Volatile.Write(ref stopped,true);blocker.Stop();worker.Join(1000);}
+            }
+            catch
+            {
+                // Unexpected modals stay untouched but leave concrete owned-app evidence.
+                try{OwnedNativeWindows.Report(p,evidence,"failure-"+phase,target,oldRoot,Volatile.Read(ref denied));}
+                catch(Exception diagnostic) when(diagnostic is IOException||diagnostic is UnauthorizedAccessException)
+                {Console.Error.WriteLine("Owned-HWND diagnostic could not be saved: "+diagnostic.GetType().Name);}
+                throw;
+            }
+            finally{if(p!=null){OwnedStop(p);p.Dispose();}Volatile.Write(ref stopped,true);blocker.Stop();worker.Join(1000);}
             // No recursive cleanup of AppData. These freshly created fixtures remain on the single-use runner.
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
