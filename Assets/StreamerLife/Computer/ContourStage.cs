@@ -40,12 +40,13 @@ namespace StreamerLifeTrue
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
         internal Vector3 World(ContourPoint p)=>root.transform.position+new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal ContourStage(Transform owner)
+        internal ContourStage(Transform owner,bool spectator=false)
         {
             root=new GameObject("КОНТУР • изолированная мини-арена");
             if(owner.gameObject.scene.IsValid()&&root.scene!=owner.gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,owner.gameObject.scene);
-            root.transform.position=new Vector3(2176,-4096,2176);
+            // A local channel feed has its own camera/volume/geometry; it never moves the player match.
+            root.transform.position=new Vector3(2176,spectator?-8192:-4096,2176);
             root.layer=Layer;
             try {
             bank=new ContourMeshBank();
