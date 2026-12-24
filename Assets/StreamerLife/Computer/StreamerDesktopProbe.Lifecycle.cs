@@ -66,6 +66,16 @@ namespace StreamerLifeTrue
             yield return Click("Платформа Волна");yield return Click("Закрыть платформу");Check("closing public page preserves broadcast",ReferenceEquals(live,service.ActiveSession));
             yield return Click("Режиссёрская");Check("reopening studio restores same session, not a new broadcast",ReferenceEquals(live,service.ActiveSession)&&!desktop.ProbePrimaryClosed);
             service.Advance(2);Check("finish test session explicitly",service.FinishStream());desktop.SetTextScale(1);
+            yield return null;Page("Result");var previousResult=desktop.ProbeWindow("Primary");
+            yield return Click("Связь с авторами");
+            desktop.ProbeWindow("Messenger").GetComponentInChildren<InputField>().text="Старый личный черновик";
+            yield return Click("Приложения");Check("old career still has real modal and unsent draft",desktop.HasSystemPopup);
+            Check("explicit replacement succeeds",service.StartNewCareer(true));desktop.ResetForNewCareer();
+            Check("new profile clears former modal/apps/input balance context",service.Profile.History.Count==0&&!service.Profile.IsCreatorFriend("nika")&&!desktop.HasSystemPopup&&desktop.ProbeWindow("Messenger")==null&&desktop.ProbeWindow("Portal")==null);
+            desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);yield return null;Page("Studio");
+            Check("fresh resit reconstructs studio without old result",!ReferenceEquals(previousResult,desktop.ProbeWindow("Primary"))&&!desktop.ProbePrimaryClosed&&desktop.MayStandFromKeyboard);
+            yield return Click("Начать эфир");Check("actual fresh studio can start a new session",service.ActiveSession!=null);
+            Check("complete isolated fresh probe",service.FinishStream());yield return null;
         }
     }
 }

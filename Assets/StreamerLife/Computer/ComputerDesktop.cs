@@ -68,6 +68,21 @@ namespace StreamerLifeTrue
             GateInput();
         }
 
+        // A successful NEW career owns none of the previous profile's open windows, draft,
+        // pending UI gain, result selection or practice. Keep the same physical Canvas/hardware
+        // bindings and presentation preferences. Ordinary resitting and Continue do not call this.
+        internal void ResetForNewCareer()
+        {
+            pendingGain=null;resetDraftView=true;draftDirty=false;selectedResult=null;
+            wasLive=false;lastResultId=NewestId();returnPage=Page.Studio;
+            diaryPageIndex=eventPageIndex=weekIndex=weekWindow=0;lastQuestion=-1;
+            viewedMat="mat_small_ink";viewedEquipment="pc_starter";
+            CloseAppMenu(false);Deselect();DropChatWindow();DropPortal();DropMessenger();
+            ResetArena();liveGameOpen=false;showModsFromLive=false;
+            entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;
+            SetSeated(false);enteredDesk=false;primaryClosed=false;appMinimized=false;Show(Page.Studio);
+        }
+
         public void SetSeated(bool value)
         {
             if(career==null||seated==value)return;
