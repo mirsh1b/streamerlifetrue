@@ -1,0 +1,22 @@
+using System;
+using System.IO;
+namespace StreamerLifeTrue
+{
+    // The portable launcher's Game/ is a verified, replaceable tree. Personal data must
+    // never be written to it. A normal standalone Player retains its older read-only convention.
+    internal static class StudioAvatarPath
+    {
+        internal static string Resolve(string[] args,string dataPath)
+        {
+            if(string.IsNullOrWhiteSpace(dataPath)||!Path.IsPathFullyQualified(dataPath)||
+                dataPath.StartsWith(@"\\",StringComparison.Ordinal)||dataPath.StartsWith("//",StringComparison.Ordinal))
+                throw new ArgumentException("Нужна локальная папка игры.");
+            string save=PortableCareerPaths.Resolve(args,dataPath);
+            string root=save??Path.GetDirectoryName(Path.GetFullPath(dataPath).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar));
+            if(root==null)throw new ArgumentException("Папка игры недоступна.");
+            var dir=Path.Combine(root,"Avatar");string file=Path.Combine(dir,"Presenter.studioactor");
+            PortableCareerPaths.RejectLink(root);PortableCareerPaths.RejectLink(dir);PortableCareerPaths.RejectLink(file);
+            return file;
+        }
+    }
+}

@@ -73,19 +73,33 @@ namespace StreamerLifeTrue
             // Not a simulated GPU. These assertions observe actual scene transforms/physics in a Player.
             var eye=Flow.Player.Eyes.transform;
             Flow.ApplySeatedControls(false,0,0,1,true);yield return SettleSeatedInput(.25f);
-            Check(Vector3.Distance(eye.position,neutral)<.001f,"scroll over actual desktop leaves camera at neutral");
+            Flow.ApplySeatedControls(false,0,0,1,false);yield return SettleSeatedInput(.25f);
+            Check(Vector3.Distance(eye.position,neutral)<.001f,"wheel in cursor mode never moves camera, even outside an app");
+            Flow.ApplySeatedControls(true,0,0,0,true);
+            Check(!Flow.IsInspectingDesk&&Cursor.visible,"typing owner keeps RMB in app");
+            Flow.ApplySeatedControls(true,0,0,0,false);
+            yield return SettleSeatedInput(.25f);
+            Check(Flow.IsInspectingDesk&&Cursor.lockState==CursorLockMode.Locked&&!Cursor.visible,
+                "first RMB toggles locked free look and remains after release");
             Flow.ApplySeatedControls(false,0,0,1,false);yield return SettleSeatedInput(.85f);
             float moved=Vector3.Distance(eye.position,neutral);
-            Check(moved>.005f&&moved<=.037f,"one wheel step approaches desk physically without overshoot");
+            Check(moved>.005f&&moved<=.037f,"one wheel step in toggled free look approaches physically");
             Flow.ApplySeatedControls(false,0,0,-1,false);yield return SettleSeatedInput(.85f);
             Check(Vector3.Distance(eye.position,neutral)<.001f,"reverse wheel returns to the real neutral seat");
             var facing=eye.rotation;
-            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,8,-2,0,false);
-            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
-            Check(Quaternion.Angle(eye.rotation,facing)>2,"seated head may look away without moving the player");
-            Flow.ApplySeatedControls(true,0,0,0,false);Flow.ApplySeatedControls(true,-8,2,0,false);
-            Flow.ApplySeatedControls(false,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Flow.ApplySeatedControls(false,8,-2,0,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,facing)>2,"seated head turns without holding RMB");
+            var looked=eye.rotation;
+            Flow.ApplySeatedControls(true,0,0,0,false);yield return SettleSeatedInput(.52f);
+            Check(!Flow.IsInspectingDesk&&Cursor.lockState==CursorLockMode.None&&Cursor.visible,
+                "second RMB restores cursor without forcing the head back");
+            Flow.ApplySeatedControls(false,18,7,1,false);yield return SettleSeatedInput(.52f);
+            Check(Quaternion.Angle(eye.rotation,looked)<.8f&&Vector3.Distance(eye.position,neutral)<.001f,
+                "fixed view ignores camera mouse motion and wheel");
+            Flow.ApplySeatedControls(true,0,0,0,false);
+            Flow.ApplySeatedControls(false,-8,2,0,false);yield return SettleSeatedInput(.52f);
             Check(Quaternion.Angle(eye.rotation,facing)<.8f,"returning head angle leaves the view usable");
+            Flow.ApplySeatedControls(true,0,0,0,false);yield return SettleSeatedInput(.25f);
         }
         IEnumerator SettleSeatedInput(float seconds)
         {

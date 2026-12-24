@@ -68,7 +68,7 @@ namespace StreamerLifeTrue
             if(p!=towerId)
             {
                 fans=Array.Empty<Transform>();Remove(ref tower);
-                string model=p=="pc_creator"?"PcCreator":p=="pc_performance"?"PcPerformance":p=="pc_flagship"?"PcFlagship":null;
+                string model=p=="pc_creator"?"PcCreator":p=="pc_performance"?"PcPerformance":p=="pc_studio_ultra"?"PcStudioUltra":p=="pc_flagship"?"PcFlagship":null;
                 // Keep the original collider and audio mount stable, change only its visible assembly.
                 var stock=rig.Pc.GetComponent<Renderer>();
                 if(stock)stock.enabled=true;

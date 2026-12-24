@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 namespace StreamerLifeTrue
 {
@@ -7,6 +6,7 @@ namespace StreamerLifeTrue
     {
         readonly SeatLookModel seatLook=new SeatLookModel();
         bool inspecting;
+        internal bool IsInspectingDesk=>inspecting;
         float currentLean;
         Transform focusAnchor,boundPanel,boundPanelRoot;
         readonly SeatedMonitorApproach approach=new SeatedMonitorApproach();
@@ -20,7 +20,7 @@ namespace StreamerLifeTrue
             // StudioHardwareBinding owns the physical canvas. The camera only clears stale focus.
             if(Mode==ApartmentMode.Computer&&focusAnchor!=null&&
                (focusAnchor==rig.ScreenCenter||focusAnchor.gameObject.activeInHierarchy))return;
-            approach.Cancel();desktop.SetSeatedLookInput(false);focusAnchor=rig.ScreenCenter;
+            approach.Cancel();SetInspecting(false);desktop.SetSeatedLookInput(false);focusAnchor=rig.ScreenCenter;
             if(Mode==ApartmentMode.Computer)FrameComputer();
         }
         bool TargetIsMonitor=>enteringMonitor||ComputerView==ComputerViewMode.Focus;
@@ -38,20 +38,21 @@ namespace StreamerLifeTrue
         }
         void ReadSeatedLook()
         {
-            float wheel=Input.mouseScrollDelta.y;
-            bool over=wheel!=0&&EventSystem.current!=null&&EventSystem.current.IsPointerOverGameObject();
-            ApplySeatedControls(Input.GetMouseButton(1),Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"),wheel,over);
+            ApplySeatedControls(Input.GetMouseButtonDown(1),Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"),
+                Input.mouseScrollDelta.y,desktop.HasTypingFocus);
         }
-        // Normal input and the isolated Player smoke use the same gated gameplay command.
-        internal void ApplySeatedControls(bool held,float dx,float dy,float wheel,bool overUi)
+        // One mouse-down edge changes the mode. Neither releasing RMB nor clicking a normal
+        // in-app text control may re-lock the cursor. Both native smoke and real input use this command.
+        internal void ApplySeatedControls(bool togglePressed,float dx,float dy,float wheel,bool typingOwned)
         {
             if(!initialized||!focused||IsPaused||Mode!=ApartmentMode.Computer)return;
-            bool available=!enteringMonitor&&ComputerView==ComputerViewMode.Physical&&!desktop.WantsPointerLock&&!desktop.HasSystemPopup;
-            held=held&&available;bool changed=held!=inspecting;
-            if(changed)SetInspecting(held);
-            if(held&&!changed)seatLook.Turn(dx,dy,prefs.Sensitivity);
-            if(wheel!=0&&SeatLookModel.MayUseWheel(available,desktop.WantsPointerLock,desktop.HasSystemPopup,overUi,held))
-                seatLook.Wheel(wheel);
+            bool physical=!enteringMonitor&&ComputerView==ComputerViewMode.Physical;
+            bool captured=desktop.WantsPointerLock,popup=desktop.HasSystemPopup;
+            bool typing=typingOwned||desktop.HasTypingFocus;
+            bool next=SeatLookModel.LookAfterPress(inspecting,togglePressed,physical,captured,popup,typing);
+            if(next!=inspecting){SetInspecting(next);return;}
+            if(inspecting)seatLook.Turn(dx,dy,prefs.Sensitivity);
+            if(wheel!=0&&SeatLookModel.MayUseWheel(physical,captured,popup,typing,inspecting))seatLook.Wheel(wheel);
         }
         void SelectAimedMonitor()
         {
