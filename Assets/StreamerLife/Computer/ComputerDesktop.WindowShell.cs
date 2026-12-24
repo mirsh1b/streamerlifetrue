@@ -20,6 +20,7 @@ namespace StreamerLifeTrue
         private string AppTitle(Page p)
         {
             switch(p){
+                case Page.Equipment:case Page.EquipmentReview:return "ЛАВКА   /   ТЕХНИКА";
                 case Page.Groceries:return "ЛАВКА   /   ДОМ И ПРОДУКТЫ";
                 case Page.Practice:return "КОНТУР   /   ТРЕНИРОВКА";
                 case Page.Director:return "ВЕЩАТЕЛЬНАЯ   /   РЕЖИССЁРСКАЯ";
