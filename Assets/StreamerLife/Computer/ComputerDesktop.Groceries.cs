@@ -22,7 +22,8 @@ namespace StreamerLifeTrue
                 Show(Page.Groceries);Hint("Порция доставлена в холодильник.",4);},true);
             buy.interactable=p.FridgePortions<CareerProfile.FridgeCapacity&&p.Balance>=price;
             ui.Button(item,"Назад к технике",586,237,495,59,"Вернуться в магазин",()=>Show(Page.Shop));
-            if(!buy.interactable)footerDefault=p.FridgePortions>=CareerProfile.FridgeCapacity?"Холодильник заполнен.":"В кошельке не хватает рублей для заказа.";
+            ui.Label(body,"Бюджет продуктов",4,446,1094,56,career.FoodBudgetNotice,16,false,DeskPalette.Soft,TextAnchor.UpperLeft);
+            if(!buy.interactable)footerDefault=career.FoodBudgetNotice;
             preferredFocus=buy.interactable?(Selectable)buy:back;
         }
     }

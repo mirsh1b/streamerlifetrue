@@ -104,6 +104,7 @@ for name,text,w,h,size,bold in [
  ('friend state','Ника в кадре · возрождается · Действий: 45',646,64,17,True),
  ('inbox deadline','Друг предлагает командный Контур. · До 17:24',655,44,15,False),
  ]:audit(name,text,w,h,size,bold,True)
+audit('fridge actual budget','До порции не хватает 20 ₽. На платформе 35 ₽; до минимального вывода нужно ещё 65 ₽.',1094,56,16,False,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

@@ -51,6 +51,23 @@ namespace StreamerLifeTrue
                 desktop.ProbeRefresh();viewer=ProgramLayer("Ведущий в эфире канала");
                 Check("public output stays active with a different primary application",viewer!=null&&viewer.enabled&&desktop.ProbeWebcamFrames>tick&&ReferenceEquals(live,service.ActiveSession));
                 var after=ChartCenter((RenderTexture)viewer.texture,null);Check("journal did not freeze the public feed on an obsolete frame",after.g>after.r+12);
+                // The primary glass is genuinely behind the same physical eye, not just an
+                // invisible app flag. Hidden program rendering sleeps; career and its ID keep going.
+                desktop.SetViewMode(ComputerViewMode.Physical);PreparePointerProjection();yield return null;
+                var eye=desktop.ProbeCanvas.worldCamera;var originalLook=eye.transform.rotation;
+                int resumedFrame=0;
+                try{
+                    eye.transform.rotation=Quaternion.AngleAxis(180,Vector3.up)*originalLook;
+                    yield return null;yield return null;int hidden=desktop.ProbeWebcamFrames;
+                    double time=service.ActiveSession.ElapsedSeconds;service.Advance(1);
+                    for(int i=0;i<6;i++)yield return null;
+                    Check("program camera stops when entire physical glass is behind actual eye",desktop.ProbeWebcamFrames==hidden);
+                    Check("hidden physical output does not pause or restart the real career",ReferenceEquals(live,service.ActiveSession)&&live.ElapsedSeconds>time);
+                    resumedFrame=hidden;
+                }finally{eye.transform.rotation=originalLook;}
+                for(int i=0;i<150&&desktop.ProbeWebcamFrames<=resumedFrame;i++)yield return null;
+                Check("returning to visible glass requests a fresh real frame",desktop.ProbeWebcamFrames>resumedFrame&&ReferenceEquals(live,service.ActiveSession));
+                desktop.SetViewMode(ComputerViewMode.Focus);
                 // Drive the actual side-screen button while the purchased monitor is focused.
                 var secondary=new GameObject("Изолированное второе стекло");secondary.transform.SetParent(chart.transform,false);
                 desktop.SetCompanionScreen(secondary.transform);desktop.SelectPhysicalMonitor(secondary.transform);desktop.SetViewMode(ComputerViewMode.Focus);

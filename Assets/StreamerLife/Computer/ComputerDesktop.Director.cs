@@ -74,8 +74,11 @@ namespace StreamerLifeTrue
             if(fps>0&&w>0){float budget=encoderKbps*1000f/(fps*w*h);if(budget<.18f){float ratio=Mathf.Sqrt(budget/.18f);w=(int)(w*ratio);h=(int)(h*ratio);}}
             w=w/2*2;h=h/2*2;
         }
-        bool OwnChannelVisible=>portalWanted&&portal!=null&&portal.gameObject.activeInHierarchy&&portalTab==0&&!CoveredRect(portal)&&!DirectSide&&career?.ActiveSession!=null;
-        bool ProgramVisible=>(page==Page.Director&&!appMinimized&&!DirectSide&&!CoveredRect(appWindow))||OwnChannelVisible||(HasSide&&sideTab==2&&(!IsDirectMonitor||DirectSide)&&sideCanvas!=null&&sideCanvas.gameObject.activeInHierarchy&&career?.ActiveSession!=null);
+        bool PrimaryFrameInView=>!DirectSide&&MonitorFrameDemand.PotentiallyVisible(roomCamera,screenAnchor,.578f,.325125f,IsDirectMonitor);
+        bool SideFrameInView=>HasSide&&(!IsDirectMonitor||DirectSide)&&MonitorFrameDemand.PotentiallyVisible(roomCamera,sideAnchor,.43928f,.247095f,DirectSide);
+        bool ArenaFrameRequested=>(PrimaryFrameInView&&!appMinimized&&(captured||InPractice||page==Page.Live&&liveGameOpen||page==Page.Studio&&career.Profile.BroadcastDraft.FormatId=="contour"))||ProgramGameRequested;
+        bool OwnChannelVisible=>portalWanted&&portal!=null&&portal.gameObject.activeInHierarchy&&portalTab==0&&!CoveredRect(portal)&&PrimaryFrameInView&&career?.ActiveSession!=null;
+        bool ProgramVisible=>(page==Page.Director&&!appMinimized&&PrimaryFrameInView&&!CoveredRect(appWindow))||OwnChannelVisible||(SideFrameInView&&sideTab==2&&sideCanvas!=null&&sideCanvas.gameObject.activeInHierarchy&&career?.ActiveSession!=null);
         bool ProgramGameRequested=>!suspended&&ProgramVisible&&career.Profile.SceneSelection!=BroadcastScene.Room;
         void SyncProgramImage(RawImage game,RawImage host,Text notice,float w,float h,bool requireLive)
         {

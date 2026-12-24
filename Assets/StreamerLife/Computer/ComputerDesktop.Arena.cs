@@ -77,21 +77,21 @@ namespace StreamerLifeTrue
         }
 
         // GameFlow advances the stream once. Consume its active-time change, never wall clock.
-        private void TickArena()
+        private void TickArena(bool acceptInput=true)
         {
             var s=career.ActiveSession;
             if((s==null&&!InPractice)||suspended||page==Page.Pause||page==Page.RetrySave)return;
             bool playingHere=(page==Page.Live||InPractice)&&!appMinimized;
-            bool previewHere=playingHere||ProgramGameRequested;
+            bool previewHere=ArenaFrameRequested;
             // Keep logical actions tied to the real broadcast clock even with another app on top.
             // A hidden app never captures input or renders unless a visible program monitor needs it.
             if(InPractice&&!playingHere)return;
             var r=round;
-            bool letGo=Input.GetKeyDown(KeyCode.Tab)&&captured;
+            bool letGo=acceptInput&&Input.GetKeyDown(KeyCode.Tab)&&captured;
             if(letGo)Capture(false);
             if(r==null||(r.Done&&posted)){if(previewHere)RefreshArena();else arenaStage?.Sleep();return;}
             double elapsed=InPractice?Math.Min(.1,Time.unscaledDeltaTime):Math.Max(0,s.ElapsedSeconds-arenaClock);if(s!=null)arenaClock=s.ElapsedSeconds;
-            if(playingHere&&captured&&Time.frameCount!=focusFrame){
+            if(acceptInput&&playingHere&&captured&&Time.frameCount!=focusFrame){
                 r.Look(Input.GetAxisRaw("Mouse X")*lookSensitivity,Input.GetAxisRaw("Mouse Y")*lookSensitivity);
                 if(Input.GetMouseButton(1))r.AssistFocus(Math.Min(.08,elapsed));
                 if(Input.GetKeyDown(KeyCode.R))r.ReloadNow();
@@ -130,7 +130,8 @@ namespace StreamerLifeTrue
 
         private void RefreshArena()
         {
-            if(!seated||suspended||arenaStage==null)return;
+            if(suspended||arenaStage==null)return;
+            if(!ArenaFrameRequested||(!seated&&career.ActiveSession==null)){arenaStage.Sleep();return;}
             var r=CurrentMap();arenaStage.SetFinish(career.ArenaFinish);arenaStage.Present(r,round==null,reduced,captured);
             if(smallSight!=null)smallSight.Sync(arenaStage,r,captured,reduced);
             if(fullSight!=null&&captured)fullSight.Sync(arenaStage,r,true,reduced);
@@ -158,7 +159,7 @@ namespace StreamerLifeTrue
             float w=Mathf.Min(width,height*(16f/9)),h=w*9f/16f;
             var box=DeskWidgets.Box(holder.transform,"Изображение", (width-w)*.5f,(height-h)*.5f,w,h);
             var view=box.gameObject.AddComponent<RawImage>();view.raycastTarget=clickable;
-            if(ReadyStage()){view.texture=arenaStage.Surface;arenaStage.Present(CurrentMap(),round==null,reduced);}
+            if(ReadyStage()){view.texture=arenaStage.Surface;if(ArenaFrameRequested)arenaStage.Present(CurrentMap(),round==null,reduced);else arenaStage.Sleep();}
             else {
                 view.color=DeskPalette.Base;
                 if(stageUnavailable)ui.Label(box,"Нет 3D",10,8,w-20,h-16,"3D-арена недоступна: проверь ресурсы игры.",17,true);
