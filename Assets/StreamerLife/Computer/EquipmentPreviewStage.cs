@@ -16,17 +16,17 @@ namespace StreamerLifeTrue
         private VolumeProfile profile;
         private Light key,fill;
         internal Texture Surface=>surface;
-        internal static EquipmentPreviewStage TryCreate(Transform owner,string sku)
+        internal static EquipmentPreviewStage TryCreate(Transform owner,string sku,bool channel=false)
         {
             var stage=new EquipmentPreviewStage();
             try{
-                if(!stage.Build(owner,sku)){stage.Dispose();return null;}
+                if(!stage.Build(owner,sku,channel)){stage.Dispose();return null;}
                 return stage;
             }catch{stage.Dispose();throw;}
         }
-        private bool Build(Transform owner,string sku)
+        private bool Build(Transform owner,string sku,bool channel)
         {
-            root=new GameObject("Витрина реальной техники");root.transform.position=new Vector3(2816,-4096,2816);
+            root=new GameObject("Витрина реальной техники");root.transform.position=new Vector3(2816,channel?-10240:-4096,2816);
             if(owner.gameObject.scene.IsValid()&&root.scene!=owner.gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,owner.gameObject.scene);
             root.layer=Layer;model=EquipmentPreviewMaker.Create(sku,root.transform);if(model==null)return false;

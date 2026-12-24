@@ -43,7 +43,7 @@ namespace StreamerLifeTrue
         void SavePracticeReceipt()
         {
             if(!InPractice||round==null||!round.Done||invitedPlayer==null||reportedPractice)return;
-            if(!career.RecordCreatorPracticeRound(invitedPlayer,invitedTicket,1,round.Won)){Fail();return;}
+            if(!CreatorPracticeReceipt.Record(career,invitedPlayer,invitedTicket,round)){Fail();return;}
             reportedPractice=true;Hint("Совместный результат сохранён в переписке.",5);
         }
     }
