@@ -1,4 +1,7 @@
 using System;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System.Collections;
+#endif
 using UnityEngine;
 
 namespace StreamerLifeTrue
@@ -16,7 +19,7 @@ namespace StreamerLifeTrue
     {
         internal static Func<IDeskEntertainment> Create { get; set; }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        internal static Action<Action<string>,Action<string>,Func<bool>,Func<string>> ProbeJourney {get;set;}
+        internal static Func<Func<string,IEnumerator>,Action<string>,Func<bool>,Func<string>,IEnumerator> ProbeJourney {get;set;}
 #endif
     }
     internal sealed class DeskEntertainmentContext
