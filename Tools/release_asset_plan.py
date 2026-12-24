@@ -4,9 +4,13 @@ from pathlib import Path
 import argparse
 import hashlib
 import json
+import re
 
 EXPECTED = {"StreamerLifeTrue-Windows-x64.zip", "streamerlifetrue-win-x64.json"}
 
+# This verifier controls only the two mandatory full-build assets. Delta publication is
+# separate and cannot alter them. Existing official supplemental names must not poison a retry.
+SUPPLEMENTAL = {"streamerlifetrue-files-win-x64.json","streamerlifetrue-patch-win-x64.json","StreamerLifeTrue-Windows-x64-patch.zip"}
 
 def plan(directory: Path, release: dict, tag: str) -> list[str]:
     if release.get("tag_name") != tag or release.get("draft") is not False or release.get("prerelease") is not False:
@@ -23,14 +27,22 @@ def plan(directory: Path, release: dict, tag: str) -> list[str]:
                 h.update(part)
         expected[item.name] = (item.stat().st_size, "sha256:"+h.hexdigest())
     present = set()
+    supplementary = set()
     for asset in release.get("assets", []):
         name = asset.get("name")
+        if name in SUPPLEMENTAL:
+            if name in supplementary or asset.get("state")!="uploaded" or type(asset.get("size")) is not int or asset["size"]<=0 or not re.fullmatch(r"sha256:[0-9a-f]{64}",asset.get("digest") or ""):
+                raise ValueError("Unverified or duplicate optional delta asset")
+            supplementary.add(name)
+            continue
         if name not in expected or name in present:
             raise ValueError("Unexpected or duplicate asset; refusing to alter existing release")
         if asset.get("state") != "uploaded" or (asset.get("size"), asset.get("digest")) != expected[name]:
             raise ValueError("An existing asset is different; never replace it")
         present.add(name)
     missing = sorted(EXPECTED - present)
+    if missing and supplementary:
+        raise ValueError("Supplemental assets exist before full release pair")
     if missing and release.get("immutable") is True:
         raise ValueError("Incomplete immutable release; cannot add or replace assets")
     return missing

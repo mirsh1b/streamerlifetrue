@@ -1,0 +1,70 @@
+name: Verified file delta between existing Windows releases
+on:
+  workflow_dispatch:
+    inputs:
+      base_version:
+        description: Already published base game version
+        required: true
+        default: '0.1.0'
+      target_version:
+        description: Already published newer game version
+        required: true
+        default: '0.1.1'
+      publish:
+        description: Add verified optional assets only; never replace existing files
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: game-delta-publication
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && github.repository == 'mirsh1b/streamerlifetrue'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Checkout shipping file-delta producer and matching patch applier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: d208c708f7b8931a626ce12ae1ecd513f1aba666
+          path: delta-tools
+          sparse-checkout: Launcher
+          persist-credentials: false
+      - name: Verify published pairs; rebuild and compare the complete target using the shipping patcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: ${{ inputs.base_version }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+        run: python3 Tools/publish_game_delta.py prepare "$BASE_VERSION" "$TARGET_VERSION" GameDelta --packer-project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-game-delta
+          path: GameDelta/
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: prepare
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'mirsh1b/streamerlifetrue' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-game-delta
+          path: GameDelta
+      - name: Reconfirm both unchanged releases and append only missing verified delta files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: ${{ inputs.base_version }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+        run: python3 Tools/publish_game_delta.py upload "$BASE_VERSION" "$TARGET_VERSION" GameDelta
