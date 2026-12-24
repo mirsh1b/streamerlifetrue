@@ -22,9 +22,12 @@ namespace StreamerLifeTrue
             if(s.Length<24||s.Length>StudioActorData.MaxBytes)throw new InvalidDataException("Invalid studio actor length.");
             using var r=new BinaryReader(s);return r.ReadBytes((int)s.Length);
         }
-        public static StudioActor Create(Transform parent,Material template)
+        static bool dataChecked;
+        static StudioActorData cached;
+        internal static StudioActorData ReadInstalledData()
         {
-            if(!parent||!template)return null;StudioActorData data=null;
+            if(dataChecked)return cached;
+            dataChecked=true;StudioActorData data=null;
             // Fixed local data path next to the Game executable; no scanning, code, URL or OS webcam.
             var path=Path.Combine(Path.GetDirectoryName(Application.dataPath)??"", "Avatar","Presenter.studioactor");
             try{if(File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
@@ -35,6 +38,11 @@ namespace StreamerLifeTrue
                 var asset=Resources.Load<TextAsset>("StudioAvatar/Presenter");
                 if(!asset)return null;data=StudioActorData.Parse(asset.bytes);
             }
+            cached=data;return data;
+        }
+        public static StudioActor Create(Transform parent,Material template)
+        {
+            if(!parent||!template)return null;var data=ReadInstalledData();if(data==null)return null;
             var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
             var actor=go.AddComponent<StudioActor>();
             try{actor.Build(data,template);go.SetActive(true);return actor;}

@@ -11,6 +11,7 @@ foreach(string file in args)
     Check(c["Head"].Y>c["Hips"].Y+.30f,"head above chair");Check(c["LeftHand"].X<c["RightHand"].X,"sides not exchanged");
     foreach(var side in new[]{"Left","Right"}){float arm=Vector3.Distance(c[side+"Arm"],c[side+"ForeArm"])+Vector3.Distance(c[side+"ForeArm"],c[side+"Hand"]);Check(arm>.43f&&arm<.85f,"human arm reach");}
     foreach(var p in data.Parts){Check(p.Vertices.Length==30*p.VertexCount,"vertex packet");Check(p.Triangles.Length==2*p.IndexCount,"index packet");triangles+=p.IndexCount/3;vertices+=p.VertexCount;}
+    foreach(bool right in new[]{false,true}){int extracted=0;foreach(var s in data.Parts){var ix=StudioHandSelection.Indices(data,s,right,out int wrist,out int elbow);Check(wrist>=0&&elbow>=0,"wrist found");extracted+=ix.Length/3;}Check(extracted>=100&&extracted<triangles/2,"Actual hand triangles only");Console.WriteLine((right?"R":"L")+" forearm: "+extracted+" triangles.");}
     var truncated=bytes[..^1];Reject(truncated,"truncation");var wrong=(byte[])bytes.Clone();wrong[0]^=1;Reject(wrong,"wrong signature");
     var count=(byte[])bytes.Clone();count[8]=255;count[9]=255;Reject(count,"unbounded skeleton");Reject(new byte[StudioActorData.MaxBytes+1],"max file");
     var extra=new byte[bytes.Length+1];Array.Copy(bytes,extra,bytes.Length);Reject(extra,"trailing data");
