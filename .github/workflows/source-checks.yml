@@ -38,6 +38,10 @@ jobs:
           python3 Tools/test_recover_windows_package.py
           python3 Tools/test_unity_build_cache.py
           python3 Tools/test_release_asset_plan.py
+          python3 Tools/test_qualified_game_tree.py
+          python3 Tools/test_atomic_game_release.py
+          python3 Tools/test_verify_player_exceptions.py
+          python3 Tools/test_publish_game_delta.py
       - name: Setup .NET 8
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:

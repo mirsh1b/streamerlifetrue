@@ -34,13 +34,14 @@ jobs:
     if: >
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     outputs:
       publish: ${{ steps.build.outputs.publish }}
       validation: ${{ steps.build.outputs.validation }}
       commit: ${{ steps.build.outputs.commit }}
       version: ${{ steps.pair.outputs.version }}
       sha256: ${{ steps.pair.outputs.sha256 }}
+      plan_sha: ${{ steps.atomic_plan.outputs.planSha256 }}
     steps:
       - name: Checkout trusted verification code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -126,6 +127,36 @@ jobs:
         env:
           BUILD_SHA: ${{ steps.build.outputs.commit }}
         run: python3 Tools/verify_release_pair.py --kind game --directory GameReleasePair --expected-commit "$BUILD_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Checkout the exact shipping delta implementation (read only)
+        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: d208c708f7b8931a626ce12ae1ecd513f1aba666
+          path: delta-tools
+          sparse-checkout: Launcher
+          persist-credentials: false
+      - name: Prepare file delta from the public base and exact tested shipping target
+        id: atomic_plan
+        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION: ${{ steps.build.outputs.validation }}
+          SOURCE: ${{ steps.pair.outputs.commit }}
+          DIGEST: ${{ steps.pair.outputs.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VALIDATION" == windows-warp-smoke-confirmed ]]
+          python3 Tools/verify_qualified_game_tree.py "$SOURCE"
+          python3 Tools/atomic_game_release.py prepare GameReleasePair AtomicPlan "$SOURCE" "$DIGEST" --project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
+      - name: Transfer only the verified draft plan and beneficial optional assets
+        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-0.1.2-draft-plan
+          path: AtomicPlan/
+          if-no-files-found: error
+          retention-days: 1
       - name: Transfer the immutable verified pair
         if: steps.build.outputs.publish == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -139,7 +170,7 @@ jobs:
     if: needs.verify.outputs.publish == 'true'
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: write
     steps:
@@ -157,7 +188,29 @@ jobs:
         env:
           BUILD_SHA: ${{ needs.verify.outputs.commit }}
         run: python3 Tools/verify_release_pair.py --kind game --directory GameReleasePair --expected-commit "$BUILD_SHA" --github-output "$GITHUB_OUTPUT"
+      - name: Get the immutable 0.1.2 draft plan
+        if: steps.pair.outputs.version == '0.1.2'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-0.1.2-draft-plan
+          path: AtomicPlan
+      - name: Publish the complete draft and then signal exactly the verified game
+        if: steps.pair.outputs.version == '0.1.2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VALIDATION: ${{ needs.verify.outputs.validation }}
+          SOURCE: ${{ steps.pair.outputs.commit }}
+          DIGEST: ${{ steps.pair.outputs.sha256 }}
+          EXPECTED: ${{ needs.verify.outputs.sha256 }}
+          ATOMIC_PLAN_SHA256: ${{ needs.verify.outputs.plan_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VALIDATION" == windows-warp-smoke-confirmed && "$EXPECTED" == "$DIGEST" ]]
+          [[ "$ATOMIC_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          python3 Tools/atomic_game_release.py publish GameReleasePair AtomicPlan "$SOURCE" "$DIGEST"
       - name: Publish distinct game test release (not a stable launch)
+        if: steps.pair.outputs.version != '0.1.2'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.pair.outputs.version }}
