@@ -54,8 +54,48 @@ namespace StreamerLife.Launcher
         }
         public Installed Current() => FromPointer(current) ?? FromPointer(previous);
 
-        public async Task<Installed> Update(AvailableBuild build, ReleaseClient client, IProgress<int> progress,
-            IProgress<string> phase, CancellationToken token)
+        public async Task<Installed> Update(AvailableBuild build,ReleaseClient client,IProgress<int> progress,
+            IProgress<string> phase,CancellationToken token)
+        {
+            build.Manifest.Validate();var basis=Current();
+            if(basis!=null&&basis.Manifest.Sha256!=build.Manifest.Sha256)
+            {
+                try
+                {
+                    var patch=await client.FindPatch(build,basis,token).ConfigureAwait(false);
+                    if(patch!=null)return await UpdatePatch(build,basis,patch,client,progress,phase,token).ConfigureAwait(false);
+                }
+                catch(Exception e) when(!token.IsCancellationRequested&&CanFallback(e))
+                {phase?.Report("Патч не подходит. Загружаем полную проверенную сборку.");}
+            }
+            return await UpdateFull(build,client,progress,phase,token).ConfigureAwait(false);
+        }
+        static bool CanFallback(Exception error)
+        {
+            if(error is ReleaseRequestFailure release&&release.RateLimited)return false;
+            return error is IOException||error is UnauthorizedAccessException||error is InvalidDataException||
+                error is System.Runtime.Serialization.SerializationException||error is ArgumentException||
+                error is FormatException||error is System.Net.Http.HttpRequestException||
+                error is InvalidOperationException||error is OperationCanceledException||error is System.Security.Cryptography.CryptographicException;
+        }
+        async Task<Installed> UpdatePatch(AvailableBuild build,Installed basis,AvailablePatch patch,ReleaseClient client,
+            IProgress<int> progress,IProgress<string> phase,CancellationToken token)
+        {
+            NoLink(root);Directory.CreateDirectory(root);NoLink(versions);Directory.CreateDirectory(versions);
+            string staging=Path.Combine(root,".stage-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(staging);
+            try
+            {
+                string archive=Path.Combine(staging,"patch.zip"),game=Path.Combine(staging,"game");
+                phase?.Report("Загружаем только изменённые файлы");
+                await client.DownloadPatch(patch,archive,progress,token).ConfigureAwait(false);
+                phase?.Report("Проверяем файлы новой версии");
+                await Task.Run(()=>DeltaInstall.Apply(archive,basis.Folder,game,patch,basis.Manifest,build.Manifest,token),token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();return Commit(game,build.Manifest);
+            }
+            finally{try{Directory.Delete(staging,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
+        }
+        async Task<Installed> UpdateFull(AvailableBuild build,ReleaseClient client,IProgress<int> progress,
+            IProgress<string> phase,CancellationToken token)
         {
             build.Manifest.Validate();
             NoLink(root); Directory.CreateDirectory(root);
@@ -86,8 +126,8 @@ namespace StreamerLife.Launcher
             if (Directory.Exists(target))
             {
                 var old=LoadManifest(Path.Combine(target,".installed.json"));
-                if(old==null || old.Sha256 != m.Sha256 || !ArchiveInstall.LooksLikeGame(target))
-                    throw Wire.Bad("Папка этой версии повреждена. Предыдущая сборка сохранена.");
+                if(old==null || old.Sha256 != m.Sha256 || !ArchiveInstall.LooksLikeGame(target)||!DeltaInstall.MatchesVerifiedTree(verifiedStage,target))
+                    throw Wire.Bad("Папка этой версии повреждена или изменена. Предыдущая сборка сохранена.");
             }
             else
             {

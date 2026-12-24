@@ -15,6 +15,9 @@ namespace StreamerLife.Launcher
         public const string Repo = "mirsh1b/streamerlifetrue";
         public const string Archive = "StreamerLifeTrue-Windows-x64.zip";
         public const string Manifest = "streamerlifetrue-win-x64.json";
+        public const string FilesManifest = "streamerlifetrue-files-win-x64.json";
+        public const string PatchManifest = "streamerlifetrue-patch-win-x64.json";
+        public const string PatchArchive = "StreamerLifeTrue-Windows-x64-patch.zip";
         public const string LauncherArchive = "StreamerLifeTrue-Launcher-Windows-x64.zip";
         public const string LauncherManifest = "streamerlifetrue-launcher-win-x64.json";
         public const string LauncherExe = "StreamerLifeTrue.Launcher.exe";
@@ -36,7 +39,7 @@ namespace StreamerLife.Launcher
             Regex.IsMatch(tag, @"\A[A-Za-z0-9][A-Za-z0-9._-]*\z");
         public static Uri AssetUri(string tag, string asset, string supplied)
         {
-            if (!TagSafe(tag) || (asset != Archive && asset != Manifest && asset != LauncherArchive && asset != LauncherManifest)) throw Bad("Некорректное имя выпуска.");
+            if (!TagSafe(tag) || (asset != Archive && asset != Manifest && asset != LauncherArchive && asset != LauncherManifest && asset != FilesManifest && asset != PatchManifest && asset != PatchArchive)) throw Bad("Некорректное имя выпуска.");
             string address = "https://github.com/" + Repo + "/releases/download/" + tag + "/" + asset;
             if (!string.Equals(supplied, address, StringComparison.Ordinal)) throw Bad("Адрес файла выпуска не совпадает с репозиторием.");
             return new Uri(address);
@@ -44,6 +47,7 @@ namespace StreamerLife.Launcher
         public static InvalidDataException Bad(string message) => new InvalidDataException(message);
     }
 
+#pragma warning disable CS0649 // DataContractJsonSerializer populates wire fields.
     [DataContract]
     internal sealed class ReleaseManifest
     {
@@ -91,5 +95,12 @@ namespace StreamerLife.Launcher
     {
         public ReleaseManifest Manifest;
         public Uri ArchiveUri;
+        public GitRelease Release;
+        public string SignalTag;
     }
+    internal sealed class ReleasePair
+    {
+        public AvailableBuild Game,Launcher;
+    }
+#pragma warning restore CS0649
 }
