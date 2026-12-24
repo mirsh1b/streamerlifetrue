@@ -83,6 +83,13 @@ namespace StreamerLifeTrue
             var candidate=Profile.Copy();candidate.ChangeBroadcastDraft(draft);return Save(candidate);
         }
 
+        public bool SetEncoderSettings(int height,int fps,int kbps)
+        {
+            if(!HasSave||HasPendingSettlement||!CareerProfile.ValidEncoder(height,fps,kbps))return Fail("Такого режима кодирования нет.");
+            if(Profile.EncoderHeight==height&&Profile.EncoderFps==fps&&Profile.EncoderKbps==kbps)return Success();
+            var candidate=Profile.Copy();candidate.SetEncoder(height,fps,kbps);return Save(candidate);
+        }
+
         public bool SetTestHome(string homeId)
         {
             if(!HasSave || ActiveSession!=null || (homeId!=CareerProfile.StarterHomeId&&homeId!=CareerProfile.ComfortHomeId))

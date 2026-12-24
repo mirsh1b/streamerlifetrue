@@ -33,6 +33,10 @@ internal static partial class SimulationSmoke
         Check(!hc.SetTestHome("outside")&&hc.SetTestHome("comfort")&&hc.SetTestHome("comfort")&&hc.Profile.Revision==rev+1&&hc.Profile.Balance==retained,"test door selects one known home at zero cost and no duplicate write");
         hc=new CareerService(new CareerStore(homes));
         Check(hc.Profile.CurrentHomeId=="comfort"&&hc.StartFreeStream()&&!hc.SetTestHome("dorm"),"installed home restored; live show blocks move");
+        Check(hc.Profile.EncoderHeight==360&&hc.Profile.EncoderFps==15&&hc.Profile.EncoderKbps==1200,"native defaults for missing encoder settings");
+        long er=hc.Profile.Revision;Check(!hc.SetEncoderSettings(719,15,1200)&&hc.SetEncoderSettings(540,24,4500)&&hc.SetEncoderSettings(540,24,4500)&&hc.Profile.Revision==er+1,"only real encoder presets persist, with no duplicate write");
+        var enc=new CareerService(new CareerStore(homes)).Profile;
+        Check(enc.EncoderHeight==540&&enc.EncoderFps==24&&enc.EncoderKbps==4500,"desired encoder preset round trips independently of hardware capability");
         Check(StreamRules.ViewerNickname(-1)==null&&StreamRules.ViewerNickname(5)==AudienceModel.Nick(5),"moderation shows same public nickname");
 
         Check(EquipmentCatalog.Get("pc_creator").PriceRubles==119900&&
