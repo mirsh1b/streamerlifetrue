@@ -208,6 +208,8 @@ namespace StreamerLifeTrue
         [DataMember(IsRequired = true)] public int Seed { get; internal set; }
         [DataMember(IsRequired = true)] public double ElapsedSeconds { get; internal set; }
         // Statistical viewers/follows are reported separately from known interactive chat identities.
+        [DataMember(EmitDefaultValue=false)] public string GuestCreatorId{get;internal set;}
+        [DataMember(EmitDefaultValue=false)] public long GuestInviteNumber{get;internal set;}
         [DataMember(EmitDefaultValue=false)] public long RecommendedVisits { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int RecommendationFollows { get; internal set; }
         [DataMember(EmitDefaultValue=false)] public int AnonymousPeakViewers{get;internal set;}
@@ -267,6 +269,7 @@ namespace StreamerLifeTrue
                 PeakViewers >= 0 && PeakViewers <= StreamRules.MaxViewers+(IsFreeBroadcast?ChannelReach.AudienceLimit:0) &&
                 AnonymousPeakViewers>=0&&AnonymousPeakViewers<=ChannelReach.AudienceLimit&&AnonymousPeakViewers<=PeakViewers&&
                 NewAnonymousFollowers>=0&&NewAnonymousFollowers<=ChannelReach.FollowingLimit&&LostAnonymousFollowers>=0&&LostAnonymousFollowers<=ChannelReach.FollowingLimit&&
+                (GuestCreatorId==null?GuestInviteNumber==0:IsFreeBroadcast&&CareerProfile.CreatorIndex(GuestCreatorId)>=0&&GuestInviteNumber>0&&GuestInviteNumber<=1000000000)&&
                 RecommendedVisits>=0&&RecommendedVisits<=((long)StreamRules.MaxRecordedTicks/100+1)*ChannelReach.AudienceLimit&&RecommendationFollows>=0&&RecommendationFollows<=RecommendedVisits&&RecommendationFollows<=NewAnonymousFollowers&&
                 (IsFreeBroadcast||RecommendedVisits==0&&RecommendationFollows==0&&AnonymousPeakViewers==0&&NewAnonymousFollowers==0&&LostAnonymousFollowers==0) &&
                 StreamRules.IsFinite(AverageViewers) && AverageViewers >= 0 &&

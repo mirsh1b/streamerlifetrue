@@ -160,12 +160,21 @@ namespace StreamerLifeTrue
             if(!CanUseMessenger||row==null||!stream&&row.Stage!=CreatorInviteStage.PendingPlay)return false;
             double due=row.At+2+CareerProfile.CreatorIndex(id)%3;if(WorldMinutes<due)return false;
             // Evaluate the scheduled reaction time, never the frame or instant the player polls.
-            var status=CreatorPresenceAt(id,due);
-            bool accepts=status==CreatorPresence.Available||(!stream&&status==CreatorPresence.Playing);
+            var status=CreatorPresenceAt(id,due);bool stale=false;
+            if(status==CreatorPresence.Offline)
+            {
+                int idx=CareerProfile.CreatorIndex(id);
+                double next=Math.Floor(due/1440)*1440+CreatorShiftStart[idx]*60;
+                if(next<=due)next+=1440;
+                stale=next-due>120;due=next+2+idx%3;
+                if(WorldMinutes<due)return false; // unread offline, no omniscient immediate refusal
+                status=CreatorPresenceAt(id,due);
+            }
+            bool accepts=!stale&&(status==CreatorPresence.Available||(!stream&&status==CreatorPresence.Playing));
             var c=HouseholdCandidate();var t=c.Creator(id);
             t.Stage=accepts?(stream?CreatorInviteStage.AcceptedStream:CreatorInviteStage.AcceptedPlay):CreatorInviteStage.Declined;
             t.Add(accepts?(stream?"Договорились. Подключусь, когда начнёшь эфир.":"Давай. Запускай «Контур», я зайду в лобби."):
-                (status==CreatorPresence.Offline?"Сегодня не успею. Давай в мой следующий слот.":"У меня уже есть планы на этот слот."),false,WorldMinutes);
+                (stale?"Только увидел приглашение: меня тогда не было. Если ещё актуально, позови снова.":"У меня уже есть планы на этот слот."),false,WorldMinutes);
             return Save(c);
         }
         public bool BeginCreatorSession(string id)
@@ -173,7 +182,7 @@ namespace StreamerLifeTrue
             var row=Profile.Creator(id);
             if(!CanUseMessenger||row==null||row.Stage!=CreatorInviteStage.AcceptedPlay&&row.Stage!=CreatorInviteStage.AcceptedStream)return false;
             bool play=row.Stage==CreatorInviteStage.AcceptedPlay;
-            if(row.Started && (play||ActiveSession?.Id==row.Session))return Success();
+            if(row.Started && (play||ActiveSession?.Id==row.Session&&ActiveSession.ActualCreatorId==id&&ActiveSession.ActualCreatorInvite==row.Number))return Success();
             foreach(string other in new[]{"nika","kub","sova","grom","lenta","senya"})
                 if(other!=id && Profile.CreatorSessionStarted(other))return Fail("Уже идёт другая совместная сессия.");
             bool opened=false;
@@ -182,7 +191,7 @@ namespace StreamerLifeTrue
             var c=HouseholdCandidate();var t=c.Creator(id);t.Started=true;
             t.Session=play?0:ActiveSession.Id;t.StartSeconds=play?0:ActiveSession.ElapsedSeconds;t.Evidence=play?0:ActiveSession.CreatorEvidence;
             t.Add(play?"Я в лобби. Считаем первую законченную партию.":"Я в студии. Давай дадим чату слово.",false,WorldMinutes);
-            if(Save(c))return true;
+            if(Save(c)){if(!play)ActiveSession.SetActualGuest(id,row.Number);return true;}
             if(opened)ActiveSession=null;return false;
         }
         public bool RecordCreatorPracticeRound(string id,long inviteNumber,int roundNumber,bool won)
@@ -200,7 +209,7 @@ namespace StreamerLifeTrue
             foreach(var b in Profile.History)if(b.Id==row.Session)
             {
                 long evidence=(long)b.Answers+b.FpsKills+b.FpsRounds+b.FormatAnswered;
-                if(b.ElapsedSeconds-row.StartSeconds<30||evidence<=row.Evidence)return false;
+                if(b.GuestCreatorId!=id||b.GuestInviteNumber!=row.Number||b.ElapsedSeconds-row.StartSeconds<30||evidence<=row.Evidence)return false;
                 return FinishCreator(id,"Спасибо за совместный эфир. Будет что вспомнить!",true);
             }
             return false;
@@ -208,7 +217,8 @@ namespace StreamerLifeTrue
         public bool CancelCreatorInvite(string id)
         {
             var row=Profile.Creator(id);if(!CanUseMessenger||row==null||row.Stage==CreatorInviteStage.None||row.Stage==CreatorInviteStage.Completed||row.Stage==CreatorInviteStage.Declined)return false;
-            var c=HouseholdCandidate();var t=c.Creator(id);t.Started=false;t.Stage=CreatorInviteStage.Declined;t.Add("Отменяю приглашение. В другой раз.",true,WorldMinutes);return Save(c);
+            var c=HouseholdCandidate();var t=c.Creator(id);t.Started=false;t.Stage=CreatorInviteStage.Declined;t.Add("Отменяю приглашение. В другой раз.",true,WorldMinutes);if(!Save(c))return false;
+            if(ActiveSession?.ActualCreatorId==id&&ActiveSession.ActualCreatorInvite==row.Number)ActiveSession.SetActualGuest(null,0);return true;
         }
     }
 }

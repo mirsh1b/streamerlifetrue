@@ -18,6 +18,12 @@ internal static partial class SimulationSmoke
         {
             Check(c.SendCreatorInvite("nika",true),"send actual collab request");c.AdvanceWorldTime(12);
             Check(c.ResolveCreatorInvite("nika")&&c.BeginCreatorSession("nika")&&c.SetFreeStreamGame(true),"NPC accepts, opens independent joint stream");
+            if(run==0)
+            {
+                var unrelated=DealCopy(store);Check(unrelated.StartFreeStream(114)&&unrelated.SetFreeStreamGame(true),"separate show after process restart");
+                unrelated.Advance(15);unrelated.RecordFpsShot(true,true);unrelated.Advance(30);
+                Check(unrelated.FinishStream()&&!unrelated.CompleteCreatorInvite("nika")&&unrelated.Profile.SuccessfulCreatorCollaborations==0,"same ordinal after lost live session is not evidence that the NPC rejoined");
+            }
             c.Advance(10);c.RecordFpsShot(true,true);c.Advance(31);Check(c.FinishStream()&&c.CompleteCreatorInvite("nika")&&!c.CompleteCreatorInvite("nika"),"one actual settled co-stream with gameplay");
             if(run==0){Check(c.Profile.SuccessfulCreatorCollaborations==1&&!c.RefreshStudioOffer(),"one meeting does not mint a deal");c.AdvanceWorldTime(44);}
         }

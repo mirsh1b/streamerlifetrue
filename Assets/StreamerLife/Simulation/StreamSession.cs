@@ -30,6 +30,8 @@ namespace StreamerLifeTrue
         private readonly AudienceModel _audience;
         private readonly ChatFeed _chat;
         private readonly ChannelReach _reach;
+        private readonly RegularJournal _regulars;
+        internal List<ChannelRegular> RegularSnapshot()=>_regulars?.Snapshot();
         private readonly Dictionary<long,int> _inheritedGroups;
         private int _combinedPeak;
         private readonly BroadcastTimeline _diaryTimeline;
@@ -65,7 +67,7 @@ namespace StreamerLifeTrue
         internal StreamSession(int id, int seed, int subscribers, double reputation,
             long careerTime, bool upgraded, double microphoneGain,
             IEnumerable<int> known, IEnumerable<int> followers, ArenaWallet arenaWallet = null, bool useFps = true,
-            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null, Dictionary<int,long> memberships = null, long membershipStart=0, int anonymousFollowers=0,Dictionary<long,int> groupMemberships=null)
+            BroadcastDraft draft = null, IReadOnlyList<StreamResult> history = null, string microphoneId = null, IEnumerable<int> chatBans = null, Dictionary<int,long> memberships = null, long membershipStart=0, int anonymousFollowers=0,Dictionary<long,int> groupMemberships=null,IReadOnlyList<ChannelRegular> regulars=null)
         {
             Id = id;
             Seed = seed;
@@ -79,17 +81,21 @@ namespace StreamerLifeTrue
             _usesPracticeFormat = BroadcastRules.IsPracticeFormat(Draft.FormatId);
             _useFps = !IsFreeBroadcast&&useFps&&!_usesEntertainment&&!_usesPracticeFormat;
             _fps = new FpsStreamActivity(arenaWallet ?? new ArenaWallet());
+            if(regulars!=null)_regulars=new RegularJournal(id,regulars);
             _membershipStart=membershipStart;_inheritedGroups=groupMemberships;
             if(IsFreeBroadcast)_reach=new ChannelReach(seed,subscribers,anonymousFollowers,reputation,groupMemberships,membershipStart,history);
             _audience = new AudienceModel(seed, subscribers, reputation, careerTime, known, followers, startEmpty:IsFreeBroadcast,memberships:memberships,membershipStart:membershipStart);
             _chat = new ChatFeed(seed, _useFps, _usesEntertainment, _usesPracticeFormat?Draft.FormatId:null, free:IsFreeBroadcast, bans:chatBans);
             InitializeFormats(seed,history);
-            _onJoin = viewer => _chat.Joined(_tick, _audience, viewer);
+            _onJoin = viewer => _chat.Joined(_tick, _audience, viewer,_regulars?.Recall(viewer));
             _onDonate = (viewer, amount) => _chat.Donation(_tick, viewer, amount);
             _onMembership=viewer=>_chat.Membership(_tick,viewer);
             _onFollow = viewer => _chat.Followed(_tick, viewer);
         }
 
+        internal string ActualCreatorId{get;private set;}
+        internal long ActualCreatorInvite{get;private set;}
+        internal void SetActualGuest(string id,long number){ActualCreatorId=id;ActualCreatorInvite=number;}
         internal long DisclosedStudioOfferId{get;private set;}
         internal int ChannelAnswerCount=>_chat.Answers;
         internal void AnnounceStudioPartner(long offerId,string partner)
@@ -202,7 +208,7 @@ namespace StreamerLifeTrue
             _chat.FpsRound(_tick, _audience, won);
             _diaryTimeline.Add(BroadcastEventKind.RoundCompleted,_tick,_fps.Rounds);
             ApplyVarietyAfterRealAction();
-            if(won) _diaryTimeline.Add(BroadcastEventKind.RoundWon,_tick,_fps.Wins);
+            if(won){_diaryTimeline.Add(BroadcastEventKind.RoundWon,_tick,_fps.Wins);_regulars?.Witness(_audience,ViewerMemoryKind.SawRoundWin); }
             return true;
         }
 
@@ -236,7 +242,9 @@ namespace StreamerLifeTrue
 
         internal bool AnswerQuestion()
         {
+            int answeredViewer=_chat.Question?.Viewer??-1;
             if(IsComplete||!_chat.Answer(_tick,_audience))return false;
+            _regulars?.ActualReply(answeredViewer,_audience);
             _lastInteraction=_tick;
             _lastConversationAnswer=_tick;
             _diaryTimeline.Add(BroadcastEventKind.ViewerAnswered,_tick,_chat.Answers);
@@ -249,6 +257,7 @@ namespace StreamerLifeTrue
             MicQuality old = MicQuality;
             MicGain = gain;
             _chat.OnAudioChanged(_tick, _audience, old, MicQuality);
+            if(old==MicQuality.Clipping&&MicQuality==MicQuality.Normal)_regulars?.Witness(_audience,ViewerMemoryKind.HeardMixRepair);
             // Correcting gain is useful but repeatedly toggling it is not audience-producing content.
             if(old!=MicQuality.Clipping&&MicQuality==MicQuality.Clipping)
                 _diaryTimeline.Add(BroadcastEventKind.ClippingStarted,_tick);
@@ -264,7 +273,7 @@ namespace StreamerLifeTrue
             int fee = StreamRules.PlatformFee(gross+GrossPaidSubscriptionsRubles);
             var results = new StreamResult
             {
-                IsFreeBroadcast = IsFreeBroadcast, RecommendedVisits=RecommendedVisits, RecommendationFollows=RecommendationFollows, PaidPriceAtSettlement=NewPaidSubscriptions>0?(int?)PaidMemberships.PriceRubles:null, AnonymousPeakViewers=_reach?.Peak??0, NewAnonymousFollowers=_reach?.New??0, LostAnonymousFollowers=_reach?.Lost??0, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
+                IsFreeBroadcast = IsFreeBroadcast, GuestCreatorId=ActualCreatorId, GuestInviteNumber=ActualCreatorInvite, RecommendedVisits=RecommendedVisits, RecommendationFollows=RecommendationFollows, PaidPriceAtSettlement=NewPaidSubscriptions>0?(int?)PaidMemberships.PriceRubles:null, AnonymousPeakViewers=_reach?.Peak??0, NewAnonymousFollowers=_reach?.New??0, LostAnonymousFollowers=_reach?.Lost??0, Id = Id, Seed = Seed, UpgradedMicrophone = UpgradedMicrophone, MicrophoneProductIdAtSettlement=MicrophoneProductId,
                 ElapsedSeconds = ElapsedSeconds, PeakViewers = PeakViewers,
                 AverageViewers = AverageViewers, NewSubscribers = NewSubscribers, LostSubscribers = LostSubscribers,
                 GrossDonationsRubles = gross, PlatformFeeRubles = fee, FeePercentAtSettlement = StreamRules.PlatformFeePercent,
