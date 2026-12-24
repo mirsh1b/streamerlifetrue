@@ -95,18 +95,19 @@ namespace StreamerLifeTrue
             ui.Fill(right,"Фон",0,0,446,410,DeskPalette.Base);
             Section(right,"СРЕДСТВА ПЛАТФОРМЫ  /  ПОСЛЕ ЭФИРА",14,8,416);
             RecapMoney(right,"Донаты",StreamRules.Rubles(result.GrossDonationsRubles),46);
-            RecapMoney(right,"Комиссия",StreamRules.Rubles(result.PlatformFeeRubles),105);
-            RecapMoney(right,"Начислено на счёт",StreamRules.Rubles(result.PayoutRubles),164,true);
-            RecapMoney(right,"Остаток на счёте",recap==null?"—":StreamRules.Rubles(recap.PendingAfterSettlementRubles),223);
-            RecapMoney(right,"Можно было вывести",recap==null?"—":StreamRules.Rubles(recap.WithdrawableAfterSettlementRubles),282);
+            RecapMoney(right,"Платные подписки",StreamRules.Rubles(result.GrossPaidSubscriptionsRubles),94);
+            RecapMoney(right,"Комиссия",StreamRules.Rubles(result.PlatformFeeRubles),142);
+            RecapMoney(right,"Начислено на счёт",StreamRules.Rubles(result.PayoutRubles),190,true);
+            RecapMoney(right,"Остаток на счёте",recap==null?"—":StreamRules.Rubles(recap.PendingAfterSettlementRubles),238);
+            RecapMoney(right,"Можно было вывести",recap==null?"—":StreamRules.Rubles(recap.WithdrawableAfterSettlementRubles),286);
             ui.Label(right,"Примечание",14,346,416,46,"Снимок расчёта на момент завершения. Сейчас баланс может быть другим.",15,false,DeskPalette.Soft);
             footerDefault="Просмотр записи не меняет статистику, кошелёк или ход игры.";
         }
         private void RecapMoney(Transform p,string label,string value,float y,bool highlight=false)
         {
-            ui.Label(p,label,15,y,260,52,label,16,false,DeskPalette.Soft);
-            ui.Label(p,"Сумма",276,y,155,52,value,18,true,highlight?DeskPalette.Mint:DeskPalette.White,TextAnchor.MiddleRight);
-            ui.Fill(p,"Граница",15,y+53,416,1,DeskPalette.Rim);
+            ui.Label(p,label,15,y,260,43,label,16,false,DeskPalette.Soft);
+            ui.Label(p,"Сумма",276,y,155,43,value,18,true,highlight?DeskPalette.Mint:DeskPalette.White,TextAnchor.MiddleRight);
+            ui.Fill(p,"Граница",15,y+45,416,1,DeskPalette.Rim);
         }
     }
 }

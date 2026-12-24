@@ -32,10 +32,14 @@ namespace StreamerLifeTrue
             Check("actual round closes exactly that invitation without money, followers or payout",service.Profile.GetCreatorInvite("nika")==CreatorInviteStage.Completed&&service.Profile.CompletedStreams==0&&service.Profile.Balance==balance);
             Click("Связь с авторами");Click("ЛС sova");Click("Добавить стримера");Click("Пригласить в эфир");
             service.AdvanceWorldTime(12);desktop.ProbeRefresh();Click("Узнать ответ автора");
-            Check("an offline creator may genuinely decline",service.Profile.GetCreatorInvite("sova")==CreatorInviteStage.Declined);
+            Check("offline creator has not read the pending invitation",service.Profile.GetCreatorInvite("sova")==CreatorInviteStage.PendingStream);
             Click("ЛС nika");service.AdvanceWorldTime(55);Click("Пригласить в эфир");service.AdvanceWorldTime(12);
             desktop.ProbeRefresh();Click("Узнать ответ автора");Click("Войти на встречу");Page("Director");
             Check("co-stream from DM opens a real free broadcast",service.ActiveSession!=null&&service.ActiveSession.IsFreeBroadcast&&TextContains("СОВМЕСТНО"));
+            service.Advance(2);Check("end collaboration before waiting for another schedule",service.FinishStream());
+            for(int i=0;i<100&&service.WorldMinutes<1024;i++)service.AdvanceWorldTime(60);
+            Click("Связь с авторами");Click("ЛС sova");Click("Узнать ответ автора");
+            Check("offline invitation resolves only after real work shift",service.Profile.GetCreatorInvite("sova")==CreatorInviteStage.Declined);
         }
     }
     public sealed partial class ComputerDesktop

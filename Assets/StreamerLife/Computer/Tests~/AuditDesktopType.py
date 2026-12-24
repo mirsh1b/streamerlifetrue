@@ -86,6 +86,13 @@ for label,text,w,h,size,bold in [
  ('message state','Не в сети   ·   в друзьях',160,25,12,False),
  ('store title','3D • оборудование со стола',454,49,17,False),
  ]:audit(label,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('offer window','День 9999 · 17:00–18:30  ·  Выбрано',390,54,17,True),
+ ('offer payment','Гонорар: 1 800 ₽   •   Бонус: 400 ₽',820,46,18,True),
+ ('regular memory','Эфир №999999999 · Ответ на вопрос\nЭфир №999999999 · Победа в раунде\nЭфир №999999999 · Исправили звук',380,87,15,False),
+ ('platform tab','Партнёры',115,43,17,True),
+ ('platform revenue','За карьеру\nЭфиров: 90000000\nВ эфире: 10000 ч 22 мин\nДонаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽\nПрямые договоры: 999 999 999 ₽',380,214,18,False),
+ ]:audit(name,text,w,h,size,bold,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

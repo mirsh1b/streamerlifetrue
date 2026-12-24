@@ -11,7 +11,7 @@ namespace StreamerLifeTrue
         RectTransform portal,portalContent;bool portalWanted;int portalTab,moderationPage;
         Vector2 portalPos=new Vector2(71,-54);
         Action drawPortal;
-        static readonly string[] portalTabs={"Канал","Чат","Модерация","Аналитика","Каталог"};
+        static readonly string[] portalTabs={"Канал","Чат","Модерация","Аналитика","Каталог","Предложения","Зрители"};
         void OpenPortal()
         {
             if(!seated||suspended||page==Page.RetrySave)return;
@@ -52,7 +52,7 @@ namespace StreamerLifeTrue
             ui.Fill(portal,"Линия раздела",13,89,119,1,DeskPalette.Rim);
             for(int i=0;i<portalTabs.Length;i++){
                 int tab=i;
-                ui.Button(portal,"Платформа "+portalTabs[i],9,101+i*51,127,44,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
+                ui.Button(portal,"Платформа "+portalTabs[i],9,96+i*50,127,43,i==5?"Партнёры":portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;if(tab==5){OpenOffers();return;}RebuildPortal();});
             }
             RebuildPortal();
         }
@@ -63,7 +63,7 @@ namespace StreamerLifeTrue
             drawPortal=null;
             switch(portalTab){
                 case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
-                case 3:BuildPublicAnalytics();break;default:if(watchedCreator>=0)BuildWatchedChannel();else BuildChannelDirectory();break;
+                case 3:BuildPublicAnalytics();break;case 4:if(watchedCreator>=0)BuildWatchedChannel();else BuildChannelDirectory();break;case 5:BuildChannelPartnerships();break;default:BuildChannelCommunity();break;
             }
             drawPortal?.Invoke();PortalFocus(true);RefreshWindowGates();
         }
@@ -154,12 +154,15 @@ namespace StreamerLifeTrue
         }
         void BuildPublicAnalytics()
         {
-            var title=ui.Label(portalContent,"Заголовок аналитики",1,0,825,65,"Аналитика канала",27,true);
-            var text=ui.Label(portalContent,"Фактический журнал канала",1,81,823,213,"",21,false,DeskPalette.White,TextAnchor.UpperLeft);
-            ui.Button(portalContent,"Из платформы в дневник",1,305,408,47,"Открыть дневник эфиров",()=>{portalWanted=false;SyncPortal();Show(Page.Journal);});
+            ui.Label(portalContent,"Заголовок аналитики",1,0,825,57,"Аналитика канала",27,true);
+            var ledger=DeskShellSkin.RoundedPanel(ui.Fill(portalContent,"Фактический журнал канала",2,67,405,230,DeskPalette.Base));
+            var facts=ui.Label(ledger.transform,"Статистика карьеры",13,7,380,214,"",18,false,DeskPalette.White,TextAnchor.UpperLeft);
+            var latest=DeskShellSkin.RoundedPanel(ui.Fill(portalContent,"Последний выпуск",419,67,405,230,DeskPalette.Base));
+            var recent=ui.Label(latest.transform,"Наблюдаемые визиты",13,7,379,214,"",18,false,DeskPalette.White,TextAnchor.UpperLeft);
+            ui.Button(portalContent,"Из платформы в дневник",1,305,825,47,"Открыть дневник эфиров",()=>{portalWanted=false;SyncPortal();Show(Page.Journal);});
             drawPortal=()=>{var p=career.Profile;var last=p.History.Count==0?null:p.History[0];
-                DeskWidgets.Set(text,"Проведено эфиров: "+p.CompletedStreams+"\nВремя в эфире: "+ClockHours(p.TotalStreamSeconds)+
-                 "\nДонаты за карьеру: "+StreamRules.Rubles(p.TotalGrossDonations)+"   /   Платные подписки: "+StreamRules.Rubles(p.TotalGrossPaidSubscriptions)+"\n\n"+(last==null?"Истории пока нет.":"Последний выпуск: "+last.Summary));};
+                DeskWidgets.Set(facts,string.Join("\n",new[]{"За карьеру","Эфиров: "+p.CompletedStreams,"В эфире: "+ClockHours(p.TotalStreamSeconds),"Донаты: "+StreamRules.Rubles(p.TotalGrossDonations),"Платные подписки: "+StreamRules.Rubles(p.TotalGrossPaidSubscriptions),"Прямые договоры: "+StreamRules.Rubles(p.DirectIncomeRubles)}));
+                DeskWidgets.Set(recent,last==null?"Истории пока нет.":string.Join("\n",new[]{"ПОСЛЕДНИЙ ВЫПУСК №"+last.Id,"Пик: "+last.PeakViewers,"Визиты из рекомендаций: "+last.RecommendedVisits,"Фолловеры после визита: "+last.RecommendationFollows,"Визиты не равны числу уникальных людей."}));};
         }
         int category;int selectedCreator=-1;
         void BuildChannelDirectory()

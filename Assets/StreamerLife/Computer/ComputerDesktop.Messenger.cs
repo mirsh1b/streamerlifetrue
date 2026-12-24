@@ -133,7 +133,8 @@ namespace StreamerLifeTrue
             }
             var status=p.GetCreatorInvite(n.Id);
             DeskWidgets.Set(inboxTitle,n.Handle+"   /   "+PresenceWord(career.GetCreatorPresence(n.Id)));
-            DeskWidgets.Set(inviteInfo,StageWord(status)+(friend?"":"   Добавь автора в друзья для личных сообщений."));
+            bool unread=(status==CreatorInviteStage.PendingPlay||status==CreatorInviteStage.PendingStream)&&career.GetCreatorPresence(n.Id)==CreatorPresence.Offline;
+            DeskWidgets.Set(inviteInfo,(unread?"Не прочитано. Автор ответит в свою смену.":StageWord(status))+(friend?"":"   Добавь автора в друзья для личных сообщений."));
             conversation.Sync(n.Id,n.Handle,p.CreatorMessages(n.Id));
             bool pending=status==CreatorInviteStage.PendingPlay||status==CreatorInviteStage.PendingStream;
             bool accepted=status==CreatorInviteStage.AcceptedPlay||status==CreatorInviteStage.AcceptedStream;
