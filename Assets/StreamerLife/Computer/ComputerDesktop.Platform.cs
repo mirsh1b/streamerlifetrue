@@ -26,7 +26,7 @@ namespace StreamerLifeTrue
             if(portal==null)return;
             if(portal.parent!=pageRoot)portal.SetParent(pageRoot,false);
             bool shown=portalWanted&&!captured&&page!=Page.RetrySave&&page!=Page.Pause;
-            portal.gameObject.SetActive(shown);PortalFocus(shown);
+            portal.gameObject.SetActive(shown);if(!shown)StopChannelMedia();PortalFocus(shown);
             if(shown){portal.SetAsLastSibling();drawPortal?.Invoke();}
         }
         void PortalFocus(bool add)
@@ -37,6 +37,7 @@ namespace StreamerLifeTrue
         }
         void DropPortal()
         {
+            StopChannelMedia();watchedCreator=-1;
             if(portal!=null){PortalFocus(false);portal.gameObject.SetActive(false);Destroy(portal.gameObject);}
             portal=null;portalContent=null;drawPortal=null;portalWanted=false;portalTab=moderationPage=0;
         }
@@ -48,18 +49,18 @@ namespace StreamerLifeTrue
             ui.Fill(portal,"Навигация",1,33,863,43,DeskPalette.Base);
             for(int i=0;i<portalTabs.Length;i++){
                 int tab=i;
-                ui.Button(portal,"Платформа "+portalTabs[i],8+i*170,37,163,32,portalTabs[i],()=>{portalTab=tab;RebuildPortal();});
+                ui.Button(portal,"Платформа "+portalTabs[i],8+i*170,37,163,32,portalTabs[i],()=>{portalTab=tab;watchedCreator=-1;RebuildPortal();});
             }
             RebuildPortal();
         }
         void RebuildPortal()
         {
-            if(portalContent!=null){PortalFocus(false);portalContent.gameObject.SetActive(false);Destroy(portalContent.gameObject);}
+            StopChannelMedia();if(portalContent!=null){PortalFocus(false);portalContent.gameObject.SetActive(false);Destroy(portalContent.gameObject);}
             portalContent=DeskWidgets.Box(portal,"Страница платформы",13,85,838,393);
             drawPortal=null;
             switch(portalTab){
                 case 0:BuildOwnChannel();break;case 1:BuildChannelChat();break;case 2:BuildModeration();break;
-                case 3:BuildPublicAnalytics();break;default:BuildChannelDirectory();break;
+                case 3:BuildPublicAnalytics();break;default:if(watchedCreator>=0)BuildWatchedChannel();else BuildChannelDirectory();break;
             }
             drawPortal?.Invoke();PortalFocus(true);
         }
@@ -139,21 +140,28 @@ namespace StreamerLifeTrue
         void BuildChannelDirectory()
         {
             var detail=ui.Label(portalContent,"Профиль автора",4,256,815,82,"",17,false,DeskPalette.Soft,TextAnchor.UpperLeft);
-            for(int i=0;i<CreatorDirectory.Categories.Length;i++){
+            for(int i=0;i<5;i++){
                 int which=i;
-                ui.Button(portalContent,"Категория "+i,3+i*204,3,196,36,CreatorDirectory.Categories[i],()=>{category=which;selectedCreator=-1;RebuildPortal();},category==i);
+                ui.Button(portalContent,"Категория "+i,3+i*165,3,159,36,i==4?"Избранное":CreatorDirectory.Categories[i],()=>{category=which;selectedCreator=-1;RebuildPortal();},category==i);
             }
-            var dm=ui.Button(portalContent,"Написать автору",4,346,408,38,"Открыть личные сообщения",()=>{if(selectedCreator>=0)OpenMessenger(selectedCreator);});
+            var dm=ui.Button(portalContent,"Написать автору",4,346,263,38,"Личные сообщения",()=>{if(selectedCreator>=0)OpenMessenger(selectedCreator);});
+            var follow=ui.Button(portalContent,"Отслеживать выбранный канал",277,346,266,38,"",()=>{
+                var n=CreatorDirectory.ByIndex(selectedCreator);if(n==null)return;
+                if(!career.SetFollowedCreator(n.Id,!career.Profile.FollowsCreator(n.Id))){Fail();return;}
+                if(category==4&&!career.Profile.FollowsCreator(n.Id)){selectedCreator=-1;RebuildPortal();}else drawPortal?.Invoke();
+            });
+            var watch=ui.Button(portalContent,"Смотреть выбранный канал",550,346,270,38,"Открыть эфир",()=>{if(selectedCreator<0)return;watchedCreator=selectedCreator;RebuildPortal();});
             int row=0;
             foreach(var npc in CreatorDirectory.All){
-                if(category!=0&&category!=npc.Category)continue;
+                if(category==4?!career.Profile.FollowsCreator(npc.Id):category!=0&&category!=npc.Category)continue;
                 var n=npc;
                 int col=row%2,y=55+(row/2)*65;row++;
                 ui.Button(portalContent,"Канал "+n.Id,4+col*415,y,400,55,n.Handle+"    ·    "+CreatorDirectory.Categories[n.Category],()=>{selectedCreator=n.Index;drawPortal?.Invoke();});
             }
             drawPortal=()=>{
-                var n=CreatorDirectory.ByIndex(selectedCreator);dm.interactable=n!=null;
-                DeskWidgets.Set(detail,n==null?"Открой канал, чтобы посмотреть автора и его формат. Все авторы существуют внутри игры.":n.Handle+"   •   "+PresenceWord(career.GetCreatorPresence(n.Id))+"   /   "+n.Title+"\n"+n.Bio);};
+                var n=CreatorDirectory.ByIndex(selectedCreator);dm.interactable=watch.interactable=follow.interactable=n!=null;
+                DeskWidgets.Set(follow.GetComponentInChildren<Text>(),n!=null&&career.Profile.FollowsCreator(n.Id)?"Не отслеживать":"Отслеживать");
+                DeskWidgets.Set(detail,n==null?(category==4&&row==0?"Пока нет избранных каналов. Выбери автора в каталоге и нажми «Отслеживать».":"Открой канал, чтобы посмотреть автора и его формат. Все авторы существуют внутри игры."):n.Handle+"   •   "+PresenceWord(career.GetCreatorPresence(n.Id))+"   /   "+n.Title+"\n"+n.Bio);};
         }
     }
     internal sealed class CreatorChannel

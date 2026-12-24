@@ -33,7 +33,7 @@ namespace StreamerLifeTrue
         static Vector3 U(V3 v) => new Vector3(v.X,v.Y,v.Z);
 
         static bool ClearPoint(Vector3 p) => !Physics.CheckSphere(p, Clearance, ApartmentWalker.SolidMask, QueryTriggerInteraction.Ignore);
-        static bool SegmentClear(Vector3 a, Vector3 b)
+        internal static bool SegmentClear(Vector3 a, Vector3 b)
         {
             var diff = b - a;
             return ClearPoint(b) && (diff.sqrMagnitude < .000001f ||

@@ -69,11 +69,11 @@ namespace StreamerLifeTrue
         {
             if(expected<=0)return 0;int whole=(int)Math.Floor(expected);return whole+(_growth.Unit()<expected-whole?1:0);
         }
-        internal void Tick(int tick,int sample,long evidence,MicQuality audio)
+        internal void Tick(int tick,int sample,long evidence,MicQuality audio,bool engagedConversation=false)
         {
             if(tick%100!=0)return; // five real seconds, O(1) even at millions
             long delta=evidence-_lastEvidence;_lastEvidence=evidence;
-            bool participating=delta>0;_engagedInPeriod|=participating;
+            bool participating=delta>0||engagedConversation;_engagedInPeriod|=participating;
             double sound=audio==MicQuality.Normal?1:audio==MicQuality.Quiet?.48:.31;
             // Events alter likelihood, never guarantee a viral episode. New faces arrive
             // gradually; a poor broadcast can lose real aggregate follows before the next.
@@ -95,7 +95,10 @@ namespace StreamerLifeTrue
             if(qualityPeriod && sample+Watching>0)
             {
                 double positive=(sample+Watching)*(.004+.021*_momentum)*(.25+.75*_standing)*sound*(.5+_growth.Unit());
-                int n=Math.Min(FollowingLimit-Followers,Draw(positive));
+                // At scale most impressions are repeat exposure. A 5M channel should not
+                // gain tens of thousands of NEW followers for every ordinary two-minute segment.
+                double novelty=1.0/(1.0+Math.Pow(Math.Max(0,fans)/30000.0,.48));
+                int n=Math.Min(FollowingLimit-Followers,Draw(positive*novelty));
                 New+=Math.Min(n,FollowingLimit-New);
             }
             if(Followers>0 && (audio!=MicQuality.Normal||_momentum<.15))

@@ -88,7 +88,26 @@ namespace StreamerLifeTrue
         private static readonly string[] StudioHello={"привет!","здорова, как вечер?","загляну ненадолго","всем добрый","всем чаю"};
         private static readonly string[] StudioReturning={"снова здесь","о, вовремя зашёл","привет ещё раз","давно не заглядывал"};
         private static readonly string[] StudioTalk={"посижу в чате","я тут, слушаю","что у кого нового?","ща чай налью","нормально и без игры посидеть"};
-        private static readonly string[,] StudioQuestions={{"Какой план на вечер?","Пока просто общаемся."},{"Чат видишь?","Да, читаю вас."},{"Можно без игры посидеть?","Конечно, не спешим."},{"Контур сегодня будет?","Могу включить его позже."},{"Почему без заставки?","Начнём с разговора."}};
+        private static readonly string[,] StudioQuestions={{"Какой план на вечер?","Пока просто общаемся."},{"Чат видишь?","Да, читаю вас."},{"Можно без игры посидеть?","Конечно, не спешим."},{"Контур сегодня будет?","Могу включить его позже."},{"Почему без заставки?","Начнём с разговора."},
+            {"Что тебе интереснее: читать чат или комментировать игру?","Когда общаемся, стараюсь не пропускать чат."},
+            {"Ты готовишь темы или импровизируешь?","Намечаю пару тем, а дальше смотрю на разговор."},
+            {"Где удобнее держать чат?","Мне нравится, когда текст рядом с предпросмотром."},
+            {"Нравятся короткие эфиры?","Если есть о чём поговорить, короткий эфир тоже хороший."},
+            {"Что первым делом проверяешь перед стартом?","Микрофон и то, что выводится в эфир."},
+            {"Если пропущу эфир, где искать итоги?","Итоги моих выпусков остаются в дневнике."},
+            {"Куда бы поставил второй экран?","Вбок, чтобы основной остался под игру."},
+            {"Можно сегодня без соревнования?","Можно, запуск игры не обязателен."},
+            {"Что тебя отвлекает во время стрима?","Когда приходится искать нужное окно."},
+            {"Чат лучше читать сразу или после раунда?","Можно между раундами, чтобы не пропустить ни то ни другое."},
+            {"В тёмной теме удобнее читать?","Мне проще, когда фон спокойный и текст контрастный."},
+            {"Почему начал эфир с разговора?","Хотел поздороваться, а не сразу нырять в матч."},
+            {"Как выбираешь название выпуска?","Пишу, чем собираюсь заняться, без обещаний лишнего."},
+            {"Что делать, если в чате всего один человек?","Говорить с этим человеком. Пустой шум не нужен."},
+            {"Как понять, что звук перегружен?","Посматриваю на индикатор и замечания в чате."},
+            {"Ты следишь за онлайном каждую минуту?","Поглядываю, но стараюсь не вести эфир для одного счётчика."},
+            {"Что меняешь в настройках чаще всего?","Проверяю уровень микрофона перед эфиром."},
+            {"Можно просто смотреть молча?","Конечно. Писать не обязательно."},
+            {"Как бы описал сегодняшний настрой?","Посиделки без гонки. Что обсудим?"}};
         internal void SwitchFreeSource(bool fps,int tick)
         {
             _fps=fps;
@@ -103,6 +122,7 @@ namespace StreamerLifeTrue
         private int _nextId = 1;
         private int _lastLineTick = -100;
         private int _nextQuestionTick = 220;
+        private int _lastFreeQuestion=-1;
         private bool _hasOpenComplaint;
         public IReadOnlyList<ChatMessage> Messages => _view;
         public StreamQuestion Question { get; private set; }
@@ -171,6 +191,14 @@ namespace StreamerLifeTrue
                         reply = pool[index, 1];
                         break;
                     }
+                    if(text==null&&_free)
+                    {
+                        // A long conversational show should not exhaust all questions and then need
+                        // a shooter to keep interacting. Repeat only after this whole deck was seen.
+                        int count=pool.GetLength(0);int j=_rng.Next(count);
+                        if(j==_lastFreeQuestion)j=(j+1)%count;
+                        _lastFreeQuestion=j;text=pool[j,0];reply=pool[j,1];
+                    }
                 }
                 if (text != null)
                 {
@@ -187,6 +215,15 @@ namespace StreamerLifeTrue
                 Comment(tick, audience, _entertainment?EntertainmentTalk:_practice?PracticeTalk:_fps ? FpsTalk : _free ? StudioTalk : Talk);
         }
 
+        private int _lastPlayerPost=-1000000;private string _previousPlayerText;
+        public bool PostPlayerText(int tick,string value)
+        {
+            string text=value?.Trim();
+            if(!CareerProfile.IsCreatorText(text)||text.StartsWith("/",StringComparison.Ordinal)||
+                tick-_lastPlayerPost<4*StreamRules.TickRate||(text==_previousPlayerText&&tick-_lastPlayerPost<45*StreamRules.TickRate))return false;
+            _previousPlayerText=text;_lastPlayerPost=tick;int crowdPacing=_lastLineTick;
+            Add(tick,-1,text,false);_lastLineTick=crowdPacing;return true;
+        }
         public bool Answer(int tick, AudienceModel audience)
         {
             if (Question == null || tick >= Question.Deadline || !audience.IsActive(Question.Viewer)) return false;

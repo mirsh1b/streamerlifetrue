@@ -226,6 +226,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        CreatorAppBoundaryTests.Run();ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

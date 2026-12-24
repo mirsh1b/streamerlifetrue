@@ -165,6 +165,11 @@ namespace StreamerLifeTrue
         }
 
         public bool Sort(ParcelShape lane) => ActiveSession != null && ActiveSession.Sort(lane);
+        public bool SendChannelMessage(string text)
+        {
+            if(!IsBroadcastLive||!ActiveSession.PostChannelText(text))return Fail("Отправьте обычный текст (1–160 символов) без команд. Между репликами нужна пауза.");
+            return Success();
+        }
         public bool AnswerQuestion()
         {
             if (HasPendingSettlement) return false; // keep the actual save error for the retry screen

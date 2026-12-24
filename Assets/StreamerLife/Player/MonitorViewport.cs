@@ -15,11 +15,11 @@ namespace StreamerLifeTrue
             public readonly float Fov;
             internal Fit(V3 gaze,float fov){Gaze=gaze;Fov=fov;}
         }
-        public static Fit Calculate(V3 centreFromEye,V3 screenRight,V3 screenUp,float displayAspect)
+        public static Fit Calculate(V3 centreFromEye,V3 screenRight,V3 screenUp,float displayAspect,float widthMeters=WidthMeters)
         {
             const float radiansToDegrees=57.2957795f;
             if(centreFromEye.LengthSquared()<.01f || displayAspect<.1f)return new Fit(V3.UnitZ,46f);
-            V3 halfX=screenRight*(WidthMeters*.5f),halfY=screenUp*(WidthMeters*.5f/Aspect);
+            V3 halfX=screenRight*(widthMeters*.5f),halfY=screenUp*(widthMeters*.5f/Aspect);
             // Equal angular space above and below: looking at the arithmetic centre leaves a tilted
             // panel vertically off-centre in perspective.
             V3 aim=V3.Normalize(V3.Normalize(centreFromEye+halfY)+V3.Normalize(centreFromEye-halfY));

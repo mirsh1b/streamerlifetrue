@@ -136,8 +136,36 @@ namespace StreamerLifeTrue
             }
             finally{if(Directory.Exists(path))Directory.Delete(path,true);}
         }
+        static void ShippingChecks()
+        {
+            string path=Path.Combine(Path.GetTempPath(),"streamer-carton-"+Guid.NewGuid().ToString("N"));
+            try{
+                var store=new CareerStore(path);var p=CareerProfile.New();const int gross=5000000;
+                p.TotalGrossDonations=gross;p.TotalPlatformFees=StreamRules.PlatformFee(gross);
+                int net=gross-(int)p.TotalPlatformFees;p.TotalTransferFees=StreamRules.WithdrawalFee(net);
+                p.TotalCashTransferred=net-(int)p.TotalTransferFees;p.Balance=p.InitialSavingsRubles+(int)p.TotalCashTransferred;
+                Check(p.IsValid()&&store.Commit(p,null,CareerLoadStatus.Missing,true,out _),"isolated legitimate ledger fixture");
+                var service=new CareerService(store);Check(service.MarkSatAtDesk(),"shipping fixture desk");
+                foreach(var x in EquipmentCatalog.Items){
+                    if(!x.IsPurchasable)continue;var card=DeliveryCard.For(x.Id);
+                    Check(card.Name==x.Name&&card.PickupHint.Contains(x.Name)&&card.InstallHint.Contains(x.Name)&&card.Completed.Contains(x.Name),"canonical name "+x.Id);
+                    int before=service.Profile.Balance;Check(service.PurchaseEquipment(x.Id),"order actual "+x.Id);
+                    var atDoor=new PresentationSnapshot(service.Profile,false);Check(atDoor.Place==ParcelPlace.Door&&atDoor.Goal.Contains(x.Name),"door shows actual ordered "+x.Id);
+                    service=new CareerService(store);Check(service.PickUpDelivery(),"pickup persisted "+x.Id);
+                    var carried=new PresentationSnapshot(service.Profile,false);Check(carried.Place==ParcelPlace.Hands&&carried.Goal.Contains(x.Name),"hands show "+x.Id);
+                    service=new CareerService(store);Check(service.InstallDelivery()&&service.Profile.IsEquipmentOwned(x.Id)&&service.Profile.Balance==before-x.PriceRubles,"installed and single charge "+x.Id);
+                    Check(new PresentationSnapshot(service.Profile,false).Place==ParcelPlace.Hidden,"one delivered carton removed");
+                    if(card.Printed!=null){
+                        // Larger cartons turn along the 65cm dimension of the 65x40 dorm shelf.
+                        Check((card.DockLengthwise?card.DepthCm:card.WidthCm)<=65&&(card.DockLengthwise?card.WidthCm:card.DepthCm)<=40,"dorm shelf footprint "+x.Id);
+                        Check(card.WidthCm<=36&&card.DepthCm<=91,"compact entry console footprint "+x.Id);
+                    }
+                }
+            }finally{if(Directory.Exists(path))Directory.Delete(path,true);}
+        }
         static void Main()
         {
+            ShippingChecks();
             PathChecks();ProjectionChecks();
             var hint=new InteractionHintCache();int rays=0;
             for(int i=0;i<3600;i++)if(hint.Due(V3.Zero,Quaternion.Identity,i/60.0,0))rays++;

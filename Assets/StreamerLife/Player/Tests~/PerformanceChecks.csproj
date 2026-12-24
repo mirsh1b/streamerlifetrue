@@ -2,7 +2,7 @@
  <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
  <ItemGroup><Compile Include="PerformanceChecks.cs"/><Compile Include="ReferenceSeatPathSolver.cs"/>
   <Compile Include="../SeatPathSolver.cs"/><Compile Include="../SeatDistanceSampler.cs"/><Compile Include="../InteractionHintCache.cs"/>
-  <Compile Include="../../GameFlow/PresentationSnapshot.cs"/><Compile Include="../../GameFlow/ParcelProjection.cs"/><Compile Include="../../GameFlow/HudRevision.cs"/>
+  <Compile Include="../../GameFlow/PresentationSnapshot.cs"/><Compile Include="../../GameFlow/DeliveryCard.cs"/><Compile Include="../../GameFlow/ParcelProjection.cs"/><Compile Include="../../GameFlow/HudRevision.cs"/>
   <Compile Include="../../Simulation/*.cs"/><Compile Include="../../Persistence/*.cs"/>
  </ItemGroup>
   <!-- StreamSession and its format activities are compiled into the same Unity runtime assembly. -->
