@@ -2,12 +2,19 @@ using StreamerLifeTrue;
 using System.Numerics;
 int checks=0;void Check(bool v,string message){checks++;if(!v)throw new Exception(message);}
 void Reject(byte[] bytes,string name){try{StudioActorData.Parse(bytes);throw new Exception(name+" accepted");}catch(InvalidDataException){checks++;}catch(EndOfStreamException){checks++;}}
+checks+=PerformerMotionChecks.Run();
+if(args.Length==1&&args[0]=="--motion-only"){Console.WriteLine($"PASS: {checks} shared motion checks.");return 0;}
 foreach(string file in args)
 {
     var bytes=File.ReadAllBytes(file);var data=StudioActorData.Parse(bytes);int triangles=0,vertices=0;
     var c=new Dictionary<string,Vector3>(StringComparer.OrdinalIgnoreCase);for(int i=0;i<data.Bones.Length;i++){
         var b=data.Bones[i];Check(b.Parent<i,"topological order");c.Add(b.Name,new Vector3(b.Pos[0],b.Pos[1],b.Pos[2]));
     }
+    int completeFingers=0;
+    foreach(string side in new[]{"Left","Right"})
+        foreach(string finger in new[]{"Index","Middle","Ring","Pinky","Thumb"})
+            if(c.ContainsKey(side+"Hand"+finger+"1")&&c.ContainsKey(side+"Hand"+finger+"2")&&c.ContainsKey(side+"Hand"+finger+"3"))completeFingers++;
+    Console.WriteLine($"Actual complete finger chains: {completeFingers}; face bones present: "+data.Bones.Any(b=>b.Name.IndexOf("Jaw",StringComparison.OrdinalIgnoreCase)>=0||b.Name.IndexOf("Eye",StringComparison.OrdinalIgnoreCase)>=0));
     Check(c["Head"].Y>c["Hips"].Y+.30f,"head above chair");Check(c["LeftHand"].X<c["RightHand"].X,"sides not exchanged");
     foreach(var side in new[]{"Left","Right"}){float arm=Vector3.Distance(c[side+"Arm"],c[side+"ForeArm"])+Vector3.Distance(c[side+"ForeArm"],c[side+"Hand"]);Check(arm>.43f&&arm<.85f,"human arm reach");}
     foreach(bool right in new[]{false,true}){var hand=data.HandFrame(right);Check(hand!=null,"actual weighted hand geometry");

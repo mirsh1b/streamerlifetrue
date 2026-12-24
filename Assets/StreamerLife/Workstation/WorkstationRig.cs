@@ -99,8 +99,9 @@ namespace StreamerLifeTrue
         }
         // Shared clock step for this component and deterministic native presentation tests.
         // GameFlow only sets targets; it must not drive a second clock.
-        public void AdvancePresentation(float deltaSeconds){mechanism?.Tick(deltaSeconds);devices?.Tick(deltaSeconds);devices?.Animate(deltaSeconds,lastBroadcast);}
+        public void AdvancePresentation(float deltaSeconds){mechanism?.Tick(deltaSeconds);devices?.Tick(deltaSeconds);}
         private void Update() => AdvancePresentation(Time.unscaledDeltaTime);
+        internal void AdvanceStudioPerformer(float dt,StudioMotionInput pose)=>devices?.Animate(dt,pose);
         private void OnDestroy() => mechanism?.Dispose();
         private const string Root = "Workstation/";
         private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);

@@ -13,7 +13,33 @@ namespace StreamerLifeTrue
         public Transform Subject {get;private set;}
         readonly Dictionary<string,Transform> joints=new Dictionary<string,Transform>(StringComparer.OrdinalIgnoreCase);
         readonly List<UnityEngine.Object> owned=new List<UnityEngine.Object>();
-        float clock,seatPitch;OriginalStudioHost original;
+        float seatPitch;OriginalStudioHost original;
+        readonly StudioPerformerMotion motion=new StudioPerformerMotion();
+        Transform poseSpine,poseNeck,poseHead;Vector3 leftRest,rightRest;
+        StudioHandFrame leftPalm,rightPalm;
+        readonly FingerChain[,] fingers=new FingerChain[2,4];
+        sealed class FingerChain
+        {
+            readonly Transform[] bones;readonly Vector3[] flex;
+            float last=-1;
+            internal FingerChain(Transform[] bones,Vector3 back)
+            {
+                this.bones=bones;flex=new Vector3[bones.Length];
+                for(int i=0;i<bones.Length;i++)
+                {
+                    var direction=(i+1<bones.Length?bones[i+1].localPosition:bones[i].localPosition).normalized;
+                    flex[i]=Vector3.Cross(direction,-back).normalized;
+                }
+            }
+            internal void Lift(float amount)
+            {
+                if(Mathf.Abs(last-amount)<.002f)return;last=amount;
+                // Extend the genuine finger bones away from the key before returning to
+                // the previously fitted support pose. There is no fabricated fingertip joint.
+                for(int i=0;i<bones.Length;i++)if(flex[i].sqrMagnitude>.5f)
+                    bones[i].localRotation=Quaternion.AngleAxis(-(i==0?8f:i==1?5f:3f)*amount,flex[i]);
+            }
+        }
         Transform Joint(string name)=>joints.TryGetValue(name,out var t)?t:null;
         static Vector3 Vec(float[] f)=>new Vector3(f[0],f[1],f[2]);
         static Vector3 Vec(System.Numerics.Vector3 v)=>new Vector3(v.X,v.Y,v.Z);
@@ -109,10 +135,14 @@ namespace StreamerLifeTrue
                 if(pass==3||!support.TrySurface(transform,bones,bind,out float y)||Mathf.Abs(.490f-y)<.0025f)break;
                 pelvisY=Mathf.Clamp(pelvisY+Mathf.Clamp(.490f-y,-.13f,.13f),.49f,.82f);
             }
-            SeatArm("Left",Vec(fit.Left),data.HandFrame(false));SeatArm("Right",Vec(fit.Right),data.HandFrame(true));
-            var head=Joint("Head");Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(head,false);Subject.gameObject.layer=PortraitLayer;
-            // Head joints are near the base of the skull; this targets the eyes instead of the hair.
-            Subject.localPosition=new Vector3(0,.095f,.055f);
+            poseSpine=fit.Spine==null?null:Joint(fit.Spine);poseNeck=neck;poseHead=Joint("Head");
+            leftRest=Vec(fit.Left);rightRest=Vec(fit.Right);leftPalm=data.HandFrame(false);rightPalm=data.HandFrame(true);
+            SeatArm("Left",leftRest,leftPalm);SeatArm("Right",rightRest,rightPalm);
+            BindFingers(0,"Left",leftPalm);BindFingers(1,"Right",rightPalm);
+            Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(transform,false);Subject.gameObject.layer=PortraitLayer;
+            // Mount a constant optical framing point from the neutral seated eye-line.
+            // A cheap webcam does not magically chase every natural movement of the skull.
+            Subject.localPosition=transform.InverseTransformPoint(poseHead.TransformPoint(new Vector3(0,.095f,.055f)));
         }
         void SeatLeg(string side,float sign,float ankleY)
         {
@@ -136,15 +166,18 @@ namespace StreamerLifeTrue
             var target=origin+direction*x+bend*y;
             Aim(start,middle,target-origin);Aim(middle,end,origin+direction*l-middle.position);
         }
-        void SeatArm(string side,Vector3 handPoint,StudioHandFrame palm)
+        void SeatArm(string side,Vector3 handPoint,StudioHandFrame palm,float pitch=4f,float yaw=float.NaN,float roll=0)
         {
             var arm=Joint(side+"Arm");var elbow=Joint(side+"ForeArm");var hand=Joint(side+"Hand");if(!arm||!elbow||!hand)return;
+            // Always solve from the rig's own rest lengths. A previous gesture must not
+            // accumulate numerical twist in the forearm as the player types or turns.
+            arm.localRotation=elbow.localRotation=Quaternion.identity;
             Bend(arm,elbow,hand,transform.TransformPoint(handPoint),transform.TransformDirection(new Vector3(side=="Left"?-.30f:.30f,-1f,-.4f)));
             if(palm!=null){
                 // Anatomical forward means fingers, not the forearm. Keep the dorsal side upwards
                 // even when the source arm was vertical, then lower fingertips slightly onto the keys.
                 var rest=Quaternion.LookRotation(Vec(palm.Axis),Vec(palm.Back));
-                var reach=Quaternion.LookRotation(new Vector3(side=="Left"?.025f:.075f,-.07f,1f),Vector3.up);
+                var reach=Quaternion.Euler(pitch,float.IsNaN(yaw)?(side=="Left"?1.43f:4.29f):yaw,roll);
                 hand.rotation=transform.rotation*reach*Quaternion.Inverse(rest);
             }
         }
@@ -153,11 +186,38 @@ namespace StreamerLifeTrue
             var current=child.position-bone.position;
             if(current.sqrMagnitude>1e-8f&&target.sqrMagnitude>1e-8f)bone.rotation=Quaternion.FromToRotation(current,target)*bone.rotation;
         }
-        public void Animate(float dt,bool live)
+        void BindFingers(int side,string prefix,StudioHandFrame palm)
         {
-            if(dt<=0)return;if(original){original.Animate(dt,live);return;}clock+=Mathf.Min(dt,.1f);
-            var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(-.85f*seatPitch+2f+Mathf.Sin(clock*.90f)*.65f,Mathf.Sin(clock*.43f)*(live?8f:3f),0);
-            var head=Joint("Head");if(head)head.localRotation=Quaternion.Euler(Mathf.Sin(clock*.73f)*1.2f,Mathf.Sin(clock*.28f)*2f,0);
+            if(palm==null)return;var labels=new[]{"Index","Middle","Ring","Pinky"};
+            for(int i=0;i<labels.Length;i++)
+            {
+                var chain=new Transform[3];
+                for(int j=0;j<3;j++)chain[j]=Joint(prefix+"Hand"+labels[i]+(j+1));
+                if(chain[0]&&chain[1]&&chain[2]&&chain[1].parent==chain[0]&&chain[2].parent==chain[1])
+                    fingers[side,i]=new FingerChain(chain,Vec(palm.Back));
+            }
+        }
+        internal void ResetMotion()=>motion.Reset();
+        public void Animate(float dt,bool live)=>Animate(dt,new StudioMotionInput{Live=live});
+        internal void Animate(float dt,StudioMotionInput input)
+        {
+            if(dt<=0||float.IsNaN(dt)||float.IsInfinity(dt))return;
+            var f=motion.Step(dt,input);
+            if(original){original.ApplyPose(dt,f,input.Reduced);return;}
+            if(poseSpine)poseSpine.localRotation=Quaternion.Euler(seatPitch+f.SpinePitch,0,f.SpineRoll);
+            if(poseNeck)poseNeck.localRotation=Quaternion.Euler(-.85f*seatPitch, f.NeckYaw,0);
+            if(poseHead)poseHead.localRotation=Quaternion.Euler(f.HeadPitch,f.HeadYaw,f.HeadRoll);
+            // Physically move the mouse hand to the keyboard's right half while a real
+            // application text field owns input. Lift along an arc over the desk, not through it.
+            float t=f.Typing,arc=.029f*Mathf.Sin(Mathf.PI*t),g=f.Gesture;
+            var l=leftRest+Vector3.up*(f.RightFinger?0:.002f*f.KeyLift);
+            var r=new Vector3(Mathf.Lerp(rightRest.x,.045f,t)-.080f*g,
+                rightRest.y-.003f*t+arc+.172f*g+(f.RightFinger?.002f*f.KeyLift:0),
+                rightRest.z-.019f*t-.105f*g);
+            SeatArm("Left",l,leftPalm);
+            SeatArm("Right",r,rightPalm,4-32*g,Mathf.Lerp(4.29f,.6f,t)-7*g,6*g);
+            for(int side=0;side<2;side++)for(int finger=0;finger<4;finger++)
+                fingers[side,finger]?.Lift(f.Finger==finger&&f.RightFinger==(side==1)?f.KeyLift:0);
         }
         void DisposeVisuals(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
         void OnDestroy()=>DisposeVisuals();
