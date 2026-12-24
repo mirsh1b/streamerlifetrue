@@ -10,6 +10,11 @@ foreach(string file in args)
     }
     Check(c["Head"].Y>c["Hips"].Y+.30f,"head above chair");Check(c["LeftHand"].X<c["RightHand"].X,"sides not exchanged");
     foreach(var side in new[]{"Left","Right"}){float arm=Vector3.Distance(c[side+"Arm"],c[side+"ForeArm"])+Vector3.Distance(c[side+"ForeArm"],c[side+"Hand"]);Check(arm>.43f&&arm<.85f,"human arm reach");}
+    foreach(bool right in new[]{false,true}){var hand=data.HandFrame(right);Check(hand!=null,"actual weighted hand geometry");
+        Check(Math.Abs(hand.Axis.Length()-1)<.001&&Math.Abs(hand.Back.Length()-1)<.001&&Math.Abs(Vector3.Dot(hand.Axis,hand.Back))<.001,"palm coordinate frame");
+        Check(hand.Length>.12&&hand.Length<.225&&hand.WristY>.775&&hand.WristY<.835,"supported keyboard/mouse contact");
+        Check(hand.WristZ<-.195&&hand.WristZ>-.34,"wrist offset accounts for real finger length");
+        Console.WriteLine($"Contact: hand {hand.Length:F3}m; wrist y {hand.WristY:F3} z {hand.WristZ:F3}.");}
     var fit=StudioDeskFit.Solve(data);Check(fit.Spine!=null,"torso root, independent of the bone naming convention");
     Check(fit.Slide>=0&&fit.Slide<=.09f&&fit.Pitch>=0&&fit.Pitch<=25f,"hips stay on chair");
     Check(fit.LeftReach>.65&&fit.LeftReach<=.92&&fit.RightReach>.65&&fit.RightReach<=.92,"keyboard and mouse reachable without locked elbows or stretching");

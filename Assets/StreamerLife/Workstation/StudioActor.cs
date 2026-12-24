@@ -16,6 +16,7 @@ namespace StreamerLifeTrue
         float clock,seatPitch;OriginalStudioHost original;
         Transform Joint(string name)=>joints.TryGetValue(name,out var t)?t:null;
         static Vector3 Vec(float[] f)=>new Vector3(f[0],f[1],f[2]);
+        static Vector3 Vec(System.Numerics.Vector3 v)=>new Vector3(v.X,v.Y,v.Z);
         static byte[] LoadLocal(string path)
         {
             using var s=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -46,10 +47,18 @@ namespace StreamerLifeTrue
         public static StudioActor Create(Transform parent,Material template)
         {
             if(!parent||!template)return null;var data=ReadInstalledData();
-            var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
-            var actor=go.AddComponent<StudioActor>();
-            try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;}go.SetActive(true);return actor;}
-            catch{Destroy(go);throw;}
+            StudioActor Allocate(){
+                var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);return go.AddComponent<StudioActor>();}
+            var actor=Allocate();
+            try{
+                if(data!=null){
+                    try{actor.Build(data,template);actor.gameObject.SetActive(true);return actor;}
+                    catch(InvalidDataException){cached=null;Destroy(actor.gameObject);actor=Allocate();Debug.LogWarning("Текстура персонажа не читается. Показан стандартный ведущий.");}
+                }
+                actor.original=actor.gameObject.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;
+                actor.gameObject.SetActive(true);return actor;
+            }
+            catch{Destroy(actor.gameObject);throw;}
         }
         void Build(StudioActorData data,Material template)
         {
@@ -89,7 +98,7 @@ namespace StreamerLifeTrue
             if(fit.Spine!=null)Joint(fit.Spine).localRotation=Quaternion.AngleAxis(seatPitch,Vector3.right);
             var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(-.85f*seatPitch,0,0);
             SeatLeg("Left",-1);SeatLeg("Right",1);
-            SeatArm("Left",Vec(StudioDeskFit.Left));SeatArm("Right",Vec(StudioDeskFit.Right));
+            SeatArm("Left",Vec(fit.Left),data.HandFrame(false));SeatArm("Right",Vec(fit.Right),data.HandFrame(true));
             var head=Joint("Head");Subject=new GameObject("StudioEyeLine").transform;Subject.SetParent(head,false);Subject.gameObject.layer=PortraitLayer;
             // Head joints are near the base of the skull; this targets the eyes instead of the hair.
             Subject.localPosition=new Vector3(0,.095f,.055f);
@@ -102,7 +111,7 @@ namespace StreamerLifeTrue
             Aim(shin,foot,transform.TransformDirection(new Vector3(sign*.03f,-1f,-.09f)));
             if(toe)Aim(foot,toe,transform.TransformDirection(new Vector3(sign*.10f,-.18f,1f)));
         }
-        void SeatArm(string side,Vector3 handPoint)
+        void SeatArm(string side,Vector3 handPoint,StudioHandFrame palm)
         {
             var arm=Joint(side+"Arm");var elbow=Joint(side+"ForeArm");var hand=Joint(side+"Hand");if(!arm||!elbow||!hand)return;
             var origin=arm.position;var goal=transform.TransformPoint(handPoint);var direction=(goal-origin).normalized;
@@ -113,6 +122,13 @@ namespace StreamerLifeTrue
             var bend=Vector3.ProjectOnPlane(back,direction).normalized;
             var targetElbow=origin+direction*x+bend*y;
             Aim(arm,elbow,targetElbow-origin);Aim(elbow,hand,origin+direction*l-elbow.position);
+            if(palm!=null){
+                // Anatomical forward means fingers, not the forearm. Keep the dorsal side upwards
+                // even when the source arm was vertical, then lower fingertips slightly onto the keys.
+                var rest=Quaternion.LookRotation(Vec(palm.Axis),Vec(palm.Back));
+                var reach=Quaternion.LookRotation(new Vector3(side=="Left"?.025f:.075f,-.07f,1f),Vector3.up);
+                hand.rotation=transform.rotation*reach*Quaternion.Inverse(rest);
+            }
         }
         static void Aim(Transform bone,Transform child,Vector3 target)
         {

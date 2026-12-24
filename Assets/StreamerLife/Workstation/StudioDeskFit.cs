@@ -5,13 +5,15 @@ namespace StreamerLifeTrue
     internal sealed class StudioDeskFit
     {
         internal const float SeatY=.585f, SeatZ=-.742f;
-        internal static readonly float[] Left={-.16f,.775f,-.208f},Right={.298f,.783f,-.210f};
+        internal readonly float[] Left={-.16f,.775f,-.208f},Right={.298f,.783f,-.210f};
         internal string Spine;internal float Slide,Pitch;internal double LeftReach,RightReach;
         static double Dist(float[] a,float[] b)
         {double x=a[0]-b[0],y=a[1]-b[1],z=a[2]-b[2];return Math.Sqrt(x*x+y*y+z*z);}
         internal static StudioDeskFit Solve(StudioActorData data)
         {
             var r=new StudioDeskFit();
+            for(int s=0;s<2;s++){var hand=data.HandFrame(s==1);if(hand==null)continue;
+                var target=s==0?r.Left:r.Right;target[1]=hand.WristY;target[2]=hand.WristZ;}
             var named=new System.Collections.Generic.Dictionary<string,StudioActorData.Joint>(StringComparer.OrdinalIgnoreCase);
             int hip=-1;for(int i=0;i<data.Bones.Length;i++){var j=data.Bones[i];named.Add(j.Name,j);if(j.Name.Equals("Hips",StringComparison.OrdinalIgnoreCase))hip=i;}
             if(hip<0)return r;
@@ -31,7 +33,7 @@ namespace StreamerLifeTrue
                     double z=SeatZ+r.Slide+spine[2]-hips[2]+sn*sy+cs*sz-target[2];
                     return Math.Sqrt(x*x+y*y+z*z)/Math.Max(.001,Dist(a,e)+Dist(e,h));
                 }
-                r.LeftReach=Reach("Left",Left);r.RightReach=Reach("Right",Right);
+                r.LeftReach=Reach("Left",r.Left);r.RightReach=Reach("Right",r.Right);
                 if(Math.Max(r.LeftReach,r.RightReach)<=.92)break;
             }
             return r;

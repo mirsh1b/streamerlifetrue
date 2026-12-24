@@ -14,6 +14,11 @@ namespace StreamerLifeTrue
             public int VertexCount,IndexCount,Width,Height;public byte[] Vertices,Triangles,Jpeg;
         }
         public Joint[] Bones;public Surface[] Parts;
+        StudioHandFrame leftHand,rightHand;bool handsMeasured;
+        internal StudioHandFrame HandFrame(bool right){
+            if(!handsMeasured){leftHand=StudioHandFrame.Measure(this,false);rightHand=StudioHandFrame.Measure(this,true);handsMeasured=true;}
+            return right?rightHand:leftHand;
+        }
         static InvalidDataException Invalid()=>new InvalidDataException("Invalid studio character data.");
         static byte[] Read(BinaryReader b,int n) {var v=b.ReadBytes(n);if(v.Length!=n)throw Invalid();return v;}
         static float Coord(BinaryReader b){float f=b.ReadSingle();if(float.IsNaN(f)||float.IsInfinity(f)||Math.Abs(f)>4)throw Invalid();return f;}

@@ -19,6 +19,8 @@ namespace StreamerLifeTrue
                     if(indices.Length<3)continue;
                     var w=V(d.Bones[wrist].Pos);var forward=(w-V(d.Bones[elbow].Pos)).normalized;
                     var up=Vector3.ProjectOnPlane(Vector3.up,forward).normalized;if(up.sqrMagnitude<.01f)up=Vector3.forward;
+                    var frame=d.HandFrame(right);
+                    if(frame!=null){forward=new Vector3(frame.Axis.X,frame.Axis.Y,frame.Axis.Z);up=new Vector3(frame.Back.X,frame.Back.Y,frame.Back.Z);}
                     var rot=Quaternion.Inverse(Quaternion.LookRotation(forward,up));
                     var pos=new List<Vector3>();var normals=new List<Vector3>();var uv=new List<Vector2>();var map=new Dictionary<int,int>();
                     byte[] bytes=part.Vertices;
