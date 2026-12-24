@@ -153,6 +153,7 @@ namespace StreamerLifeTrue
                 Click("Войти в арену");Check("real arena obtains input focus",desktop.WantsPointerLock);
                 service.Advance(.45);yield return null;yield return null;yield return null;
                 ReadSurface(); // Actual live first-person camera, not the pre-stream attract frame.
+                Check("real sport participant models were submitted by the rendered arena",desktop.ProbeSportParticipants>0);
                 Check("active match still renders real frames",desktop.ProbeRenderedFrames>frozenFrames);
                 report.AppendLine("Live second-camera render count: "+desktop.ProbeRenderedFrames);
                 if(captureDashboard){
@@ -191,6 +192,7 @@ namespace StreamerLifeTrue
             VerifyEntertainmentLive(anchor,view);
             VerifyFormatJourneys(anchor,view);
             VerifyPlatformJourneys(anchor,view);VerifySocialJourneys(anchor,view);VerifyEquipmentMerchant(anchor,view);
+            var programJourney=VerifyPublicProgram();while(programJourney.MoveNext())yield return programJourney.Current;
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
         }
         private void ReadSurface()
