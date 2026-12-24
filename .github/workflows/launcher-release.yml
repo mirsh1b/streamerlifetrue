@@ -76,7 +76,7 @@ jobs:
       - name: Actual packaged GUI and automatic install smoke on disposable Windows runner
         shell: pwsh
         run: Tools/Invoke-LauncherInstallSmoke.ps1 -PairDirectory LauncherReleasePair -EvidenceDirectory LauncherNativeEvidence
-      - name: Native upgrade handoff from official 1.1.3 to the exact 1.2.0 candidate
+      - name: Native CLR upgrade handoff from official 1.1.3 to the exact 1.2.0 candidate
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
