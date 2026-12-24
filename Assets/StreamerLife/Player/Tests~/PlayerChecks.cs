@@ -58,6 +58,19 @@ namespace StreamerLifeTrue
 
         static int Main()
         {
+            foreach(var kind in new[]{HomeGestureKind.Take,HomeGestureKind.Eat,HomeGestureKind.Sleep})
+            foreach(bool reducedMotion in new[]{false,true})foreach(float rate in new[]{15f,60f,144f,300f})
+            {
+                var g=new HomeGesture();g.Start(kind);
+                Assert(!g.Step(0,reducedMotion)&&!g.Step(float.NaN,reducedMotion)&&g.Phase==0,"paused or invalid dt never commits");
+                int milestones=0;
+                for(int frame=0;frame<rate*4;frame++)if(g.Step(1/rate,reducedMotion))milestones++;
+                Assert(milestones==1&&g.Phase==1&&g.Committed,"one persistent action per complete gesture");
+                g.Start(kind);g.Step(.01f,reducedMotion);g.Stop();
+                Assert(!g.Step(1,reducedMotion)&&!g.Committed&&g.Kind==HomeGestureKind.None,"cancel before contact does not spend food or time");
+                g.Start(kind);while(!g.Committed)g.Step(.01f,reducedMotion);g.Stop();
+                Assert(!g.Step(1,reducedMotion),"cancel after contact cannot fire a second transaction");
+            }
             var head=new SeatLookModel();
             foreach(bool physical in new[]{false,true})foreach(bool captured in new[]{false,true})
             foreach(bool popup in new[]{false,true})foreach(bool underUi in new[]{false,true})foreach(bool looking in new[]{false,true})
