@@ -29,6 +29,7 @@ namespace StreamerLifeTrue
             bool side=SideProduct!=null && p.IsEquipmentOwned(SecondDisplay) &&
                 string.Equals(p.EquippedEquipmentId(SideProduct.Category),SecondDisplay,StringComparison.Ordinal);
             rig.SetStudioEquipment(p.EquippedEquipmentId(EquipmentCategory.Camera),p.EquippedEquipmentId(EquipmentCategory.PC),p.EquippedEquipmentId(EquipmentCategory.Controller));
+            rig.SetStudioMicrophone(p.EquippedEquipmentId(EquipmentCategory.Microphone));
             if(wasSide!=side){rig.SetSecondaryMonitorInstalled(side);wasSide=side;}
             rig.SetPerformerSeated(seated);
             var sideCenter=side&&rig.SecondaryScreenCenter&&rig.SecondaryScreenCenter.gameObject.activeInHierarchy?rig.SecondaryScreenCenter:null;

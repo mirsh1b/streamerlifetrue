@@ -28,7 +28,8 @@ namespace StreamerLifeTrue
                     break;
                 case "pc_starter":t=Packed("Tower",parent);break;
                 case "mic_budget":t=Packed("OldMic",parent);break;
-                case EquipmentCatalog.LegacyMic:case "mic_broadcast":t=Packed("StudioMic",parent);break;
+                case EquipmentCatalog.LegacyMic:t=Packed("StudioMic",parent);break;
+                case "mic_broadcast":t=Packed("StudioMic",parent);if(t)BroadcastCapsuleVisual.FitPreview(t);break;
                 case "monitor_second_21":
                     t=Packed("Monitor",parent);if(t)t.localScale=Vector3.one*.76f;break;
                 default:return null; // No fake photograph for a nonexistent merchandise entry.

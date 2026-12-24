@@ -47,6 +47,22 @@ namespace StreamerLifeTrue.Tests
             }finally{Object.Destroy(root);}
             yield return null;
         }
+        [UnityTest] public IEnumerator ProfessionalMicReplacesOnlyTheClampedCapsule()
+        {
+            var root=new GameObject("Actual broadcast microphone fixture");try{
+                var rig=WorkstationRig.Create(root.transform);rig.SetMicrophoneInstalled(true);
+                var renderer=rig.NewMicrophone.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var standard=renderer.sharedMesh;var arm=renderer.bones[3];rig.SetStudioMicrophone("mic_broadcast");
+                Assert.That(renderer.sharedMesh,Is.Not.SameAs(standard));Assert.That(renderer.sharedMesh.triangles.Length,Is.LessThan(standard.triangles.Length));Assert.That(renderer.sharedMesh.triangles.Length,Is.GreaterThan(0));
+                var cap=arm.Find("Динамический микрофон Broadcast");Assert.That(cap&&cap.gameObject.activeInHierarchy,Is.True);var parked=cap.position;
+                rig.SetStreamingMicPose(true);for(int i=0;i<90;i++)rig.AdvancePresentation(1f/60f);
+                Assert.That(Vector3.Distance(parked,cap.position),Is.GreaterThan(.07f));
+                var preview=EquipmentPreviewMaker.Create("mic_broadcast",root.transform);
+                Assert.That(preview.GetComponent<MeshFilter>().sharedMesh.triangles.Length,Is.EqualTo(renderer.sharedMesh.triangles.Length));
+                rig.SetStudioMicrophone(EquipmentCatalog.LegacyMic);Assert.That(renderer.sharedMesh,Is.SameAs(standard));Assert.That(cap.gameObject.activeSelf,Is.False);
+            }finally{Object.Destroy(root);}
+            yield return null;
+        }
         [UnityTest] public IEnumerator FoodHasIndependentSpoonFoilAndHands()
         {
             var root=new GameObject("Food visual fixture");try{
