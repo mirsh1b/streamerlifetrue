@@ -36,7 +36,10 @@ namespace StreamerLifeTrue
             if(data==null)
             {
                 var asset=Resources.Load<TextAsset>("StudioAvatar/Presenter");
-                if(!asset)return null;data=StudioActorData.Parse(asset.bytes);
+                if(!asset)return null;
+                try{data=StudioActorData.Parse(asset.bytes);}
+                catch(InvalidDataException){Debug.LogWarning("Встроенная модель камеры повреждена; используется стандартный ведущий.");}
+                catch(EndOfStreamException){Debug.LogWarning("Встроенная модель камеры повреждена; используется стандартный ведущий.");}
             }
             cached=data;return data;
         }
@@ -59,7 +62,7 @@ namespace StreamerLifeTrue
             var go=new GameObject("Ведущий виртуальной студии");go.SetActive(false);go.transform.SetParent(parent,false);
             var actor=go.AddComponent<StudioActor>();
             try{if(data!=null)actor.Build(data,template);else{actor.original=go.AddComponent<OriginalStudioHost>();actor.original.Assemble();actor.Subject=actor.original.Subject;}go.SetActive(true);return actor;}
-            catch{Destroy(go);throw;}
+            catch{actor.DisposeVisuals();Destroy(go);throw;}
         }
         void Build(StudioActorData data,Material template)
         {
@@ -130,6 +133,7 @@ namespace StreamerLifeTrue
             var neck=Joint("Neck");if(neck)neck.localRotation=Quaternion.Euler(2f+Mathf.Sin(clock*.90f)*.65f,Mathf.Sin(clock*.43f)*(live?8f:3f),0);
             var head=Joint("Head");if(head)head.localRotation=Quaternion.Euler(Mathf.Sin(clock*.73f)*1.2f,Mathf.Sin(clock*.28f)*2f,0);
         }
-        void OnDestroy(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
+        void DisposeVisuals(){foreach(var o in owned)if(o)Destroy(o);owned.Clear();}
+        void OnDestroy()=>DisposeVisuals();
     }
 }
