@@ -41,6 +41,7 @@ jobs:
       commit: ${{ steps.build.outputs.commit }}
       version: ${{ steps.pair.outputs.version }}
       sha256: ${{ steps.pair.outputs.sha256 }}
+      plan_sha: ${{ steps.atomic_plan.outputs.planSha256 }}
     steps:
       - name: Checkout trusted verification code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -135,6 +136,7 @@ jobs:
           sparse-checkout: Launcher
           persist-credentials: false
       - name: Prepare file delta from the public base and exact tested shipping target
+        id: atomic_plan
         if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -200,10 +202,12 @@ jobs:
           SOURCE: ${{ steps.pair.outputs.commit }}
           DIGEST: ${{ steps.pair.outputs.sha256 }}
           EXPECTED: ${{ needs.verify.outputs.sha256 }}
+          ATOMIC_PLAN_SHA256: ${{ needs.verify.outputs.plan_sha }}
         shell: bash
         run: |
           set -euo pipefail
           [[ "$VALIDATION" == windows-warp-smoke-confirmed && "$EXPECTED" == "$DIGEST" ]]
+          [[ "$ATOMIC_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
           python3 Tools/atomic_game_release.py publish GameReleasePair AtomicPlan "$SOURCE" "$DIGEST"
       - name: Publish distinct game test release (not a stable launch)
         if: steps.pair.outputs.version != '0.1.2'
