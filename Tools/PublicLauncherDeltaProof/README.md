@@ -29,3 +29,16 @@ python3 Tools/PublicLauncherDeltaProof/prepare_exact_source.py BASE_011.zip 0.1.
 ```
 
 For **0.1.2 → 0.1.3** only run after the exact ordinary release and signal are actually public and anonymous assets independently verified. Substitute official 0.1.2 local ZIP, exact 0.1.3 full ZIP/source/size/SHA, `patch true PATCH_SIZE PATCH_SHA` for beneficial published patch or `full true` for a verified full-only release. Do not claim incrementality before the actual run prints PASS. A mismatch/failure is not a passing proof.
+
+## Actual public 0.1.2 → 0.1.3 regression (25 Dec 2026)
+
+After the verified ordinary release was published, the genuine anonymous raw signal named `game-0.1.3` and `launcher-1.2.1` (signal commit `da7013c7d2cb05b5f593f64841c2308f6768213a`). The public release manifest was ordinary and marked portable, source `12a1a1578ba5de275255fbd7fe28c560110abc57`, full ZIP 103,510,771 B, SHA-256 `542897aa8fa9af518f3b6d89c346b41a4e4f81682cc02bc2de99f12eeb98b10a`. Its exact public incremental payload binds official 0.1.2 to this full ZIP (patch SHA-256 `bc3ed1ef1367455d284b9bc232331b28bdfe7b811ee5b180055bec54f9ba70fd`, 57,654,761 B; target file-table SHA-256 `8e3024a587efa543da79ec608a3bd27b3864059ede53a7f8f54c40919fa37449`). Patch plus descriptions 57,686,842 B, 45,823,929 B saved versus full (44.27%).
+
+The driver ran against the **actual public** URLs, using the unmodified original released 1.2.1 managed updater code (not local transport fixture):
+
+- Exactly one actual logical patch ZIP request and zero full ZIP requests; one real signal request, zero REST requests.
+- 191 current Game payload files and 189 original rollback payload files independently rehashed to the official full ZIPs. Thirteen changed/new files, zero removed files.
+- Four generated synthetic Save files and one generated Logs file preserved byte-for-byte. Stable adjacent Game EXE, exactly one retained rollback, clean store reload selected 0.1.3.
+- Actual released portable marker recognized, exact Save/Logs arguments constructed. No Windows PE or actual user profile was executed or modified in this managed network test.
+
+Separately the real Windows launcher app-owned save-choice workflow [51851346901](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51851346901) passed Yes, No and Cancel for the exact 0.1.3 shipping archive and immutable 1.2.1 launcher. Yes imported both synthetic old files intact; No chose a new profile without modifying the old; Cancel deferred without side effects. The Windows Internet Zone was preserved. Yes/No reached the ordinary OS confirmation boundary; that OS dialog was not acknowledged, and these launcher experiments do not assert a subsequent game process or silent launch. The independent actual ordinary Windows WARP boot ran separately.
