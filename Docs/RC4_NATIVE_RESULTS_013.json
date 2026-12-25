@@ -1,0 +1,83 @@
+{
+  "source": "ad1fc75567826bcc0f609a2d5f1fdc2f388ad612",
+  "sourceTree": "0913e2732d9d26dff1cd363878b766e9109e9212",
+  "version": "0.1.3-rc.4",
+  "kind": "development",
+  "published": false,
+  "formalShippingQualification": false,
+  "gameTreesIdenticalThrough": "216b16411968f6e7f5ddf6857ae69877061c93c4",
+  "gamePaths": {
+    "Assets": "16293803e23cdac3ea7f19fd150ef0c20453cde3",
+    "Launcher": "4d5f89d05c3b8174ad298238ed90b9aaf61776ac",
+    "Packages": "582d8c5f89ad7aee60b4b602e642021c23d8b17c",
+    "ProjectSettings": "b9c2e0634cd4051fb55b68c86a8c21a2ef1bb404"
+  },
+  "unity": {
+    "runId": 51844343810,
+    "jobId": 160282183924,
+    "conclusion": "success",
+    "candidateArtifactId": 17871981157,
+    "candidateServiceDigest": "sha256:c1c90b6e99cf51dafa03c243fae287f024e9d7ec5c639a8bc21281059cd95d00",
+    "archiveSha256": "53b227b64820bb5c055a9c0f295ca80b5d04e3dcf01fc1926cce291bad8248e4",
+    "archiveSize": 135241570
+  },
+  "warp": {
+    "runId": 51845106812,
+    "conclusion": "success",
+    "aggregate": {
+      "id": 17872357475,
+      "bytes": 19704369,
+      "sha256": "sha256:3d3c0c24f7c2ef1e82c27d1931eacd6bffad3dc6b22bab06207ac63c0415d5a4"
+    },
+    "apartment": {
+      "pass": true,
+      "nativePngs": 2,
+      "artifact": {
+        "id": 17872150668,
+        "bytes": 1941374,
+        "sha256": "sha256:02b8e9cf615cef1a4f34da22aaaf334ca747de0a2f00c5e0b7d0762d176f5708"
+      }
+    },
+    "desktop": {
+      "pass": true,
+      "checks": 3000,
+      "nativePngs": 28,
+      "artifact": {
+        "id": 17872361529,
+        "bytes": 10718569,
+        "sha256": "sha256:34d8ffea606feca61b859f447e688a402ff1ab332fbd4fa4974870b578626683"
+      }
+    },
+    "player": {
+      "pass": true,
+      "checks": 430,
+      "nativePngs": 11,
+      "artifact": {
+        "id": 17871507931,
+        "bytes": 7039335,
+        "sha256": "sha256:75077f39457cd143960624dd9262d9e801d48f9c4085430b870034b51f5b48af"
+      }
+    }
+  },
+  "storage": {
+    "runId": 51845106795,
+    "conclusion": "success",
+    "brand": {
+      "twoActualProcesses": true,
+      "artifactId": 17871897201,
+      "rawReceiptSha256": "bf7f9cda4fbb9d4408eb8f392353c8fb517e3fae1172c49d2742659656dbe6b9"
+    },
+    "adjacent": {
+      "twoActualProcesses": true,
+      "artifactId": 17871708039,
+      "rawReceiptSha256": "6ea0bb7bf2bdaeec7f52855099941c39f3326ab6ff33de21eb5bef53fabc7951"
+    }
+  },
+  "optional": {
+    "runId": 51845325229,
+    "conclusion": "failure",
+    "nativeOptionalProcessRan": false,
+    "reason": "Frozen canonical validator required one observed identity for the brand route. The real Player validates it twice, before and after bootstrap. The optional verifier rejected this before starting its Player."
+  },
+  "next": "Repeat the exact same gameplay trees under coherent corrected candidate, with no substitution of RC4 evidence as RC5 qualification. No ordinary 0.1.3 was published by this record."
+}
