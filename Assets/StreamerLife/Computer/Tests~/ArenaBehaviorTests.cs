@@ -77,7 +77,7 @@ internal static class ArenaBehaviorTests
         try {
             var store=new CareerStore(dir);var c=new CareerService(store);
             Check(c.StartNewCareer(true)&&c.MarkSatAtDesk()&&c.StartStream(883),"real career/desk/stream");
-            int initialCash=c.Profile.Balance;
+            long initialCash=c.Profile.Balance;
             for(int match=0;match<3;match++) {
                 var duel=new ContourRound(2800+match,0,c.ArenaLevel);
                 for(int tick=0;tick<35*60;tick++){
@@ -153,7 +153,7 @@ internal static class ArenaBehaviorTests
             Check(c.PickUpDelivery()&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Carried,"carried receipt tells correct next step");
             Check(c.InstallDelivery()&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Equipped,"installed product neither rebuy nor re-equip");
             Check(DeskMatOffer.For(c.Profile,other).Kind==DeskMatOfferKind.Insufficient,"visible true cash shortfall");
-            int cash=c.Profile.Balance;Check(c.EquipDeskMat(DeskMatCatalog.StarterId)&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Owned,"unmounted owned mat uses free install action");
+            long cash=c.Profile.Balance;Check(c.EquipDeskMat(DeskMatCatalog.StarterId)&&DeskMatOffer.For(c.Profile,item).Kind==DeskMatOfferKind.Owned,"unmounted owned mat uses free install action");
             Check(c.EquipDeskMat(item.Id)&&c.Profile.Balance==cash&&DeskMatOffer.For(new CareerService(new CareerStore(dir)).Profile,item).Kind==DeskMatOfferKind.Equipped,"owned checkout survives reload without expense");
         }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
     }
@@ -226,6 +226,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        CreatorAppBoundaryTests.Run();ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        CreatorAppBoundaryTests.Run();ContourTeamChecks.Run();ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

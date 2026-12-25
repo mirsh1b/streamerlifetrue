@@ -15,7 +15,7 @@ namespace StreamerLifeTrue
         private readonly Material ours,theirs;
         private int next;
         private ContourRound observed;
-        private int rivalCount;
+        private int rivalCount,friendCount;
         internal ContourPulseFx(Transform parent,int layer,Material playerInk,Material rivalInk)
         {
             var g=new GameObject("КОНТУР • световые контакты");g.layer=layer;g.transform.SetParent(parent,false);
@@ -38,11 +38,16 @@ namespace StreamerLifeTrue
         }
         internal void Tick(ContourRound round,bool reduced)
         {
-            if(!ReferenceEquals(observed,round)){Clear();observed=round;rivalCount=round.RivalPulses;}
-            if(reduced){Clear();rivalCount=round.RivalPulses;return;}
+            if(!ReferenceEquals(observed,round)){Clear();observed=round;rivalCount=round.RivalPulses;friendCount=round.Teammate?.Signals??0;}
+            if(reduced){Clear();rivalCount=round.RivalPulses;friendCount=round.Teammate?.Signals??0;return;}
             if(round.RivalPulses!=rivalCount){
                 rivalCount=round.RivalPulses;
                 if(round.LastRivalIndex>=0)Emit(V(round.LastRivalOrigin),V(round.LastRivalContact),round.Elapsed,.083f,false,theirs);
+            }
+            var partner=round.Teammate;
+            if(partner!=null&&partner.Signals!=friendCount){
+                friendCount=partner.Signals;
+                if(partner.LastHit)Emit(V(partner.LastOrigin),V(partner.LastContact),round.Elapsed,.075f,true,ours);
             }
             foreach(var p in pool){
                 if(!p.Line.gameObject.activeSelf&&!p.Mark.gameObject.activeSelf)continue;

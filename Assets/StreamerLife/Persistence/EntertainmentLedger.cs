@@ -64,7 +64,7 @@ namespace StreamerLifeTrue
             {reason="Технический объём журнала исчерпан.";return false;}
             int max=EntertainmentCatalog.MaximumReturn(product,selection,stake);
             // Reject before drawing if any legitimate outcome would exceed the technical numeric range.
-            if((long)Balance-stake+max>StreamRules.WealthLimit||EntertainmentReturnedRubles>long.MaxValue-max)
+            if(Balance-stake>long.MaxValue-max||EntertainmentReturnedRubles>long.MaxValue-max)
             {reason="Баланс близок к техническому пределу; выберите меньшую сумму.";return false;}
             return true;
         }
@@ -73,7 +73,7 @@ namespace StreamerLifeTrue
         {
             if(expectedId!=NextEntertainmentId||!CanPlayEntertainment(product,selection,stake,out _))return null;
             var receipt=EntertainmentReceipt.Resolve(CareerId,expectedId,product,selection,stake);
-            int balance=Balance-stake+receipt.ReturnRubles;
+            long balance=checked(Balance-stake+receipt.ReturnRubles);
             long count=0;
             if(receipt.CosmeticId!=null)
             {

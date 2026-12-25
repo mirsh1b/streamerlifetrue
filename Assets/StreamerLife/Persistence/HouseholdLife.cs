@@ -34,7 +34,8 @@ namespace StreamerLifeTrue
         internal bool EatFood()
         {
             if(!HoldingFood)return false;HoldingFood=false;FoodEaten++;
-            _appetite=Unit(SavedHunger-.36);_rest=Unit(SavedEnergy+.035);return true;
+            double eatenForHunger=Math.Min(.36,SavedHunger);
+            _appetite=Unit(SavedHunger-.36);_rest=Unit(SavedEnergy+.035*(eatenForHunger/.36));return true;
         }
         internal bool BuyFood()
         {
@@ -65,6 +66,7 @@ namespace StreamerLifeTrue
         {
             if(!HasSave||HasPendingSettlement||!StreamRules.IsFinite(activeSeconds)||activeSeconds<=0||activeSeconds>60)return;
             _pendingWorldMinutes+=activeSeconds*StreamRules.SimulatedMinutesPerFullStream/StreamRules.DurationSeconds;
+            RefreshHostCondition();
             if(_pendingWorldMinutes>=_nextWorldCheckpoint)
             {
                 _nextWorldCheckpoint=_pendingWorldMinutes+36;
@@ -74,6 +76,7 @@ namespace StreamerLifeTrue
         public bool FlushWorldTime()=>!HasSave||_pendingWorldMinutes<=0||(!HasPendingSettlement&&Save(Profile.Copy()));
         private CareerProfile HouseholdCandidate()
         {var c=Profile.Copy();c.PrepareWorld(Profile,_pendingWorldMinutes);return c;}
+        public bool SetHostAtDesk(bool present)=>IsBroadcastLive&&ActiveSession.SetHostAtDesk(present);
         public bool TakeFridgePortion()
         {
             if(!HasSave||HasPendingSettlement)return Fail("Карьера недоступна.");
@@ -84,12 +87,31 @@ namespace StreamerLifeTrue
             if(!HasSave||HasPendingSettlement)return Fail("Карьера недоступна.");
             var c=HouseholdCandidate();if(!c.EatFood())return Fail("Сначала возьмите еду.");return Save(c);
         }
+        /// <summary>Read-only, fee-aware food budget. Never grants money or spends automatically.</summary>
+        public string FoodBudgetNotice
+        {
+            get
+            {
+                if(!HasSave)return string.Empty;
+                int stock=Profile.FridgePortions,price=CareerProfile.FridgePortionPriceRubles;
+                if(stock>=CareerProfile.FridgeCapacity)return "Холодильник заполнен.";
+                if(Profile.Balance>=price)return "Порция стоит "+StreamRules.Rubles(price)+".";
+                long pending=Profile.PendingDonations;
+                long need=StreamRules.MinimumPendingForPrice(Profile.Balance,price);
+                string budget="До порции не хватает "+StreamRules.Rubles(price-Profile.Balance)+".";
+                if(need<=0)return budget;
+                if(pending>=need&&Profile.MaximumWithdrawalRubles<need)return budget+" Сумма начислена, но доступный вывод ограничен пределом учёта.";
+                if(pending>=need)
+                    return budget+(ActiveSession==null?" Её можно оплатить после вывода средств.":" Можно вывести средства после завершения эфира.");
+                return budget+" На платформе "+StreamRules.Rubles(pending)+"; до подходящего вывода нужно ещё "+StreamRules.Rubles(need-pending)+".";
+            }
+        }
         public bool BuyFridgePortion(long expectedPurchaseId)
         {
             if(!HasSave||HasPendingSettlement||expectedPurchaseId<=0)return Fail("Заказ недоступен.");
             if(expectedPurchaseId==Profile.FoodPurchases)return Success();
             if(expectedPurchaseId!=Profile.NextFoodPurchaseId)return Fail("Откройте актуальный заказ.");
-            var c=HouseholdCandidate();if(!c.BuyFood())return Fail("Не хватает места в холодильнике или денег.");return Save(c);
+            var c=HouseholdCandidate();if(!c.BuyFood())return Fail(FoodBudgetNotice);return Save(c);
         }
         public bool SleepHours(int hours)
         {

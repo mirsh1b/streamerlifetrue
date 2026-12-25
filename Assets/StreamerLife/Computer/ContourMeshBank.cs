@@ -1,39 +1,66 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
-using System.Text;
 using UnityEngine;
 
 namespace StreamerLifeTrue
 {
-    // Bounded loader for the small, authored CC0 mesh subset. No network or third-party importer.
+    // Player and spectator cameras use identical immutable mesh records. Share the two
+    // still-instantiated models, not eleven meshes per camera (the other nine remain
+    // in the licensed author archive for reproducibility). No visible triangles change.
     internal sealed class ContourMeshBank : IDisposable
     {
-        private readonly Dictionary<string,Mesh> meshes=new Dictionary<string,Mesh>(11);
+        sealed class Shared
+        {
+            internal readonly Dictionary<string,Mesh> Meshes=new Dictionary<string,Mesh>(2,StringComparer.Ordinal);
+            internal int Users;
+            internal void DestroyMeshes()
+            {foreach(var mesh in Meshes.Values)if(mesh)UnityEngine.Object.Destroy(mesh);Meshes.Clear();}
+        }
+        static Shared cached;
+        Shared held;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static int ProbeOwners=>cached?.Users??0;
+        internal int ProbeMeshCount=>held?.Meshes.Count??0;
+#endif
         internal ContourMeshBank()
         {
-            var pack=Resources.Load<TextAsset>("Volna/ContourMeshes");
-            if(pack==null)throw new InvalidDataException("Нет файла моделей арены.");
-            using(var src=new MemoryStream(pack.bytes,false))
-            using(var zipped=new GZipStream(src,CompressionMode.Decompress))
-            using(var r=new BinaryReader(zipped)){
-                if(Encoding.ASCII.GetString(r.ReadBytes(4))!="CNTR"||r.ReadUInt16()!=1)throw new InvalidDataException("Неверная версия моделей арены.");
-                int count=r.ReadUInt16();if(count!=11)throw new InvalidDataException("Неполный набор моделей арены.");
-                for(int i=0;i<count;i++){
-                    string key=Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));
-                    int n=r.ReadInt32(),ix=r.ReadInt32();
-                    if(n<3||n>16000||ix<3||ix>65535||ix%3!=0)throw new InvalidDataException("Неверный размер сетки.");
-                    var vertices=new Vector3[n];var normals=new Vector3[n];var uv=new Vector2[n];var triangles=new int[ix];
-                    for(int j=0;j<n;j++){vertices[j]=V3(r);normals[j]=V3(r);uv[j]=new Vector2(r.ReadSingle(),r.ReadSingle());}
-                    for(int j=0;j<ix;j++){int k=r.ReadUInt16();if(k>=n)throw new InvalidDataException("Неверная грань модели.");triangles[j]=k;}
-                    var mesh=new Mesh {name="Контур · "+key,vertices=vertices,normals=normals,uv=uv,triangles=triangles};
-                    mesh.RecalculateBounds();meshes.Add(key,mesh);
+            if(cached==null)
+            {
+                var next=new Shared();
+                try
+                {
+                    var pack=Resources.Load<TextAsset>("Volna/ContourMeshes");
+                    if(!pack)throw new InvalidDataException("Нет файла моделей арены.");
+                    foreach(var section in ContourMeshArchive.Decode(pack.bytes))AddMesh(next,section);
+                    cached=next;
                 }
+                catch{next.DestroyMeshes();throw;}
             }
+            held=cached;held.Users++;
         }
-        private static Vector3 V3(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
-        internal Mesh Get(string key)=>meshes[key];
-        public void Dispose(){foreach(var m in meshes.Values)UnityEngine.Object.Destroy(m);meshes.Clear();}
+        static void AddMesh(Shared bank,ContourMeshArchive.Part p)
+        {
+            int n=p.VertexCount;var xyz=new Vector3[n];var norm=new Vector3[n];var uv=new Vector2[n];
+            var a=p.Vertices;
+            for(int i=0,j=0;i<n;i++,j+=8)
+            {
+                xyz[i]=new Vector3(a[j],a[j+1],a[j+2]);
+                norm[i]=new Vector3(a[j+3],a[j+4],a[j+5]);
+                uv[i]=new Vector2(a[j+6],a[j+7]);
+            }
+            var mesh=new Mesh{name="Контур · "+p.Key};
+            bank.Meshes.Add(p.Key,mesh);
+            mesh.vertices=xyz;mesh.normals=norm;mesh.uv=uv;mesh.triangles=p.Indices;
+            mesh.RecalculateBounds();mesh.UploadMeshData(true);
+        }
+        internal Mesh Get(string key)=>held.Meshes[key];
+        public void Dispose()
+        {
+            if(held==null)return;var old=held;held=null;
+            if(--old.Users!=0)return;
+            if(ReferenceEquals(cached,old))cached=null;
+            old.DestroyMeshes();
+        }
     }
 }

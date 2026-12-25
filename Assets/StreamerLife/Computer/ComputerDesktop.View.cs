@@ -31,7 +31,7 @@ namespace StreamerLifeTrue
             if(overlay==null || viewMode==mode || (!seated&&mode==ComputerViewMode.Focus))return;
             // Captured mouse belongs ONLY to an explicit arena play request. No accidental shot or
             // hidden mouse after switching to another projection. Preserve round, session and controls.
-            Capture(false);lookingAway=false;viewMode=mode;ApplyCanvasMode();UpdateViewCaption();
+            CloseAppMenu(false);Capture(false);lookingAway=false;viewMode=mode;ApplyCanvasMode();UpdateViewCaption();
             MonitorViewChanged?.Invoke(mode);
         }
         private void ToggleMonitor()

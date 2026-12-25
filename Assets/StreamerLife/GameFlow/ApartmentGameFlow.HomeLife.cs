@@ -55,16 +55,19 @@ namespace StreamerLifeTrue
                 default:return ApartmentPresentation.Hint(action,Career.Profile);
             }
         }
+        bool cachedLive;
         string HomeHudGoal(string goal)
         {
             if(lifeShelf==null||Career.Profile==null)return goal;
+            bool live=Career.IsBroadcastLive;
             int e=Mathf.RoundToInt((float)Career.Energy01*100),h=Mathf.RoundToInt((float)Career.Hunger01*100);
             int m=(int)(Math.Floor(Career.WorldMinutes)%1440);
-            if(e!=cachedEnergy||h!=cachedHunger||m!=cachedMinute||goal!=priorGoal)
+            if(e!=cachedEnergy||h!=cachedHunger||m!=cachedMinute||goal!=priorGoal||live!=cachedLive)
             {
-                priorGoal=goal;cachedEnergy=e;cachedHunger=h;cachedMinute=m;
+                priorGoal=goal;cachedEnergy=e;cachedHunger=h;cachedMinute=m;cachedLive=live;
                 string strip=(m/60).ToString("00")+":"+(m%60).ToString("00")+"   ·   Энергия "+e+"%   ·   Голод "+h+"%";
                 needsText=string.IsNullOrEmpty(goal)?strip:goal+"\n"+strip;
+                if(live)needsText="В ЭФИРЕ · ПК оставлен включённым\n"+needsText;
             }
             return needsText;
         }

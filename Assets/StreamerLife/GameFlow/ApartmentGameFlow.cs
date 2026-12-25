@@ -283,7 +283,11 @@ namespace StreamerLifeTrue
         public bool RequestStandAtComputer()
         {
             if (!initialized || !focused || enteringMonitor || Mode != ApartmentMode.Computer || IsPaused ||
-                Career.ActiveSession != null || !desktop.MayStandFromKeyboard) return false;
+                !desktop.MayStandFromKeyboard) return false;
+            var live=Career.ActiveSession;
+            // Legacy finite challenges still own their interaction. A real ongoing free
+            // broadcast may continue while the host walks around and takes care of needs.
+            if(live!=null&&(!Career.IsBroadcastLive||!live.IsFreeBroadcast))return false;
             var seat = rig.SeatEye;
             exitYaw = beforeSeatFacing.eulerAngles.y;
             exitPitch = Mathf.Clamp(Mathf.DeltaAngle(0f,beforeSeatFacing.eulerAngles.x),-85f,85f);
@@ -295,8 +299,11 @@ namespace StreamerLifeTrue
                 if (!ApartmentWalker.TryFreeFloor(target, out var clear)) continue;
                 if (!SeatTrajectory.TryPlan(Player.Eyes.transform, clear + Vector3.up * ApartmentWalker.EyeHeight,
                     Quaternion.Euler(exitPitch, exitYaw, 0), seat, prefs.ReducedMotion, out trajectory)) continue;
+                if(live!=null&&!Career.SetHostAtDesk(false)){trajectory=null;return false;}
                 exitFloor = clear; transitionFov = Player.Eyes.fieldOfView; Mode = ApartmentMode.Standing;
-                desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput(); return true;
+                desktop.SetSeated(false); roomAudio?.PlayCue("chair", seat.position); SyncInput();
+                if(live!=null)Notify("Эфир продолжается. Зрители ждут твоего возвращения.");
+                return true;
             }
             Notify("Рядом с креслом нет свободного места для выхода."); return false;
         }
@@ -314,9 +321,10 @@ namespace StreamerLifeTrue
             {
                 Mode=ApartmentMode.Computer;framedAspect=-1;framedPixels=-1;
                 seatLook.Reset();currentLean=0;approach.Cancel();focusAnchor=rig.ScreenCenter;
+                if(Career.IsBroadcastLive&&Career.ActiveSession.IsFreeBroadcast)Career.SetHostAtDesk(true);
                 desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Physical);
                 FrameComputer(true);
-                Notify("ПКМ: осмотр стола · колесо: ближе / дальше · F2: монитор");
+                Notify("ПКМ: осмотр / курсор · колесо при осмотре: ближе / дальше · F2: монитор");
                 if (!Career.Profile.HasSatAtDesk) Saved(Career.MarkSatAtDesk());
             }
             else { Player.Place(exitFloor, exitYaw, exitPitch); Mode = ApartmentMode.Walking; }
@@ -330,6 +338,7 @@ namespace StreamerLifeTrue
             if (Mode == ApartmentMode.Computer)
             {
                 if(enteringMonitor){RequestComputerView(ComputerViewMode.Physical);return;}
+                if(inspecting){SetInspecting(false);return;}
                 if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus,desktop.HasSystemPopup)==SeatedEscape.PhysicalView)
                 {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
@@ -456,9 +465,11 @@ namespace StreamerLifeTrue
             syncingInput = true;
             try
             {
-                if(inspecting&&(Mode!=ApartmentMode.Computer||ComputerView!=ComputerViewMode.Physical||!focused||IsPaused||desktop.WantsPointerLock||desktop.HasSystemPopup))
+                if(inspecting&&(Mode!=ApartmentMode.Computer||ComputerView!=ComputerViewMode.Physical||!focused||IsPaused||desktop.WantsPointerLock||desktop.HasSystemPopup||desktop.HasTypingFocus))
                 {inspecting=false;desktop.SetSeatedLookInput(false);}
-                bool suspend = !Policy().DesktopEnabled;
+                // GateInput also requires a seated user. Do not suspend the entire living
+                // PC or its monitor preview simply because the user stood up.
+                bool suspend = Policy().DesktopSuspended;
                 if (desktopSuspended != suspend) { desktopSuspended = suspend; desktop.SetSuspended(suspend); }
                 bool lockPointer = Policy().LockPointer || inspecting;
                 Cursor.lockState = lockPointer ? CursorLockMode.Locked : CursorLockMode.None;
