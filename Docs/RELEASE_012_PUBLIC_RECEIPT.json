@@ -1,0 +1,76 @@
+{
+  "scope": "Verifiable public distribution receipt; no claim of owner-machine installation or hardware performance.",
+  "game": "0.1.2",
+  "tag": "game-0.1.2",
+  "releaseId": 497593961,
+  "source": "8cf311a6fb1285890b7c2878e0400a05059bf88d",
+  "devAndShippingGates": {
+    "devSource": "fe217ff284186297bbe9f70977a4b487fdfee64c",
+    "devBuild": 51658120293,
+    "devWarp": 51659214839,
+    "devProbePngCounts": {
+      "apartment": 2,
+      "desktop": 6,
+      "player": 8
+    },
+    "shippingBuild": 51826166676,
+    "shippingWarp": 51827083372
+  },
+  "atomicPlan": {
+    "id": 17864124208,
+    "artifactSha256": "5d42f659d3fca3645a458ce07a4fbcac437c09d4f60828be2ddcc81c06a2036b",
+    "planSha256": "ed60fdceb7d5d2aae1aea1663728df1cc23edec9ab21ab16aae693f2a76de79f"
+  },
+  "assets": [
+    {
+      "name": "streamerlifetrue-files-win-x64.json",
+      "id": 942054172,
+      "bytes": 31097,
+      "sha256": "9eeab413a62b7afa7993cf461bc29fd6a78affdec0978cc01e228455381846e8"
+    },
+    {
+      "name": "streamerlifetrue-patch-win-x64.json",
+      "id": 942054307,
+      "bytes": 693,
+      "sha256": "8d9f3fc9a25fed48d725b65b3ce9e15b7b8872f8aca53e77068b3ccd5a201b01"
+    },
+    {
+      "name": "streamerlifetrue-win-x64.json",
+      "id": 942053052,
+      "bytes": 400,
+      "sha256": "bad3c5b92982a59e8093d3e5cc95cce227c2472f578b420531fab9b0f5882a79"
+    },
+    {
+      "name": "StreamerLifeTrue-Windows-x64-patch.zip",
+      "id": 942053153,
+      "bytes": 55129008,
+      "sha256": "685122b4fdf6f2b0381482138839f39bdd8d0c011ae098868a7ad762aca90818"
+    },
+    {
+      "name": "StreamerLifeTrue-Windows-x64.zip",
+      "id": 942051652,
+      "bytes": 100985178,
+      "sha256": "791fea5f500064d597a82d00b06296ca87ca9336d331ba82e805cb83ac0161cb"
+    }
+  ],
+  "patch": {
+    "baseVersion": "0.1.1",
+    "baseArchiveSha256": "8a2cb5714baa647fbf923b4a0d73e253891f738ac9439f0afff7925d656a570d",
+    "changedFiles": 10,
+    "targetFiles": 189,
+    "downloadIncludingPatchDescriptorsBytes": 55160798,
+    "savedBytes": 45824380
+  },
+  "publicChecks": {
+    "tagAndReleaseListingAgreed": true,
+    "actualUncredentialedDownloadAndHashOfEveryAsset": true,
+    "rawSignalCommit": "58a54a15f43affdf366009b83823d27eb4c51f5e",
+    "launcherSource": "010d9bda7a73a83dd2b88c278486be6a59637bc5",
+    "launcherProbe": "Original ReleaseClient source compiled for .NET 8 and run against the live public CDN, using the real 0.1.1 manifest as the installed basis. No executable installation was performed.",
+    "signalRequests": 1,
+    "restRequests": 0,
+    "detectedLauncher": "1.2.0",
+    "detectedGame": "0.1.2",
+    "selectedPatchBytes": 55129008
+  }
+}
