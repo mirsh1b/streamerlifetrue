@@ -89,7 +89,7 @@ jobs:
       - name: Actual native launcher profile choice with marked game (never OS consent)
         shell: pwsh
         run: |
-          dotnet build Tools/LauncherSaveChoice/SaveChoiceNative.csproj -c Release
+          dotnet build Tools/LauncherSaveChoice/SaveChoiceNative.csproj -c Release -warnaserror
           if ($LASTEXITCODE -ne 0) {throw 'Native test compilation failed'}
           New-Item -ItemType Directory -Path SaveChoiceEvidence | Out-Null
           & Tools/LauncherSaveChoice/bin/Release/net48/SaveChoiceNative.exe $env:SELECTED_CHOICE ActualLauncher/StreamerLifeTrue.Launcher.exe ExactInput/GamePair $env:FIXTURE SaveChoiceEvidence/native-save-choice.json
