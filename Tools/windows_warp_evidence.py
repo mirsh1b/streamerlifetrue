@@ -170,16 +170,35 @@ def aggregate_path(relative,phase):
     return summary_path(phase) if relative=="RuntimeSmoke/smoke.txt" else relative
 
 
-def check_installed_game_quality(report,dimensions):
+def installed_game_quality_phase(report):
+    lines=report.splitlines();name="installed game graphics"
+    starts=[i for i,line in enumerate(lines) if line.startswith("PHASE BEGIN "+name)]
+    ends=[i for i,line in enumerate(lines) if line.startswith("PHASE PASS "+name)]
+    need(len(starts)==len(ends)==1 and starts[0]<ends[0] and
+         re.fullmatch(r"PHASE BEGIN installed game graphics at frame [0-9]+",lines[starts[0]]) and
+         re.fullmatch(r"PHASE PASS installed game graphics; [1-9][0-9]* actual passed assertions\.",lines[ends[0]]),
+         "Missing unique ordered actual installed-game-graphics phase boundaries")
+    need(not any(line.startswith(("PHASE FAIL "+name,"PHASE FAILURE "+name)) for line in lines),
+         "Actual installed-game-graphics phase recorded a failure")
+    measured=[(i,line) for i,line in enumerate(lines) if line.startswith("GAME QUALITY ")]
+    need(len(measured)==3 and all(starts[0]<i<ends[0] for i,_ in measured) and
+         all(line.startswith("GAME QUALITY "+label+": ") for (_,line),label in zip(measured,("starter","performance","downgraded"))),
+         "Actual game graphics measurements missing, unordered, or outside their successful phase")
+    # The immutable completed phase report includes every real assertion and measurement.
+    # A later independent phase may append to progress and the final PASS comes afterward.
+    return lines[starts[0]:ends[0]+1]
+
+
+def check_installed_game_quality(report,progress,dimensions):
     # 0.1.4 introduces a new independent live Player route. Keep historical
     # 0.1.3 qualification reproducible; require each exact new proof for future versions.
-    need(len(re.findall(r"(?m)^PHASE PASS installed game graphics; [1-9][0-9]* actual passed assertions\.\s*$",report))==1,
-         "Missing successful actual installed-game-graphics phase")
+    completed=installed_game_quality_phase(report)
+    need(completed==installed_game_quality_phase(progress),"Durable actual installed-game-graphics phase differs from final report")
     rows={}
-    pattern=(r"GAME QUALITY (starter|performance|downgraded): (pc_starter|pc_performance), actual desktop=([1-9][0-9]*)x([1-9][0-9]*), "
+    pattern=(r"GAME QUALITY (starter|performance|downgraded): (pc_starter|pc_performance), actual primary direct=true, actual desktop=([1-9][0-9]*)x([1-9][0-9]*), "
              r"host reported VRAM=(-?[0-9]+), chosen=([0-9]+), texture=([1-9][0-9]*)x([1-9][0-9]*), cadence cap=([1-9][0-9]*), "
              r"successful allocations=([1-9][0-9]*); not measured GPU performance\.")
-    for line in report.splitlines():
+    for line in completed:
         if not line.startswith("GAME QUALITY "):continue
         match=re.fullmatch(pattern,line)
         need(match is not None,"Invalid actual installed game graphics measurement")
@@ -237,7 +256,10 @@ def phase_pass(root,phase,files,version,*,aggregated=False):
                         need(dimensions.get(glass)==tuple(map(int,resolution.split("x"))),"Missing actual requested physical glass capture")
         report=text(path("RuntimeSmoke/desktop-evidence/desktop-probe.txt"))
         need(re.search(r"(?m)^PASS [1-9][0-9]* checks\.\s*$",report) and not re.search(r"(?m)^FAIL\b",report),"Actual desktop report incomplete")
-        if wants_game_quality(version):check_installed_game_quality(report,dimensions)
+        if wants_game_quality(version):
+            progress="RuntimeSmoke/desktop-evidence/desktop-progress.txt"
+            need(progress in files,"Missing bound durable desktop progress evidence")
+            check_installed_game_quality(report,text(path(progress)),dimensions)
     else:
         need(all(has(n) for n in ("dorm-entry-","comfort-entry-","physical-","focus-","presenter-webcam-primary-",
                                   "presenter-webcam-side-","presenter-webcam-free-")),"Incomplete actual housing/monitor/webcam capture set")

@@ -304,23 +304,38 @@ class MatrixChecks(unittest.TestCase):
         # The same 0.1.3 fixture alone must not qualify a different future version.
         self.assertEqual(phase_fixture(root,"desktop",i)["status"],"FAIL")
         h=w.sha(root/w.INPUT_NAME);d=root/"RuntimeSmoke/desktop-evidence"
-        report=d/"desktop-probe.txt";base=report.read_text();marker="PHASE PASS installed game graphics; 83 actual passed assertions.\n"
-        rows=["GAME QUALITY starter: pc_starter, actual desktop=1024x720, host reported VRAM=128, chosen=432, texture=768x432, cadence cap=30, successful allocations=1; not measured GPU performance.\n",
-              "GAME QUALITY performance: pc_performance, actual desktop=1024x720, host reported VRAM=128, chosen=720, texture=960x540, cadence cap=60, successful allocations=2; not measured GPU performance.\n",
-              "GAME QUALITY downgraded: pc_starter, actual desktop=1024x720, host reported VRAM=128, chosen=0, texture=768x432, cadence cap=30, successful allocations=3; not measured GPU performance.\n"]
-        whole="".join(rows)+marker+base
-        report.write_text(whole)
+        report=d/"desktop-probe.txt";progress=d/"desktop-progress.txt";base=report.read_text()
+        begin="PHASE BEGIN installed game graphics at frame 314\n";marker="PHASE PASS installed game graphics; 83 actual passed assertions.\n"
+        rows=["GAME QUALITY starter: pc_starter, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=432, texture=768x432, cadence cap=30, successful allocations=1; not measured GPU performance.\n",
+              "GAME QUALITY performance: pc_performance, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=720, texture=960x540, cadence cap=60, successful allocations=2; not measured GPU performance.\n",
+              "GAME QUALITY downgraded: pc_starter, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=0, texture=768x432, cadence cap=30, successful allocations=3; not measured GPU performance.\n"]
+        phase=begin+"PASS subphase synthetic actual route assertion\n"+"".join(rows)+marker
+        def both(body):report.write_text(body+base);progress.write_text(body)
+        both(phase)
         starter=d/"game-quality-starter.png";upgraded=d/"game-quality-upgraded.png"
         starter.write_bytes(png(768,432));upgraded.write_bytes(png(960,540))
         (root/"RuntimeSmoke/smoke.txt").write_text(f"desktop PASS, {len(wanted('desktop'))+2} actual Unity WARP PNG(s).\n")
         def result():return w.phase_record(i,h,"desktop","success",root)["status"]
         self.assertEqual(result(),"PASS")
-        for changed in (whole.replace(marker,""),whole.replace(rows[1],""),whole+rows[0],whole.replace("chosen=720","chosen=540"),
-                        whole.replace("cadence cap=60","cadence cap=30"),whole.replace("allocations=2","allocations=1"),
-                        whole.replace("texture=960x540","texture=1280x720"),whole.replace("pc_performance","pc_starter")):
-            report.write_text(changed);self.assertEqual(result(),"FAIL")
-        report.write_text(whole);upgraded.write_bytes(png(1280,720));self.assertEqual(result(),"FAIL")
-        report.write_text(whole.replace(rows[1],rows[1].replace("VRAM=128","VRAM=2048").replace("texture=960x540","texture=1280x720")))
+        # Both durable and final logs can agree and still be invalid. In particular,
+        # neither a sound-looking measurement outside the actual phase nor a filled
+        # set of reversed metrics is evidence of the real ordered game route.
+        for bad in (phase.replace(marker,""),phase.replace(begin,""),phase+begin,phase+marker,
+                    phase.replace(rows[1],""),phase+rows[0],phase.replace("chosen=720","chosen=540"),
+                    phase.replace("cadence cap=60","cadence cap=30"),phase.replace("allocations=2","allocations=1"),
+                    phase.replace("texture=960x540","texture=1280x720"),phase.replace("pc_performance","pc_starter"),
+                    phase.replace("actual primary direct=true","actual primary direct=false"),
+                    phase.replace("actual primary direct=true, ",""),
+                    begin+rows[1]+rows[0]+rows[2]+marker,begin+rows[0]+rows[2]+rows[1]+marker,
+                    rows[0]+begin+rows[1]+rows[2]+marker,begin+rows[0]+rows[1]+marker+rows[2],
+                    phase+"PHASE FAIL installed game graphics; 83 actual passed assertions.\n",
+                    phase+"PHASE FAILURE installed game graphics after 83 passed assertions: synthetic\n"):
+            both(bad);self.assertEqual(result(),"FAIL")
+        both(phase);progress.write_text(phase.replace("frame 314","frame 315"));self.assertEqual(result(),"FAIL")
+        both(phase);progress.write_text(phase.replace("subphase synthetic actual route assertion","mismatched actual assertion"));self.assertEqual(result(),"FAIL")
+        both(phase);progress.unlink();self.assertEqual(result(),"FAIL")
+        both(phase);upgraded.write_bytes(png(1280,720));self.assertEqual(result(),"FAIL")
+        both(phase.replace(rows[1],rows[1].replace("VRAM=128","VRAM=2048").replace("texture=960x540","texture=1280x720")))
         self.assertEqual(result(),"PASS")
         starter.unlink();self.assertEqual(result(),"FAIL")
 

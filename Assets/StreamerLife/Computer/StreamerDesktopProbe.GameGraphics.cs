@@ -11,6 +11,7 @@ namespace StreamerLifeTrue
     {
         internal int ProbeGameSurfaceRebuilds=>arenaStage?.ProbeSurfaceRebuilds??0;
         internal int ProbeGameCadenceLimit=>arenaStage?.FrameCap??0;
+        internal bool ProbeGameDirectPrimary=>IsDirectMonitor&&!DirectSide&&ProbeCanvas!=null&&ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay;
     }
 
     public sealed partial class StreamerDesktopProbe
@@ -25,12 +26,13 @@ namespace StreamerLifeTrue
         void CheckActualGameBudget(string label)
         {
             var p=service.Profile;string sku=p.EquippedEquipmentId(EquipmentCategory.PC);
-            var expected=ContourViewRecipe.SurfaceBudget(sku,Screen.width,Screen.height,true,desktop.IsDirectMonitor,SystemInfo.graphicsMemorySize,p.GameQualityHeight);
+            Check(label+" actual primary monitor is directly focused",desktop.ProbeGameDirectPrimary);
+            var expected=ContourViewRecipe.SurfaceBudget(sku,Screen.width,Screen.height,true,desktop.ProbeGameDirectPrimary,SystemInfo.graphicsMemorySize,p.GameQualityHeight);
             var actual=desktop.ProbeSurface;
             Check(label+" actual game is captured",desktop.WantsPointerLock);
             Check(label+" real RenderTexture dimensions equal actual screen/PC/preferences budget",actual!=null&&actual.width==expected.Width&&actual.height==expected.Height);
             Check(label+" configured camera cadence equals installed PC limit",desktop.ProbeGameCadenceLimit==expected.FramesPerSecond);
-            report.AppendLine("GAME QUALITY "+label+": "+sku+", actual desktop="+Screen.width+"x"+Screen.height+", host reported VRAM="+SystemInfo.graphicsMemorySize+
+            report.AppendLine("GAME QUALITY "+label+": "+sku+", actual primary direct=true, actual desktop="+Screen.width+"x"+Screen.height+", host reported VRAM="+SystemInfo.graphicsMemorySize+
                 ", chosen="+p.GameQualityHeight+", texture="+actual.width+"x"+actual.height+", cadence cap="+desktop.ProbeGameCadenceLimit+
                 ", successful allocations="+desktop.ProbeGameSurfaceRebuilds+"; not measured GPU performance.");
         }
