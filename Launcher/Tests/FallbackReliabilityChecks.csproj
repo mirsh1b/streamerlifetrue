@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems><StartupObject>StreamerLife.Launcher.FallbackReliabilityChecks</StartupObject></PropertyGroup>
+ <ItemGroup><Compile Include="FallbackReliabilityChecks.cs"/>
+  <Compile Include="../Source/*.cs" Exclude="../Source/Program.cs;../Source/UpdateHandoff.cs;../Source/LauncherWindow*.cs"/>
+ </ItemGroup>
+</Project>
