@@ -186,7 +186,7 @@ namespace StreamerLifeTrue
             if (Policy().AllowStreamTime && Time.frameCount > skipUntilFrame && Career.ActiveSession != null)
                 using(ApartmentPerf.Career.Auto())Career.Advance(Time.unscaledDeltaTime);
             world.Sync(Career);hardware.Sync(Career.Profile,Mode==ApartmentMode.Computer);
-            SyncPhysicalDisplays();world.MoveParcel();
+            SyncPhysicalDisplays();world.MoveParcel();PoseStudioPerformer();
         }
 
         // A public gameplay command for keyboard/accessibility/automated input. No remote target,
@@ -501,7 +501,7 @@ namespace StreamerLifeTrue
                 desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
                 desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
             }
-            ResetHousePresentation();hardware?.Dispose();world?.Dispose();overlay.Dispose();
+            UnbindStudioEditor();ResetHousePresentation();hardware?.Dispose();world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }

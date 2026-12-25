@@ -8,6 +8,7 @@ namespace StreamerLifeTrue
     {
         Transform head,lids,eyes;float elapsed;
         public Transform Subject {get;private set;}
+        internal Transform GazeEye {get;private set;}
         static Transform Point(Transform parent,string label,Vector3 p)
         {
             var t=new GameObject(label).transform;t.SetParent(parent,false);t.localPosition=p;return t;
@@ -72,7 +73,8 @@ namespace StreamerLifeTrue
                 b.Oval(lids,"Верхнее веко",skin,V(side*.033f,.011f,.078f),V(.0162f,.0051f,.0046f),18);
             }
             b.MergeChildren(face);b.MergeChildren(eyes);b.MergeChildren(lids);
-            Subject=Point(head,"Ось взгляда",V(0,.022f,.074f));
+            GazeEye=Point(head,"Анатомическая ось взгляда",V(0,.022f,.074f));
+            Subject=Point(transform,"Нейтральная рамка камеры",head.localPosition+V(0,-.078f,.074f));
             foreach(var tr in GetComponentsInChildren<Transform>(true))tr.gameObject.layer=StudioActor.PortraitLayer;
         }
         static void Limb(SmallPropMesh b,Transform parent,Material mat,Vector3 a,Vector3 z,float ra,float rz)
@@ -81,6 +83,14 @@ namespace StreamerLifeTrue
             var part=b.Form(parent,"Деталь одежды",mat,new[]{Vector3.zero,Vector3.up*l*.15f,Vector3.up*l*.8f,Vector3.up*l},
                 new[]{ra*.90f,ra,rz*1.1f,rz},new[]{ra*.89f,ra*.97f,rz*1.02f,rz*.98f},18);
             part.transform.localPosition=a;part.transform.localRotation=Quaternion.FromToRotation(Vector3.up,delta/l);
+        }
+        internal void ApplyPose(float dt,StudioMotionFrame pose,bool reduced)
+        {
+            elapsed+=Mathf.Clamp(dt,0,.1f);
+            head.localRotation=Quaternion.Euler(pose.HeadPitch,pose.GazeYaw,pose.HeadRoll);
+            var p=eyes.localPosition;p.x=reduced?0:.0018f*Mathf.Sin(elapsed*.91f);eyes.localPosition=p;
+            float blink=reduced?0:Mathf.Clamp01(1-Mathf.Abs(Mathf.Repeat(elapsed+1.3f,4.46f)-.11f)/.095f);
+            lids.localPosition=V(0,.022f-blink*.0125f,0);
         }
         public void Animate(float dt,bool live)
         {

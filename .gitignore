@@ -167,3 +167,6 @@ crashlytics-build.properties
 /Tools/Avatar/Checks/bin/
 /Tools/Avatar/Checks/obj/
 !Tools/Avatar/Checks/ActorChecks.csproj
+
+# Optional data-only presenter from a personal install is never repository content.
+*.studioactor
