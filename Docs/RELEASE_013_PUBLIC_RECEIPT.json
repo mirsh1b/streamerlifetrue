@@ -1,0 +1,138 @@
+{
+  "version": "0.1.3",
+  "source": "12a1a1578ba5de275255fbd7fe28c560110abc57",
+  "release": {
+    "id": 497753358,
+    "url": "https://github.com/mirsh1b/streamerlifetrue/releases/tag/game-0.1.3",
+    "tag": "12a1a1578ba5de275255fbd7fe28c560110abc57",
+    "draft": false,
+    "prerelease": false,
+    "publicationRun": 51852098556
+  },
+  "signal": {
+    "commit": "da7013c7d2cb05b5f593f64841c2308f6768213a",
+    "parent": "99dcb9e9cf7d3fa22ad58374ed0617143bddbfa5",
+    "game": "game-0.1.3",
+    "launcher": "launcher-1.2.1",
+    "changedFile": "Launcher/release-signal.json"
+  },
+  "sameGameAsDevelopment": "24e954136f57da7bf84c4d0a7021b894b0b1b4e2",
+  "development": {
+    "buildRun": 51847121661,
+    "warpRun": 51847920103,
+    "warpArtifact": 17873332698,
+    "warpArtifactSha256": "c7a5ade74f13a1fe4c4e9d825c0aca3f619c132399dee14bb6e68aea5a5fcd68",
+    "actualWindowsFrames": {
+      "apartment": 2,
+      "desktop": 28,
+      "player": 11
+    },
+    "nativeChecks": {
+      "desktop": 3000,
+      "player": 430
+    },
+    "storageRun": 51847919923,
+    "optionalNeutralActorRun": 51848081326,
+    "optionalReceiptSha256": "f230b39afe52d087a6dd86eaa68829df4c2d93b041b7be42dc6279c08062020b",
+    "ownerModelRead": false
+  },
+  "shipping": {
+    "buildRun": 51849789441,
+    "warpRun": 51850898573,
+    "warpArtifact": 17873319169,
+    "warpArtifactSha256": "523a8ccccf84cfc4c8e6fec7dff30e4c31a3474d01471734e982af6ab6cfff8f",
+    "archiveSha256": "542897aa8fa9af518f3b6d89c346b41a4e4f81682cc02bc2de99f12eeb98b10a",
+    "sizeBytes": 103510771,
+    "fileCount": 191,
+    "portableMarker": true,
+    "packagedUserData": false
+  },
+  "officialLauncherChoice": {
+    "run": 51851346901,
+    "launcher": "1.2.1",
+    "yes": {
+      "id": 17873759931,
+      "sha256": "d6a1453cb5a39c46a7991a4a9d8eefb9be780dd429720e35749d9e03fd5aeb8e",
+      "copiedOriginalAndBackup": true
+    },
+    "cancel": {
+      "id": 17873793418,
+      "sha256": "8d0356a5a8c5b66e216a3687971010e838f4efcca9073af92b7d0d569fe360bc",
+      "noSideEffects": true,
+      "reopened": true
+    },
+    "no": {
+      "id": 17874187041,
+      "sha256": "8e8b4551696c3b92f0f43f3e991243d9bd1cdb42624186f472ea61d19a51df32",
+      "durableFreshDecision": true,
+      "copiedOldFiles": false
+    },
+    "oldFilesIntact": true,
+    "zone3Preserved": true,
+    "osSecurityAcknowledged": false,
+    "gameProcessInLauncherChoices": false
+  },
+  "assets": [
+    {
+      "id": 942919210,
+      "name": "streamerlifetrue-files-win-x64.json",
+      "size": 31388,
+      "digest": "sha256:8e3024a587efa543da79ec608a3bd27b3864059ede53a7f8f54c40919fa37449"
+    },
+    {
+      "id": 942919269,
+      "name": "streamerlifetrue-patch-win-x64.json",
+      "size": 693,
+      "digest": "sha256:ad72529356e487e626896e7356ce714f523ed78c5686c877d1bfd8cd4152d3a2"
+    },
+    {
+      "id": 942918268,
+      "name": "streamerlifetrue-win-x64.json",
+      "size": 424,
+      "digest": "sha256:ecac4c993bd8895a35e40ac5da363c6aa5a8e8fad6acbfee1c6dddfcdb1fa545"
+    },
+    {
+      "id": 942918344,
+      "name": "StreamerLifeTrue-Windows-x64-patch.zip",
+      "size": 57654761,
+      "digest": "sha256:bc3ed1ef1367455d284b9bc232331b28bdfe7b811ee5b180055bec54f9ba70fd"
+    },
+    {
+      "id": 942917308,
+      "name": "StreamerLifeTrue-Windows-x64.zip",
+      "size": 103510771,
+      "digest": "sha256:542897aa8fa9af518f3b6d89c346b41a4e4f81682cc02bc2de99f12eeb98b10a"
+    }
+  ],
+  "patch": {
+    "from": "0.1.2",
+    "changedOrAddedFiles": 13,
+    "removedFiles": 0,
+    "indexEntries": 191,
+    "fullBytes": 103510771,
+    "allIncrementalBytes": 57686842,
+    "savingBytes": 45823929,
+    "savingPercent": 44.27
+  },
+  "publicClientReplay": {
+    "launcherVersion": "1.2.1",
+    "launcherSource": "dce87a9d100c50820cfc130308472b77dbc4d3d8",
+    "implementation": "Actual official C# content run in managed .NET, with public network and isolated synthetic files, no Windows GUI or launched game.",
+    "signalRequests": 1,
+    "restRequests": 0,
+    "patchArchiveRequests": 1,
+    "fullArchiveRequests": 0,
+    "rehashes": {
+      "currentTarget": 191,
+      "retainedRollback": 189
+    },
+    "changedOrAdded": 13,
+    "removed": 0,
+    "saveSentinelsUnchanged": 4,
+    "logSentinelsUnchanged": 1,
+    "onePreviousBuildRetained": true,
+    "stableGameExe": true,
+    "cleanStoreReload": "0.1.3",
+    "officialPortableMarker": true
+  }
+}
