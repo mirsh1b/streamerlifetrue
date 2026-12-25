@@ -45,13 +45,15 @@ if($BuildKind -eq 'development'){
         foreach($arg in @('-force-d3d11','-force-driver-type-warp','-screen-fullscreen','0','-screen-width','1280','-screen-height','720','-logFile',$probeLog,$flag)){
             $probe.ArgumentList.Add($arg)
         }
+        # The growing desktop acceptance route has its own total watchdog; individual input/focus waits remain strict.
+        if($name -ceq 'desktop'){$probe.ArgumentList.Add('-streamerDesktopProbeSeconds');$probe.ArgumentList.Add('1200')}
         if ($directoryFlag) { $probe.ArgumentList.Add($directoryFlag) }
         $probe.ArgumentList.Add($capture)
         $test=[Diagnostics.Process]::Start($probe)
         try{
             # RC3 used 5m50s before the live monitor check alone on software-rendered Windows.
             # The longer physical player route still must finish and prove every assertion.
-            $minutes=if($name -ceq 'player'){12}else{8}
+            $minutes=if($name -ceq 'player'){12}elseif($name -ceq 'desktop'){21}else{8}
             $startedUtc=[DateTime]::UtcNow
             $deadline=$startedUtc.AddMinutes($minutes);$focusTries=0
             Write-Host "Starting actual $name probe (hard limit: $minutes min)."
