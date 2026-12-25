@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 env:
-  CANDIDATE_SOURCE: 3ebd286353333246c31ed32ea1771a11394e6538
+  CANDIDATE_SOURCE: f497cd0c343aea1b30272ac03503a5d328185023
 concurrency:
   group: portable-launcher-acceptance-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 3ebd286353333246c31ed32ea1771a11394e6538
+          ref: f497cd0c343aea1b30272ac03503a5d328185023
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
