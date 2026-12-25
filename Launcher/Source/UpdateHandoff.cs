@@ -14,7 +14,9 @@ namespace StreamerLife.Launcher
 
         internal static void Run(string[] args)
         {
-            var store=new LauncherUpdates(LauncherUpdates.DefaultRoot);
+            string inferred=PortableStartup.Inferred(Application.ExecutablePath,LauncherUpdates.DefaultRoot);
+            var store=new LauncherUpdates(inferred==null?LauncherUpdates.DefaultRoot:
+                Path.Combine(inferred,"LauncherData","Self"));
             string ticket=args.Length==2&&args[0]=="--handoff"&&Wire.Hex(args[1],32)?args[1]:null;
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             using(var mutex=new Mutex(false,MutexName))

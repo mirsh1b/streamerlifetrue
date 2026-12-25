@@ -17,7 +17,7 @@ namespace StreamerLife.Launcher
             if((File.Exists(path)||Directory.Exists(path))&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
                 throw Wire.Bad("Ссылка внутри обновления запрещена.");
         }
-        static string CheckedPath(string root,string relative)
+        internal static string CheckedPath(string root,string relative)
         {
             if(ArchiveInstall.Relative(relative)!=relative)throw Wire.Bad("Неверный путь патча.");
             root=Path.GetFullPath(root);NoLink(root);
@@ -134,7 +134,7 @@ namespace StreamerLife.Launcher
             return result;
         }
 
-        static void Copy(Stream input,string output,GameFile file,byte[] buffer,CancellationToken token)
+        internal static void Copy(Stream input,string output,GameFile file,byte[] buffer,CancellationToken token)
         {
             using(var dst=new FileStream(output,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             using(var sha=SHA256.Create())

@@ -88,6 +88,11 @@ namespace StreamerLife.Launcher
         }
         async Task<HttpResponseMessage> Open(Uri pinnedSource,bool file,CancellationToken token,string etag=null,bool allowNotModified=false)
         {
+            // Apply Retry-After at the actual request boundary too: a caller cannot bypass
+            // it by retrying Update or direct metadata instead of entering PollLatest.
+            var now=DateTime.UtcNow;
+            if(now<RetryAfterUtc||(pinnedSource.Host=="api.github.com"&&now<apiHardUtc))
+                throw new ReleaseRequestFailure(429,true,file);
             Uri current = pinnedSource;
             for (int i = 0; i < 4; ++i)
             {
@@ -182,6 +187,7 @@ namespace StreamerLife.Launcher
             if(launcher?checkedLauncher:checkedGame)return launcher?foundLauncher:foundGame;
             var archiveName=launcher?Wire.LauncherArchive:Wire.Archive;
             var manifestName=launcher?Wire.LauncherManifest:Wire.Manifest;
+            bool awaitingDescriptor=false;
             foreach (var release in releases.Where(r => r != null && !r.Draft && !r.Prerelease && r.Assets != null)
                 .OrderByDescending(r => r.Published, StringComparer.Ordinal))
             {
@@ -190,17 +196,21 @@ namespace StreamerLife.Launcher
                 if (bundle == null || metadata == null) continue;
                 var uri = Wire.AssetUri(release.Tag, archiveName, bundle.Url);
                 var descriptor = Wire.AssetUri(release.Tag,manifestName,metadata.Url);
-                var manifest = Wire.Read<ReleaseManifest>(await Small(descriptor,true,32768,token).ConfigureAwait(false));
+                byte[] bytes;
+                try{bytes=await Small(descriptor,true,32768,token).ConfigureAwait(false);}
+                catch(ReleaseRequestFailure e) when(e.Code==404){awaitingDescriptor=true;continue;}
+                VerifyAsset(metadata,bytes);
+                var manifest = Wire.Read<ReleaseManifest>(bytes);
                 if (manifest == null) throw Wire.Bad("Описание выпуска пустое.");
                 manifest.Validate(launcher);
                 if (manifest.Size != bundle.Size || (!string.IsNullOrEmpty(bundle.Digest) &&
                     !string.Equals(bundle.Digest, "sha256:" + manifest.Sha256, StringComparison.OrdinalIgnoreCase)))
                     throw Wire.Bad("Сведения GitHub и описание сборки не совпадают.");
                 var available=new AvailableBuild{Manifest=manifest,ArchiveUri=uri,Release=release};
-                if(launcher){foundLauncher=available;checkedLauncher=true;}else{foundGame=available;checkedGame=true;}
+                if(launcher){foundLauncher=available;checkedLauncher=!awaitingDescriptor;}else{foundGame=available;checkedGame=!awaitingDescriptor;}
                 return available;
             }
-            if(launcher)checkedLauncher=true;else checkedGame=true;
+            if(launcher)checkedLauncher=!awaitingDescriptor;else checkedGame=!awaitingDescriptor;
             return null;
         }
         public Task Download(AvailableBuild build,string path,IProgress<int> progress,CancellationToken token)

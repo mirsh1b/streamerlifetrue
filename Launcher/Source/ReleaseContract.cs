@@ -100,6 +100,7 @@ namespace StreamerLife.Launcher
     }
     internal sealed class ReleasePair
     {
+        internal string DiscoveryNotice;
         public AvailableBuild Game,Launcher;
     }
 #pragma warning restore CS0649
