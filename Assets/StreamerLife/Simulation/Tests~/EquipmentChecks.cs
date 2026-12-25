@@ -47,10 +47,57 @@ internal static partial class SimulationSmoke
         pc=new CareerService(ps);Check(pc.Profile.IsEquipmentOwned(EquipmentCatalog.SecondMonitor)&&pc.EquipEquipment(EquipmentCatalog.NoMonitor)&&pc.EquipEquipment(EquipmentCatalog.SecondMonitor),"reloading and re-equipping the owned display are free");
         Check(EquipmentCatalog.Get("pc_creator").PriceRubles==119900&&
             EquipmentCatalog.Get("pc_performance").PriceRubles==327500&&
+            EquipmentCatalog.Get("pc_studio_ultra").PriceRubles==499900&&
             EquipmentCatalog.Get("pc_flagship").PriceRubles==2049900&&
             EquipmentCatalog.Get("camera_cinema").PriceRubles==99900&&
             EquipmentCatalog.Get("mic_mk02").PriceRubles==StreamRules.MicrophonePrice,
             "dated market-anchored fictional catalog plus preserved original microphone");
+        // Restore the focused Studio Ultra transaction regression from the old post-freeze
+        // branch (#36) against the current 64-bit wallet and actual persisted equipment.
+        string ultraDir=Path.Combine(Path.GetTempPath(),"streamer-ultra-"+Guid.NewGuid().ToString("N"));
+        var ultraStore=new CareerStore(ultraDir);var ultra=FundedEquipmentFixture(ultraStore);
+        const string ultraId="pc_studio_ultra",cinemaId="camera_cinema";
+        long original=ultra.Profile.Balance,afterUltra=original-499900L;
+        var ultraProduct=EquipmentCatalog.Get(ultraId);
+        Check(ultraProduct!=null&&ultraProduct.Category==EquipmentCategory.PC&&ultraProduct.IsPurchasable&&
+            ultraProduct.Tier==3&&EquipmentCatalog.Get("pc_flagship").Tier==4&&ultraProduct.PriceRubles==499900,
+            "market-anchored intermediate PC SKU remains distinct from the flagship");
+        Check(ultra.PurchaseEquipment(ultraId)&&ultra.Profile.Balance==afterUltra&&
+            ultra.Profile.EquipmentPaidRubles(ultraId)==499900&&ultra.Profile.PendingEquipmentId==ultraId&&
+            ultra.Profile.ActiveDeliveryStatus==OrderStatus.AtDoor&&!ultra.Profile.IsEquipmentOwned(ultraId)&&
+            ultra.Profile.EquippedEquipmentId(EquipmentCategory.PC)==EquipmentCatalog.StarterPc&&
+            !ultra.PurchaseEquipment(ultraId),
+            "one premium-PC invoice; ordered tower cannot be equipped or charged twice");
+        ultra=new CareerService(ultraStore);
+        Check(ultra.Profile.Balance==afterUltra&&ultra.Profile.PendingEquipmentId==ultraId&&
+            ultra.PickUpDelivery()&&ultra.Profile.ActiveDeliveryStatus==OrderStatus.Carried&&
+            !ultra.Profile.IsEquipmentOwned(ultraId),"paid premium tower is a carried parcel after reload, not installed");
+        ultra=new CareerService(ultraStore);
+        Check(ultra.InstallDelivery()&&ultra.Profile.IsEquipmentOwned(ultraId)&&
+            ultra.Profile.EquippedEquipmentId(EquipmentCategory.PC)==ultraId&&
+            ultra.Profile.Balance==afterUltra&&ultra.Profile.PendingDeliveryKind==DeliveryKind.None,
+            "actual premium tower installation clears the parcel without a second debit");
+        ultra=new CareerService(ultraStore);long installedRevision=ultra.Profile.Revision;
+        Check(ultra.Profile.EquipmentPaidRubles(ultraId)==499900&&ultra.Profile.Balance==afterUltra&&
+            ultra.Profile.EquippedEquipmentId(EquipmentCategory.PC)==ultraId&&!ultra.PurchaseEquipment(ultraId)&&
+            !ultra.InstallDelivery()&&ultra.Profile.Revision==installedRevision,
+            "premium installed tier survives reload; repeated order and install create no mutation");
+        // Declared limits, not a native arena render claim. The actual room feed uses componentwise
+        // camera/PC caps; ContourStage's separate fixed game surface is tracked in OPEN_PR_HANDOFF.md.
+        Check(ultraProduct.GameRenderWidth==1440&&ultraProduct.GameRenderHeight==810&&ultraProduct.GameFramesPerSecond==60&&
+            ultraProduct.RenderWidth==448&&ultraProduct.RenderHeight==252&&ultraProduct.FramesPerSecond==27&&
+            !ultra.Profile.CameraFeed.Available,"premium SKU catalog limits persist; no installed webcam means no video source");
+        long afterCamera=afterUltra-99900L;
+        Check(ultra.PurchaseEquipment(cinemaId)&&!ultra.Profile.CameraFeed.Available&&ultra.Profile.Balance==afterCamera&&
+            ultra.PickUpDelivery()&&ultra.InstallDelivery(),"actual Cinema purchase installs an independent virtual camera");
+        ultra=new CareerService(ultraStore);var ultraFeed=ultra.Profile.CameraFeed;
+        Check(ultra.Profile.Balance==afterCamera&&ultra.Profile.EquippedEquipmentId(EquipmentCategory.PC)==ultraId&&
+            ultra.Profile.EquippedEquipmentId(EquipmentCategory.Camera)==cinemaId&&
+            ultraFeed.Width==448&&ultraFeed.Height==252&&ultraFeed.FramesPerSecond==27&&
+            !ultra.PurchaseEquipment(cinemaId),"saved combination uses real componentwise virtual webcam caps and won't re-bill");
+        Check(ultra.EquipEquipment(EquipmentCatalog.StarterPc)&&ultra.Profile.CameraFeed.Width==256&&
+            ultra.EquipEquipment(ultraId)&&ultra.Profile.CameraFeed.Width==448&&ultra.Profile.CameraFeed.FramesPerSecond==27&&
+            ultra.Profile.Balance==afterCamera,"re-equipping changes actual camera cap, never the settled wallet");
         var low=CareerProfile.New();
         Check(low.EquippedEquipmentId(EquipmentCategory.PC)=="pc_starter"&&
             low.EquippedEquipmentId(EquipmentCategory.Microphone)=="mic_budget"&&
