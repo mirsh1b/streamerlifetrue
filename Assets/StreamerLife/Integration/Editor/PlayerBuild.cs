@@ -80,7 +80,7 @@ namespace StreamerLifeTrue
 
                 StreamerLifeTrue.EditorAssets.WorkstationNativeGate.Validate();
                 ThirdPartyNoticeWriter.Validate();
-                var version = ReadArgument("-streamerVersion") ?? "0.1.0";
+                var version = ReadArgument("-streamerVersion") ?? PlayerSettings.bundleVersion;
                 if (version.Length > 40 || !Regex.IsMatch(version, @"\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?\z"))
                     throw new BuildFailedException("Invalid candidate version.");
                 PlayerSettings.bundleVersion = version;
@@ -92,8 +92,9 @@ namespace StreamerLifeTrue
                 if (!Path.IsPathRooted(output))
                     output = Path.Combine(Directory.GetParent(Application.dataPath).FullName, output);
                 output = Path.GetFullPath(output);
-                if (!string.Equals(Path.GetExtension(output), ".exe", StringComparison.OrdinalIgnoreCase))
-                    throw new BuildFailedException("Путь сборки должен оканчиваться .exe.");
+                if (!string.Equals(Path.GetFileName(output), "StreamerLifeTrue.exe", StringComparison.OrdinalIgnoreCase))
+                    throw new BuildFailedException("Windows Player должен сохранять стабильное имя StreamerLifeTrue.exe.");
+                Debug.Log($"STL_PLAYER_IDENTITY_READY: company={PlayerSettings.companyName}; product={PlayerSettings.productName}; version={PlayerSettings.bundleVersion}; executable={Path.GetFileName(output)}; identifier={PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone)}");
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
 
                 // The installed launcher 1.1.2 validates the documented loose player data.

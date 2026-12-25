@@ -146,7 +146,7 @@ namespace StreamerLifeTrue
                 Check(StudioAvatarPath.Resolve(portable,data)==target&&!Directory.Exists(Path.GetDirectoryName(target)),"portable path in persistent Save without creating/scanning folders");
                 Check(StudioAvatarPath.Resolve(Array.Empty<string>(),data)==Path.Combine(game,"Avatar","Presenter.studioactor"),"standalone manual local override");
                 Check(StudioAvatarPath.ForNormalPlay(portable,data)==target,"ordinary local player still prefers owner override");
-                foreach(string probe in new[]{"-probeApartmentPlayer","-probeStreamerDesktop","-probeStreamerApartment","-PROBEAPARTMENTPLAYER"})
+                foreach(string probe in new[]{"-probeApartmentPlayer","-probeStreamerDesktop","-probeStreamerApartment","-probeBrandStorage","-probePortableCareer","-probeVirtualEntertainment","-probeStreamerEntertainment","-PROBEAPARTMENTPLAYER"})
                     Check(StudioAvatarPath.ForNormalPlay(new[]{"-streamerSaveRoot","invalid",probe},null)==null,"capture never resolves or opens owner data: "+probe);
                 bool rejected=false;try{StudioAvatarPath.Resolve(new[]{"-streamerSaveRoot",game},data);}catch(ArgumentException){rejected=true;}
                 Check(rejected,"invalid portable flag never probes legacy location");

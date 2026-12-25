@@ -34,7 +34,7 @@ namespace StreamerLifeTrue
         [Serializable] private sealed class Receipt
         {
             public string kind="Actual Unity Development Player GameCamera/backbuffer; not DCC";
-            public string status, reason, utc, unity, product, playerVersion, platform, graphicsApi, device, pipeline;
+            public string status, reason, utc, unity, company, product, playerVersion, identifier, platform, graphicsApi, device, pipeline;
             public int width,height;
             public bool softwareRendererReported;
             public List<string> frames=new List<string>();
@@ -59,7 +59,7 @@ namespace StreamerLifeTrue
                 evidence.boot=instance;evidence.started=Time.realtimeSinceStartup;evidence.folder=isolatedRoot;
                 string device=SystemInfo.graphicsDeviceName??"", lower=device.ToLowerInvariant();
                 evidence.receipt=new Receipt {
-                    utc=DateTime.UtcNow.ToString("O"), unity=Application.unityVersion, product=Application.productName,
+                    utc=DateTime.UtcNow.ToString("O"), unity=Application.unityVersion, company=Application.companyName,product=Application.productName,identifier=Application.identifier,
                     playerVersion=Application.version,platform=Application.platform.ToString(),
                     graphicsApi=SystemInfo.graphicsDeviceType.ToString(),device=device,
                     pipeline=GraphicsSettings.currentRenderPipeline==null?"none":GraphicsSettings.currentRenderPipeline.GetType().FullName,

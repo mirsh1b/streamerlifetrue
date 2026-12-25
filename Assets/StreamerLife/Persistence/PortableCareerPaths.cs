@@ -27,7 +27,7 @@ namespace StreamerLifeTrue
                 if(part=="."||part=="..")throw new ArgumentException("Переходы между каталогами в пути Save запрещены.");
             string data=Path.GetFullPath(playerDataPath).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);
             string game=Path.GetDirectoryName(data),root=game==null?null:Path.GetDirectoryName(game);
-            if(root==null||!Path.GetFileName(data).EndsWith("_Data",StringComparison.OrdinalIgnoreCase)||
+            if(root==null||!string.Equals(Path.GetFileName(data),"StreamerLifeTrue_Data",StringComparison.OrdinalIgnoreCase)||
                 !string.Equals(Path.GetFileName(game),"Game",StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Не удалось определить папку установленной игры.");
             string expected=Path.Combine(root,"Save"),chosen=Path.GetFullPath(provided).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar);

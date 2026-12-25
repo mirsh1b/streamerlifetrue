@@ -13,7 +13,11 @@ namespace StreamerLifeTrue
             if(args!=null)foreach(string a in args)
                 if(string.Equals(a,"-probeApartmentPlayer",StringComparison.OrdinalIgnoreCase)||
                    string.Equals(a,"-probeStreamerDesktop",StringComparison.OrdinalIgnoreCase)||
-                   string.Equals(a,"-probeStreamerApartment",StringComparison.OrdinalIgnoreCase))return null;
+                   string.Equals(a,"-probeStreamerApartment",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probeBrandStorage",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probePortableCareer",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probeVirtualEntertainment",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probeStreamerEntertainment",StringComparison.OrdinalIgnoreCase))return null;
             return Resolve(args,dataPath);
         }
         internal static string Resolve(string[] args,string dataPath)
