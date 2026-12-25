@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a verified 0.1.1 -> 0.1.2 delta read-only, then promote one complete draft.
+"""Prepare a verified earlier -> later game delta read-only, then promote one complete draft.
 No licensed Unity invocation in either phase. The write phase requires exact plan digest.
 """
 from __future__ import annotations
@@ -41,6 +41,32 @@ def need(ok, reason):
         raise ValueError(reason)
 
 
+SEMVER = re.compile(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}", re.ASCII)
+
+
+def configure_scope(data):
+    """Use an explicit, pinned base and later ordinary target, from the same approved receipt.
+    Historical tests and 0.1.2 recovery may omit scope; new releases must supply it.
+    """
+    global BASE_TAG, TARGET_TAG, BASE_COMMIT, BASE_SHA, BASE_SIZE
+    need(type(data) is dict and set(data) == {"schemaVersion","repo","baseVersion","targetVersion",
+         "baseCommit","baseArchiveSha256","baseArchiveSize"}, "Unexpected release scope")
+    need(data["schemaVersion"] == 1 and data["repo"] == REPO and
+         all(isinstance(data[k], str) and SEMVER.fullmatch(data[k]) for k in ("baseVersion","targetVersion")) and
+         tuple(map(int,data["baseVersion"].split("."))) < tuple(map(int,data["targetVersion"].split("."))) and
+         HEX40.fullmatch(data["baseCommit"]) and HEX64.fullmatch(data["baseArchiveSha256"]) and
+         type(data["baseArchiveSize"]) is int and 0 < data["baseArchiveSize"] <= 2*1024**3-1,
+         "Expected an independently pinned forward ordinary release scope")
+    BASE_TAG, TARGET_TAG = "game-" + data["baseVersion"], "game-" + data["targetVersion"]
+    BASE_COMMIT, BASE_SHA, BASE_SIZE = data["baseCommit"],data["baseArchiveSha256"],data["baseArchiveSize"]
+
+
+def scope_snapshot():
+    return dict(schemaVersion=1,repo=REPO,baseVersion=BASE_TAG.removeprefix("game-"),
+                targetVersion=TARGET_TAG.removeprefix("game-"),baseCommit=BASE_COMMIT,
+                baseArchiveSha256=BASE_SHA,baseArchiveSize=BASE_SIZE)
+
+
 def sha(path: Path) -> str:
     return delta.digest(path).removeprefix("sha256:")
 
@@ -73,8 +99,8 @@ def verify_pair(pair, source, digest):
     need(isinstance(source, str) and HEX40.fullmatch(source), "Invalid verified source SHA")
     need(isinstance(digest, str) and HEX64.fullmatch(digest), "Invalid verified archive SHA")
     info = verify("game", pair, source)
-    need(info["version"] == "0.1.2" and info.get("buildKind") == "release" and info["sha256"] == digest,
-         "Only the exact verified shipping 0.1.2 pair is allowed")
+    need(info["version"] == TARGET_TAG.removeprefix("game-") and info.get("buildKind") == "release" and info["sha256"] == digest,
+         "Only the exact verified ordinary shipping target pair is allowed")
     return info
 
 
@@ -88,7 +114,7 @@ def verify_base(binding):
         need(type(a) is list and len(a) == 3 and type(a[0]) is int and a[0] > 0
              and type(a[1]) is int and a[1] > 0 and isinstance(a[2], str) and HASH.fullmatch(a[2]),
              "Invalid base asset ID, size or digest")
-    need(files[ZIP][1:] == [BASE_SIZE, "sha256:" + BASE_SHA], "Original 0.1.1 archive changed")
+    need(files[ZIP][1:] == [BASE_SIZE, "sha256:" + BASE_SHA], "Original pinned public base archive changed")
     return binding
 
 
@@ -131,7 +157,7 @@ def verify_optional(out, pair, target, kind, base=None):
         "schemaVersion": 1, "repo": REPO, "targetVersion": target["version"],
         "targetCommit": target["commit"], "targetArchiveSha256": target["sha256"],
         "targetFilesManifest": INDEX, "targetFilesManifestSha256": sha(out / INDEX),
-        "baseVersion": "0.1.1", "baseCommit": BASE_COMMIT, "baseArchiveSha256": BASE_SHA,
+        "baseVersion": BASE_TAG.removeprefix("game-"), "baseCommit": BASE_COMMIT, "baseArchiveSha256": BASE_SHA,
         "archive": PATCH, "sha256": sha(out / PATCH), "sizeBytes": (out / PATCH).stat().st_size,
     }
     need(all(meta.get(k) == v for k, v in required.items()), "Patch descriptor mismatches exact base/target/bytes")
@@ -192,7 +218,7 @@ def prepare(pair, out, source, digest, project, gateway=None, packer=None):
         # Existing obtain() authenticates downloaded official source and IDs. Verify again
         # here even if a caller supplies an alternative read-only transport.
         base_info = verify("game", base, BASE_COMMIT)
-        need(base_info["version"] == "0.1.1" and base_info["sha256"] == BASE_SHA, "Wrong base archive")
+        need(base_info["version"] == BASE_TAG.removeprefix("game-") and base_info["sha256"] == BASE_SHA, "Wrong base archive")
         need(all(file_binding(base / n) == bound["assets"][n][1:] for n in MANDATORY), "Downloaded base differs from binding")
         packer(Path(project), base, pair, out)
         names = {p.name for p in out.iterdir()}
@@ -208,7 +234,7 @@ def prepare(pair, out, source, digest, project, gateway=None, packer=None):
         if kind == "beneficial":
             files.update({n: file_binding(out / n) for n in OPTIONAL})
         plan = dict(schemaVersion=1, repo=REPO, validation=VALIDATION, packerCommit=PACKER,
-                    source=source, targetTag=TARGET_TAG, targetSha=digest, base=bound,
+                    source=source, targetTag=TARGET_TAG, targetSha=digest, base=bound, scope=scope_snapshot(),
                     deltaKind=kind, assets=files, indexWitness=file_binding(out / INDEX))
         with (out / PLAN).open("xb") as f:
             f.write(json_bytes(plan))
@@ -228,7 +254,7 @@ def load_plan(pair, out, source, digest, plan_hash):
     plan = read_json(out / PLAN, 65536)
     need(plan.get("schemaVersion") == 1 and plan.get("repo") == REPO and plan.get("validation") == VALIDATION
          and plan.get("packerCommit") == PACKER and plan.get("source") == source and plan.get("targetTag") == TARGET_TAG
-         and plan.get("targetSha") == digest, "Atomic plan does not match exact verified build")
+         and plan.get("targetSha") == digest and plan.get("scope")==scope_snapshot(), "Atomic plan does not match exact verified build")
     verify_base(plan.get("base"))
     kind = plan.get("deltaKind")
     need(kind in ("beneficial", "no-savings"), "Not a positive prepared result")
@@ -334,7 +360,7 @@ class GhReleaseGateway:
 
     def create_draft(self, source, marker):
         return self.api("releases", "POST", {"tag_name": TARGET_TAG, "target_commitish": source,
-             "name": "Streamer Life 0.1.2", "body": "Тестовая сборка Windows x64. Две квартиры и физический игровой компьютер. Реальная проверка Windows WARP на программном рендере; это не замер FPS или требований к железу.\n\n" + marker,
+             "name": "Streamer Life " + TARGET_TAG.removeprefix("game-"), "body": "Тестовая сборка Windows x64. Реальная проверка Windows WARP на программном рендере; это не замер FPS или требований к железу. Подробности проверенного изменения — в репозитории.\n\n" + marker,
              "draft": True, "prerelease": False})
 
     def release_by_id(self, ident):
@@ -409,7 +435,7 @@ class GhReleaseGateway:
         return self.api("contents/Launcher/release-signal.json?ref=main")
 
     def cas_signal(self, sha_before, document):
-        body = {"message": "Signal verified complete game 0.1.2", "content": base64.b64encode(json_bytes(document)).decode("ascii"),
+        body = {"message": "Signal verified complete " + TARGET_TAG, "content": base64.b64encode(json_bytes(document)).decode("ascii"),
                 "sha": sha_before, "branch": "main"}
         try:
             self.api("contents/Launcher/release-signal.json", "PUT", body)
@@ -557,7 +583,7 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
     release_identity(live, source, marker, False, ident)
     need(asset_map(live, files) == ids and gateway.tag_commit(TARGET_TAG) == source, "Release changed after public verification")
     advance_signal(gateway)
-    print("Complete ordinary game-0.1.2 verified in public downloads; mode " + plan["deltaKind"])
+    print("Complete ordinary " + TARGET_TAG + " verified in public downloads; mode " + plan["deltaKind"])
 
 
 def main():
@@ -568,7 +594,10 @@ def main():
     p.add_argument("source")
     p.add_argument("digest")
     p.add_argument("--project",type=Path)
+    p.add_argument("--scope",type=Path, help="Reviewed immutable base/target scope; required by future guarded shipping workflow")
     a=p.parse_args()
+    if a.scope is not None:
+        configure_scope(read_json(a.scope, 8192))
     need(os.environ.get("VALIDATION") == VALIDATION, "Actual shipping WARP confirmation is required")
     if a.mode == "prepare":
         need(a.project is not None, "Read-only preparation requires the pinned packer project")

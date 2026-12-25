@@ -123,8 +123,8 @@ class AtomicReleaseTests(unittest.TestCase):
                          "obsolete.dat":b"removed"}
         self.target_items={**common,"StreamerLifeTrue_Data/globalgamemanagers":b"second",
                            "new.dat":b"add this file"}
-        base_sha=make_pair(self.base,"0.1.1",a.BASE_COMMIT,self.base_items)
-        self.digest=make_pair(self.pair,"0.1.2",SOURCE,self.target_items)
+        base_sha=make_pair(self.base,a.BASE_TAG.removeprefix("game-"),a.BASE_COMMIT,self.base_items)
+        self.digest=make_pair(self.pair,a.TARGET_TAG.removeprefix("game-"),SOURCE,self.target_items)
         # Pin to actual synthetic offline bytes; production constants/remote contents are untouched.
         self.addCleanup(patch.stopall)
         patch.object(a,"BASE_SHA",base_sha).start();patch.object(a,"BASE_SIZE",(self.base/a.ZIP).stat().st_size).start()
@@ -133,7 +133,7 @@ class AtomicReleaseTests(unittest.TestCase):
         def fake(project,base,pair,out):
             self.assertEqual(a.sha(base/a.ZIP),a.BASE_SHA)
             out.mkdir()
-            index={"schemaVersion":1,"repo":a.REPO,"version":"0.1.2","commit":SOURCE,
+            index={"schemaVersion":1,"repo":a.REPO,"version":a.TARGET_TAG.removeprefix("game-"),"commit":SOURCE,
                 "archiveSha256":self.digest,"files":[{"path":n,"sizeBytes":len(v),"sha256":sha_bytes(v)}
                     for n,v in sorted(self.target_items.items())]}
             (out/a.INDEX).write_bytes(a.json_bytes(index))
@@ -143,9 +143,9 @@ class AtomicReleaseTests(unittest.TestCase):
             with zipfile.ZipFile(out/a.PATCH,"w") as z:
                 for n,v in sorted(changes.items()):z.writestr(n,v)
             if incomplete:return
-            meta={"schemaVersion":1,"repo":a.REPO,"targetVersion":"0.1.2","targetCommit":SOURCE,"targetArchiveSha256":self.digest,
+            meta={"schemaVersion":1,"repo":a.REPO,"targetVersion":a.TARGET_TAG.removeprefix("game-"),"targetCommit":SOURCE,"targetArchiveSha256":self.digest,
                   "targetFilesManifest":a.INDEX,"targetFilesManifestSha256":a.sha(out/a.INDEX),
-                  "baseVersion":"0.1.1","baseCommit":a.BASE_COMMIT,"baseArchiveSha256":a.BASE_SHA,
+                  "baseVersion":a.BASE_TAG.removeprefix("game-"),"baseCommit":a.BASE_COMMIT,"baseArchiveSha256":a.BASE_SHA,
                   "archive":a.PATCH,"sha256":a.sha(out/a.PATCH),"sizeBytes":(out/a.PATCH).stat().st_size}
             (out/a.META).write_bytes(a.json_bytes(meta))
         return fake
@@ -260,15 +260,40 @@ class AtomicReleaseTests(unittest.TestCase):
         self.assertTrue(self.g.release["draft"])
         self.assertFalse(any(e[0] in ("promote","upload_attempt","cas_signal") for e in self.g.events))
     def test_unrelated_future_game_signal_blocks_even_first_write(self):
-        plan=self.prep();self.g.signal["gameTag"]="game-0.1.3"
+        plan=self.prep();self.g.signal["gameTag"]="game-999.0.0"
         with self.assertRaises(ValueError):self.pub(plan)
         self.assertIsNone(self.g.release)
         self.assertFalse(any(e[0] in ("ensure_tag","create_draft","upload_attempt","promote","cas_signal") for e in self.g.events))
-        self.assertEqual(self.g.signal["gameTag"],"game-0.1.3")
+        self.assertEqual(self.g.signal["gameTag"],"game-999.0.0")
     def test_concurrent_signal_launcher_change_is_preserved(self):
         plan=self.prep();self.g.cas_races=1
         self.pub(plan);self.successful_order(a.MANDATORY+a.OPTIONAL)
         self.assertEqual(self.g.signal["launcherTag"],"launcher-1.2.1")
         self.assertEqual(sum(e[0]=="cas_signal" for e in self.g.events),2)
+
+class ForwardReleaseTests(AtomicReleaseTests):
+    def setUp(self):
+        # Run all original draft/rollback/anonymous/failure scenarios on the next
+        # pair of versions, not only the historical one-time 012 path.
+        self.addCleanup(patch.stopall)
+        patch.object(a,"BASE_TAG","game-0.1.2").start()
+        patch.object(a,"TARGET_TAG","game-0.1.3").start()
+        super().setUp()
+
+
+class ReleaseScopeTests(unittest.TestCase):
+    def test_reviewed_forward_scope(self):
+        for key in ("BASE_TAG","TARGET_TAG","BASE_COMMIT","BASE_SHA","BASE_SIZE"):
+            patch.object(a,key,getattr(a,key)).start()
+        self.addCleanup(patch.stopall)
+        valid=dict(schemaVersion=1,repo=a.REPO,baseVersion="0.1.2",targetVersion="0.1.3",
+                   baseCommit="a"*40,baseArchiveSha256="b"*64,baseArchiveSize=1000)
+        a.configure_scope(valid)
+        self.assertEqual(a.scope_snapshot(),valid)
+        for changed in (dict(targetVersion="0.1.2"),dict(targetVersion="0.1.0"),dict(targetVersion="0.1.3-rc.1"),
+                        dict(baseArchiveSha256="invalid"),dict(baseArchiveSize=True),dict(repo="another/repo"),dict(schemaVersion=2)):
+            with self.assertRaises(ValueError):a.configure_scope({**valid,**changed})
+        self.assertEqual(a.scope_snapshot(),valid)
+
 
 if __name__=="__main__":unittest.main()

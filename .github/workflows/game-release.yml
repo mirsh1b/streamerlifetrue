@@ -1,296 +1,103 @@
 name: Game Windows x64 (publish verified candidate)
+# Deliberate immutable receipt only. A successful WARP run no longer falls through to an
+# early public full-only release for a new version; Development/smoke alone never publishes.
 on:
-  workflow_run:
-    workflows:
-      - Windows runtime WARP smoke
-    types: [completed]
+  push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      build_run_id:
-        description: Successful Unity Windows x64 workflow run ID
-        required: true
-        type: string
-      validation:
-        description: Record actual Windows validation level; choose deliberately
-        required: true
-        type: choice
-        options:
-          - do-not-publish
-          - windows-smoke-confirmed
-          - technical-candidate-for-windows-testing
-        default: do-not-publish
-
+    paths: ['.github/release-requests/game-promotion.json']
 permissions:
   contents: read
   actions: read
-
 concurrency:
   group: game-release
   cancel-in-progress: false
-
 jobs:
   verify:
-    if: >
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.validation != 'do-not-publish') || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     outputs:
-      publish: ${{ steps.build.outputs.publish }}
-      validation: ${{ steps.build.outputs.validation }}
-      commit: ${{ steps.build.outputs.commit }}
-      version: ${{ steps.pair.outputs.version }}
-      sha256: ${{ steps.pair.outputs.sha256 }}
-      plan_sha: ${{ steps.atomic_plan.outputs.planSha256 }}
+      source: ${{ steps.proof.outputs.source }}
+      digest: ${{ steps.proof.outputs.digest }}
+      version: ${{ steps.proof.outputs.version }}
+      scope_sha: ${{ steps.proof.outputs.scope_sha }}
+      plan_sha: ${{ steps.atomic.outputs.planSha256 }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VALIDATION: windows-warp-smoke-confirmed
     steps:
-      - name: Checkout trusted verification code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - name: Confirm an authentic successful trusted-main Unity build run
-        id: build
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BUILD_RUN: ${{ inputs.build_run_id }}
-          VALIDATION_INPUT: ${{ inputs.validation }}
-          SMOKE_RUN: ${{ github.event.workflow_run.id }}
-        shell: bash
-        run: |
-          VALIDATION="$VALIDATION_INPUT"
-          EXPECTED_SOURCE=""
-          EXPECTED_DIGEST=""
-          EXPECTED_VERSION=""
-          if [[ "$GITHUB_EVENT_NAME" == workflow_run ]]; then
-            [[ "$SMOKE_RUN" =~ ^[0-9]{1,20}$ ]]
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN" > smoke-run.json
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SMOKE_RUN/jobs" > smoke-jobs.json
-            python3 - <<'PY'
-          import json, os
-          r=json.load(open('smoke-run.json'))
-          assert r['conclusion']=='success' and r['status']=='completed'
-          assert r['path']=='.github/workflows/windows-smoke.yml'
-          assert r['head_branch']=='main' and r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY']
-          assert r['event'] in ('workflow_run','workflow_dispatch')
-          jobs=json.load(open('smoke-jobs.json'))['jobs']
-          assert any(j['conclusion']=='success' and any(s['name']=='Start actual Windows Player with Direct3D11 WARP' and s['conclusion']=='success' for s in j['steps']) for j in jobs)
-          PY
-            gh run download "$SMOKE_RUN" --repo "$GITHUB_REPOSITORY" --name windows-warp-smoke-evidence --dir SmokeEvidence
-            python3 - <<'PY'
-          import json,re,pathlib
-          paths=list(pathlib.Path('SmokeEvidence').rglob('RuntimeRun.json'))
-          assert len(paths)==1
-          r=json.loads(paths[0].read_text(encoding='utf-8-sig'))
-          assert r['schemaVersion']==1 and r['buildKind'] in ('release','development')
-          assert re.fullmatch('[0-9]{1,20}',str(r['buildRunId']))
-          assert re.fullmatch('[a-f0-9]{40}',r['sourceCommit'])
-          assert re.fullmatch('[a-f0-9]{64}',r['archiveSha256'])
-          assert len(r['version'])<=40 and re.fullmatch(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?',r['version'])
-          pathlib.Path('smoke-receipt.json').write_text(json.dumps(r))
-          PY
-            if [[ "$(jq -er .buildKind smoke-receipt.json)" == development ]]; then
-              echo 'Development probe intentionally not published.'
-              echo 'publish=false' >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            BUILD_RUN="$(jq -er .buildRunId smoke-receipt.json)"
-            EXPECTED_SOURCE="$(jq -er .sourceCommit smoke-receipt.json)"
-            EXPECTED_DIGEST="$(jq -er .archiveSha256 smoke-receipt.json)"
-            EXPECTED_VERSION="$(jq -er .version smoke-receipt.json)"
-            VALIDATION=windows-warp-smoke-confirmed
-          fi
-          [[ "$BUILD_RUN" =~ ^[0-9]{1,20}$ ]]
-          echo "validation=$VALIDATION" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" > build.json
-          python3 - <<'PY'
-          import json, os, re
-          r=json.load(open('build.json'))
-          assert r['conclusion']=='success' and r['status']=='completed'
-          assert r['path']=='.github/workflows/unity-windows.yml'
-          assert r['head_branch']=='main' and r['event'] in ('push','workflow_dispatch')
-          assert r['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY']
-          sha=r['head_sha']; assert re.fullmatch('[a-f0-9]{40}',sha)
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('commit='+sha+'\n')
-          PY
-          sha="$(jq -er .head_sha build.json)"
-          [[ -z "$EXPECTED_SOURCE" || "$EXPECTED_SOURCE" == "$sha" ]]
-          state="$(gh api "repos/$GITHUB_REPOSITORY/compare/$sha...main" --jq .status)"
-          [[ "$state" == ahead || "$state" == identical ]]
-          gh run download "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --name Streamer-Life-True-Windows-x64-candidate --dir GameReleasePair
-          if [[ -n "$EXPECTED_DIGEST" ]]; then
-            [[ "$(jq -er .sha256 GameReleasePair/streamerlifetrue-win-x64.json)" == "$EXPECTED_DIGEST" ]]
-            [[ "$(jq -er .version GameReleasePair/streamerlifetrue-win-x64.json)" == "$EXPECTED_VERSION" ]]
-          fi
-          echo 'publish=true' >> "$GITHUB_OUTPUT"
-      - name: Verify source, files, digest, PE type and archive
-        if: steps.build.outputs.publish == 'true'
-        id: pair
-        env:
-          BUILD_SHA: ${{ steps.build.outputs.commit }}
-        run: python3 Tools/verify_release_pair.py --kind game --directory GameReleasePair --expected-commit "$BUILD_SHA" --github-output "$GITHUB_OUTPUT"
-      - name: Checkout the exact shipping delta implementation (read only)
-        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
+      - id: proof
+        name: Authenticate reviewed native Development tree and exact shipping release WARP
+        run: python3 Tools/verify_game_promotion_request.py .github/release-requests/game-promotion.json GameReleasePair Scope.json
+      - name: Checkout immutable shipping delta format implementation (read only)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: d208c708f7b8931a626ce12ae1ecd513f1aba666
           path: delta-tools
           sparse-checkout: Launcher
           persist-credentials: false
-      - name: Prepare file delta from the public base and exact tested shipping target
-        id: atomic_plan
-        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
+      - id: atomic
+        name: Prepare and prove exact incremental payload or affirmative no-savings fallback
         env:
-          GH_TOKEN: ${{ github.token }}
-          VALIDATION: ${{ steps.build.outputs.validation }}
-          SOURCE: ${{ steps.pair.outputs.commit }}
-          DIGEST: ${{ steps.pair.outputs.sha256 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          [[ "$VALIDATION" == windows-warp-smoke-confirmed ]]
-          python3 Tools/verify_qualified_game_tree.py "$SOURCE"
-          python3 Tools/atomic_game_release.py prepare GameReleasePair AtomicPlan "$SOURCE" "$DIGEST" --project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
-      - name: Transfer only the verified draft plan and beneficial optional assets
-        if: steps.build.outputs.publish == 'true' && steps.pair.outputs.version == '0.1.2'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: verified-0.1.2-draft-plan
-          path: AtomicPlan/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Transfer the immutable verified pair
-        if: steps.build.outputs.publish == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+          SOURCE: ${{ steps.proof.outputs.source }}
+          DIGEST: ${{ steps.proof.outputs.digest }}
+        run: python3 Tools/atomic_game_release.py prepare GameReleasePair AtomicPlan "$SOURCE" "$DIGEST" --scope Scope.json --project delta-tools/Launcher/Packaging/PackageGameDelta.csproj
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-game-release-pair
           path: GameReleasePair/
           if-no-files-found: error
-          retention-days: 1
-
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-ordinary-game-draft-plan
+          path: AtomicPlan/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-game-release-scope
+          path: Scope.json
+          if-no-files-found: error
+          retention-days: 7
   release:
-    if: needs.verify.outputs.publish == 'true'
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
       contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VALIDATION: windows-warp-smoke-confirmed
+      SOURCE: ${{ needs.verify.outputs.source }}
+      DIGEST: ${{ needs.verify.outputs.digest }}
+      SCOPE_SHA256: ${{ needs.verify.outputs.scope_sha }}
+      ATOMIC_PLAN_SHA256: ${{ needs.verify.outputs.plan_sha }}
     steps:
-      - name: Checkout trusted verification script
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Get the exact verified Unity artifacts
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: verified-game-release-pair
           path: GameReleasePair
-      - name: Reverify release files before publication
-        id: pair
-        env:
-          BUILD_SHA: ${{ needs.verify.outputs.commit }}
-        run: python3 Tools/verify_release_pair.py --kind game --directory GameReleasePair --expected-commit "$BUILD_SHA" --github-output "$GITHUB_OUTPUT"
-      - name: Get the immutable 0.1.2 draft plan
-        if: steps.pair.outputs.version == '0.1.2'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-0.1.2-draft-plan
+          name: verified-ordinary-game-draft-plan
           path: AtomicPlan
-      - name: Publish the complete draft and then signal exactly the verified game
-        if: steps.pair.outputs.version == '0.1.2'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VALIDATION: ${{ needs.verify.outputs.validation }}
-          SOURCE: ${{ steps.pair.outputs.commit }}
-          DIGEST: ${{ steps.pair.outputs.sha256 }}
-          EXPECTED: ${{ needs.verify.outputs.sha256 }}
-          ATOMIC_PLAN_SHA256: ${{ needs.verify.outputs.plan_sha }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-game-release-scope
+          path: ReleaseScope
+      - name: Complete draft first then verify anonymous full/delta bytes before changing only gameTag
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$VALIDATION" == windows-warp-smoke-confirmed && "$EXPECTED" == "$DIGEST" ]]
-          [[ "$ATOMIC_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          python3 Tools/atomic_game_release.py publish GameReleasePair AtomicPlan "$SOURCE" "$DIGEST"
-      - name: Publish distinct game test release (not a stable launch)
-        if: steps.pair.outputs.version != '0.1.2'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.pair.outputs.version }}
-          SOURCE: ${{ steps.pair.outputs.commit }}
-          SHA256: ${{ steps.pair.outputs.sha256 }}
-          EXPECTED: ${{ needs.verify.outputs.sha256 }}
-          VALIDATION: ${{ needs.verify.outputs.validation }}
-        shell: bash
-        run: |
-          [[ "$SHA256" == "$EXPECTED" ]]
-          case "$VALIDATION" in
-            windows-warp-smoke-confirmed) NOTES="Actual licensed Unity import and Windows x64 build; actual Windows D3D11 WARP software boot smoke passed. Testing candidate, not claimed GPU performance, full gameplay or stable release." ;;
-            windows-smoke-confirmed) NOTES="Actual Unity import and Windows x64 build; owner confirmed Windows smoke test. Preview version, not a finished game." ;;
-            technical-candidate-for-windows-testing) NOTES="Actual Unity import and Windows x64 build; archive and digest verified. Technical testing candidate: Windows gameplay, GPU rendering, and PlayMode still need validation." ;;
-            *) exit 1 ;;
-          esac
-          TAG="game-$VERSION"
-          # Reserve exact source with explicit Git ref API before creating release/archive.
-          # This matches the already proven native launcher recovery, never a newer commit.
-          if ! gh api --silent "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>/dev/null; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$SOURCE" >/dev/null
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > tag.json
-          type="$(jq -er .object.type tag.json)"
-          commit="$(jq -er .object.sha tag.json)"
-          if [[ "$type" == tag ]]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$commit" > annotated-tag.json
-            type="$(jq -er .object.type annotated-tag.json)"
-            commit="$(jq -er .object.sha annotated-tag.json)"
-          fi
-          [[ "$type" == commit && "$commit" == "$SOURCE" ]] || { echo "::error::Existing release tag does not point to exact actual build source."; exit 1; }
-          if ! gh api --silent "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" 2>/dev/null; then
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --title "Streamer Life $VERSION — testing candidate" --notes "$NOTES"
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
-          python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
-          mapfile -t missing < <(jq -r '.[]' missing.json)
-          if (( ${#missing[@]} )); then
-            paths=()
-            for name in "${missing[@]}"; do paths+=("GameReleasePair/$name"); done
-            gh release upload "$TAG" "${paths[@]}" --repo "$GITHUB_REPOSITORY"
-          fi
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > published-release.json
-          python3 Tools/release_asset_plan.py --directory GameReleasePair --release-json published-release.json --tag "$TAG" > missing.json
-          [[ "$(jq length missing.json)" == 0 ]]
-          echo "The exact verified full game pair is now publicly available."
-          # Stock 1.2.0 polls this pointer every 15 seconds. Do not advertise the new
-          # game before its verified incremental 0.1.1 -> 0.1.2 path is checked.
-          # The one-time delta request is submitted separately, AFTER this pair exists.
-          if [[ "$VERSION" == 0.1.2 ]]; then
-            echo "::notice::Holding current gameTag for 0.1.2. After the real delta or a verified no-savings fallback, the integrator verifies the public assets and advances ONLY gameTag."
-            exit 0
-          fi
-          # An unauthenticated raw signal is merely a poll hint; never change the other verified tag.
-          # The SHA-guarded GitHub Contents API update fails on a concurrent signal write and retries.
-          for attempt in 1 2 3; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/Launcher/release-signal.json?ref=main" > current-signal.json
-            python3 - <<'PY'
-          import base64,json,os,re
-          from pathlib import Path
-          old=json.loads(Path("current-signal.json").read_text())
-          current=json.loads(base64.b64decode(old["content"]))
-          assert current["schemaVersion"]==1 and current["repo"]==os.environ["GITHUB_REPOSITORY"]
-          assert re.fullmatch(r"launcher-\d+\.\d+\.\d+", current["launcherTag"])
-          version=os.environ["VERSION"]
-          standard=re.fullmatch(r"\d+\.\d+\.\d+",version)
-          proposed=tuple(map(int,version.split("."))) if standard else (-1,-1,-1)
-          previous=tuple(map(int,current["gameTag"].removeprefix("game-").split(".")))
-          if not standard or proposed<=previous:
-              Path("signal-unchanged").touch()
-          else:
-              current["gameTag"]="game-"+version
-              body=base64.b64encode((json.dumps(current,indent=2)+"\n").encode()).decode()
-              Path("new-signal.json").write_text(json.dumps({"message":"Signal verified game "+version,"content":body,"sha":old["sha"],"branch":"main"}))
-          PY
-            if [[ -f signal-unchanged ]]; then break; fi
-            if gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/Launcher/release-signal.json" --input new-signal.json >/dev/null; then
-              echo "Updated poll signal for $TAG"; break
-            fi
-            if [[ "$attempt" == 3 ]]; then echo "::warning::Release is already live; signal update needs a retry."; fi
-            sleep "$attempt"
-          done
+          [[ "$SCOPE_SHA256" =~ ^[0-9a-f]{64}$ && "$ATOMIC_PLAN_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$SCOPE_SHA256" ReleaseScope/Scope.json | sha256sum --check
+          python3 Tools/atomic_game_release.py publish GameReleasePair AtomicPlan "$SOURCE" "$DIGEST" --scope ReleaseScope/Scope.json
