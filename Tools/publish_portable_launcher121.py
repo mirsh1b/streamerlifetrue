@@ -71,7 +71,7 @@ def api(route, method="GET", value=None, allow_missing=False):
     return payload
 
 
-def verify_qa(run_id, qa_sha, source, digest, work):
+def verify_qa(run_id, qa_sha, source, digest, work, expected_artifacts=None):
     r = api(f"actions/runs/{run_id}")
     need(r.get("id") == run_id and r.get("head_sha") == qa_sha and r.get("event") == "pull_request" and
          r.get("name") == "Qualify exact portable 1.2.1 on Windows (candidate only)" and
@@ -97,6 +97,9 @@ def verify_qa(run_id, qa_sha, source, digest, work):
         found = [a for a in artifacts if a["name"] == name and not a["expired"]]
         need(len(found) == 1 and re.fullmatch(r"sha256:[a-f0-9]{64}", found[0].get("digest") or ""),
              "Exact immutable QA artifact absent: " + name)
+        if expected_artifacts is not None:
+            pinned = expected_artifacts[name]
+            need(found[0]["id"] == pinned["id"] and found[0]["digest"] == pinned["digest"], "Artifact identity changed: " + name)
         subprocess.run(["gh", "run", "download", str(run_id), "--repo", REPO, "--name", name,
                         "--dir", str(work / dest)], check=True)
     pair = work / "pair"
@@ -178,12 +181,30 @@ def exact_download(r, pair, public=False):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--qa-run", type=int, required=True)
-    p.add_argument("--qa-sha", required=True)
-    p.add_argument("--source", required=True)
-    p.add_argument("--sha256", required=True)
+    p.add_argument("--qa-run", type=int)
+    p.add_argument("--qa-sha")
+    p.add_argument("--source")
+    p.add_argument("--sha256")
+    p.add_argument("--request", type=Path, help="Deliberate trusted-main immutable release receipt")
     p.add_argument("--publish", action="store_true", help="Explicitly authorized draft creation/promotion")
     v = p.parse_args()
+    expected_artifacts = None
+    if v.request is not None:
+        need(all(x is None for x in (v.qa_run, v.qa_sha, v.source, v.sha256)) and not v.publish,
+             "Do not mix receipt and ad hoc inputs")
+        need(v.request == Path(".github/release-requests/launcher-1.2.1.json"), "Wrong release request path")
+        r = obj(v.request)
+        need(set(r) == {"schemaVersion", "repo", "tag", "gameTag", "previousTag", "qualifyingRun",
+                        "qaSha", "candidateSource", "archiveSha256", "artifacts", "action"} and
+             r["schemaVersion"] == 1 and r["repo"] == REPO and r["tag"] == TAG and r["gameTag"] == GAME and
+             r["previousTag"] == OLD and r["action"] == "publish", "Wrong deliberate release receipt")
+        v.qa_run, v.qa_sha, v.source, v.sha256 = r["qualifyingRun"], r["qaSha"], r["candidateSource"], r["archiveSha256"]
+        v.publish = True
+        expected_artifacts = r["artifacts"]
+        need(set(expected_artifacts) == {"qualified-portable-121-pair", "portable-migration-acceptance", "portable-121-published-sender"} and
+             all(set(a) == {"id", "digest"} and type(a["id"]) is int and a["id"] > 0 and
+                 re.fullmatch(r"sha256:[a-f0-9]{64}", a["digest"]) for a in expected_artifacts.values()), "Wrong immutable artifact receipt")
+    need(all(x is not None for x in (v.qa_run, v.qa_sha, v.source, v.sha256)), "Complete approved qualification coordinates required")
     need(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("GITHUB_REPOSITORY") == REPO and
          os.environ.get("GITHUB_REF") == "refs/heads/main" and v.qa_run > 0 and
          all(re.fullmatch(r"[a-f0-9]{40}", x) for x in (v.qa_sha, v.source)) and re.fullmatch(r"[a-f0-9]{64}", v.sha256),
@@ -194,7 +215,7 @@ def main():
     index = cmd("git", "show", v.source + ":Launcher/Migration/game-0.1.2-files.json")
     need(hashlib.sha256(index).hexdigest() == INDEX_HASH, "Candidate lacks exact current game migration index")
     with tempfile.TemporaryDirectory() as d:
-        pair, m, sender = verify_qa(v.qa_run, v.qa_sha, v.source, v.sha256, Path(d))
+        pair, m, sender = verify_qa(v.qa_run, v.qa_sha, v.source, v.sha256, Path(d), expected_artifacts)
         if not v.publish:
             print("Qualified exact native release pair; no tag or release mutation.")
             return
