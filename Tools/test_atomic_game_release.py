@@ -7,11 +7,16 @@ No GH token, real release, network, git tag, or Unity license is accessed.
 import base64
 import copy
 import hashlib
+import io
+from datetime import datetime, timezone
+from email.message import Message
+from email.utils import format_datetime
 from pathlib import Path
 import struct
 import tempfile
 from types import SimpleNamespace
 import unittest
+import urllib.error
 from unittest.mock import patch
 import zipfile
 
@@ -47,6 +52,8 @@ class FakeGateway:
         self.signal={"schemaVersion":1,"repo":a.REPO,"launcherTag":"launcher-1.2.0","gameTag":a.BASE_TAG}
         self.fail_upload=None;self.corrupt_download=None;self.leak_draft=False;self.leak_list=False
         self.cas_races=0;self.tag_ensure_error=None;self.base_change=False
+        self.tag_lag=0;self.list_lag=0;self.tag_conflict=None;self.list_conflict=None
+        self.anonymous_error=None;self.visibility_waits=[]
     def e(self,*parts):self.events.append(parts)
     def obtain_base(self,path):
         self.e("obtain_base");path.mkdir()
@@ -87,12 +94,27 @@ class FakeGateway:
         self.release["draft"]=False;return copy.deepcopy(self.release)
     def anonymous_tag(self,tag):
         assert tag==a.TARGET_TAG;self.e("anonymous_tag")
-        if self.release and (not self.release["draft"] or self.leak_draft):return copy.deepcopy(self.release)
+        if self.anonymous_error:raise self.anonymous_error
+        if self.release and not self.release["draft"]:
+            if self.tag_lag:
+                self.tag_lag-=1
+                return None
+            published=copy.deepcopy(self.release)
+            return self.tag_conflict(published) if self.tag_conflict else published
+        if self.release and self.leak_draft:return copy.deepcopy(self.release)
         return None
     def anonymous_list(self):
-        self.e("anonymous_list");lst=[{"tag_name":a.BASE_TAG}]
-        if self.release and (not self.release["draft"] or self.leak_draft or self.leak_list):lst.append(copy.deepcopy(self.release))
+        self.e("anonymous_list");lst=[{"id":7,"tag_name":a.BASE_TAG}]
+        if self.release and not self.release["draft"]:
+            if self.list_lag:
+                self.list_lag-=1
+            else:
+                published=copy.deepcopy(self.release)
+                lst.append(self.list_conflict(published) if self.list_conflict else published)
+        elif self.release and (self.leak_draft or self.leak_list):
+            lst.append(copy.deepcopy(self.release))
         return lst
+    def visibility_sleep(self,delay):self.visibility_waits.append(delay);self.e("visibility_wait",delay)
     def public_asset_hash(self,tag,name,expected):
         assert tag==a.TARGET_TAG and not self.release["draft"],"reading draft as public"
         self.e("public_bytes",name);v=self.remote_data[name]
@@ -123,8 +145,8 @@ class AtomicReleaseTests(unittest.TestCase):
                          "obsolete.dat":b"removed"}
         self.target_items={**common,"StreamerLifeTrue_Data/globalgamemanagers":b"second",
                            "new.dat":b"add this file"}
-        base_sha=make_pair(self.base,"0.1.1",a.BASE_COMMIT,self.base_items)
-        self.digest=make_pair(self.pair,"0.1.2",SOURCE,self.target_items)
+        base_sha=make_pair(self.base,a.BASE_TAG.removeprefix("game-"),a.BASE_COMMIT,self.base_items)
+        self.digest=make_pair(self.pair,a.TARGET_TAG.removeprefix("game-"),SOURCE,self.target_items)
         # Pin to actual synthetic offline bytes; production constants/remote contents are untouched.
         self.addCleanup(patch.stopall)
         patch.object(a,"BASE_SHA",base_sha).start();patch.object(a,"BASE_SIZE",(self.base/a.ZIP).stat().st_size).start()
@@ -133,7 +155,7 @@ class AtomicReleaseTests(unittest.TestCase):
         def fake(project,base,pair,out):
             self.assertEqual(a.sha(base/a.ZIP),a.BASE_SHA)
             out.mkdir()
-            index={"schemaVersion":1,"repo":a.REPO,"version":"0.1.2","commit":SOURCE,
+            index={"schemaVersion":1,"repo":a.REPO,"version":a.TARGET_TAG.removeprefix("game-"),"commit":SOURCE,
                 "archiveSha256":self.digest,"files":[{"path":n,"sizeBytes":len(v),"sha256":sha_bytes(v)}
                     for n,v in sorted(self.target_items.items())]}
             (out/a.INDEX).write_bytes(a.json_bytes(index))
@@ -143,9 +165,9 @@ class AtomicReleaseTests(unittest.TestCase):
             with zipfile.ZipFile(out/a.PATCH,"w") as z:
                 for n,v in sorted(changes.items()):z.writestr(n,v)
             if incomplete:return
-            meta={"schemaVersion":1,"repo":a.REPO,"targetVersion":"0.1.2","targetCommit":SOURCE,"targetArchiveSha256":self.digest,
+            meta={"schemaVersion":1,"repo":a.REPO,"targetVersion":a.TARGET_TAG.removeprefix("game-"),"targetCommit":SOURCE,"targetArchiveSha256":self.digest,
                   "targetFilesManifest":a.INDEX,"targetFilesManifestSha256":a.sha(out/a.INDEX),
-                  "baseVersion":"0.1.1","baseCommit":a.BASE_COMMIT,"baseArchiveSha256":a.BASE_SHA,
+                  "baseVersion":a.BASE_TAG.removeprefix("game-"),"baseCommit":a.BASE_COMMIT,"baseArchiveSha256":a.BASE_SHA,
                   "archive":a.PATCH,"sha256":a.sha(out/a.PATCH),"sizeBytes":(out/a.PATCH).stat().st_size}
             (out/a.META).write_bytes(a.json_bytes(meta))
         return fake
@@ -156,7 +178,7 @@ class AtomicReleaseTests(unittest.TestCase):
         self.assertFalse(any(e[0] in ("ensure_tag","create_draft","promote","cas_signal","upload_ok") for e in self.g.events))
         return value
     def pub(self,plan):
-        return a.publish(self.pair,self.out,SOURCE,self.digest,plan,gateway=self.g)
+        return a.publish(self.pair,self.out,SOURCE,self.digest,plan,gateway=self.g,visibility_sleep=self.g.visibility_sleep)
     def successful_order(self,names):
         self.assertEqual({x["name"] for x in self.g.release["assets"]},set(names))
         self.assertFalse(self.g.release["draft"]);self.assertEqual(self.g.signal["gameTag"],a.TARGET_TAG)
@@ -208,6 +230,76 @@ class AtomicReleaseTests(unittest.TestCase):
         plan=self.prep();self.g.tag_ensure_error=a.ApiFailure(403)
         with self.assertRaises(a.ApiFailure):self.pub(plan)
         self.assertIsNone(self.g.release);self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
+    def test_throttled_draft_proof_is_not_invisibility(self):
+        plan=self.prep()
+        self.g.anonymous_error=a.ApiFailure(403)
+        with self.assertRaises(a.ApiFailure): self.pub(plan)
+        self.assertTrue(self.g.release["draft"])
+        self.assertFalse(any(e[0] in ("upload_attempt","promote","public_bytes","cas_signal") for e in self.g.events))
+        self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
+        self.assertEqual(self.g.visibility_waits,[])
+    def test_draft_id_seen_under_wrong_tag_is_not_invisible(self):
+        plan=self.prep()
+        self.g.anonymous_list=lambda:[{"tag_name":"game-9.9.9","id":101}]
+        with self.assertRaisesRegex(ValueError,"list exposed"):self.pub(plan)
+        self.assertTrue(self.g.release["draft"])
+        self.assertFalse(any(e[0] in ("upload_attempt","promote","cas_signal") for e in self.g.events))
+    def test_exact_draft_binding_rechecked_after_anonymous_wait(self):
+        plan=self.prep();original_list=self.g.anonymous_list
+        def altered_while_waiting():
+            result=original_list()
+            if self.g.release and self.g.release["draft"] and len(self.g.release["assets"])==5:
+                self.g.release["assets"][0]["id"]+=1000
+            return result
+        self.g.anonymous_list=altered_while_waiting
+        with self.assertRaisesRegex(ValueError,"changed during anonymous proof"):self.pub(plan)
+        self.assertTrue(self.g.release["draft"])
+        self.assertFalse(any(e[0] in ("promote","cas_signal") for e in self.g.events))
+    def test_post_promotion_negative_cache_then_exact_public_downloads(self):
+        plan=self.prep();self.g.tag_lag=2;self.g.list_lag=1
+        self.pub(plan);self.successful_order(a.MANDATORY+a.OPTIONAL)
+        self.assertEqual(self.g.visibility_waits,[2,4])
+        promote=next(i for i,e in enumerate(self.g.events) if e[0]=="promote")
+        afterwards=self.g.events[promote+1:]
+        self.assertEqual(sum(e[0]=="anonymous_tag" for e in afterwards),3)
+        self.assertEqual(sum(e[0]=="anonymous_list" for e in afterwards),2)
+        self.assertEqual(sum(e[0]=="promote" for e in self.g.events),1)
+        self.assertEqual(sum(e[0]=="upload_ok" for e in self.g.events),5)
+    def test_public_discovery_never_advances_on_persistent_absence(self):
+        plan=self.prep();self.g.list_lag=100
+        with self.assertRaisesRegex(ValueError,"not ready"): self.pub(plan)
+        self.assertFalse(self.g.release["draft"])
+        self.assertEqual(self.g.visibility_waits,list(a.PUBLIC_VISIBILITY_DELAYS))
+        self.assertEqual(sum(e[0]=="anonymous_tag" for e in self.g.events),3) # two pre-promotion, one verified
+        self.assertFalse(any(e[0] in ("public_bytes","cas_signal") for e in self.g.events))
+        self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
+        # Safe resume does not upload/promote again. The complete release remains public.
+        self.g.list_lag=0;self.pub(plan);self.successful_order(a.MANDATORY+a.OPTIONAL)
+        self.assertEqual(sum(e[0]=="promote" for e in self.g.events),1)
+        self.assertEqual(sum(e[0]=="upload_ok" for e in self.g.events),5)
+    def test_positive_wrong_public_identity_is_not_a_negative_cache(self):
+        plan=self.prep();self.g.tag_lag=1
+        self.g.list_conflict=lambda row:{**row,"id":999}
+        with self.assertRaisesRegex(ValueError,"Release ID changed"): self.pub(plan)
+        self.assertEqual(self.g.visibility_waits,[])
+        self.assertFalse(any(e[0] in ("public_bytes","cas_signal") for e in self.g.events))
+        self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
+    def test_positive_wrong_public_asset_is_not_a_negative_cache(self):
+        plan=self.prep()
+        self.g.tag_conflict=lambda row:{**row,"assets":row["assets"][:-1]}
+        with self.assertRaisesRegex(ValueError,"Public release metadata conflicts"): self.pub(plan)
+        self.assertEqual(self.g.visibility_waits,[])
+        self.assertFalse(any(e[0] in ("public_bytes","cas_signal") for e in self.g.events))
+    def test_positive_wrong_public_tag_for_expected_id_fails(self):
+        plan=self.prep();self.g.list_conflict=lambda row:{**row,"tag_name":"game-9.9.9"}
+        with self.assertRaisesRegex(ValueError,"Unexpected release identity/state"): self.pub(plan)
+        self.assertEqual(self.g.visibility_waits,[])
+        self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
+    def test_positive_draft_state_is_never_a_cache_retry(self):
+        plan=self.prep();self.g.tag_conflict=lambda row:{**row,"draft":True}
+        with self.assertRaisesRegex(ValueError,"Unexpected release identity/state"): self.pub(plan)
+        self.assertEqual(self.g.visibility_waits,[])
+        self.assertEqual(self.g.signal["gameTag"],a.BASE_TAG)
     def test_unrelated_tag_and_changed_official_base_rejected(self):
         plan=self.prep();self.g.current_tag=OTHER_SOURCE
         with self.assertRaises(ValueError):self.pub(plan)
@@ -260,15 +352,141 @@ class AtomicReleaseTests(unittest.TestCase):
         self.assertTrue(self.g.release["draft"])
         self.assertFalse(any(e[0] in ("promote","upload_attempt","cas_signal") for e in self.g.events))
     def test_unrelated_future_game_signal_blocks_even_first_write(self):
-        plan=self.prep();self.g.signal["gameTag"]="game-0.1.3"
+        plan=self.prep();self.g.signal["gameTag"]="game-999.0.0"
         with self.assertRaises(ValueError):self.pub(plan)
         self.assertIsNone(self.g.release)
         self.assertFalse(any(e[0] in ("ensure_tag","create_draft","upload_attempt","promote","cas_signal") for e in self.g.events))
-        self.assertEqual(self.g.signal["gameTag"],"game-0.1.3")
+        self.assertEqual(self.g.signal["gameTag"],"game-999.0.0")
     def test_concurrent_signal_launcher_change_is_preserved(self):
         plan=self.prep();self.g.cas_races=1
         self.pub(plan);self.successful_order(a.MANDATORY+a.OPTIONAL)
         self.assertEqual(self.g.signal["launcherTag"],"launcher-1.2.1")
         self.assertEqual(sum(e[0]=="cas_signal" for e in self.g.events),2)
+
+class ForwardReleaseTests(AtomicReleaseTests):
+    def setUp(self):
+        # Run all original draft/rollback/anonymous/failure scenarios on the next
+        # pair of versions, not only the historical one-time 012 path.
+        self.addCleanup(patch.stopall)
+        patch.object(a,"BASE_TAG","game-0.1.2").start()
+        patch.object(a,"TARGET_TAG","game-0.1.3").start()
+        super().setUp()
+
+
+class FakeClock:
+    epoch=1798200000
+    def __init__(self):self.elapsed=0;self.waits=[]
+    def monotonic(self):return self.elapsed
+    def wall(self):return self.epoch+self.elapsed
+    def sleep(self,seconds):self.waits.append(seconds);self.elapsed+=seconds
+
+
+def anonymous_error(status,headers=None,message="Forbidden"):
+    h=Message()
+    for key,value in (headers or {}).items():h[key]=str(value)
+    payload=a.json_bytes({"message":message})
+    return urllib.error.HTTPError("https://api.github.com/synthetic",status,"synthetic",h,io.BytesIO(payload))
+
+
+def anonymous_ok(value):
+    response=io.BytesIO(a.json_bytes(value));response.status=200
+    return response
+
+
+class AnonymousTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.clock=FakeClock()
+        self.g=a.GhReleaseGateway(monotonic=self.clock.monotonic,wall_clock=self.clock.wall,sleep=self.clock.sleep)
+        self.replies=[];self.requests=[]
+        self.g.public=SimpleNamespace(open=self.fake_open)
+        self.g.api=lambda *args,**kwargs:self.fail("anonymous proof tried authenticated transport")
+    def fake_open(self,request,timeout):
+        self.assertEqual(request.get_method(),"GET")
+        self.assertEqual(request.full_url.split("/repos/")[0],"https://api.github.com")
+        self.assertIsNone(request.data)
+        self.assertNotIn("authorization",{k.lower() for k,v in request.header_items()})
+        self.assertNotIn("cookie",{k.lower() for k,v in request.header_items()})
+        self.assertTrue(0<timeout<=60)
+        self.requests.append(request.full_url);self.assertTrue(self.replies,"unexpected retry")
+        reply=self.replies.pop(0)
+        if isinstance(reply,Exception):raise reply
+        return reply
+    def test_actual_primary_reset_then_404(self):
+        self.replies=[anonymous_error(403,{"X-RateLimit-Remaining":0,"X-RateLimit-Reset":self.clock.epoch+120}),
+                      anonymous_error(404)]
+        self.assertIsNone(self.g.anonymous_tag(a.TARGET_TAG))
+        self.assertEqual(self.clock.waits,[121]);self.assertEqual(len(set(self.requests)),1)
+    def test_retry_after_seconds_and_date_respect_later_primary_reset(self):
+        date=format_datetime(datetime.fromtimestamp(self.clock.epoch+90,timezone.utc),usegmt=True)
+        self.replies=[anonymous_error(429,{"Retry-After":7}),
+                      anonymous_error(403,{"Retry-After":date,"X-RateLimit-Remaining":0,"X-RateLimit-Reset":self.clock.epoch+120}),
+                      anonymous_ok([{"id":1,"tag_name":"game-0.1.1"}])]
+        self.assertEqual(self.g.anonymous_list()[0]["id"],1)
+        self.assertEqual(self.clock.waits,[7,114])
+    def test_retry_after_http_date_alone(self):
+        date=format_datetime(datetime.fromtimestamp(self.clock.epoch+38,timezone.utc),usegmt=True)
+        self.replies=[anonymous_error(403,{"Retry-After":date}),anonymous_error(404)]
+        self.assertIsNone(self.g.anonymous_tag(a.TARGET_TAG));self.assertEqual(self.clock.waits,[38])
+    def test_429_and_explicit_secondary_use_bounded_backoff(self):
+        self.replies=[anonymous_error(429),anonymous_error(403,message="You have exceeded a secondary rate limit. Please wait."),
+                      anonymous_ok({"draft":False})]
+        self.assertEqual(self.g.anonymous_tag(a.TARGET_TAG),{"draft":False})
+        self.assertEqual(self.clock.waits,[60,120])
+    def test_non_rate_403_no_retry_or_missing(self):
+        for headers,message in [({},"Repository access forbidden"),({"Retry-After":"nonsense"},"Forbidden"),
+             ({"X-RateLimit-Remaining":0},"Forbidden"),({"X-RateLimit-Remaining":7,"X-RateLimit-Reset":self.clock.epoch+1},"Forbidden"),
+             ({},"Forbidden; not a secondary rate limit"),({},"Authorization required")]:
+            with self.subTest(headers=headers,message=message):
+                self.replies=[anonymous_error(403,headers,message),anonymous_error(404)]
+                with self.assertRaises(a.ApiFailure) as exc:self.g.anonymous_tag(a.TARGET_TAG)
+                self.assertEqual(exc.exception.status,403);self.assertEqual(len(self.replies),1)
+        self.assertEqual(self.clock.waits,[])
+    def test_rate_reset_beyond_budget_fails_without_disregarding_reset(self):
+        self.replies=[anonymous_error(403,{"X-RateLimit-Remaining":0,"X-RateLimit-Reset":self.clock.epoch+1000}),anonymous_error(404)]
+        with self.assertRaises(a.ApiFailure) as exc:self.g.anonymous_tag(a.TARGET_TAG)
+        self.assertEqual(exc.exception.status,403);self.assertEqual(self.clock.waits,[]);self.assertEqual(len(self.replies),1)
+    def test_budget_shared_by_all_anonymous_calls(self):
+        self.replies=[anonymous_error(429,{"Retry-After":700}),anonymous_error(404),
+                      anonymous_error(429,{"Retry-After":100}),anonymous_ok([])]
+        self.assertIsNone(self.g.anonymous_tag(a.TARGET_TAG))
+        with self.assertRaises(a.ApiFailure) as exc:self.g.anonymous_list()
+        self.assertEqual(exc.exception.status,429);self.assertEqual(self.clock.waits,[700]);self.assertEqual(len(self.replies),1)
+    def test_attempt_limit_never_converts_repeat_429_to_missing(self):
+        self.replies=[anonymous_error(429,{"Retry-After":1}) for _ in range(a.ANONYMOUS_MAX_ATTEMPTS)]+[anonymous_error(404)]
+        with self.assertRaises(a.ApiFailure) as exc:self.g.anonymous_tag(a.TARGET_TAG)
+        self.assertEqual(exc.exception.status,429)
+        self.assertEqual(len(self.requests),a.ANONYMOUS_MAX_ATTEMPTS);self.assertEqual(len(self.replies),1)
+        self.assertEqual(self.clock.waits,[1]*(a.ANONYMOUS_MAX_ATTEMPTS-1))
+    def test_null_and_list_on_success_cannot_mean_missing_tag(self):
+        for invalid in [None,[],True,"",5]:
+            self.replies=[anonymous_ok(invalid)]
+            with self.assertRaises(ValueError):self.g.anonymous_tag(a.TARGET_TAG)
+        self.assertEqual(self.clock.waits,[])
+    def test_list_404_and_other_statuses_fail_closed(self):
+        for code in (401,404,500,503):
+            self.replies=[anonymous_error(code,{"Retry-After":1}),anonymous_ok([])]
+            with self.assertRaises(a.ApiFailure) as exc:self.g.anonymous_list()
+            self.assertEqual(exc.exception.status,code);self.assertEqual(len(self.replies),1)
+        self.assertEqual(self.clock.waits,[])
+    def test_malformed_list_never_proves_invisibility(self):
+        for rows in [[None],[{"tag_name":a.BASE_TAG}],[{"id":7}],[{"id":True,"tag_name":a.BASE_TAG}]]:
+            gateway=SimpleNamespace(anonymous_tag=lambda tag:None,anonymous_list=lambda:rows)
+            with self.assertRaises(ValueError):a.require_anonymous_invisible(gateway)
+
+
+class ReleaseScopeTests(unittest.TestCase):
+    def test_reviewed_forward_scope(self):
+        for key in ("BASE_TAG","TARGET_TAG","BASE_COMMIT","BASE_SHA","BASE_SIZE"):
+            patch.object(a,key,getattr(a,key)).start()
+        self.addCleanup(patch.stopall)
+        valid=dict(schemaVersion=1,repo=a.REPO,baseVersion="0.1.2",targetVersion="0.1.3",
+                   baseCommit="a"*40,baseArchiveSha256="b"*64,baseArchiveSize=1000)
+        a.configure_scope(valid)
+        self.assertEqual(a.scope_snapshot(),valid)
+        for changed in (dict(targetVersion="0.1.2"),dict(targetVersion="0.1.0"),dict(targetVersion="0.1.3-rc.1"),
+                        dict(baseArchiveSha256="invalid"),dict(baseArchiveSize=True),dict(repo="another/repo"),dict(schemaVersion=2)):
+            with self.assertRaises(ValueError):a.configure_scope({**valid,**changed})
+        self.assertEqual(a.scope_snapshot(),valid)
+
 
 if __name__=="__main__":unittest.main()
