@@ -40,11 +40,11 @@ internal static class OwnedSaveChoiceWindows
     }
     static string Normalize(string text)=>string.Join(" ",(text??"").Split((char[])null,StringSplitOptions.RemoveEmptyEntries));
     static IntPtr Only(IEnumerable<IntPtr> matches){var a=matches.ToArray();if(a.Length>1)throw new InvalidDataException("Ambiguous owned fixture UI; no click.");return a.FirstOrDefault();}
-    static IntPtr Main(Process p)=>Only(Windows(p).Where(h=>IsWindowVisible(h)&&
+    static IntPtr MainWindow(Process p)=>Only(Windows(p).Where(h=>IsWindowVisible(h)&&
         Class(p,h).StartsWith("WindowsForms10.Window.",StringComparison.Ordinal)&&Title(p,h)==Caption&&
         (GetWindow(h,4)==IntPtr.Zero||Owned(p,GetWindow(h,4)))));
     static IntPtr Play(Process p){
-        var m=Main(p);if(m==IntPtr.Zero||!IsWindowEnabled(m))return IntPtr.Zero;
+        var m=MainWindow(p);if(m==IntPtr.Zero||!IsWindowEnabled(m))return IntPtr.Zero;
         return Only(Windows(p,m).Where(h=>IsWindowVisible(h)&&IsWindowEnabled(h)&&
             Class(p,h).StartsWith("WindowsForms10.BUTTON.",StringComparison.OrdinalIgnoreCase)&&Control(p,h)=="Играть"));
     }
@@ -55,7 +55,7 @@ internal static class OwnedSaveChoiceWindows
             throw new IOException("Exact owned launcher Play button unavailable.");
     }
     internal static IntPtr ChoiceDialog(Process p){
-        var m=Main(p);if(m==IntPtr.Zero)return IntPtr.Zero;
+        var m=MainWindow(p);if(m==IntPtr.Zero)return IntPtr.Zero;
         return Only(Windows(p).Where(h=>IsWindowVisible(h)&&IsWindowEnabled(h)&&Class(p,h)=="#32770"&&Title(p,h)==Caption&&GetWindow(h,4)==m&&
             Windows(p,h).Any(c=>Class(p,c)=="Static"&&Normalize(Control(p,c))==Prompt)));
     }
