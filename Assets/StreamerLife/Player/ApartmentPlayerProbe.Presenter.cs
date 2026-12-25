@@ -35,6 +35,19 @@ namespace StreamerLifeTrue
             var pc=apartment.GetComponentInChildren<ComputerDesktop>();
             Check(pc&&Rig.StudioLens&&Rig.StudioSubject&&Rig.SecondaryScreenCenter&&
                 Rig.SecondaryScreenCenter.gameObject.activeInHierarchy,"actual camera, actor and two physical monitors are fitted");
+            var mainGlow=Rig.ScreenCenter.GetComponentInChildren<Light>(true);
+            var sideGlow=Rig.SecondaryScreenCenter.GetComponentInChildren<Light>(true);
+            Check(MonitorDiffuseEmission.FollowsGlass(mainGlow,Rig.ScreenCenter,MonitorViewport.WidthMeters,
+                MonitorViewport.WidthMeters/MonitorViewport.Aspect,false)&&mainGlow.isActiveAndEnabled,
+                "physical primary glass emits one real room spill toward the seated player");
+            Check(MonitorDiffuseEmission.FollowsGlass(sideGlow,Rig.SecondaryScreenCenter,WorkstationRig.SecondaryPanelWidth,
+                WorkstationRig.SecondaryPanelHeight,true)&&sideGlow.isActiveAndEnabled,
+                "second purchased panel emits its own correctly oriented room spill");
+            Check(Rig.ScreenCenter.GetComponentsInChildren<Light>(true).Length==1&&
+                Rig.SecondaryScreenCenter.GetComponentsInChildren<Light>(true).Length==1,
+                "no duplicate, avatar-only or diagnostic monitor illumination");
+            report.AppendLine("PORTRAIT monitor-spill primary="+mainGlow.intensity+" nits; companion="+sideGlow.intensity+
+                " nits; same room emitter for first-person and viewer lenses");
             var actor=Rig.StudioSubject.GetComponentInParent<StudioActor>();
             Transform gaze=null,hips=null,leftWrist=null,rightWrist=null;
             if(actor)foreach(var t in actor.GetComponentsInChildren<Transform>())

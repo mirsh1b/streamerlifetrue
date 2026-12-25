@@ -78,6 +78,7 @@ namespace StreamerLifeTrue
                 Box(SecondaryMonitor,new Vector3(0,.104f,0),new Vector3(.073f,.207f,.075f));
                 // Sibling, not child of the scaled mesh: a canvas mounted here remains in metres.
                 SecondaryScreenCenter=Anchor("SecondaryScreenCenter",Vector3.zero);
+                MonitorDiffuseEmission.Mount(SecondaryScreenCenter,SecondaryPanelWidth,SecondaryPanelHeight,true);
             }
             if (!SecondaryMonitor) return;
             RegisterSideDisplay();
@@ -163,6 +164,7 @@ namespace StreamerLifeTrue
             SeatEye=Anchor("SeatEye",new Vector3(0,1.205f,-.765f));
             ScreenCenter=Anchor("ScreenCenter",new Vector3(0,1.0282f,.1135f));
             ScreenCenter.localRotation=Quaternion.Euler(3f,0,0);
+            MonitorDiffuseEmission.Mount(ScreenCenter,MonitorViewport.WidthMeters,MonitorViewport.WidthMeters/MonitorViewport.Aspect,false);
             deskMat=new DeskMatRig(transform,items["MousePadStarter"],Keyboard,items["Headphones"],Monitor,ScreenCenter,items["StationSketch"]);
             mechanism.SetSupport(deskMat.ContactHeight);
             MicrophoneMount=Anchor("MicrophoneMount",new Vector3(.64f,.757f,.335f));
