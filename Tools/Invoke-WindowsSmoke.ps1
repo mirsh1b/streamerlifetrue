@@ -1,9 +1,11 @@
 param(
     [Parameter(Mandatory=$true)][string]$PlayerDirectory,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
-    [ValidateSet('release','development')][string]$BuildKind='release'
+    [ValidateSet('release','development')][string]$BuildKind='release',
+    [ValidateSet('all','apartment','desktop','player')][string]$ProbeName='all'
 )
 $ErrorActionPreference='Stop'
+if($BuildKind -eq 'release' -and $ProbeName -ne 'all'){throw 'Ordinary boot must not use a Development probe.'}
 # Standard ephemeral Windows CI runner: no Unity license or user's real save involved.
 # WARP is the official Unity software DX11 graphics mode. No -nographics or pipeline substitution.
 $root=(Resolve-Path $PlayerDirectory).Path
@@ -85,6 +87,7 @@ if($BuildKind -eq 'development'){
         @{n='desktop'; flag='-probeStreamerDesktop'; dir='-streamerDesktopCaptureDir'; marker='STL_DESKTOP_PROBE'},
         @{n='player'; flag='-probeApartmentPlayer'; dir=''; marker='STL_PLAYER_PROBE'}
     )) {
+        if($ProbeName -ne 'all' -and $spec.n -cne $ProbeName){continue}
         try { Invoke-DevelopmentProbe $spec.n $spec.flag $spec.dir $spec.marker }
         catch {
             $message=($spec.n+': '+$_.Exception.Message)
@@ -93,7 +96,9 @@ if($BuildKind -eq 'development'){
         }
     }
     if ($failures.Count -gt 0) { throw ('Development qualification failed: '+($failures -join '; ')) }
-    "Development Player actual WARP scene/UI/world probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
+    if($ProbeName -eq 'all'){
+        "Development Player actual WARP scene/UI/world probes passed; source $env:VERIFIED_BUILD_SHA. Not physical user's GPU or FPS." | Add-Content $summary
+    }
     Get-Content $summary
     return
 }

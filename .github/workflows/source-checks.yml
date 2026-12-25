@@ -39,6 +39,7 @@ jobs:
           python3 Tools/test_unity_build_cache.py
           python3 Tools/test_release_asset_plan.py
           python3 Tools/test_qualified_game_tree.py
+          python3 Tools/test_windows_warp_matrix.py
           python3 Tools/test_qualified_portable_game.py
           python3 Tools/test_native_storage_evidence.py
           python3 Tools/test_optional_local_actor_evidence.py

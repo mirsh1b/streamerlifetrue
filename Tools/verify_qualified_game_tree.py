@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 
 import windows_game_identity as identity
+import windows_warp_evidence as warp
+import windows_warp_matrix as matrix
 
 REPO = "mirsh1b/streamerlifetrue"
 QUAL = ".github/release-requests/qualified-development-"
@@ -60,6 +62,102 @@ def get_tree(sha, paths=LOCK):
                 trees[child]=matches[0]["sha"]
             prefix=child
     return {k:trees[k] for k in paths}
+def source_lock(version):
+    if not warp.wants_new(version):
+        return LOCK
+    return tuple(dict.fromkeys((*LOCK,"Tools/windows_game_identity.py","Tools/qualified_portable_game.py",
+                               "Tools/verify_qualified_game_tree.py",*warp.NEW_PATHS)))
+
+
+def verifier_paths(version):
+    base=(SMOKE,"Tools/Invoke-WindowsSmoke.ps1","Tools/verify_player_exceptions.py")
+    return tuple(dict.fromkeys((*base,*matrix.PROCEDURE,"Tools/qualified_portable_game.py","Tools/verify_qualified_game_tree.py"))) if warp.wants_new(version) else base
+
+
+def _exact_new_input(root, build, smoke, source, version, kind, archive=None):
+    i,r,input_hash=warp.read_binding(root)
+    warp.expect_binding(i,build,smoke,source,version,archive,kind)
+    tree=api("git/commits/"+source)
+    need(tree.get("sha")==source and tree.get("tree",{}).get("sha")==i["sourceTreeSha"], "WARP input source tree changed")
+    build_jobs=matrix.jobs(build["id"],build["run_attempt"])
+    warp.actual_job(build_jobs,"build",matrix.STEP_BUILD)
+    candidate=matrix.select_artifact(matrix.artifacts(build["id"]),warp.CANDIDATE,build["id"],source)
+    need(candidate["id"]==i["candidateArtifactId"] and candidate["digest"]==i["candidateArtifactSha256"],
+         "Actual original Unity artifact differs from WARP proof")
+    rows=matrix.artifacts(smoke["id"])
+    witness=matrix.select_artifact(rows,warp.WITNESS,smoke["id"],smoke["head_sha"])
+    with tempfile.TemporaryDirectory(prefix="stl-warp-witness-") as temp:
+        other=Path(temp)/"input"
+        matrix.extract_outer(witness,other,lambda n:n in (warp.INPUT_NAME,warp.RUNTIME_NAME),131072)
+        need(warp.read_binding(other)==(i,r,input_hash),"Exact original WARP input witness differs from consolidated receipt")
+    return i,r,input_hash,rows
+
+
+def _new_evidence(build,smoke,source,version,kind,archive=None,qual=None):
+    rows=matrix.artifacts(smoke["id"])
+    aggregate=matrix.select_artifact(rows,warp.ARTIFACT,smoke["id"],smoke["head_sha"])
+    jobs=matrix.jobs(smoke["id"],smoke["run_attempt"])
+    with tempfile.TemporaryDirectory(prefix="stl-qualified-warp-") as temp:
+        root=Path(temp)/"evidence"
+        matrix.extract_outer(aggregate,root,warp.allowed_aggregate_file if kind=="development" else warp.allowed_shipping_artifact,512*1024*1024)
+        # The caller's ordinary version can differ from the exact -rc.n name.
+        runtime=warp.read_json(root/warp.RUNTIME_NAME)
+        expected=runtime.get("version") if kind=="development" else version
+        i,r,input_hash,rows=_exact_new_input(root,build,smoke,source,expected,kind,archive)
+        if kind=="development":
+            phase_artifacts={phase:matrix.select_artifact(rows,warp.PHASE_ARTIFACT+phase,smoke["id"],smoke["head_sha"]) for phase in warp.PHASES}
+            proof=warp.read_json(root/warp.MATRIX_NAME,1024*1024)
+            warp.checked_matrix(root,i,input_hash,proof,jobs,phase_artifacts)
+            # Release qualification independently reads the original three
+            # retained artifact ZIPs, not only the aggregator's claims.
+            for phase,row in zip(warp.PHASES,proof["phases"]):
+                original=Path(temp)/phase
+                matrix.extract_outer(phase_artifacts[phase],original,lambda n:n in (warp.INPUT_NAME,warp.RUNTIME_NAME,warp.PHASE_NAME) or
+                                     warp.allowed_phase_file(n,phase),256*1024*1024)
+                need(warp.read_binding(original)==(i,r,input_hash),"Independent actual original phase used another Player")
+                phase_record=warp.read_json(original/warp.PHASE_NAME,1024*1024)
+                need(warp.sha(original/warp.PHASE_NAME)==row["phaseReceiptSha256"],"Consolidated receipt differs from actual original phase")
+                warp.checked_phase(original,phase,i,input_hash,phase_record)
+            check_evidence(qual,r,warp.text(root/"RuntimeSmoke/smoke.txt"),version)
+        else:
+            warp.checked_shipping_jobs(jobs)
+            warp.checked_boot(root,i,input_hash,warp.read_json(root/warp.BOOT_NAME,1024*1024))
+        return r,i
+
+
+def verify_shipping_warp(source,version,digest,build_id,warp_id):
+    """Return exact ordinary RuntimeRun and pinned WarpInput (None for legacy proof)."""
+    need(os.environ.get("GITHUB_REPOSITORY")==REPO and SHA.fullmatch(source) and VERSION.fullmatch(version) and
+         warp.is_hex(digest) and warp.positive(build_id) and warp.positive(warp_id) and build_id!=warp_id,"Invalid ordinary WARP coordinates")
+    build=api(f"actions/runs/{build_id}");smoke=api(f"actions/runs/{warp_id}")
+    check_run(build,build_id,NATIVE,{"push","workflow_dispatch"})
+    check_run(smoke,warp_id,SMOKE,{"workflow_run","workflow_dispatch"})
+    need(build["head_sha"]==source,"Actual ordinary build used another source")
+    lock=source_lock(version);paths=verifier_paths(version)
+    trusted,actual=get_tree(source,lock),get_tree(smoke["head_sha"],lock)
+    need(all(trusted[p]==actual[p] for p in paths),"Actual ordinary WARP verifier procedure changed")
+    if warp.wants_new(version):
+        return _new_evidence(build,smoke,source,version,"release",digest)
+    # Historical published archives predate independent WARP receipts. Preserve
+    # their exact ordinary native evidence contract; never certify a dev run.
+    jobs=api(f"actions/runs/{warp_id}/jobs?per_page=100")["jobs"]
+    need(any(j["conclusion"]=="success" and any(s["name"]==warp.SHIPPING_STEP and s["conclusion"]=="success" for s in j["steps"]) for j in jobs),
+         "Missing historical ordinary Windows renderer run")
+    with tempfile.TemporaryDirectory() as td:
+        gh("run","download",str(warp_id),"--repo",REPO,"--name",warp.ARTIFACT,"--dir",td)
+        root=Path(td);r=json.loads((root/warp.RUNTIME_NAME).read_text(encoding="utf-8-sig"))
+        need(r.get("schemaVersion")==1 and r.get("buildKind")=="release" and r.get("version")==version and
+             r.get("archiveSha256")==digest and r.get("sourceCommit")==source and str(r.get("buildRunId"))==str(build_id) and
+             not (root/warp.MATRIX_NAME).exists(),"Historical ordinary WARP source/archive/kind mismatch")
+        if (root/warp.INPUT_NAME).exists():
+            # A later actual boot of an ordinary old source is not a legacy
+            # absence exemption: validate its new explicit route as well.
+            i,receipt,input_hash=warp.read_binding(root);warp.expect_binding(i,build,smoke,source,version,digest,"release")
+            warp.checked_boot(root,i,input_hash,warp.read_json(root/warp.BOOT_NAME,1024*1024))
+            return receipt,i
+        return r,None
+
+
 def verify_source(source, version):
     need(os.environ.get("GITHUB_REPOSITORY")==REPO and SHA.fullmatch(source) and VERSION.fullmatch(version), "Invalid repository or shipping commit/version")
     # Read the reviewed qualification from the shipping commit itself rather than ambient main.
@@ -70,19 +168,21 @@ def verify_source(source, version):
     check_run(build,qual["buildRun"],NATIVE,{"push","workflow_dispatch"})
     check_run(smoke,qual["warpRun"],SMOKE,{"workflow_run","workflow_dispatch"})
     need(build["head_sha"]==qual["devSource"], "Actual Development build used another source")
-    jobs=api(f"actions/runs/{qual['warpRun']}/jobs?per_page=100")["jobs"]
-    need(any(j["conclusion"]=="success" and any(s["name"]=="Start actual Windows Player with Direct3D11 WARP" and s["conclusion"]=="success" for s in j["steps"]) for j in jobs), "Missing actual Windows renderer run")
-    with tempfile.TemporaryDirectory() as td:
-        gh("run","download",str(qual["warpRun"]),"--repo",REPO,"--name","windows-warp-smoke-evidence","--dir",td)
-        root=Path(td)
-        receipt=json.loads((root/"RuntimeRun.json").read_text(encoding="utf-8-sig"))
-        check_evidence(qual,receipt,(root/"RuntimeSmoke"/"smoke.txt").read_text(encoding="utf-8-sig"),version)
-    # Preserve the historical lock. For new actual Windows identity packages,
-    # also lock the exact shared native attestation verifier imported by both.
-    locked=(*LOCK,"Tools/windows_game_identity.py") if identity.required(version) else LOCK
-    trusted=get_tree(qual["devSource"],locked); actual_verifier=get_tree(smoke["head_sha"],locked)
-    need(all(trusted[p]==actual_verifier[p] for p in (SMOKE,"Tools/Invoke-WindowsSmoke.ps1","Tools/verify_player_exceptions.py")), "Runtime verifier differs from committed development procedure")
+    locked=source_lock(version); trusted=get_tree(qual["devSource"],locked); actual_verifier=get_tree(smoke["head_sha"],locked)
+    need(all(trusted[p]==actual_verifier[p] for p in verifier_paths(version)), "Runtime verifier differs from committed development procedure")
     need(trusted==get_tree(source,locked), "Shipping game source or native procedure differs from the qualified Development Player")
+    if warp.wants_new(version):
+        receipt,_=_new_evidence(build,smoke,qual["devSource"],version,"development",qual=qual)
+    else:
+        # Preserve the already published 0.1.2 full serial native proof.
+        jobs=api(f"actions/runs/{qual['warpRun']}/jobs?per_page=100")["jobs"]
+        need(any(j["conclusion"]=="success" and any(s["name"]==warp.SHIPPING_STEP and s["conclusion"]=="success" for s in j["steps"]) for j in jobs),
+             "Missing actual historical Windows renderer run")
+        with tempfile.TemporaryDirectory() as td:
+            gh("run","download",str(qual["warpRun"]),"--repo",REPO,"--name",warp.ARTIFACT,"--dir",td)
+            root=Path(td)
+            receipt=json.loads((root/warp.RUNTIME_NAME).read_text(encoding="utf-8-sig"))
+            check_evidence(qual,receipt,(root/"RuntimeSmoke"/"smoke.txt").read_text(encoding="utf-8-sig"),version)
     print(f"Qualified {source}: identical game trees to {qual['devSource']} (Unity {qual['buildRun']}, real Windows WARP {qual['warpRun']}).")
     return receipt
 

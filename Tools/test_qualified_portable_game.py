@@ -37,7 +37,7 @@ class FakeProof:
         self.record={"schemaVersion":1,"gameVersion":"0.1.3","developmentVersion":"0.1.3-rc.3","devSource":SOURCE,"sourceTreeSha":ROOT_TREE,
                      "buildRunId":100,"buildRunAttempt":2,"workflowRunId":102,"workflowRunAttempt":3,
                      "archiveSha256":"e"*64,"archiveSizeBytes":10000000,"candidateArtifactId":200,"candidateArtifactSha256":"sha256:"+"1"*64,"evidence":{}}
-        paths=tuple(dict.fromkeys((*p.native.LOCK,*p.STORAGE_LOCK)))
+        paths=tuple(dict.fromkeys((*p.native.source_lock("0.1.3"),*p.STORAGE_LOCK)))
         hashes={x:hashlib.sha1(x.encode()).hexdigest() for x in paths}
         self.hashes={s:dict(hashes) for s in (SOURCE,SHIP,STORAGE_SOURCE)}
         self.view={}

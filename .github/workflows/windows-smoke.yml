@@ -1,8 +1,7 @@
 name: Windows runtime WARP smoke
 on:
   workflow_run:
-    workflows:
-      - Unity Windows x64 (licensed)
+    workflows: [Unity Windows x64 (licensed)]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -11,80 +10,188 @@ on:
         description: Actual successful trusted Unity Windows x64 run ID
         required: true
         type: string
-
 permissions:
   contents: read
   actions: read
-
 concurrency:
   group: windows-runtime-smoke
   cancel-in-progress: false
-
 jobs:
-  smoke:
-    # No secrets and no execution from PRs or arbitrary artifact sources.
-    if: >
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository)
+  prepare:
+    # No Unity license or write credentials; no PR/untrusted artifact execution.
+    if: >-
+      github.repository == 'mirsh1b/streamerlifetrue' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      kind: ${{ steps.exact.outputs.kind }}
+      source: ${{ steps.exact.outputs.source }}
+      version: ${{ steps.exact.outputs.version }}
+    steps:
+      - name: Checkout trusted verifier and source history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Authenticate exact successful Unity candidate for WARP
+        id: exact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+        run: |
+          set -euo pipefail
+          python3 Tools/windows_warp_matrix.py prepare "$RUN_ID" PreparedRuntime
+      - name: Transfer one immutable WARP Player input
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-warp-pinned-input
+          path: |
+            PreparedRuntime/RuntimePair/StreamerLifeTrue-Windows-x64.zip
+            PreparedRuntime/RuntimePair/streamerlifetrue-win-x64.json
+            PreparedRuntime/WarpInput.json
+            PreparedRuntime/RuntimeRun.json
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Retain source and archive witness independently of worker success
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-warp-input-witness
+          path: |
+            PreparedRuntime/WarpInput.json
+            PreparedRuntime/RuntimeRun.json
+          if-no-files-found: error
+          retention-days: 7
+  development:
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'development'
+    name: development (${{ matrix.phase }})
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [apartment, desktop, player]
+    env:
+      WARP_PHASE: ${{ matrix.phase }}
     steps:
       - name: Checkout trusted verifier
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          sparse-checkout: Tools
           persist-credentials: false
-      - name: Get and authenticate actual successful native-build artifact
+      - name: Download the same authenticated original candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-warp-pinned-input
+          path: Input
+      - name: Reverify exact source and archive on independent Windows worker
+        shell: pwsh
+        run: |
+          python Tools/windows_warp_matrix.py worker Input RuntimePlayer PhaseEvidence $env:WARP_PHASE
+          if($LASTEXITCODE -ne 0){throw 'Wrong native test input'}
+      - name: Run actual Development WARP probe
+        id: probe
+        shell: pwsh
+        run: |
+          Tools/Invoke-WindowsSmoke.ps1 -PlayerDirectory RuntimePlayer -OutputDirectory PhaseEvidence/RuntimeSmoke -BuildKind development -ProbeName $env:WARP_PHASE
+      - name: Bind actual Development phase receipt
+        if: always()
+        env:
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        shell: pwsh
+        run: |
+          python Tools/windows_warp_matrix.py stamp PhaseEvidence $env:WARP_PHASE $env:PROBE_OUTCOME
+          if($LASTEXITCODE -ne 0){throw 'No complete clean actual native phase pass'}
+      - name: Retain exact Development phase receipt and logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-warp-phase-${{ matrix.phase }}
+          path: |
+            PhaseEvidence/WarpInput.json
+            PhaseEvidence/RuntimeRun.json
+            PhaseEvidence/PhaseProof.json
+            PhaseEvidence/RuntimeSmoke/smoke.txt
+            PhaseEvidence/RuntimeSmoke/${{ matrix.phase }}-Player.log
+            PhaseEvidence/RuntimeSmoke/${{ matrix.phase }}-evidence/*.png
+            PhaseEvidence/RuntimeSmoke/${{ matrix.phase }}-evidence/*.txt
+            PhaseEvidence/RuntimeSmoke/${{ matrix.phase }}-evidence/capture.json
+          if-no-files-found: warn
+          retention-days: 7
+  consolidate-development:
+    needs: [prepare, development]
+    if: always() && needs.prepare.outputs.kind == 'development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout trusted verifier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Consolidate actual independent Development WARP results
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          MATRIX_RESULT: ${{ needs.development.result }}
+        run: python3 Tools/windows_warp_matrix.py consolidate Consolidated "$MATRIX_RESULT"
+      - name: Retain consolidated actual Windows smoke evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-warp-smoke-evidence
+          path: Consolidated/
+          if-no-files-found: warn
+          retention-days: 7
+  smoke:
+    # Ordinary shipping is a separate genuine boot, never a Development probe.
+    needs: prepare
+    if: needs.prepare.outputs.kind == 'release'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout trusted verifier
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Download the authenticated ordinary candidate
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: windows-warp-pinned-input
+          path: Input
+      - name: Reverify exact ordinary shipping archive
         shell: pwsh
         run: |
-          $ErrorActionPreference='Stop'
-          if ($env:RUN_ID -notmatch '^[0-9]{1,20}$') { throw 'Invalid build run id.' }
-          $r=gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID" | ConvertFrom-Json
-          if ($LASTEXITCODE -ne 0) { throw 'Could not verify build run.' }
-          if ($r.conclusion -ne 'success' -or $r.status -ne 'completed' -or $r.path -ne '.github/workflows/unity-windows.yml' -or $r.head_branch -ne 'main' -or $r.head_repository.full_name -ne $env:GITHUB_REPOSITORY -or $r.event -notin @('push','workflow_dispatch')) { throw 'Not an authentic successful trusted-main Unity build.' }
-          $sha=$r.head_sha
-          if ($sha -notmatch '^[a-f0-9]{40}$') { throw 'Invalid source commit.' }
-          $state=gh api "repos/$env:GITHUB_REPOSITORY/compare/$sha...main" --jq .status
-          if ($LASTEXITCODE -ne 0 -or $state -notin @('ahead','identical')) { throw 'Untrusted source ancestry.' }
-          gh run download $env:RUN_ID --repo $env:GITHUB_REPOSITORY --name Streamer-Life-True-Windows-x64-candidate --dir RuntimePair
-          if ($LASTEXITCODE -ne 0) { throw 'No actual build artifact to test.' }
-          python Tools/verify_release_pair.py --kind game --directory RuntimePair --expected-commit $sha --allow-development
-          if ($LASTEXITCODE -ne 0) { throw 'Runtime archive verification failed.' }
-          Expand-Archive -LiteralPath 'RuntimePair/StreamerLifeTrue-Windows-x64.zip' -DestinationPath RuntimePlayer
-          "VERIFIED_BUILD_SHA=$sha" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $verifiedManifest=Get-Content RuntimePair/streamerlifetrue-win-x64.json -Raw | ConvertFrom-Json
-          $verifiedKind=if($verifiedManifest.buildKind -eq "development"){"development"}else{"release"}
-          @{
-            schemaVersion=1
-            buildRunId=$env:RUN_ID
-            sourceCommit=$sha
-            version=$verifiedManifest.version
-            archiveSha256=$verifiedManifest.sha256
-            buildKind=$verifiedKind
-          } | ConvertTo-Json | Set-Content -LiteralPath RuntimeRun.json -Encoding utf8
-          $manifest=Get-Content RuntimePair/streamerlifetrue-win-x64.json -Raw | ConvertFrom-Json
-          $kind=if($manifest.buildKind -eq "development"){"development"}else{"release"}
-          "VERIFIED_BUILD_KIND=$kind" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "VERIFIED_REQUIRE_BOOTSTRAP=$($null -ne $manifest.buildKind)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          python Tools/windows_warp_matrix.py worker Input RuntimePlayer Evidence release
+          if($LASTEXITCODE -ne 0){throw 'Wrong ordinary Player input'}
       - name: Start actual Windows Player with Direct3D11 WARP
+        id: probe
         shell: pwsh
         run: |
-          Tools/Invoke-WindowsSmoke.ps1 -PlayerDirectory RuntimePlayer -OutputDirectory RuntimeSmoke -BuildKind $env:VERIFIED_BUILD_KIND
+          Tools/Invoke-WindowsSmoke.ps1 -PlayerDirectory RuntimePlayer -OutputDirectory Evidence/RuntimeSmoke -BuildKind release
+      - name: Bind actual ordinary Windows boot receipt
+        if: always()
+        env:
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        shell: pwsh
+        run: |
+          python Tools/windows_warp_matrix.py stamp Evidence release $env:PROBE_OUTCOME
+          if($LASTEXITCODE -ne 0){throw 'No complete clean ordinary native boot'}
       - name: Record actual Windows smoke logs and game-window image if captured
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: windows-warp-smoke-evidence
           path: |
-            RuntimeRun.json
-            RuntimeSmoke/**/*.log
-            RuntimeSmoke/**/*.txt
-            RuntimeSmoke/**/*.png
-            RuntimeSmoke/**/capture.json
+            Evidence/WarpInput.json
+            Evidence/RuntimeRun.json
+            Evidence/ReleaseBootProof.json
+            Evidence/RuntimeSmoke/Player.log
+            Evidence/RuntimeSmoke/smoke.txt
+            Evidence/RuntimeSmoke/game-window.png
           if-no-files-found: warn
           retention-days: 7
