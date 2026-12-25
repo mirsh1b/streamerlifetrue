@@ -277,7 +277,7 @@ namespace StreamerLifeTrue
 
         internal bool IsValid()
         {
-            if (!ValidCreators() || !ValidHousehold() || !ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+            if (!ValidCreators() || !ValidHousehold() || !ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || !CanSelectGameQualityHeight(GameQualityHeight) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
                 Balance < 0 || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||
