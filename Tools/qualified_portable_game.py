@@ -276,7 +276,7 @@ def prove(record, ordinary_qual, shipping_source, version, client):
     commit=client.api("git/commits/"+record["devSource"])
     need(commit.get("sha")==record["devSource"] and commit.get("tree",{}).get("sha")==record["sourceTreeSha"],
          "Native receipt did not bind the exact Development source tree")
-    paths=tuple(dict.fromkeys((*native.LOCK,*STORAGE_LOCK)))
+    paths=tuple(dict.fromkeys((*native.source_lock(version),*STORAGE_LOCK)))
     expected=client.trees(record["devSource"], paths)
     need(expected==client.trees(shipping_source, paths), "Shipping game, packaging or storage proof procedure changed since Development")
     verifier=client.trees(storage["head_sha"], paths)
