@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "action": "verify-only",
+  "version": "0.1.3",
+  "shippingBuildRun": 51849789441,
+  "shippingWarpRun": 51850898573,
+  "sourceCommit": "12a1a1578ba5de275255fbd7fe28c560110abc57",
+  "archiveSha256": "542897aa8fa9af518f3b6d89c346b41a4e4f81682cc02bc2de99f12eeb98b10a"
+}
