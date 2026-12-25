@@ -72,5 +72,18 @@
     "detectedLauncher": "1.2.0",
     "detectedGame": "0.1.2",
     "selectedPatchBytes": 55129008
+  },
+  "separateInstallerProof": {
+    "launcherSource": "010d9bda7a73a83dd2b88c278486be6a59637bc5",
+    "host": "isolated temporary Linux filesystem, original managed launcher InstallStore.Update under .NET 8; not Windows UI, not the owner's machine",
+    "base": "exact official game-0.1.1 archive verified by the launcher before staging",
+    "game": "0.1.2",
+    "patchArchiveRequests": 1,
+    "fullTargetArchiveRequests": 0,
+    "expectedFilesFromPublicIndex": 189,
+    "independentlyRehashedInstalledFiles": 189,
+    "oldBuildRetained": true,
+    "freshStoreSelected": "0.1.2",
+    "personalDataAccessed": false
   }
 }
