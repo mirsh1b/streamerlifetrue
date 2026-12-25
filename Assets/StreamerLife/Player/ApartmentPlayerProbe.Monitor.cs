@@ -29,8 +29,8 @@ namespace StreamerLifeTrue
                 CheckProjection(true,seatedPoint);
                 if(size.x==1280)yield return PerformanceWindow("direct-idle");
                 yield return Capture("focus-"+size.x+"x"+size.y);
-                Flow.RouteEscape();
-                yield return SettleView();
+                if(size.x==1280)yield return VerifyTypingEscape();
+                else {Flow.RouteEscape();yield return SettleView();}
                 CheckProjection(false,seatedPoint);
             }
             Flow.RouteEscape();
@@ -85,6 +85,57 @@ namespace StreamerLifeTrue
             deadline=Time.realtimeSinceStartup+4f;
             while(Rig.StreamingMicPose>.12f&&Time.realtimeSinceStartup<deadline)yield return null;
             Check(Rig.StreamingMicPose<=.12f,"real microphone retracts after end");
+        }
+        IEnumerator FocusActualPlayerComposer(InputField field,ComputerDesktop pc,string label)
+        {
+            // Click the real field in the current projection through its actual raycaster.
+            var canvas=DesktopCanvas();yield return null;Canvas.ForceUpdateCanvases();
+            Check(field!=null&&field.IsInteractable(),"actual message composer available: "+label);
+            var rt=(RectTransform)field.transform;
+            var cam=canvas.renderMode==RenderMode.WorldSpace?canvas.worldCamera:null;
+            var pointer=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(cam,rt.TransformPoint(rt.rect.center)),button=PointerEventData.InputButton.Left,clickCount=1};
+            var hits=new List<RaycastResult>();canvas.GetComponent<GraphicRaycaster>().Raycast(pointer,hits);
+            Check(hits.Count>0&&hits[0].gameObject.GetComponentInParent<InputField>()==field&&field.targetGraphic.depth>=0,
+                "real player camera hits composer: "+label);
+            pointer.pointerCurrentRaycast=pointer.pointerPressRaycast=hits[0];pointer.pressPosition=pointer.position;pointer.eligibleForClick=true;
+            var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,pointer,ExecuteEvents.pointerDownHandler);
+            Check(pressed==field.gameObject,"composer receives real pointer press: "+label);
+            pointer.pointerPress=pressed;ExecuteEvents.Execute(pressed,pointer,ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(pressed,pointer,ExecuteEvents.pointerClickHandler);
+            for(int i=0;i<4&&!field.isFocused;i++)yield return null;
+            Check(pc.HasTypingFocus&&field.isFocused&&EventSystem.current.currentSelectedGameObject==field.gameObject,
+                "actual typing owner and caret in projection: "+label);
+        }
+        IEnumerator VerifyTypingEscape()
+        {
+            var pc=apartment.GetComponentInChildren<ComputerDesktop>();
+            Check(pc&&Flow.ComputerView==ComputerViewMode.Focus,"typing precedence checks the actual F2 mode");
+            Click("Связь с авторами");yield return null;yield return null;
+            Click("ЛС nika");yield return null;yield return null;
+            if(!Career.Profile.IsCreatorFriend("nika"))
+            {Click("Добавить стримера");yield return null;yield return null;}
+            var messaging=pc.ProbeWindow("Messenger");
+            Check(messaging&&Career.Profile.IsCreatorFriend("nika"),"real friend conversation mounted on F2 monitor");
+            var field=messaging.GetComponentInChildren<InputField>();
+            yield return FocusActualPlayerComposer(field,pc,"F2");
+            foreach(char ch in "Черновик")
+            {var key=new Event{type=EventType.KeyDown,character=ch};field.ProcessEvent(key);}
+            yield return null;
+            Check(field.text=="Черновик"&&field.caretPosition==field.text.Length&&pc.HasTypingFocus,
+                "actual F2 keyboard path advances caret in unsent Cyrillic draft");
+            Flow.RouteEscape();yield return null;
+            Check(!pc.HasTypingFocus&&Flow.ComputerView==ComputerViewMode.Focus&&messaging.gameObject.activeInHierarchy&&field.text=="Черновик",
+                "first normal game Escape releases typing without leaving physical monitor focus or wiping draft");
+            Flow.RouteEscape();yield return SettleView();
+            Check(Flow.ComputerView==ComputerViewMode.Physical&&messaging.gameObject.activeInHierarchy&&field.text=="Черновик",
+                "unowned F2 Escape still returns to physical glass without remounting conversation");
+            yield return FocusActualPlayerComposer(field,pc,"physical");
+            Flow.RouteEscape();yield return null;
+            Check(!pc.HasTypingFocus&&messaging.gameObject.activeInHierarchy&&Flow.Mode==ApartmentMode.Computer&&field.text=="Черновик",
+                "first physical Escape releases typing and keeps seated app");
+            Flow.RouteEscape();yield return null;
+            Check(!messaging.gameObject.activeSelf&&Flow.Mode==ApartmentMode.Computer&&field.text=="Черновик",
+                "second physical Escape dismisses only the foreground app and retains draft");
         }
         IEnumerator LiveBreakJourney(StreamSession live)
         {

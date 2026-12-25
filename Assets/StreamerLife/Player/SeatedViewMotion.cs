@@ -29,12 +29,12 @@ namespace StreamerLifeTrue
     }
 
     // Desktop layer precedence, independent of Unity key events. A captured mini-game owns Esc
-    // first; app-menu modal closes before fullscreen focus; the room comes after both.
+    // first; active typing and the app-menu modal close before fullscreen focus; the room comes after both.
     internal enum SeatedEscape { Desktop, PhysicalView }
     internal static class SeatedViewPolicy
     {
-        public static SeatedEscape Escape(bool captured,bool focusView,bool systemPopup=false)
-            => !captured&&!systemPopup&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop;
+        public static SeatedEscape Escape(bool captured,bool focusView,bool systemPopup=false,bool typing=false)
+            => !captured&&!systemPopup&&!typing&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop;
         public static bool MayToggle(ApartmentMode mode,bool initialized,bool focused,bool paused)
             => initialized&&focused&&!paused&&mode==ApartmentMode.Computer;
     }

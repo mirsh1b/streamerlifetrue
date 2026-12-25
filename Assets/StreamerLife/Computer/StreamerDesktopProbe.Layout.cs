@@ -233,7 +233,13 @@ namespace StreamerLifeTrue
                     Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
                     if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"messenger");
-                    Check("Escape dismisses top actual app",desktop.HandleEscape()&&!second.gameObject.activeSelf);
+                    // Capturing physical glass happens at 100/130%, not at 115%. Do not
+                    // rely on those projection transitions incidentally releasing the caret.
+                    yield return FocusComposer(dm,label+" before Escape");
+                    Check("first Escape releases real typing but keeps same app and unsent draft",
+                        desktop.HandleEscape()&&!desktop.ProbeTypingOwned&&second.gameObject.activeSelf&&dm.text==draft&&desktop.ProbeTopWindow==second);
+                    Check("second Escape dismisses top actual app without clearing draft",
+                        desktop.HandleEscape()&&!second.gameObject.activeSelf&&dm.text==draft);
                     yield return Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));yield return Click("Свернуть платформу");
                     yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
                     // PC catalog's category controls reflect actual server-model-free products.
