@@ -53,6 +53,7 @@ namespace StreamerLifeTrue
         internal SceneConsolePanel SceneConsole=>devices?.Console;
         public Transform StudioLens => devices?.Lens;
         public Transform StudioSubject => devices?.Subject;
+        internal Transform StudioFramingCenter => devices?.FramingCenter;
         public void SetStudioEquipment(string cameraSku,string pcSku,string controllerSku)
             => devices?.Apply(cameraSku,pcSku,controllerSku);
         public void SetPerformerSeated(bool seated) => devices?.SetPerformerSeated(seated);

@@ -33,7 +33,7 @@ namespace StreamerLifeTrue
                     "fixture installed paid equipment with regular career commands: "+sku);
             yield return null;yield return Seat();yield return SettleView();
             var pc=apartment.GetComponentInChildren<ComputerDesktop>();
-            Check(pc&&Rig.StudioLens&&Rig.StudioSubject&&Rig.SecondaryScreenCenter&&
+            Check(pc&&Rig.StudioLens&&Rig.StudioSubject&&Rig.StudioFramingCenter&&Rig.SecondaryScreenCenter&&
                 Rig.SecondaryScreenCenter.gameObject.activeInHierarchy,"actual camera, actor and two physical monitors are fitted");
             var mainGlow=Rig.ScreenCenter.GetComponentInChildren<Light>(true);
             var sideGlow=Rig.SecondaryScreenCenter.GetComponentInChildren<Light>(true);
@@ -50,17 +50,24 @@ namespace StreamerLifeTrue
                 " nits; same room emitter for first-person and viewer lenses");
             var actor=Rig.StudioSubject.GetComponentInParent<StudioActor>();
             Transform gaze=null,hips=null,leftWrist=null,rightWrist=null;
+            Transform leftShoulder=null,rightShoulder=null,leftElbow=null,rightElbow=null,crown=null;
             if(actor)foreach(var t in actor.GetComponentsInChildren<Transform>())
             {
                 if(t.name=="Анатомическая ось взгляда")gaze=t;
                 if(t.name=="Hips")hips=t;
                 if(t.name=="LeftHand")leftWrist=t;
                 if(t.name=="RightHand")rightWrist=t;
+                if(t.name=="LeftArm")leftShoulder=t;
+                if(t.name=="RightArm")rightShoulder=t;
+                if(t.name=="LeftForeArm")leftElbow=t;
+                if(t.name=="RightForeArm")rightElbow=t;
+                if(t.name=="StudioCrown")crown=t;
             }
             Check(actor&&actor.isActiveAndEnabled&&gaze,"real seated performer exposes the anatomical head/gaze axis");
             bool skinned=actor.GetComponentInChildren<SkinnedMeshRenderer>()!=null;
-            Check(!skinned||(hips&&leftWrist&&rightWrist),"skinned public model exposes hips and both contact wrists");
-            report.AppendLine(skinned?"PORTRAIT source=public packaged skinned model":"PORTRAIT source=public built-in procedural host; no individual wrist bones");
+            Check(leftShoulder&&rightShoulder&&leftElbow&&rightElbow&&leftWrist&&rightWrist&&(skinned?hips:crown),
+                "real model exposes both shoulders, elbow and wrist joints and crown or skinned seat root");
+            report.AppendLine(skinned?"PORTRAIT source=public packaged skinned model":"PORTRAIT source=public built-in procedural host with anatomical contact landmarks");
             Click("Режиссёрская");yield return null;
             Click("Режиссёрская сцена 2");yield return null;
             Click("Пуск или остановка трансляции");yield return null;
@@ -71,7 +78,7 @@ namespace StreamerLifeTrue
             // Set up the second screen's actual audience-return control; not a pointer-hit assertion.
             ButtonNamed(pc.ProbeSideOutput,"Открыть эфир на втором").onClick.Invoke();yield return null;
             var lens=Rig.StudioLens;var position=lens.position;var rotation=lens.rotation;
-            var frameCenter=Rig.StudioSubject.position;var seatBase=hips?hips.position:actor.transform.position;
+            var frameCenter=Rig.StudioFramingCenter.position;var seatBase=hips?hips.position:actor.transform.position;
             Flow.ApplySeatedControls(true,0,0,0,false);
             Check(Flow.IsInspectingDesk,"real RMB toggles freely looking around the computer");
             Vector3 primary=Rig.ScreenCenter.position, side=Rig.SecondaryScreenCenter.position;
@@ -97,7 +104,7 @@ namespace StreamerLifeTrue
                 Check(pc.ProbeWebcamFrames>first+1&&ReferenceEquals(live,Career.ActiveSession),
                     "fresh on-air webcam frames, not a frozen or restarted session: "+labels[i]);
                 Visual(Vector3.Distance(position,lens.position)<.0001f&&Quaternion.Angle(rotation,lens.rotation)<.05f&&
-                    Vector3.Distance(Rig.StudioSubject.position,frameCenter)<.0001f&&
+                    Vector3.Distance(Rig.StudioFramingCenter.position,frameCenter)<.0001f&&
                     Vector3.Distance(hips?hips.position:actor.transform.position,seatBase)<.012f,
                     "same physical lens, framing and seated root: "+labels[i]);
                 if(glass[i])
@@ -120,17 +127,31 @@ namespace StreamerLifeTrue
                 foreach(var c in UnityEngine.Object.FindObjectsByType<Camera>(FindObjectsInactive.Exclude))
                     if(c.targetTexture==output){optical=c;break;}
                 Check(optical&&Vector3.Distance(optical.transform.position,lens.position)<.0001f&&
-                    Vector3.Angle(optical.transform.forward,frameCenter-lens.position)<.08f,
+                    Vector3.Angle(optical.transform.forward,frameCenter-lens.position)<.08f&&
+                    Mathf.Abs(optical.fieldOfView-StudioDevices.PortraitVerticalFov)<.01f,
                     "renderer used the installed fixed physical lens and framing center: "+labels[i]);
                 var face=optical.WorldToViewportPoint(gaze.position);
                 Visual(face.z>optical.nearClipPlane&&face.x>.1f&&face.x<.9f&&face.y>.1f&&face.y<.95f,
                     "seated face falls inside the real program image: "+labels[i]);
-                if(skinned)
+                // The fixed medium shot must show more than the face. Project genuine
+                // anatomical landmarks from the rendered pose, including the part of each
+                // forearm nearest the keyboard/mouse (80 percent from elbow to wrist).
+                // No camera, rig or gaze target is adjusted for these checks.
+                Vector3 headTop=crown?crown.position:gaze.position+gaze.up*.105f-gaze.forward*.035f;
+                var framed=new[]{headTop,leftShoulder.position,rightShoulder.position,leftElbow.position,rightElbow.position,
+                    Vector3.Lerp(leftElbow.position,leftWrist.position,.8f),Vector3.Lerp(rightElbow.position,rightWrist.position,.8f)};
+                var parts=new[]{"crown","left shoulder","right shoulder","left elbow","right elbow","left outer forearm","right outer forearm"};
+                for(int j=0;j<framed.Length;j++)
                 {
-                    if(i==0){wristL=leftWrist.position;wristR=rightWrist.position;}
-                    else Visual(Vector3.Distance(wristL,leftWrist.position)<.04f&&Vector3.Distance(wristR,rightWrist.position)<.04f,
-                        "both wrists retain their desk contacts during a plain gaze shift: "+labels[i]);
+                    var v=optical.WorldToViewportPoint(framed[j]);
+                    report.AppendLine("FRAMING "+labels[i]+" "+parts[j]+" projected="+v.ToString("F4"));
+                    Visual(v.z>optical.nearClipPlane&&v.x>.025f&&v.x<.975f&&v.y>.025f&&v.y<.975f,
+                        "fixed lens shows "+parts[j]+": "+labels[i]);
                 }
+                if(i==0){wristL=leftWrist.position;wristR=rightWrist.position;}
+                else Visual(Vector3.Distance(wristL,leftWrist.position)<.04f&&Vector3.Distance(wristR,rightWrist.position)<.04f,
+                    "both wrists retain their desk contacts during a plain gaze shift: "+labels[i]);
+                PresenterGeometryGate.Read(Rig,actor,optical,labels[i],Visual);
                 shots.Add(ReadPortrait(output,labels[i]));directions.Add(gaze.forward);
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,"PORTRAIT {0} actual={1}x{2} frame={3} headWorld={4} playerWorld={5} lens={6} current=room",
                     labels[i],output.width,output.height,pc.ProbeWebcamFrames,gaze.forward.ToString("F4"),Flow.Player.Eyes.transform.forward.ToString("F4"),position.ToString("F4")));

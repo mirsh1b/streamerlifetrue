@@ -6,6 +6,10 @@ namespace StreamerLifeTrue
     // A presentation of the equipped gear. It cannot buy anything or write a career.
     internal sealed class StudioDevices
     {
+        // Medium wide-angle desk shot, calibrated once to the seated work area. The
+        // presenter and gaze never drive the mount or FOV after installation.
+        internal const float PortraitVerticalFov=74f;
+        internal static Vector3 NeutralFramingPoint=>new Vector3(0,.93f,-.57f);
         readonly WorkstationRig rig;
         Transform camera, controller, tower;
         Transform[] fans=Array.Empty<Transform>();
@@ -14,6 +18,7 @@ namespace StreamerLifeTrue
         public Transform Lens {get;private set;}
         readonly Transform framing; StudioActor actor;
         public Transform Subject => actor && actor.Subject ? actor.Subject : framing;
+        internal Transform FramingCenter=>framing;
         bool seated;
         public void SetPerformerSeated(bool value)
         {
@@ -25,7 +30,7 @@ namespace StreamerLifeTrue
         public StudioDevices(WorkstationRig rig)
         {
             this.rig=rig;
-            framing=Point("StudioSubject",rig.transform,new Vector3(0,1.17f,-.738f));
+            framing=Point("Нейтральная рамка рабочего места",rig.transform,NeutralFramingPoint);
         }
         static Transform Point(string name,Transform parent,Vector3 pos)
         {
@@ -60,7 +65,7 @@ namespace StreamerLifeTrue
                     if(camera){
                         if(!actor){var renderer=rig.Monitor.GetComponent<Renderer>();if(renderer && renderer.sharedMaterial)actor=StudioActor.Create(rig.transform,renderer.sharedMaterial);}
                         Lens=Point("StudioLens",camera,lens);
-                    Lens.rotation=Quaternion.LookRotation(Subject.position-Lens.position,rig.transform.up);}
+                    Lens.rotation=Quaternion.LookRotation(framing.position-Lens.position,rig.transform.up);}
                 }
                 SetPerformerSeated(seated);cameraId=c;
             }
