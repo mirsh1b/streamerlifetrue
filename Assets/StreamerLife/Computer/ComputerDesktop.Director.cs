@@ -23,8 +23,9 @@ namespace StreamerLifeTrue
             studioLens=lens;
         }
         bool LensReady=>studioLens!=null&&studioLens.gameObject.activeInHierarchy;
-        static int NextChoice(int n,int[] choices){int at=Array.IndexOf(choices,n);return choices[(at+1)%choices.Length];}
-        static readonly int[] heights={180,360,540},rates={10,15,24},bitrates={400,1200,2500,4500};
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal int ProbeWebcamRequestedRate=>virtualFeed?.ProbeRequestedRate??0;
+#endif
         private void BuildDirector()
         {
             var canvas=DeskWidgets.Box(body,"Программный выход студии",0,0,664,505);
@@ -52,9 +53,9 @@ namespace StreamerLifeTrue
                 btn.interactable=scene==BroadcastScene.Game||(LensReady&&career.Profile.CameraFeed.Available);
             }
             encodeMode=ui.Label(rack,"Кодировщик",13,94,409,41,"",16,true);
-            ui.Button(rack,"Размер кадра",12,140,133,37,"Размер",()=>SetEncoder(NextChoice(encoderHeight,heights),encoderFps,encoderKbps));
-            ui.Button(rack,"Частота кадров",151,140,133,37,"Частота",()=>SetEncoder(encoderHeight,NextChoice(encoderFps,rates),encoderKbps));
-            ui.Button(rack,"Битрейт",290,140,133,37,"Битрейт",()=>SetEncoder(encoderHeight,encoderFps,NextChoice(encoderKbps,bitrates)));
+            ui.Button(rack,"Размер кадра",12,140,133,37,"Размер",()=>SetEncoder(StudioEncoder.NextHeight(encoderHeight),encoderFps,encoderKbps));
+            ui.Button(rack,"Частота кадров",151,140,133,37,"Частота",()=>SetEncoder(encoderHeight,StudioEncoder.NextRate(encoderFps),encoderKbps));
+            ui.Button(rack,"Битрейт",290,140,133,37,"Битрейт",()=>SetEncoder(encoderHeight,encoderFps,StudioEncoder.NextBitrate(encoderKbps)));
             qualityState=ui.Label(rack,"Выход устройства",13,181,409,56,"",15,false,DeskPalette.Soft);
             var mix=BuildMixer(rack,13,244,409,false);
             ui.Fill(rack,"Разделитель",13,371,409,1,DeskPalette.Rim);
@@ -68,13 +69,8 @@ namespace StreamerLifeTrue
         }
         void CameraOutput(out int w,out int h,out int fps)
         {
-            var cap=career.Profile.CameraFeed;
-            fps=cap.Available?Math.Min(cap.FramesPerSecond,encoderFps):0;
-            h=cap.Available?Math.Min(cap.Height,encoderHeight):0;
-            w=cap.Available?Math.Min(cap.Width,h*16/9):0;
-            // Simulated local encoder: a constrained budget reduces its actual texture resolution.
-            if(fps>0&&w>0){float budget=encoderKbps*1000f/(fps*w*h);if(budget<.18f){float ratio=Mathf.Sqrt(budget/.18f);w=(int)(w*ratio);h=(int)(h*ratio);}}
-            w=w/2*2;h=h/2*2;
+            var output=StudioEncoder.CameraOutput(career.Profile.CameraFeed,encoderHeight,encoderFps,encoderKbps);
+            w=output.Width;h=output.Height;fps=output.FramesPerSecond;
         }
         bool PrimaryFrameInView=>!DirectSide&&MonitorFrameDemand.PotentiallyVisible(roomCamera,screenAnchor,.578f,.325125f,IsDirectMonitor);
         bool SideFrameInView=>HasSide&&(!IsDirectMonitor||DirectSide)&&MonitorFrameDemand.PotentiallyVisible(roomCamera,sideAnchor,.43928f,.247095f,DirectSide);
