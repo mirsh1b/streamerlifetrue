@@ -1,4 +1,4 @@
-"""Offline checks for RC2 native storage evidence authentication.
+"""Offline checks for reviewed RC2/RC3/RC4 native storage evidence authentication.
 Only inert strings, synthetic archive wrappers and temporary file fixtures; no Unity or real save.
 """
 import contextlib
@@ -51,7 +51,7 @@ class NativeEvidence(unittest.TestCase):
             report=(marker+"; actual company/product Streamer Life; version "+version if kind=="brand" else
                     marker+" — exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
             (self.evidence/(prefix+"-"+phase+".txt")).write_text(report,encoding="utf-8")
-            identity=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version+"\n" if version=="0.1.3-rc.3" else "")
+            identity=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version+"\n" if version in ("0.1.3-rc.3","0.1.3-rc.4") else "")
             (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+identity+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
         if kind=="brand":
             summary=("legacy actual Windows Player PASS\ncurrent actual Windows Player PASS\n"
@@ -59,7 +59,7 @@ class NativeEvidence(unittest.TestCase):
         else:
             summary=("write native process: PASS\nread native process: PASS\n"
                      "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SRC+". No shipping marker or GPU benchmark.\n")
-        if kind=="brand" and version=="0.1.3-rc.3":summary=summary.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
+        if kind=="brand" and version in ("0.1.3-rc.3","0.1.3-rc.4"):summary=summary.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
         (self.evidence/(prefix+"-native-result.txt")).write_text(summary,encoding="utf-8")
 
     def test_distinct_good_brand(self):
@@ -128,7 +128,8 @@ class NativeEvidence(unittest.TestCase):
     def test_unrelated_versions_never_eligible(self):
         self.assertTrue(n.eligible_request({"version":n.VERSION,"kind":"development"}))
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.3","kind":"development"}))
-        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.4","development"),("0.1.2","development"),(n.VERSION,"shipping")):
+        self.assertTrue(n.eligible_request({"version":"0.1.3-rc.4","kind":"development"}))
+        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.5","development"),("0.1.2","development"),(n.VERSION,"shipping")):
             self.assertFalse(n.eligible_request(dict(version=v,kind=k)))
         self.assertFalse(n.eligible_request(dict(version=n.VERSION,kind="development",other=True)))
 
@@ -187,7 +188,7 @@ class NativeEvidence(unittest.TestCase):
         r=dict(schemaVersion=1,action="verify-only",buildRunId=RUN,expectedSource=SRC,
                expectedArchiveSha256=DIGEST,expectedVersion="0.1.3-rc.3")
         self.assertEqual(n.guarded_request(r),r)
-        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.4"),
+        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.5"),
                         dict(expectedSource="latest"),dict(expectedArchiveSha256="wrong"),dict(buildRunId=True),dict(other=True)):
             with self.assertRaises(ValueError):n.guarded_request({**r,**changed})
 
@@ -219,6 +220,27 @@ class NativeEvidence(unittest.TestCase):
             log.write_text(original.replace("<empty>","<null>"),encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):n.complete("adjacent",self.receipt,self.evidence)
         self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["probeBlobShas"],n.probe_pins(version))
+
+    def test_rc4_corrected_exact_fixture_pins_and_version_marker_not_relabelled(self):
+        rc3="0.1.3-rc.3";rc4="0.1.3-rc.4"
+        v3=n.probe_pins(rc3);v4=n.probe_pins(rc4)
+        self.assertEqual(set(v3),set(v4))
+        self.assertEqual({p for p in v3 if v3[p]!=v4[p]},{
+            "Tools/Invoke-BrandStorageSmoke.ps1", "Tools/prepare_native_brand_fixture.py"})
+        self.assertEqual(v4["Tools/Invoke-BrandStorageSmoke.ps1"],"be758bdea3099022ca4b6a3478930794dd13e501")
+        self.assertEqual(v4["Tools/prepare_native_brand_fixture.py"],"9397cfb13240f6bb5571b5e94006ab53ffc4ed9a")
+        r={**input_record(),"version":rc4,"probeBlobShas":v4}
+        self.receipt.write_text(json.dumps(r), encoding="utf-8")
+        self.write_phase_fixture("brand",rc4)
+        with patch.dict(os.environ,env("brand",rc4),clear=True):
+            with self.assertRaises(ValueError):n.validate_run({**r,"probeBlobShas":v3})
+            path=self.evidence/"brand-current-Player.log"
+            original=path.read_text(encoding="utf-8")
+            path.write_text(original.replace("version="+rc4,"version="+rc3),encoding="utf-8")
+            with self.assertRaises(ValueError):n.complete("brand",self.receipt,self.evidence)
+            path.write_text(original,encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):n.complete("brand",self.receipt,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],rc4)
 
 if __name__=="__main__":
     print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)

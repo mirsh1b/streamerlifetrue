@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Third independent read-only ordinary local STAC4 fixture proof.
-Only reuse an authenticated RC2 input from the real successful brand/adjacent workflow.
+Only reuse an authenticated reviewed Development candidate input from the real successful brand/adjacent workflow.
 No owner file, avatar transfer, Unity build, private-save access or publication.
 """
 from __future__ import annotations

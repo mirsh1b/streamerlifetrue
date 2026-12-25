@@ -99,6 +99,19 @@ class OptionalNativeTests(unittest.TestCase):
         self.assertEqual(o.storage_input(r,STORAGE,1),r)
         with self.assertRaises(ValueError):o.storage_input({**r,"probeBlobShas":n.PROBE_PINS},STORAGE,1)
 
+    def test_rc4_storage_snapshot_requires_corrected_fixture_and_exact_optional_marker(self):
+        rc3="0.1.3-rc.3";rc4="0.1.3-rc.4"
+        r={**mandatory(),"version":rc4,"probeBlobShas":n.probe_pins(rc4)}
+        self.assertEqual(o.storage_input(r,STORAGE,1),r)
+        with self.assertRaises(ValueError):o.storage_input({**r,"probeBlobShas":n.probe_pins(rc3)},STORAGE,1)
+        self.snap.write_text(json.dumps({**snapshot(),"version":rc4}),encoding="utf-8")
+        self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+rc3+"\n",encoding="utf-8")
+        with patch.dict(os.environ,env(rc4),clear=True):
+            with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+            self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+rc4+"\n",encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):o.complete(self.snap,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"OptionalLocalActorReceipt.json")["version"],rc4)
+
 if __name__=="__main__":
     print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
     unittest.main()

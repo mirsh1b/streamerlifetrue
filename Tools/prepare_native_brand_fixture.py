@@ -43,8 +43,17 @@ def prepare(output, dotnet="dotnet"):
         shutil.copyfile(ROOT / "Tools/LegacySaveProof/BrandV5Writer.cs", scratch / "BrandV5Writer.cs")
         project = scratch / "BrandV5Writer.csproj"
         project.write_text(PROJECT, encoding="utf-8")
-        subprocess.run([dotnet, "run", "--project", str(project), "-c", "Release", "--", str(target)],
-                       check=True, cwd=scratch, env=dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1"))
+        # Avoid long-lived compiler/MSBuild processes locking the temporary
+        # source directory on Windows (observed WinError32 after a successful writer).
+        # Compile the exact historical sources, then run the produced DLL from
+        # outside the scratch directory, without shared build servers.
+        env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_CLI_USE_MSBUILD_SERVER="0", MSBUILDDISABLENODEREUSE="1")
+        compiled = scratch / "compiled"
+        subprocess.run([dotnet, "build", str(project), "-c", "Release", "--disable-build-servers",
+                        "-p:UseSharedCompilation=false", "--output", str(compiled)],
+                       check=True, cwd=scratch.parent, env=env)
+        subprocess.run([dotnet, str(compiled / "BrandV5Writer.dll"), str(target)],
+                       check=True, cwd=scratch.parent, env=env)
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
