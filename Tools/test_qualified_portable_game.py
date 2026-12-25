@@ -34,7 +34,7 @@ def paged(key,items):return {key:items,"total_count":len(items)}
 
 class FakeProof:
     def __init__(self):
-        self.record={"schemaVersion":1,"gameVersion":"0.1.3","developmentVersion":"0.1.3-rc.2","devSource":SOURCE,"sourceTreeSha":ROOT_TREE,
+        self.record={"schemaVersion":1,"gameVersion":"0.1.3","developmentVersion":"0.1.3-rc.3","devSource":SOURCE,"sourceTreeSha":ROOT_TREE,
                      "buildRunId":100,"buildRunAttempt":2,"workflowRunId":102,"workflowRunAttempt":3,
                      "archiveSha256":"e"*64,"archiveSizeBytes":10000000,"candidateArtifactId":200,"candidateArtifactSha256":"sha256:"+"1"*64,"evidence":{}}
         paths=tuple(dict.fromkeys((*p.native.LOCK,*p.STORAGE_LOCK)))
@@ -60,15 +60,17 @@ class FakeProof:
                 details=("actual company/product Streamer Life; version "+r["developmentVersion"] if name=="brand" else
                     "exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
                 content[report]=(expected+" — "+details+"\n").encode()
-                content[log]=(expected+"\nSynthetic clean test log only\n").encode()
+                identity_line=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; "
+                   "company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+r["developmentVersion"])
+                content[log]=(identity_line+"\n"+expected+"\nSynthetic clean test log only\n").encode()
                 summary.append(phase+(" actual Windows Player PASS" if name=="brand" else " native process: PASS"))
                 rows.append({"name":phase,"marker":expected,"reportFile":report,"reportSha256":sha(content[report]),"logFile":log,"logSha256":sha(content[log])})
             summary_name=prefix+"-native-result.txt"
-            final=("PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SOURCE+". No GPU benchmark or automatic NVIDIA recognition." if name=="brand" else
+            final=("PASS: exact actual renamed Company/Product, candidate version and stable configured identifier/actual native Win32 layout; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SOURCE+". No GPU benchmark or automatic NVIDIA recognition." if name=="brand" else
                 "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SOURCE+". No shipping marker or GPU benchmark.")
             content[summary_name]=("\n".join([*summary,final])+"\n").encode()
             receipt={"schemaVersion":1,"repo":p.REPO,"workflowPath":p.WORKFLOW,"validationJob":name,"buildKind":"development",
-                     "version":r["developmentVersion"],"sourceCommit":SOURCE,"probeBlobShas":{k:hashes[k] for k in p.PROBE_PATHS},
+                     "version":r["developmentVersion"],"sourceCommit":SOURCE,"probeBlobShas":{k:hashes[k] for k in p.probe_paths(r["developmentVersion"])},
                      "historicalFixture":p.HISTORICAL if name=="brand" else None,"shippingMarkerPresent":False,"passed":True,
                      "summaryFile":summary_name,"summarySha256":sha(content[summary_name]),"phases":rows}
             receipt.update({k:r[k] for k in ("workflowRunId","workflowRunAttempt","buildRunId","buildRunAttempt","sourceTreeSha",
@@ -105,7 +107,7 @@ class GateTests(unittest.TestCase):
         f=FakeProof();f.check()
         self.assertEqual(f.downloads,["portable-game-brand-evidence","portable-game-adjacent-evidence"])
     def test_no_candidate_unrelated_version_or_shared_artifact(self):
-        for edit in ({"developmentVersion":"0.1.2-rc.2"},{"gameVersion":"0.1.2"},{"schemaVersion":True},{"buildRunAttempt":True},
+        for edit in ({"developmentVersion":"0.1.2-rc.2"},{"developmentVersion":"0.1.3-rc.2"},{"gameVersion":"0.1.2"},{"schemaVersion":True},{"buildRunAttempt":True},
                      {"evidence":{"brand":{"artifactId":201,"artifactSha256":"sha256:"+"2"*64,"receiptSha256":"a"*64}}}):
             f=FakeProof();f.record.update(edit)
             with self.assertRaises(ValueError):f.check()
@@ -165,6 +167,21 @@ class GateTests(unittest.TestCase):
         content["portable-read-Player.log"]+=b"\nNullReferenceException: synthetic exception\n";r["phases"][1]["logSha256"]=sha(content["portable-read-Player.log"])
         f.alter_receipt("adjacent","phases",r["phases"])
         with self.assertRaises(ValueError):f.check()
+    def test_version_specific_identity_marker_must_be_real_and_before_pass(self):
+        for transform in (
+            lambda text:text.replace(b"<empty>",b"com.streamerlifetrue.game"),
+            lambda text:text.replace(b"configuredIdentifier=com.streamerlifetrue.game",b"configuredIdentifier=com.other.game"),
+            lambda text:text.replace(b"version=0.1.3-rc.3",b"version=0.1.3-rc.2"),
+            lambda text:b"\n".join(text.split(b"\n")[1:]),
+            lambda text:b"\n".join([text.split(b"\n")[1],text.split(b"\n")[0],*text.split(b"\n")[2:]]),
+            lambda text:text+text.split(b"\n")[0]+b"\n"):
+            f=FakeProof();content=f.view["portable-game-brand-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
+            path="brand-legacy-Player.log";content[path]=transform(content[path])
+            r["phases"][0]["logSha256"]=sha(content[path]);f.alter_receipt("brand","phases",r["phases"])
+            with self.assertRaisesRegex(ValueError,"Win32 identity"):f.check()
+        f=FakeProof();content=f.view["portable-game-adjacent-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
+        path="portable-read-Player.log";content[path]=content[path].replace(b"<empty>",b"<null>")
+        r["phases"][1]["logSha256"]=sha(content[path]);f.alter_receipt("adjacent","phases",r["phases"]);f.check()
     def test_actual_outer_zip_reader_binds_service_digest_and_paths(self):
         f=FakeProof();name="portable-game-brand-evidence"
         def run_with(entries,wrong_digest=False):

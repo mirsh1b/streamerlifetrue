@@ -13,7 +13,7 @@ native evidence artifact or a release.
    this packaging gate, and all intended game changes **before** requesting the
    Development candidate. Keep the ordinary apartment, desktop and player
    WARP qualification. Do not narrow the ordinary source equivalence lock.
-2. Build one specific Development candidate. Its ZIP must **not** contain
+2. Build one specific Development candidate using the new native Win32 identity contract (0.1.3-rc.3 or later). The failed/older RC2 diagnostic alone cannot qualify a release. Its ZIP must **not** contain
    `streamer-portable-save-v1.txt`. Keep its build run/attempt, source commit,
    source Git tree, actual ZIP SHA-256/size, candidate artifact ID and service
    digest. Do not issue a second licensed Unity build just for storage tests.
@@ -33,7 +33,7 @@ native evidence artifact or a release.
    **do not commit a dummy record**):
 
    - `schemaVersion`: 1; `gameVersion`: exact ordinary shipping version;
-     `developmentVersion`: exact candidate such as 0.1.3-rc.2.
+     `developmentVersion`: exact candidate such as 0.1.3-rc.3.
    - `devSource`, `sourceTreeSha`: actual full Git SHA-1 source and root tree;
      `buildRunId`, `buildRunAttempt`, `workflowRunId`, `workflowRunAttempt`:
      numeric GitHub IDs/attempts of the real successful runs.
