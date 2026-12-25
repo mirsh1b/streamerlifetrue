@@ -61,8 +61,11 @@ try {
             $p=[Diagnostics.Process]::Start($info)
             if(!$p -or !$p.WaitForExit(240000)){throw "Brand $phase timed out; no real native pass."}
             $mark='STL_BRAND_STORAGE_PASS '+$phase
+            $identity='; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version='+$ExpectedVersion
             if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $log) -or !(Test-Path -LiteralPath $report) -or
-                !(Get-Content -LiteralPath $log -Raw).Contains($mark) -or !(Get-Content -LiteralPath $report -Raw).Contains($mark)){throw "Brand $phase did not pass the actual Player gate."}
+                !(Get-Content -LiteralPath $log -Raw).Contains($mark) -or !(Get-Content -LiteralPath $report -Raw).Contains($mark) -or
+                !(Get-Content -LiteralPath $log -Raw).Contains('STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=') -or
+                !(Get-Content -LiteralPath $log -Raw).Contains($identity)){throw "Brand $phase did not pass the actual Player identity/storage gate."}
             Copy-Item -LiteralPath $report -Destination $evidence
             "$phase actual Windows Player PASS" | Add-Content $summary
         }finally{
@@ -74,7 +77,7 @@ try {
         if ([Convert]::ToBase64String($got) -cne [Convert]::ToBase64String($item.Value)){throw 'A known synthetic legacy preference was unexpectedly altered.'}
     }
     if ((Get-ItemPropertyValue -LiteralPath $legacy -Name 'afterSix.presentation.v1.calm_h128') -ne 1) {throw 'Legacy synthetic integer preference was altered.'}
-    "PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA $env:VERIFIED_BUILD_SHA. No GPU benchmark or automatic NVIDIA recognition." | Add-Content $summary
+    "PASS: exact actual renamed Company/Product, candidate version and stable configured identifier/actual native Win32 layout; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA $env:VERIFIED_BUILD_SHA. No GPU benchmark or automatic NVIDIA recognition." | Add-Content $summary
     Get-Content -LiteralPath $summary
 }catch{("FAIL: "+$_.Exception.Message) | Add-Content $summary;throw}
 # Preserve synthetic data on the single-use runner; don't touch another profile or any OS protection.

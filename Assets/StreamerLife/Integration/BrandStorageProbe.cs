@@ -24,10 +24,7 @@ namespace StreamerLifeTrue
         static Receipt LoadReceipt(){string path=Path.Combine(evidenceRoot,"brand-legacy.json");PortableCareerPaths.RejectLink(path);Need(File.Exists(path)&&new FileInfo(path).Length<1024,"Missing exact first process receipt.");return JsonUtility.FromJson<Receipt>(File.ReadAllText(path));}
         static void CheckIdentity()
         {
-            Need(Application.platform==RuntimePlatform.WindowsPlayer&&Application.companyName=="Streamer Life"&&Application.productName=="Streamer Life",
-                "Actual renamed Windows Company/Product settings required.");
-            Need(Application.identifier=="com.streamerlifetrue.game"&&Path.GetFileName(Application.dataPath)=="StreamerLifeTrue_Data","Stable game identifier/data path changed.");
-            Need(Application.version==Environment.GetEnvironmentVariable("STL_EXPECTED_BRAND_VERSION"),"Actual Player version does not match verified candidate.");
+            WindowsNativeIdentity.Verify(Environment.GetEnvironmentVariable("STL_EXPECTED_BRAND_VERSION"));
         }
         internal static bool BeforeWorld(out string phase)
         {
