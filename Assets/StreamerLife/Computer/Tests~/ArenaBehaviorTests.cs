@@ -47,6 +47,77 @@ internal static class ArenaBehaviorTests
         Check(block.Crosses(new ContourPoint(0,1,-2),new ContourPoint(0,1,2)),"wall blocks sight");
         Check(!block.Crosses(new ContourPoint(0,3,-2),new ContourPoint(0,3,2)),"over cover passes");
     }
+    static void HardwarePresentationChecks()
+    {
+        string[] pcIds={EquipmentCatalog.StarterPc,"pc_creator","pc_performance","pc_studio_ultra","pc_flagship"};
+        int[] caps={432,540,720,810,900},fpsCaps={30,45,60,60,60};
+        int[] requested={0,432,540,720,810,900,-1,1,600,9999};
+        int[] memories={0,512,1536,4096,8192};
+        (int w,int h)[] screens={(1024,720),(1280,720),(1920,1080),(3440,1440),(3840,2160)};
+        for(int i=0;i<pcIds.Length;i++){
+            var max=ContourViewRecipe.SurfaceBudget(pcIds[i],3840,2160,true,true,8192);
+            Check(max.Width==caps[i]*16/9&&max.Height==caps[i]&&max.FramesPerSecond==fpsCaps[i],"authored installed PC maximum "+pcIds[i]);
+            foreach(var screen in screens)foreach(int memory in memories)foreach(bool direct in new[]{false,true})
+            foreach(bool playing in new[]{false,true})foreach(int request in requested){
+                var budget=ContourViewRecipe.SurfaceBudget(pcIds[i],screen.w,screen.h,playing,direct,memory,request);
+                int demand=ContourViewRecipe.SurfaceHeight(screen.w,screen.h,playing,direct,memory);
+                int selected=Array.IndexOf(caps,request)>=0?request:int.MaxValue;
+                int height=Math.Min(Math.Min(caps[i],demand),selected);
+                Check(budget.Available&&budget.Height==height&&budget.Width==height*16/9&&
+                    budget.FramesPerSecond==(playing?fpsCaps[i]:30),"combined display/VRAM/device/settings ceiling "+pcIds[i]);
+            }
+        }
+        foreach(string invalid in new[]{null,"not_a_pc","camera_cinema"}){
+            var budget=ContourViewRecipe.SurfaceBudget(invalid,3840,2160,true,true,8192);
+            Check(budget.Width==768&&budget.Height==432&&budget.FramesPerSecond==30,"invalid model never grants free hardware");
+        }
+        // Real save and equipment transaction, not the item currently previewed in the shop.
+        string dir=Path.Combine(Path.GetTempPath(),"contour-hardware-"+Guid.NewGuid().ToString("N"));
+        try{
+            var store=new CareerStore(dir);var p=CareerProfile.New();
+            const int gross=900000;
+            p.TotalGrossDonations=gross;p.TotalPlatformFees=StreamRules.PlatformFee(gross);
+            int remaining=gross-(int)p.TotalPlatformFees;p.TotalTransferFees=StreamRules.WithdrawalFee(remaining);
+            p.TotalCashTransferred=remaining-p.TotalTransferFees;p.Balance=p.InitialSavingsRubles+p.TotalCashTransferred;
+            Check(store.Commit(p,null,CareerLoadStatus.Missing,true,out _),"balanced disposable PC test account");
+            var c=new CareerService(store);
+            StudioVideoSettings Budget()=>ContourViewRecipe.SurfaceBudget(c.Profile.EquippedEquipmentId(EquipmentCategory.PC),1920,1080,true,true,4096);
+            Check(Budget().Height==432&&Budget().FramesPerSecond==30,"actual starter PC cap");
+            Check(c.PurchaseEquipment("pc_studio_ultra")&&Budget().Height==432&&c.PickUpDelivery()&&Budget().Height==432,"ordered or carried PC does not upgrade the picture");
+            Check(c.InstallDelivery()&&Budget().Height==810&&Budget().FramesPerSecond==60,"only installed virtual equipment upgrades picture");
+            c=new CareerService(store);
+            Check(Budget().Height==810&&c.EquipEquipment(EquipmentCatalog.StarterPc)&&Budget().Height==432,"reload and downselect recompute cap");
+            long cash=c.Profile.Balance;
+            Check(c.EquipEquipment("pc_studio_ultra")&&Budget().Height==810&&c.Profile.Balance==cash,"free reselect does not charge or mutate quality budget");
+        }finally{if(Directory.Exists(dir))Directory.Delete(dir,true);}
+
+        // Virtual camera scheduling is independent of round time and actual GPU performance.
+        foreach(int rate in new[]{30,45,60})foreach(int hostFramesPerSecond in new[]{20,60,144,300}){
+            var clock=new ContourRenderClock();int accepts=0;
+            for(int frame=0;frame<10*hostFramesPerSecond;frame++){
+                double now=(double)frame/hostFramesPerSecond;
+                if(clock.TrySchedule(now,rate)){accepts++;Check(!clock.TrySchedule(now,rate),"same real timestamp has at most one scheduled camera");}
+            }
+            Check(accepts==Math.Min(rate,hostFramesPerSecond)*10,"steady phase lock avoids cadence alias or fabricated frames");
+        }
+        var sparse=new ContourRenderClock();
+        Check(sparse.TrySchedule(1,30)&&!sparse.TrySchedule(1.001,30)&&sparse.TrySchedule(80,30)&&
+            !sparse.TrySchedule(80,30)&&!sparse.TrySchedule(80.001,30),"slow render gap discards missed slots, no catch-up burst");
+        Check(!sparse.TrySchedule(double.NaN,60)&&!sparse.TrySchedule(double.PositiveInfinity,60)&&!sparse.TrySchedule(81,0),"invalid clock/cap rejected");
+        Check(sparse.TrySchedule(80.01,60)&&!sparse.TrySchedule(80.01,30),"new cap uses the new real cadence, not two draws");
+        sparse.Reset();Check(sparse.TrySchedule(81,30),"resume requests one fresh camera frame, not queued history");
+
+        // Same actual authoritative input/round sequence at all virtual hardware caps.
+        var a=Duel();var b=Duel();var cheap=new ContourRenderClock();var expensive=new ContourRenderClock();int low=0,high=0;
+        for(int i=0;i<600;i++){
+            if(cheap.TrySchedule(i/60.0,30))low++;if(expensive.TrySchedule(i/60.0,60))high++;
+            double x=Math.Sin(i*.02),z=Math.Cos(i*.035);
+            a.Advance(1.0/60,x,z);b.Advance(1.0/60,x,z);
+        }
+        Check(low==300&&high==600&&a.Elapsed==b.Elapsed&&(a.Player-b.Player).Length<1e-10&&
+            (a.Bots[0].Position-b.Bots[0].Position).Length<1e-10&&a.Tags==b.Tags,"only presentation changes; simulation is unchanged");
+    }
+
     static void PlayChecks(){
         var r=Duel();Aim(r,r.Bots[0].Center);
         var hit=r.Fire();Check(hit.Fired&&hit.Hit&&!hit.Tagged,"tag requires two centre pulses");
@@ -226,6 +297,6 @@ internal static class ArenaBehaviorTests
         Console.WriteLine("Art: "+count+" models / "+verts+" vertices / "+tris+" triangles.");
     }
     public static void Main(string[] args){
-        CreatorAppBoundaryTests.Run();ContourTeamChecks.Run();ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
+        CreatorAppBoundaryTests.Run();ContourTeamChecks.Run();ArenaArchitectureTests.Run(args.Length>=3&&args[1]=="--export-court"?args[2]:null);MapChecks();HardwarePresentationChecks();PlayChecks();ConnectivityChecks();SignalChecks();CareerChecks();AllocationChecks();DiaryProjectionChecks();SignalProjectionChecks();ShopOfferChecks();ArtChecks(args[0]);Console.WriteLine("PASS "+checks+" assertions (isolated CPU; no GPU claims).");
     }
 }

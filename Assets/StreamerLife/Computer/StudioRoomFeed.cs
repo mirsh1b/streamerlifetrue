@@ -8,7 +8,11 @@ namespace StreamerLifeTrue
     // One frame is requested from HDRP at the simulated encoder cadence; no real device or network.
     internal sealed class StudioRoomFeed : IDisposable
     {
-        Camera camera;RenderTexture image;float next;bool ready;
+        Camera camera;RenderTexture image;bool ready;
+        readonly StudioVideoCadence cadence=new StudioVideoCadence();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal int ProbeRequestedRate {get;private set;}
+#endif
         internal Texture Frame=>ready?image:null;
         internal int RenderedFrames{get;private set;}
         internal StudioRoomFeed(Transform owner)
@@ -26,11 +30,13 @@ namespace StreamerLifeTrue
         {
             if(lens==null||!lens.gameObject.activeInHierarchy||width<=0||height<=0||fps<=0){Sleep();return;}
             if(image==null||image.width!=width||image.height!=height){
-                FreeTexture();image=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32){name="Студия • камера персонажа",antiAliasing=1,filterMode=FilterMode.Bilinear,useMipMap=false,autoGenerateMips=false};
-                camera.targetTexture=image;ready=false;next=0;
+                Sleep();FreeTexture();image=new RenderTexture(width,height,24,RenderTextureFormat.ARGB32){name="Студия • камера персонажа",antiAliasing=1,filterMode=FilterMode.Bilinear,useMipMap=false,autoGenerateMips=false};
+                camera.targetTexture=image;ready=false;
             }
-            if(Time.unscaledTime<next)return;
-            next=Time.unscaledTime+1f/fps;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ProbeRequestedRate=fps;
+#endif
+            if(!cadence.TrySchedule(Time.unscaledTimeAsDouble,fps))return;
             // The physical mount establishes the framing on installation. A presenter leaning
             // or turning towards a second monitor must move within that frame, not steer it.
             camera.transform.SetPositionAndRotation(lens.position,lens.rotation);
@@ -38,7 +44,11 @@ namespace StreamerLifeTrue
             camera.cullingMask=((room!=null?room.cullingMask:~0)|(1<<29))&~((1<<5)|(1<<30)|(1<<31));
             camera.enabled=true;
         }
-        internal void Sleep(){if(camera!=null)camera.enabled=false;}
+        internal void Sleep(){if(camera!=null)camera.enabled=false;cadence.Reset();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ProbeRequestedRate=0;
+#endif
+        }
         void EndFrame(ScriptableRenderContext context,Camera c){if(c==camera){ready=true;RenderedFrames++;camera.enabled=false;}}
         void FreeTexture(){if(camera!=null)camera.targetTexture=null;if(image!=null){image.Release();UnityEngine.Object.Destroy(image);image=null;}}
         public void Dispose(){RenderPipelineManager.endCameraRendering-=EndFrame;Sleep();FreeTexture();if(camera!=null)UnityEngine.Object.Destroy(camera.gameObject);camera=null;}

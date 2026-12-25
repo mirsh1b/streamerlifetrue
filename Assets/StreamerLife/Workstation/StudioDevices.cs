@@ -10,6 +10,10 @@ namespace StreamerLifeTrue
         // presenter and gaze never drive the mount or FOV after installation.
         internal const float PortraitVerticalFov=74f;
         internal static Vector3 NeutralFramingPoint=>new Vector3(0,.93f,-.57f);
+        // The shipped standing Cinema model sits to the right/front of the display.
+        // Its prior (.330, .7401, .273) lens ray crossed the real upper-right monitor shell.
+        internal static Vector3 CinemaDeskMount=>new Vector3(.392f,.7401f,.180f);
+        internal const float WideMatSupport=.00305f;
         readonly WorkstationRig rig;
         Transform camera, controller, tower;
         Transform[] fans=Array.Empty<Transform>();
@@ -61,7 +65,7 @@ namespace StreamerLifeTrue
                     camera=Make(model,rig.Monitor,new Vector3(0,.452f,-.026f));
                     var lens=c=="camera_hd"?new Vector3(-.005f,.065f,-.060f):
                              c=="camera_4k"?new Vector3(0,.057f,-.025f):new Vector3(.012f,.035f,-.0385f);
-                    if(!camera){bool desk=c=="camera_cinema";camera=OriginalStudioCamera.Create(desk?rig.transform:rig.Monitor,c,out lens);camera.localPosition=desk?new Vector3(.330f,.7401f,.273f):new Vector3(0,.452f,-.026f);}
+                    if(!camera){bool desk=c=="camera_cinema";camera=OriginalStudioCamera.Create(desk?rig.transform:rig.Monitor,c,out lens);camera.localPosition=desk?CinemaPlacement():new Vector3(0,.452f,-.026f);}
                     if(camera){
                         if(!actor){var renderer=rig.Monitor.GetComponent<Renderer>();if(renderer && renderer.sharedMaterial)actor=StudioActor.Create(rig.transform,renderer.sharedMaterial);}
                         Lens=Point("StudioLens",camera,lens);
@@ -98,9 +102,18 @@ namespace StreamerLifeTrue
             }
             RefreshContact();
         }
+        Vector3 CinemaPlacement()=>CinemaDeskMount+Vector3.up*
+            (rig.EquippedDeskMatId.StartsWith("mat_desk_",StringComparison.Ordinal)?WideMatSupport:0f);
         public void RefreshContact()
         {
             if(controller){var p=controller.localPosition;p.y=.7402f+(rig.EquippedDeskMatId.StartsWith("mat_desk_",StringComparison.Ordinal)?.00305f:0f);controller.localPosition=p;}
+            // Bare desk on small/no mat, wholly supported by the wide cloth otherwise.
+            // Re-register the fixed lens only when offline physical support actually moves.
+            if(cameraId=="camera_cinema"&&camera&&camera.parent==rig.transform){
+                var at=CinemaPlacement();
+                if(camera.localPosition!=at){camera.localPosition=at;
+                    if(Lens)Lens.rotation=Quaternion.LookRotation(framing.position-Lens.position,rig.transform.up);}
+            }
         }
         public void Tick(float dt)
         {

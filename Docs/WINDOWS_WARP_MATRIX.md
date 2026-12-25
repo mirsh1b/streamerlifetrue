@@ -68,3 +68,32 @@ Windows outcome until measured in the new workflow.
 Run `python3 Tools/test_windows_warp_matrix.py` for isolated transport, worker,
 aggregate and verifier regression fixtures. These files and test-only PE
 headers are synthetic, not Windows qualification.
+
+## 0.1.4 premium Player evidence
+
+The 0.1.4 Developer Player additionally requires the reviewed actual Cinema
+installation and encoder journey (`ApartmentPlayerProbe.PremiumEncoder.cs`).
+The existing 0.1.3 evidence schema, files and ordinary Release boot remain
+unchanged. Both the original phase and consolidated reader check:
+
+- The existing primary/side/free on-air dual-screen shared-program assertions;
+  actual paid/installed Cinema, Ultra and Flagship; actual bare desk and then
+  installed wide cloth registration on the same lens. In each support state,
+  the imported monitor mesh, center ray, framing aim and at least eight
+  distinct identical named anatomical ray targets must genuinely pass.
+- Ordered real fresh Director RenderTexture and visible output/status checks:
+  selected 27 and then selected 30 on Ultra still produce 448×252/27;
+  Flagship on air produces 512×288/30; actual reduced bitrate gives 362×204/30.
+  Both premium screenshots are independently checked against their PNG
+  headers and the matching nonblank native-frame assertions. The unchanged
+  Ultra surface, fixed Cinema lens through PC reselect, free live session and
+  single settlement are required before the final native PASS.
+- The number of real `OK` assertions agrees with the unique final report and
+  actual Player log PASS count. Unexpected, missing, duplicate, out-of-order
+  or failed premium evidence cannot qualify, even if a file table was updated.
+  The exact source and original files are still bound by the existing gates.
+
+These are configured encoder-output rates, not achieved camera throughput,
+physical-user GPU/FPS, private-avatar proof or an additional premium public
+channel test. Existing real desktop public-chart and neutral on-air checks
+remain separate. The new unit tests use only synthetic inert fixtures.

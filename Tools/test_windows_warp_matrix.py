@@ -299,6 +299,117 @@ class MatrixChecks(unittest.TestCase):
         direct.write_bytes(png(1024,720));self.assertEqual(w.phase_record(i,h,"desktop","success",root)["status"],"PASS")
         (d/"layout-store-130pct-glass-1920x1080.png").unlink()
         self.assertEqual(w.phase_record(i,h,"desktop","success",root)["status"],"FAIL")
+    def test_post013_requires_actual_installed_graphics_route_and_pngs(self):
+        i=dict(snapshot(),version="0.1.4-rc.1");root=self.root/"desktop"
+        # The same 0.1.3 fixture alone must not qualify a different future version.
+        self.assertEqual(phase_fixture(root,"desktop",i)["status"],"FAIL")
+        h=w.sha(root/w.INPUT_NAME);d=root/"RuntimeSmoke/desktop-evidence"
+        report=d/"desktop-probe.txt";progress=d/"desktop-progress.txt";base=report.read_text()
+        begin="PHASE BEGIN installed game graphics at frame 314\n";marker="PHASE PASS installed game graphics; 83 actual passed assertions.\n"
+        rows=["GAME QUALITY starter: pc_starter, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=432, texture=768x432, cadence cap=30, successful allocations=1; not measured GPU performance.\n",
+              "GAME QUALITY performance: pc_performance, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=720, texture=960x540, cadence cap=60, successful allocations=2; not measured GPU performance.\n",
+              "GAME QUALITY downgraded: pc_starter, actual primary direct=true, actual desktop=1024x720, host reported VRAM=128, chosen=0, texture=768x432, cadence cap=30, successful allocations=3; not measured GPU performance.\n"]
+        phase=begin+"PASS subphase synthetic actual route assertion\n"+"".join(rows)+marker
+        def both(body):report.write_text(body+base);progress.write_text(body)
+        both(phase)
+        starter=d/"game-quality-starter.png";upgraded=d/"game-quality-upgraded.png"
+        starter.write_bytes(png(768,432));upgraded.write_bytes(png(960,540))
+        (root/"RuntimeSmoke/smoke.txt").write_text(f"desktop PASS, {len(wanted('desktop'))+2} actual Unity WARP PNG(s).\n")
+        def result():return w.phase_record(i,h,"desktop","success",root)["status"]
+        self.assertEqual(result(),"PASS")
+        # Both durable and final logs can agree and still be invalid. In particular,
+        # neither a sound-looking measurement outside the actual phase nor a filled
+        # set of reversed metrics is evidence of the real ordered game route.
+        for bad in (phase.replace(marker,""),phase.replace(begin,""),phase+begin,phase+marker,
+                    phase.replace(rows[1],""),phase+rows[0],phase.replace("chosen=720","chosen=540"),
+                    phase.replace("cadence cap=60","cadence cap=30"),phase.replace("allocations=2","allocations=1"),
+                    phase.replace("texture=960x540","texture=1280x720"),phase.replace("pc_performance","pc_starter"),
+                    phase.replace("actual primary direct=true","actual primary direct=false"),
+                    phase.replace("actual primary direct=true, ",""),
+                    begin+rows[1]+rows[0]+rows[2]+marker,begin+rows[0]+rows[2]+rows[1]+marker,
+                    rows[0]+begin+rows[1]+rows[2]+marker,begin+rows[0]+rows[1]+marker+rows[2],
+                    phase+"PHASE FAIL installed game graphics; 83 actual passed assertions.\n",
+                    phase+"PHASE FAILURE installed game graphics after 83 passed assertions: synthetic\n"):
+            both(bad);self.assertEqual(result(),"FAIL")
+        both(phase);progress.write_text(phase.replace("frame 314","frame 315"));self.assertEqual(result(),"FAIL")
+        both(phase);progress.write_text(phase.replace("subphase synthetic actual route assertion","mismatched actual assertion"));self.assertEqual(result(),"FAIL")
+        both(phase);progress.unlink();self.assertEqual(result(),"FAIL")
+        both(phase);upgraded.write_bytes(png(1280,720));self.assertEqual(result(),"FAIL")
+        both(phase.replace(rows[1],rows[1].replace("VRAM=128","VRAM=2048").replace("texture=960x540","texture=1280x720")))
+        self.assertEqual(result(),"PASS")
+        starter.unlink();self.assertEqual(result(),"FAIL")
+
+    def test_post013_requires_ordered_actual_premium_encoder_and_mount_journey(self):
+        # This is only an inert synthetic fixture of the reviewed C# probe's
+        # report contract, not a fabricated native success or measured FPS.
+        i=dict(snapshot(),version="0.1.4-rc.1");root=self.root/"player"
+        self.assertEqual(phase_fixture(root,"player",i)["status"],"FAIL")
+        h=w.sha(root/w.INPUT_NAME);d=root/"RuntimeSmoke/player-evidence"
+        report=d/"player-probe.txt";log=root/"RuntimeSmoke/player-Player.log"
+        ultra=d/"presenter-webcam-premium-ultra-448x252.png";flagship=d/"presenter-webcam-premium-flagship-512x288.png"
+        ultra.write_bytes(png(448,252));flagship.write_bytes(png(512,288))
+        (root/"RuntimeSmoke/smoke.txt").write_text(f"player PASS, {len(wanted('player'))+2} actual Unity WARP PNG(s).\n")
+        ray_names=("Анатомическая ось взгляда","StudioCrown","Neck","LeftArm","RightArm","LeftForeArm","RightForeArm","LeftHand","RightHand")
+        def mount(support):return ["OK Cinema standing device follows real desk support: "+support,
+            "OK fixed premium lens remains aimed at the same real seated framing after physical support registration",
+            "OK actual imported monitor geometry available for Cinema ray checks",
+            "OK Cinema centre ray does not cross any actual monitor triangle",
+            *["OK Cinema physical sight reaches real "+key+" without the monitor shell" for key in ray_names],
+            "OK Cinema evaluates actual seated anatomical landmarks"]
+        def frame(label,dim,rate):return ["OK premium real fresh program texture and requested rate: "+label+" "+dim+" / "+str(rate),
+            "OK visible Director reports the actual constrained output, not a claimed hardware FPS: "+label,
+            "PREMIUM FRAME "+label+" actual="+dim+" requestedCap="+str(rate)]
+        before=["OK both physical screens share the on-air room image: primary","OK both physical screens share the on-air room image: side",
+                "OK both physical screens share the on-air room image: free","OK premium encoder uses only the disposable career",
+                "OK premium encoder isolated balanced seed, not gameplay income","OK premium encoder actual paid and installed: camera_cinema",
+                "OK premium encoder actual paid and installed: pc_studio_ultra","OK premium encoder actual paid and installed: pc_flagship",
+                "OK select owned Ultra hardware before opening studio","OK installed Cinema has an actual fixed scene lens and seated public presenter"]
+        end="PREMIUM ENCODER actual Texture and requested cap proved; WARP is not an achieved 27/30 FPS benchmark."
+        first=frame("ultra","448x252",27);repeat=frame("ultra with requested 30","448x252",27)
+        live=frame("flagship live","512x288",30);reduced=frame("flagship live reduced bitrate","362x204",30)
+        correct=[*before,*mount("bare ash"),"OK wide desk mat is bought, carried and actually installed before premium lens inspection",
+                 "OK changing physical support retains the installed Cinema device",*mount("wide cloth"),
+                 "OK actual Director selects the new 27 preset",*first,"OK true program frame has a nonblank central subject area: premium-ultra",
+                 "OK actual Director selects 30 and persisted selection is independent of device cap",*repeat,
+                 "OK requested 30 does not rebuild unchanged Ultra camera output","OK owned Flagship reselect is free",
+                 "OK upgraded PC does not move the physical Cinema lens","OK premium on-air host remains a real free broadcast",*live,
+                 "OK true program frame has a nonblank central subject area: premium-flagship","OK real live bitrate control computes a smaller bounded texture",*reduced,
+                 "OK both premium presets and bitrate changes preserve one live session and one settlement",end]
+        def render(lines,count_delta=0):
+            check_count=sum(x.startswith("OK ") for x in lines)
+            report.write_text("\n".join([*lines,f"STL_PLAYER_PROBE_PASS checks={check_count}"])+"\n")
+            log.write_text(RENDER+f"STL_PLAYER_PROBE_PASS checks={check_count+count_delta} output=synthetic-test-only\n")
+        def result():return w.phase_record(i,h,"player","success",root)["status"]
+        render(correct);self.assertEqual(result(),"PASS")
+        # A failed scope, wrong cap/texture, absent genuine fresh frame, missing
+        # settlement or duplicate marker cannot pass even with recomputed hashes.
+        for missing in (before[0],before[3],before[5],before[-1],mount("bare ash")[0],mount("wide cloth")[0],
+                        "OK changing physical support retains the installed Cinema device",first[0],first[1],repeat[-1],live[-1],reduced[-1],
+                        "OK requested 30 does not rebuild unchanged Ultra camera output","OK premium on-air host remains a real free broadcast",
+                        "OK true program frame has a nonblank central subject area: premium-flagship",
+                        "OK both premium presets and bitrate changes preserve one live session and one settlement",end):
+            with self.subTest(missing=missing):
+                changed=correct.copy();changed.remove(missing);render(changed);self.assertEqual(result(),"FAIL")
+        for old,new in ((first[-1],first[-1].replace("requestedCap=27","requestedCap=30")),(live[-1],live[-1].replace("512x288","448x252")),
+                        (reduced[-1],reduced[-1].replace("362x204","512x288")),(end,end.replace("not an achieved","an achieved")),
+                        (mount("bare ash")[3],"OK Cinema centre ray blocked")):
+            changed=correct.copy();changed[changed.index(old)]=new;render(changed);self.assertEqual(result(),"FAIL")
+        for extra in (first[-1],end,"POSE FAIL synthetic blocked anatomy",mount("bare ash")[4]):
+            render([*correct,extra]);self.assertEqual(result(),"FAIL")
+        # Wrong order, incomplete/anatomically inconsistent mount rays, source
+        # mismatch at the actual final native assertion count, or mislabeled PNG.
+        for a,b in ((first[-1],repeat[-1]),(before[5],before[7]),(mount("bare ash")[0],mount("wide cloth")[0])):
+            changed=correct.copy();ia,ib=changed.index(a),changed.index(b);changed[ia],changed[ib]=changed[ib],changed[ia]
+            render(changed);self.assertEqual(result(),"FAIL")
+        changed=correct.copy();changed.remove(mount("bare ash")[4]);changed.remove(mount("bare ash")[5]);render(changed);self.assertEqual(result(),"FAIL")
+        changed=correct.copy();changed.remove(mount("bare ash")[4]);render(changed);self.assertEqual(result(),"FAIL")
+        render(correct,1);self.assertEqual(result(),"FAIL")
+        render(correct);flagship.write_bytes(png(448,252));self.assertEqual(result(),"FAIL")
+        flagship.write_bytes(png(512,288));ultra.unlink();self.assertEqual(result(),"FAIL")
+        ultra.write_bytes(png(448,252));self.assertEqual(result(),"PASS")
+        # Historical 0.1.3 still requires only its unchanged prior gameplay schema.
+        historical=self.root/"historical";self.assertEqual(phase_fixture(historical,"player",snapshot())["status"],"PASS")
+
     def test_raw_outer_artifact_endpoint_negotiation_hash_and_paths(self):
         def run(entries,wrong=False):
             data=io.BytesIO()
