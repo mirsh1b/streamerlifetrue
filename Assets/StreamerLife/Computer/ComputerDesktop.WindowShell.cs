@@ -193,7 +193,7 @@ namespace StreamerLifeTrue
         public void OnPointerDown(PointerEventData e)
         {if(e.button==PointerEventData.InputButton.Left&&Point(e,out press)){origin=window.anchoredPosition;owner?.RaiseOwningWindow(window);}}
         public void OnPointerClick(PointerEventData e){if(e.button==PointerEventData.InputButton.Left&&e.clickCount==2)pose?.Toggle();}
-        public void OnBeginDrag(PointerEventData e){if(Point(e,out var at)&&pose!=null&&pose.Maximized){pose.StartDrag(at);press=at;origin=window.anchoredPosition;}}
+        public void OnBeginDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left&&Point(e,out var at)&&pose!=null&&pose.Maximized){pose.StartDrag(at);press=at;origin=window.anchoredPosition;}}
         public void OnDrag(PointerEventData e)
         {
             if(e.button!=PointerEventData.InputButton.Left||window==null||!Point(e,out var now))return;
@@ -201,6 +201,6 @@ namespace StreamerLifeTrue
             if(pose!=null)value=pose.Clamp(value);
             window.anchoredPosition=value;moved?.Invoke(value);owner?.RefreshWindowGates();
         }
-        public void OnEndDrag(PointerEventData e){if(Point(e,out var at)&&Parent!=null){pose?.Snap(at,Parent.rect);if(pose!=null&&!pose.Maximized)moved?.Invoke(window.anchoredPosition);}}
+        public void OnEndDrag(PointerEventData e){if(e.button==PointerEventData.InputButton.Left&&Point(e,out var at)&&Parent!=null){pose?.Snap(at,Parent.rect);if(pose!=null&&!pose.Maximized)moved?.Invoke(window.anchoredPosition);}}
     }
 }

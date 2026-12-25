@@ -22,13 +22,13 @@ namespace StreamerLifeTrue
             foreach(var b in window.GetComponentsInChildren<Button>())if(b.name==name)return b;
             throw new InvalidOperationException("No active button in "+id+": "+name);
         }
-        IEnumerator DragWindow(string id,float x,float y,Vector2? edge=null)
+        IEnumerator DragWindow(string id,float x,float y,Vector2? edge=null,PointerEventData.InputButton button=PointerEventData.InputButton.Left)
         {
             yield return null;Canvas.ForceUpdateCanvases();
             var window=desktop.ProbeWindow(id);var header=(RectTransform)window.Find("Перемещение окна");var item=header.GetComponent<DeskWindowDrag>();
             Canvas.ForceUpdateCanvases();
             var src=RectTransformUtility.WorldToScreenPoint(EventCamera(),header.TransformPoint(header.rect.center));
-            var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=PointerEventData.InputButton.Left};
+            var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=button};
             var hits=new System.Collections.Generic.List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(ev,hits);
             Check("real window header top hit",hits.Count>0&&hits[0].gameObject.GetComponentInParent<DeskWindowDrag>()==item);
             ev.pointerCurrentRaycast=ev.pointerPressRaycast=hits[0];
@@ -127,10 +127,16 @@ namespace StreamerLifeTrue
                     yield return DragWindow("Messenger",0,0,new Vector2(0,.5f));
                     Check("dropping at the left edge snaps the live window without resizing",Mathf.Abs(second.anchoredPosition.x)<.1f&&Mathf.Approximately(second.localScale.x,1));
                     if(requested.x==1280&&Mathf.Approximately(scale,1f)){
+                        var pinned=second.anchoredPosition;
+                        yield return DragWindow("Messenger",0,0,new Vector2(.5f,1),PointerEventData.InputButton.Right);
+                        Check("right-button release at the top cannot maximize the regular window",Mathf.Approximately(second.localScale.x,1)&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
                         yield return DragWindow("Messenger",0,0,new Vector2(1,.5f));
                         Check("dropping at the right edge uses the same app",Mathf.Abs(second.anchoredPosition.x+second.rect.width-1152)<.1f&&Mathf.Approximately(second.localScale.x,1));
                         yield return DragWindow("Messenger",0,0,new Vector2(.5f,1));
                         Check("dropping at the top edge maximizes the same window",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                        pinned=second.anchoredPosition;
+                        yield return DragWindow("Messenger",0,0,new Vector2(0,.5f),PointerEventData.InputButton.Right);
+                        Check("right drag cannot restore or move the maximized window",second.localScale.x>1&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
                         yield return Click("Развернуть связь");
                         Check("restore after snapping preserves the draft",Mathf.Approximately(second.localScale.x,1)&&dm.text=="Проверка масштабирования");
                     }
