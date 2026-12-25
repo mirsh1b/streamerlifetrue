@@ -32,6 +32,12 @@ namespace StreamerLifeTrue
             var pc=apartment.GetComponentInChildren<ComputerDesktop>();var lens=Rig.StudioLens;
             Check(pc&&lens&&Rig.StudioSubject&&Rig.StudioSubject.gameObject.activeInHierarchy,
                 "installed Cinema has an actual fixed scene lens and seated public presenter");
+            CheckCinemaClearance(lens,false);
+            Check(Career.PurchaseDeskMat("mat_desk_wave")&&Career.PickUpDelivery()&&Career.InstallDelivery(),
+                "wide desk mat is bought, carried and actually installed before premium lens inspection");
+            yield return null;yield return null;
+            Check(Rig.StudioLens==lens,"changing physical support retains the installed Cinema device");
+            CheckCinemaClearance(lens,true);
             Vector3 lensPosition=lens.position;Quaternion lensRotation=lens.rotation;
             Click("Режиссёрская");yield return null;
             Click("Размер кадра");yield return null;
@@ -67,6 +73,50 @@ namespace StreamerLifeTrue
             report.AppendLine("PREMIUM ENCODER actual Texture and requested cap proved; WARP is not an achieved 27/30 FPS benchmark.");
         }
 
+        // Use the actual readable imported display mesh, not a loose collider or
+        // a guessed camera screenshot. Check the same physical rays after cloth support lifts.
+        static bool BlocksCinemaRay(Transform monitor,Vector3[] vertices,int[] triangles,Vector3 origin,Vector3 target)
+        {
+            var start=monitor.InverseTransformPoint(origin);var direction=monitor.InverseTransformPoint(target)-start;
+            for(int i=0;i<triangles.Length;i+=3)
+            {
+                var a=vertices[triangles[i]];var edge1=vertices[triangles[i+1]]-a;var edge2=vertices[triangles[i+2]]-a;
+                var h=Vector3.Cross(direction,edge2);float det=Vector3.Dot(edge1,h);
+                if(Mathf.Abs(det)<1e-9f)continue;
+                float f=1f/det;var s=start-a;float u=f*Vector3.Dot(s,h);
+                if(u<0||u>1)continue;
+                var q=Vector3.Cross(s,edge1);float v=f*Vector3.Dot(direction,q);
+                if(v<0||u+v>1)continue;
+                float t=f*Vector3.Dot(edge2,q);
+                if(t>.00001f&&t<.99999f)return true;
+            }
+            return false;
+        }
+        void CheckCinemaClearance(Transform lens,bool wide)
+        {
+            var expected=StudioDevices.CinemaDeskMount+Vector3.up*(wide?StudioDevices.WideMatSupport:0f);
+            Check(lens.parent&&lens.parent.parent==Rig.transform&&Vector3.Distance(lens.parent.localPosition,expected)<.0001f,
+                "Cinema standing device follows real desk support: "+(wide?"wide cloth":"bare ash"));
+            Check(Vector3.Angle(lens.forward,Rig.StudioFramingCenter.position-lens.position)<.08f,
+                "fixed premium lens remains aimed at the same real seated framing after physical support registration");
+            var filter=Rig.Monitor.GetComponent<MeshFilter>();
+            Check(filter&&filter.sharedMesh&&filter.sharedMesh.isReadable,"actual imported monitor geometry available for Cinema ray checks");
+            var mesh=filter.sharedMesh;var vertices=mesh.vertices;var triangles=mesh.triangles;
+            Check(!BlocksCinemaRay(Rig.Monitor,vertices,triangles,lens.position,Rig.StudioFramingCenter.position),
+                "Cinema centre ray does not cross any actual monitor triangle");
+            var actor=Rig.StudioSubject.GetComponentInParent<StudioActor>();int landmarks=0;
+            foreach(var t in actor.GetComponentsInChildren<Transform>())
+            {
+                string key=t.name;
+                if(key!="Анатомическая ось взгляда"&&key!="StudioCrown"&&key!="Neck"&&key!="LeftArm"&&key!="RightArm"&&
+                    key!="LeftForeArm"&&key!="RightForeArm"&&key!="LeftHand"&&key!="RightHand")continue;
+                Check(!BlocksCinemaRay(Rig.Monitor,vertices,triangles,lens.position,t.position),
+                    "Cinema physical sight reaches real "+key+" without the monitor shell");
+                landmarks++;
+            }
+            Check(landmarks>=8,"Cinema evaluates actual seated anatomical landmarks");
+        }
+
         IEnumerator WaitForPremiumOutput(ComputerDesktop pc,int width,int height,int rate,string name)
         {
             int initial=pc.ProbeWebcamFrames;float deadline=Time.realtimeSinceStartup+45;
@@ -81,6 +131,7 @@ namespace StreamerLifeTrue
             Check(output&&output.IsCreated()&&output.width==width&&output.height==height&&
                 pc.ProbeWebcamRequestedRate==rate&&pc.ProbeWebcamFrames>initial+1,
                 "premium real fresh program texture and requested rate: "+name+" "+width+"x"+height+" / "+rate);
+            pc.ProbeRefresh();
             Text status=null;foreach(var label in pc.ProbeCanvas.GetComponentsInChildren<Text>())
                 if(label.name=="Выход устройства")status=label;
             Check(status&&status.text.Contains(width+" × "+height)&&status.text.Contains("до "+rate+" кадр/с"),
