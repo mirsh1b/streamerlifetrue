@@ -8,7 +8,7 @@ namespace StreamerLifeTrue
     public sealed partial class ComputerDesktop
     {
         private RectTransform chatWindow;
-        private StreamSession chatOwner;
+        private StreamSession chatOwner,chatClosedFor;
         private StreamChatView chatFeed;
         private Action refreshChat;
         private bool chatWanted=true;
@@ -16,14 +16,14 @@ namespace StreamerLifeTrue
         private void ToggleChatWindow()
         {
             if(career.ActiveSession==null)return;
-            chatWanted=!chatWanted;SyncChatWindow();Cue("click");
+            if(ReferenceEquals(chatClosedFor,career.ActiveSession)){chatClosedFor=null;chatWanted=true;}else chatWanted=!chatWanted;SyncChatWindow();RefreshWindowGates();Cue("click");
         }
         private void DropChatWindow()
         {
             if(chatWindow!=null){
                 RemoveChatFocus();chatWindow.gameObject.SetActive(false);Destroy(chatWindow.gameObject);
             }
-            chatWindow=null;chatOwner=null;chatFeed=null;refreshChat=null;chatWanted=true;
+            chatWindow=null;chatOwner=null;chatClosedFor=null;chatFeed=null;refreshChat=null;chatWanted=true;
         }
         private void RemoveChatFocus()
         {
@@ -34,6 +34,7 @@ namespace StreamerLifeTrue
         {
             var active=career?.ActiveSession;
             if(active==null){DropChatWindow();return;}
+            if(ReferenceEquals(chatClosedFor,active)&&!chatWanted)return;
             if(!ReferenceEquals(chatOwner,active)||chatWindow==null){
                 DropChatWindow();chatOwner=active;BuildChatWindow();
             }
@@ -47,16 +48,20 @@ namespace StreamerLifeTrue
                 foreach(var control in chatWindow.GetComponentsInChildren<Selectable>())if(control!=null)ui.Add(control);
                 refreshChat?.Invoke();
             }
+            RefreshWindowGates();
         }
         private void BuildChatWindow()
         {
             chatWindow=DeskWidgets.Box(pageRoot,"ЧАТ • независимое приложение",chatPosition.x,-chatPosition.y,420,484);
+            DeskShellSkin.WindowMask(chatWindow);
             ui.Fill(chatWindow,"Рамка",0,0,420,484,DeskPalette.Rim).raycastTarget=true;
             ui.Fill(chatWindow,"Подложка",1,1,418,482,DeskPalette.Ink);
             var top=ui.Fill(chatWindow,"Перемещение чата",1,1,418,30,DeskPalette.Panel);top.raycastTarget=true;
-            top.gameObject.AddComponent<DeskWindowDrag>().Configure(chatWindow,p=>chatPosition=p);
-            ui.Label(top.transform,"Имя окна",12,0,327,30,"ЧАТ  /  ЗРИТЕЛИ В ЭФИРЕ",14,true);
-            ui.Button(top.transform,"Свернуть чат",359,3,49,24,"−",()=>{chatWanted=false;SyncChatWindow();});
+            top.gameObject.AddComponent<DeskWindowDrag>().Configure(chatWindow,p=>chatPosition=p,this);
+            ui.Label(top.transform,"Имя окна",12,0,230,30,"ЧАТ  /  ЗРИТЕЛИ В ЭФИРЕ",14,true);
+            ChromeButton(top.transform,"Развернуть чат",255,3,47,24,15,chatWindow.GetComponent<DeskWindowPose>().Toggle);
+            ChromeButton(top.transform,"Свернуть чат",307,3,47,24,14,()=>{chatWanted=false;SyncChatWindow();});
+            ChromeButton(top.transform,"Закрыть чат",359,3,49,24,16,()=>{var active=career.ActiveSession;DropChatWindow();chatClosedFor=active;chatWanted=false;Deselect();RefreshWindowGates();});
             ui.Fill(chatWindow,"Линия",1,31,418,1,DeskPalette.Rim);
             var chat=DeskWidgets.Box(chatWindow,"Лента и звук",5,33,410,448);
             ui.Fill(chat,"Фон",0,0,410,448,DeskPalette.Base);
@@ -70,7 +75,7 @@ namespace StreamerLifeTrue
             refreshChat=()=>{
                 var active=career.ActiveSession;if(active==null)return;
                 chatFeed.Sync(active.Chat);
-                var q=active.ActiveQuestion;answer.interactable=q!=null;
+                var q=active.ActiveQuestion;answer.interactable=CanAnswer(active);DeskWidgets.Set(answer.GetComponentInChildren<Text>(),AnswerCaption(active,"Ответить   ·   F"));
                 DeskWidgets.Set(qheader,q==null?"ЗАПРОС ЗРИТЕЛЯ":q.Nick+"  ·  "+Math.Max(0,(int)Math.Ceiling(q.SecondsLeft))+" с");
                 DeskWidgets.Set(qtext,q==null?"Здесь появится вопрос зрителя.":q.Text);
                 if(q!=null&&q.Id!=lastQuestion){lastQuestion=q.Id;Cue("question");}

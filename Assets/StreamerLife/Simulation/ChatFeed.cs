@@ -235,9 +235,11 @@ namespace StreamerLifeTrue
             return true;
         }
 
-        public void Joined(int tick, AudienceModel audience, int viewer)
+        private readonly HashSet<int> _recalled=new HashSet<int>();
+        public void Joined(int tick, AudienceModel audience, int viewer,string memory=null)
         {
-            if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)) return;
+            if (tick - _lastLineTick < 85 || _rng.Unit() > 0.27 || !audience.IsActive(viewer)||IsBanned(viewer)) return;
+            if(memory!=null&&_recalled.Add(viewer)){Add(tick,viewer,memory,false);return;}
             string line = ChooseUnused(audience.IsReturning(viewer) ?
                 (_entertainment||_practice?EntertainmentReturning:_fps ? FpsReturning : _free ? StudioReturning : Returning) : (_entertainment||_practice?EntertainmentHello:_fps ? FpsHello : _free ? StudioHello : Hello));
             if (line != null) Add(tick, viewer, line);
@@ -349,6 +351,11 @@ namespace StreamerLifeTrue
             return null;
         }
 
+        internal void HostAway(int tick,AudienceModel audience)=>Comment(tick,audience,
+            new[]{"Стример отошёл?","Подождём, у ведущего перерыв.","Подождём, пока ведущий вернётся."},true);
+        internal void HostReturned(int tick,AudienceModel audience)=>Comment(tick,audience,
+            new[]{"О, ведущий вернулся.","Снова на месте!","Продолжаем?"},true);
+        internal void AnnounceStudioPartner(int tick,string partner)=>Add(tick,-1,"Реклама. Партнёр этого сегмента: "+partner+".",false);
         private void Add(int tick, int viewerId, string text, bool markUsed = true)
         {
             if(IsBanned(viewerId))return;

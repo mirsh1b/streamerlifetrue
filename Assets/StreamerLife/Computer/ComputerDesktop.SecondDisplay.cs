@@ -14,6 +14,7 @@ namespace StreamerLifeTrue
         private DeskWidgets sideUI;
         private RectTransform transcriptMount;
         private Text sideStatus,sideTitle,sideAudience,sideIncome,sideEmpty;
+        private RawImage sideGame,sideHost;
         private StreamChatView sideTranscript;
         private StreamSession sideOwner;
         private bool selectedSide,lookingAway;
@@ -31,7 +32,7 @@ namespace StreamerLifeTrue
         {
             bool side=HasSide&&center==sideAnchor;
             if(!side&&(center==null||center!=screenAnchor))return false;
-            selectedSide=side;
+            if(selectedSide!=side)CloseAppMenu(false);selectedSide=side;
             if(IsDirectMonitor){Capture(false);ApplyCanvasMode();Deselect();}
             return true;
         }
@@ -55,7 +56,7 @@ namespace StreamerLifeTrue
         private void BuildSidePanel()
         {
             foreach(Transform child in sidePanel){child.gameObject.SetActive(false);Destroy(child.gameObject);}
-            sideUI.FocusOrder.Clear();sideTranscript=null;sideOwner=null;
+            sideUI.FocusOrder.Clear();sideTranscript=null;sideOwner=null;sideGame=sideHost=null;
             sideUI.Fill(sidePanel,"Фон",0,0,1152,648,DeskPalette.Ink).raycastTarget=true;
             sideUI.Fill(sidePanel,"Шапка",0,0,1152,54,DeskPalette.Panel);
             sideUI.Label(sidePanel,"Приложение",22,0,756,54,"ВОЛНА   /   КАБИНЕТ АВТОРА",24,true);
@@ -69,6 +70,13 @@ namespace StreamerLifeTrue
                 transcriptMount=DeskWidgets.Box(sidePanel,"Лента",26,344,1096,208);
                 sideTranscript=new StreamChatView(sideUI,transcriptMount,0,0,1096,208);
                 sideEmpty=sideUI.Label(sidePanel,"Нет сообщений",26,339,1088,150,"Эфир ещё не начался. Сообщения зрителей появятся здесь.",20,false,DeskPalette.Soft);
+            }else if(sideTab==2){
+                var preview=sideUI.Fill(sidePanel,"Контрольный выход",26,292,480,270,DeskPalette.Base);
+                sideEmpty=sideUI.Label(preview.transform,"Ожидание источника",12,77,456,116,"",18,false,DeskPalette.Soft,TextAnchor.MiddleCenter);
+                sideGame=DeskWidgets.Box(preview.transform,"Игра на втором",0,0,480,270).gameObject.AddComponent<RawImage>();sideGame.raycastTarget=false;
+                sideHost=DeskWidgets.Box(preview.transform,"Камера на втором",0,0,480,270).gameObject.AddComponent<RawImage>();sideHost.raycastTarget=false;
+                sideUI.Label(sidePanel,"Что видит зритель",540,300,568,58,"ЧТО ВИДИТ ЗРИТЕЛЬ",23,true);
+                sideUI.Label(sidePanel,"О контрольном мониторе",540,369,556,141,"Здесь тот же кадр, что на канале. На основном мониторе можно играть или открыть другую программу.",18,false,DeskPalette.Soft,TextAnchor.UpperLeft);
             }else{
                 sideUI.Label(sidePanel,"Сводка",26,298,1088,40,"ПОСЛЕДНИЙ ЗАВЕРШЁННЫЙ ЭФИР",17,true);
                 sideEmpty=sideUI.Label(sidePanel,"Реальный итог",26,345,1096,170,"",23,false,DeskPalette.Soft,TextAnchor.UpperLeft);
@@ -76,6 +84,7 @@ namespace StreamerLifeTrue
             sideUI.Fill(sidePanel,"Док",0,584,1152,64,DeskPalette.Base);
             sideUI.Button(sidePanel,"Открыть чат на втором",17,596,255,40,"Чат",()=>SwitchSide(0),sideTab==0);
             sideUI.Button(sidePanel,"Открыть итог на втором",280,596,255,40,"Последний эфир",()=>SwitchSide(1),sideTab==1);
+            sideUI.Button(sidePanel,"Открыть эфир на втором",543,596,239,40,"Эфир",()=>SwitchSide(2),sideTab==2);
             sideUI.Button(sidePanel,"Фокус второго монитора",790,596,345,40,"Фокус экрана   ·   F2",()=>{SelectPhysicalMonitor(sideAnchor);ToggleMonitor();});
             RefreshCompanion();
         }
@@ -94,6 +103,8 @@ namespace StreamerLifeTrue
                 sideOwner=s;
                 sideEmpty.gameObject.SetActive(s==null);transcriptMount.gameObject.SetActive(s!=null);
                 if(s!=null)sideTranscript.Sync(s.Chat);
+            }else if(sideTab==2){
+                SyncProgramImage(sideGame,sideHost,sideEmpty,480,270,true);
             }else{
                 var recent=p.History.Count>0?p.History[0]:null;
                 DeskWidgets.Set(sideEmpty,recent==null?"Завершённых эфиров пока нет.":recent.Summary+"\n\nДлительность: "+Timecode(recent.ElapsedSeconds));

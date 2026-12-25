@@ -14,14 +14,17 @@ namespace StreamerLifeTrue
         internal static bool IsLongFrameGap(float seconds)=>float.IsNaN(seconds)||float.IsInfinity(seconds)||seconds>=LongFrameGapSeconds;
         internal static float ActiveFrameSeconds(float seconds)=>IsLongFrameGap(seconds)||seconds<=0f?0f:
             System.Math.Min(seconds,MaxSimulatedFrameSeconds);
-        public readonly bool DesktopEnabled, LockPointer, AllowStreamTime, PauseAudio;
+        public readonly bool DesktopEnabled, DesktopSuspended, LockPointer, AllowStreamTime, PauseAudio;
         public ApartmentInputPolicy(ApartmentMode mode, bool focused, bool menuVisible, bool atTitle,
             bool wantsGamePointer, bool desktopPaused)
         {
             bool worldActive = focused && !menuVisible;
             DesktopEnabled = worldActive && mode == ApartmentMode.Computer;
+            // Seated input and the physical monitor's simulation/rendering are different.
+            // The real PC still displays an active broadcast while the person moves away.
+            DesktopSuspended = !worldActive;
             LockPointer = worldActive && (mode != ApartmentMode.Computer || (wantsGamePointer && !desktopPaused));
-            AllowStreamTime = DesktopEnabled && !desktopPaused;
+            AllowStreamTime = worldActive && (mode != ApartmentMode.Computer || !desktopPaused);
             PauseAudio = !focused || (menuVisible && !atTitle) ||
                 (!menuVisible && mode == ApartmentMode.Computer && desktopPaused);
         }

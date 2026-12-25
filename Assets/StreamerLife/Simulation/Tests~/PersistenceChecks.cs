@@ -32,7 +32,7 @@ internal static partial class SimulationSmoke
         Check(service.Profile.WallPaintIndex == 0 && service.Profile.DeskFinishIndex == 0 &&
             service.Profile.FloorFinishIndex == 0 && service.Profile.CeilingPaintIndex == 0 && service.Profile.CurtainFinishIndex == 0,
             "original five-material appearance defaults");
-        int paintCash = service.Profile.Balance;
+        long paintCash = service.Profile.Balance;
         Check(service.SetInteriorPaint(5, 5, 5, 5, 5), "five matte dark finishes can be applied atomically");
         long paintRevision = service.Profile.Revision;
         Check(service.Profile.Balance == paintCash && service.Profile.WallPaintIndex == 5 && service.Profile.DeskFinishIndex == 5 &&
@@ -106,11 +106,11 @@ internal static partial class SimulationSmoke
             "custom interior survives actual completed streams and reload");
         Check(applied.Profile.ArenaCredits == 400 && applied.Profile.ArenaWins == 4, "four earned round credits preserved");
         Check(!applied.EquipArenaFinish(2), "locked cosmetic cannot equip");
-        int cashBeforeFinish = applied.Profile.Balance;
+        long cashBeforeFinish = applied.Profile.Balance;
         Check(applied.EquipArenaFinish(1) && applied.Profile.ArenaFinish == 1 &&
             applied.Profile.ArenaCredits == 400 && applied.Profile.Balance == cashBeforeFinish,
             "earned cosmetic is free and does not change either currency");
-        int cashBeforeUpgrade = applied.Profile.Balance;
+        long cashBeforeUpgrade = applied.Profile.Balance;
         Check(applied.PurchaseArenaUpgrade(ArenaUpgrade.Scanner) && applied.Profile.ArenaCredits == 310,
             "authoritative upgrade cost, no arena-credit inflation");
         Check(applied.Profile.ArenaLevel(ArenaUpgrade.Scanner) == 1 && applied.Profile.Balance == cashBeforeUpgrade,
@@ -143,7 +143,7 @@ internal static partial class SimulationSmoke
         Check(applied.WithdrawDonations(), "withdraw genuine accrued wallet");
         Check(applied.Profile.PendingDonations == 0, "wallet decremented");
         Check(!applied.WithdrawDonations(), "repeat transfer rejected");
-        int cash = applied.Profile.Balance;
+        long cash = applied.Profile.Balance;
         Check(applied.PurchaseMicrophone(), "microphone bought with existing funds");
         Check(applied.Profile.Balance == cash - StreamRules.MicrophonePrice &&
             applied.Profile.MicrophonePaidRubles == StreamRules.MicrophonePrice, "actual historical purchase price debited and recorded once");

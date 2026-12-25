@@ -52,7 +52,7 @@ namespace StreamerLifeTrue
             HomeFurniture.BindFridge(transform,out var shelf,out var door);FridgeShelf=shelf;FridgeDoor=door;
             var t=Anchor("Simple collision",0,0,0);
             Solid(t,"Floor",new Vector3(0,-.05f,0),new Vector3(4.2f,.10f,4.2f));
-            Solid(t,"Ceiling",new Vector3(0,2.55f,0),new Vector3(4.2f,.10f,4.2f));
+            Solid(t,"Ceiling",new Vector3(0,2.544f,0),new Vector3(4.2f,.112f,4.2f));
             Solid(t,"West",new Vector3(-2,1.25f,0),new Vector3(.20f,2.5f,4.2f));
             Solid(t,"East",new Vector3(2,1.25f,0),new Vector3(.20f,2.5f,4.2f));
             Solid(t,"South and closed casement",new Vector3(0,1.25f,-2),new Vector3(4.2f,2.5f,.2f));
@@ -61,7 +61,7 @@ namespace StreamerLifeTrue
             Solid(Door,"Entry panel",new Vector3(0,1.04f,0),new Vector3(.86f,2.08f,.055f));
             HomeFurniture.BedSolid(BedSide,t,"Bed",new Vector3(-.79f,.26f,-.735f),new Vector3(1.04f,.52f,2.31f));
             HomeFurniture.BedSolid(BedSide,t,"Bed headboard",new Vector3(-.79f,.45f,-1.865f),new Vector3(1.01f,.90f,.05f));
-            Solid(t,"Wardrobe",new Vector3(1.55f,1f,1.355f),new Vector3(.73f,2.03f,1.21f));
+            Solid(t,"Wardrobe",new Vector3(1.523f,1f,1.355f),new Vector3(.768f,2.03f,1.22f));
             Solid(t,"Writing table",new Vector3(.835f,.38f,-1.56f),new Vector3(2.17f,.756f,.70f));
             Solid(t,"Parcel shelf",new Vector3(.61f,.73f,1.66f),new Vector3(.65f,.044f,.40f));
 

@@ -16,7 +16,7 @@ namespace StreamerLifeTrue
             yield return click("Приложения");yield return click("Открыть из меню Развлечения");page("Entertainment");
             var career=mountedProbeCareer;
             Need(career!=null&&career.HasSave&&career.ActiveSession==null,"fresh local app mounted");
-            int initial=career.Profile.Balance;long id=career.Profile.NextEntertainmentId;
+            long initial=career.Profile.Balance;long id=career.Profile.NextEntertainmentId;
             Need(initial>=EntertainmentCatalog.CasePriceRubles+10,"isolated probe has enough fictional test rubles");
             yield return click("Выбрать условие");yield return click("Вариант red");yield return click("Игровая сумма 10");
             yield return click("Полные правила");Need(escape(),"full rules close in local navigation");page("Entertainment");
@@ -31,7 +31,7 @@ namespace StreamerLifeTrue
             Need(first.ReturnRubles==10*EntertainmentCatalog.RouletteMultiplier("red",first.RouletteNumber)&&
                 career.Profile.Balance==initial-10+first.ReturnRubles&&career.Profile.NextEntertainmentId==id+1,
                 "saved roulette values and wallet agree with actual rules");
-            int afterFirst=career.Profile.Balance;
+            long afterFirst=career.Profile.Balance;
             yield return click("Раздел Кейсы");
             yield return click("Проверить цену");
             Need(career.Profile.Balance==afterFirst,"case confirmation is not a debit");

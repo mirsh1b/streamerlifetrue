@@ -14,7 +14,7 @@ internal static class AdapterProof
         {
             var service=new CareerService(new CareerStore(dir));var adapter=new CareerEntertainmentAdapter();
             Check(service.StartNewCareer(false),"real fresh career");
-            var before=service.Profile;int wallet=before.Balance;long revision=before.Revision,seq=before.NextEntertainmentId;
+            var before=service.Profile;long wallet=before.Balance;long revision=before.Revision,seq=before.NextEntertainmentId;
             for(int tab=0;tab<3;tab++)
             {
                 var product=EntertainmentCatalog.Items[tab];
@@ -37,7 +37,7 @@ internal static class AdapterProof
             var first=service.Profile.EntertainmentHistory[0];
             var wheel=adapter.Read(service,0,"red",10);
             Check(wheel.Wheel==first.RouletteNumber&&wheel.OutcomeTitle==first.OutcomeLabel&&wheel.WalletRubles==wallet-10+first.ReturnRubles,"actual wheel projection and wallet");
-            long newSeq=service.Profile.NextEntertainmentId;int after=service.Profile.Balance;
+            long newSeq=service.Profile.NextEntertainmentId;long after=service.Profile.Balance;
             Check(adapter.Commit(service,seq,0,"red",10,out _)&&service.Profile.NextEntertainmentId==newSeq&&service.Profile.Balance==after,"repeat confirmed ID returns original, no duplicate debit");
             Check(!adapter.Commit(service,seq,1,"spin",10,out _)&&service.Profile.Balance==after,"stale mismatched confirmed terms rejected");
             Check(adapter.Commit(service,newSeq,2,"open",EntertainmentCatalog.CasePriceRubles,out _),"real fixed price case");

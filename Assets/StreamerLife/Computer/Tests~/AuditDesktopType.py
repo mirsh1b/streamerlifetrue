@@ -73,6 +73,38 @@ for name,text,w,h,size,bold in [
  ('browser navigation','Браузер',96,36,16,True),('materials navigation','Интерьер',105,36,16,True),
  ('coins','1 999 ₽',239,43,23,True),('last delivery','Доставка: коробка у двери',437,38,15,False),
  ]:audit(name,text,w,h,size,bold,True)
+# The centered dock retains readable caption widths at both viewport ratios.
+for text in ['Пуск','Пульт','Студия','Контур','Волна','Связь','Чат','Тракт','Лавка','Дневник','Дом']:
+ audit('centered dock',text,63,16,12,True,True)
+for label,text,w,h,size,bold in [
+ ('million channel','Онлайн: 874321\nПик: 13000000\nФолловеры: +76543210\nПлатные: 712345',323,116,16,True),
+ ('million revenue','Донаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽ (до комиссии)',323,89,16,False),
+ ('directory author','Лента и паяльник • На связи / Чиню старый сетап',815,82,17,False),
+ ('startup search','Найти приложение…',630,41,17,False),
+ ('avatar','Л',41,41,20,True),
+ ('messenger contact','Лента и паяльник',160,27,16,True),
+ ('message state','Не в сети   ·   в друзьях',160,25,12,False),
+ ('store title','3D • оборудование со стола',454,49,17,False),
+ ]:audit(label,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('offer window','День 9999 · 17:00–18:30  ·  Выбрано',390,54,17,True),
+ ('offer payment','Гонорар: 1 800 ₽   •   Бонус: 400 ₽',820,46,18,True),
+ ('regular memory','Эфир №999999999 · Ответ на вопрос\nЭфир №999999999 · Победа в раунде\nЭфир №999999999 · Исправили звук',380,87,15,False),
+ ('platform tab','Партнёры',115,43,17,True),
+ ('platform revenue','За карьеру\nЭфиров: 90000000\nВ эфире: 10000 ч 22 мин\nДонаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽\nПрямые договоры: 999 999 999 ₽',380,214,18,False),
+ ]:audit(name,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('private needs','Сильная усталость и голод: подача замедлилась. Можно поесть сейчас, поспать — после эфира.',1124,25,13,False),
+ ('owner state','Самочувствие !',167,24,13,True),
+ ('answer delay','Ответ через 28 с',374,42,17,True),
+ ]:audit(name,text,w,h,size,bold,True)
+for name,text,w,h,size,bold in [
+ ('team score','Команда: 24:29   /   17 с\nТы: 12 · Союзник: 12 · Действий: 45',437,98,17,True),
+ ('team hud','КОМАНДА 24:29 · Ты: 12 · Друг: 12 · 17 с',628,44,18,True),
+ ('friend state','Ника в кадре · возрождается · Действий: 45',646,64,17,True),
+ ('inbox deadline','Друг предлагает командный Контур. · До 17:24',655,44,15,False),
+ ]:audit(name,text,w,h,size,bold,True)
+audit('fridge actual budget','До порции не хватает 20 ₽. На платформе 35 ₽; до минимального вывода нужно ещё 65 ₽.',1094,56,16,False,True)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'

@@ -34,6 +34,12 @@ namespace StreamerLifeTrue
             var session=service.ActiveSession;Check("direct studio does not launch shooter or OS camera",session!=null&&session.IsFreeBroadcast&&!session.UsesFps);
             yield return Click("Платформа Волна");yield return Click("Платформа Канал");desktop.ProbeRefresh();
             Check("channel reads same broadcast",ReferenceEquals(session,service.ActiveSession)&&TextContains("ПРЯМОЙ ЭФИР"));
+            yield return Click("Платформа Чат");
+            UnityEngine.UI.InputField hostInput=null;foreach(var field in desktop.ProbeCanvas.GetComponentsInChildren<UnityEngine.UI.InputField>())if(field.name=="Публичное сообщение ведущего")hostInput=field;
+            Check("host has a specific public input inside the streaming app",hostInput!=null&&hostInput.interactable);
+            hostInput.text="Привет, чат!";desktop.ProbeRefresh();int initialChat=session.Chat.Count;var originalQuestion=session.ActiveQuestion;
+            yield return Click("Отправить в эфир");Check("host posts exactly one public message, not a fake viewer answer",session.Chat.Count==initialChat+1&&session.Chat[session.Chat.Count-1].ViewerId==-1&&session.Chat[session.Chat.Count-1].Text=="Привет, чат!"&&ReferenceEquals(originalQuestion,session.ActiveQuestion));
+            Check("public draft clears after successful send",hostInput.text.Length==0);
             int first=-1;
             for(int i=0;i<600&&first<0;i++){
                 service.Advance(.5);

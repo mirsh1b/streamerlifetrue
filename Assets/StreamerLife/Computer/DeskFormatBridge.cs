@@ -51,6 +51,8 @@ namespace StreamerLifeTrue
         {
             if(!seated||suspended)return false;
             if(DismissApplications())return true;
+            if(IsTyping){Deselect();return true;}
+            if(!DirectSide&&DismissFloatingWindow())return true;
             if(page==Page.Live&&formatView!=null&&formatView.HandleEscape())return true;
             if(page==Page.Entertainment&&entertainment!=null&&entertainment.Back())return true;
             return false;

@@ -126,8 +126,19 @@ namespace StreamerLifeTrue
             }
             var head=new SeatLookModel();
             foreach(bool physical in new[]{false,true})foreach(bool captured in new[]{false,true})
-            foreach(bool popup in new[]{false,true})foreach(bool underUi in new[]{false,true})foreach(bool looking in new[]{false,true})
-                Assert(SeatLookModel.MayUseWheel(physical,captured,popup,underUi,looking)==(physical&&!captured&&!popup&&(!underUi||looking)),"wheel has one owner");
+            foreach(bool popup in new[]{false,true})foreach(bool typing in new[]{false,true})foreach(bool looking in new[]{false,true})
+            {
+                bool permitted=physical&&!captured&&!popup&&!typing;
+                Assert(SeatLookModel.MayUseWheel(physical,captured,popup,typing,looking)==(permitted&&looking),"wheel belongs to camera only in free-look");
+                foreach(bool pressed in new[]{false,true})
+                    Assert(SeatLookModel.LookAfterPress(looking,pressed,physical,captured,popup,typing)==(permitted&&(pressed!=looking)),
+                        "RMB press toggles once; app capture/typing/popup/direct view never acquires head-look");
+            }
+            bool free=SeatLookModel.LookAfterPress(false,true,true,false,false,false);
+            Assert(free,"RMB edge starts looking");
+            for(int i=0;i<240;i++)free=SeatLookModel.LookAfterPress(free,false,true,false,false,false);
+            Assert(free,"release and 240 idle frames preserve the toggled mode");
+            Assert(!SeatLookModel.LookAfterPress(free,true,true,false,false,false),"second RMB edge returns cursor");
             head.Turn(1000,-1000,4);head.Turn(1000,-1000,4);Assert(head.Yaw==108&&head.Pitch==54,"bounded head turn");
             head.Turn(float.NaN,0,1);head.Wheel(float.PositiveInfinity);Assert(head.Yaw==108&&head.DesiredLean==0,"ignore nonfinite input");
             head.Wheel(9999);Assert(head.DesiredLean==SeatLookModel.Near,"physical approach limit");
@@ -179,8 +190,10 @@ namespace StreamerLifeTrue
             foreach(bool livePause in new[]{false,true})
             {
                 var policy=new ApartmentInputPolicy(m,focus,menu,title,capture,livePause);
-                if(!focus||menu)Assert(!policy.LockPointer&&!policy.AllowStreamTime&&!policy.DesktopEnabled,"modal/OS focus wins");
-                if(m!=ApartmentMode.Computer)Assert(!policy.DesktopEnabled&&!policy.AllowStreamTime,"walking/seating/exiting never tick stream");
+                if(!focus||menu)Assert(!policy.LockPointer&&!policy.AllowStreamTime&&!policy.DesktopEnabled&&policy.DesktopSuspended,"modal/OS focus wins");
+                if(m!=ApartmentMode.Computer)Assert(!policy.DesktopEnabled&&policy.AllowStreamTime==(focus&&!menu),
+                    "walking/seating/exiting keep exactly the world-active stream clock but no PC input");
+                if(focus&&!menu)Assert(!policy.DesktopSuspended,"physical monitor stays alive throughout active world modes");
                 if(m==ApartmentMode.Computer&&focus&&!menu)
                 {
                     Assert(policy.DesktopEnabled,"computer can accept UI or game input");
