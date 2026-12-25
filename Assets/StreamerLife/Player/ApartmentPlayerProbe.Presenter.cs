@@ -151,6 +151,7 @@ namespace StreamerLifeTrue
                 if(i==0){wristL=leftWrist.position;wristR=rightWrist.position;}
                 else Visual(Vector3.Distance(wristL,leftWrist.position)<.04f&&Vector3.Distance(wristR,rightWrist.position)<.04f,
                     "both wrists retain their desk contacts during a plain gaze shift: "+labels[i]);
+                PresenterGeometryGate.Read(Rig,actor,optical,labels[i],Visual);
                 shots.Add(ReadPortrait(output,labels[i]));directions.Add(gaze.forward);
                 report.AppendLine(string.Format(CultureInfo.InvariantCulture,"PORTRAIT {0} actual={1}x{2} frame={3} headWorld={4} playerWorld={5} lens={6} current=room",
                     labels[i],output.width,output.height,pc.ProbeWebcamFrames,gaze.forward.ToString("F4"),Flow.Player.Eyes.transform.forward.ToString("F4"),position.ToString("F4")));
