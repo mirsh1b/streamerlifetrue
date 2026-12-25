@@ -35,16 +35,7 @@ namespace StreamerLifeTrue
                 yield return Click("Платформа Волна");yield return Click("Платформа Чат");
                 var input=desktop.ProbeWindow("Portal").GetComponentInChildren<InputField>();
                 Check("live owner has a real public text field",input!=null);
-                PreparePointerProjection();yield return null;Canvas.ForceUpdateCanvases();
-                var rect=(RectTransform)input.transform;
-                var hit=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(EventCamera(),rect.TransformPoint(rect.rect.center)),button=PointerEventData.InputButton.Left};
-                var hits=new List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
-                Check("live public text field has top rendered hit",hits.Count>0&&hits[0].gameObject.GetComponentInParent<InputField>()==input);
-                hit.pointerCurrentRaycast=hit.pointerPressRaycast=hits[0];hit.pressPosition=hit.position;hit.eligibleForClick=true;
-                var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,hit,ExecuteEvents.pointerDownHandler);
-                Check("real typing control owns the pointer press",pressed==input.gameObject);
-                hit.pointerPress=pressed;ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerUpHandler);ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerClickHandler);
-                yield return null;
+                yield return FocusComposer(input,"live public chat");
                 Check("typing cannot trigger departure",desktop.ProbeTypingOwned&&!desktop.MayStandFromKeyboard);
                 desktop.SetViewMode(ComputerViewMode.Physical);desktop.SetViewMode(ComputerViewMode.Focus);
                 yield return Click("Закрыть платформу");yield return Click("Окно игры");yield return Click("Войти в арену");

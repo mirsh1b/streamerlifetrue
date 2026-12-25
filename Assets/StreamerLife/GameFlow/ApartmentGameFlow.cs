@@ -352,7 +352,7 @@ namespace StreamerLifeTrue
             {
                 if(enteringMonitor){RequestComputerView(ComputerViewMode.Physical);return;}
                 if(inspecting){SetInspecting(false);return;}
-                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus,desktop.HasSystemPopup)==SeatedEscape.PhysicalView)
+                if(SeatedViewPolicy.Escape(desktop.WantsPointerLock,ComputerView==ComputerViewMode.Focus,desktop.HasSystemPopup,desktop.HasTypingFocus)==SeatedEscape.PhysicalView)
                 {RequestComputerView(ComputerViewMode.Physical);return;}
                 if (!desktop.HandleEscape()) RequestStand();
                 else SyncInput();

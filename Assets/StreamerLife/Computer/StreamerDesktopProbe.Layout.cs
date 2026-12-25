@@ -137,8 +137,26 @@ namespace StreamerLifeTrue
         {
             if(!captureDashboard)return;
             var shot=ScreenCapture.CaptureScreenshotAsTexture();
-            try{if(shot!=null)File.WriteAllBytes(Path.Combine(directory,filename),shot.EncodeToPNG());}
+            try{
+                Check("direct readback has actual game-window dimensions: "+filename,shot!=null&&shot.width==Screen.width&&shot.height==Screen.height);
+                File.WriteAllBytes(Path.Combine(directory,filename),shot.EncodeToPNG());
+            }
             finally{if(shot!=null)Destroy(shot);}
+        }
+        IEnumerator SaveDirectLayout(string filename)
+        {
+            if(!captureDashboard){yield return null;yield break;}
+            var canvas=desktop.ProbeCanvas;
+            Check("direct layout capture uses real active overlay",canvas&&canvas.renderMode==RenderMode.ScreenSpaceOverlay);
+            int savedOrder=canvas.sortingOrder;
+            try
+            {
+                // The fixture lives beside an untouched real startup menu. Sort only
+                // this isolated Canvas above it for the actual game-window readback.
+                canvas.sortingOrder=32000;yield return new WaitForEndOfFrame();
+                SaveLayout(filename);
+            }
+            finally {if(canvas)canvas.sortingOrder=savedOrder;}
         }
         IEnumerator CaptureAppOnPhysicalGlass(Camera view,int requestedHeight,int zoom,string name)
         {
@@ -153,102 +171,131 @@ namespace StreamerLifeTrue
         }
         IEnumerator VerifyWindowUsability(Transform anchor,Camera view)
         {
-            var store=new CareerStore(Path.Combine(directory,"layout-check"));service=new CareerService(store);
-            Check("new isolated layout profile",service.StartNewCareer(false));desktop.Initialize(service,anchor,view);
-            desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
-            Check("layout uses actual game canvas",desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay);
-            var oldWidth=Screen.width;var oldHeight=Screen.height;var oldFullscreen=Screen.fullScreenMode;
-            foreach(var requested in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080)}){
-                Screen.SetResolution(requested.x,requested.y,FullScreenMode.Windowed);
-                for(int n=0;n<45&&(Screen.width!=requested.x||Screen.height!=requested.y);n++)yield return null;
-                string pixels=Screen.width+"x"+Screen.height;
-                if(Screen.width!=requested.x||Screen.height!=requested.y)report.AppendLine("Requested "+requested.x+"x"+requested.y+" unavailable: actual "+pixels+". This is not proof of requested display size.");
-                else report.AppendLine("Actual window size "+pixels+" verified.");
-                foreach(float scale in new[]{1f,1.15f,1.3f}){
-                    string label=pixels+" at "+Mathf.RoundToInt(scale*100)+"%";
-                    desktop.SetTextScale(scale);desktop.ProbeRefresh();yield return Click("Платформа Волна");yield return Click("Платформа Каталог");yield return Click("Категория 0");yield return Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
-                    yield return null;ProbeVisibleButtonTypography(label+" platform");ProbeDockCaptionGeometry(label+" direct");
-                    var first=desktop.ProbeWindow("Portal");yield return Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
-                    Check("newer window is foreground",desktop.ProbeTopWindow==second);
-                    var blocked=WindowButton("Portal","Смотреть выбранный канал");
-                    Check("covered target cannot be submitted",!blocked.IsInteractable());int oldId=service.Profile.Subscribers;
-                    ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
-                    Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
-                    yield return null;ProbeVisibleButtonTypography(label+" messenger");
-                    yield return Click("ЛС nika");var dm=second.GetComponentInChildren<InputField>();
-                    Check("actual messenger has one composed input field",dm!=null);
-                    bool firstContact=!service.Profile.IsCreatorFriend("nika");
-                    if(firstContact)
+            CareerStore store=null;int generation=0;
+            int oldWidth=Screen.width,oldHeight=Screen.height;var oldFullscreen=Screen.fullScreenMode;
+            try
+            {
+                foreach(var requested in new[]{new Vector2Int(1280,720),new Vector2Int(1920,1080)})
+                {
+                    Screen.SetResolution(requested.x,requested.y,FullScreenMode.Windowed);
+                    for(int n=0;n<45&&(Screen.width!=requested.x||Screen.height!=requested.y);n++)yield return null;
+                    string pixels=Screen.width+"x"+Screen.height;
+                    if(Screen.width!=requested.x||Screen.height!=requested.y)report.AppendLine("Requested "+requested.x+"x"+requested.y+" unavailable: actual "+pixels+". This is not proof of requested display size.");
+                    else report.AppendLine("Actual window size "+pixels+" verified.");
+                    foreach(float scale in new[]{1f,1.15f,1.3f})
                     {
-                        // RC2 correctly disabled a stranger's DM: the fixture had never
-                        // used its own Add Friend button. Assert the restriction first.
-                        Check("new stranger cannot type or send a private message",!dm.IsInteractable()&&
-                            !WindowButton("Messenger","Отправить личное сообщение").IsInteractable());
-                        yield return Click("Добавить стримера");
-                        Check("friend added through actual UI and persisted exactly to same selected contact",
-                            service.Profile.IsCreatorFriend("nika")&&new CareerService(store).Profile.IsCreatorFriend("nika"));
+                        bool fresh=store==null;
+                        if(fresh)store=new CareerStore(Path.Combine(directory,"layout-check-"+(++generation)));
+                        bool passed=false;
+                        yield return RecordedPhase("layout "+requested.x+"x"+requested.y+" actual "+pixels+" "+Mathf.RoundToInt(scale*100)+"%",
+                            VerifyLayoutCase(anchor,view,store,fresh,requested,scale,pixels),ok=>passed=ok);
+                        if(!passed)
+                        {
+                            // Preserve the failure in the report. The next requested combination
+                            // still executes from an entirely new isolated career and desktop.
+                            store=null;yield return RenewProbeDesktop(view);
+                        }
                     }
-                    yield return FocusComposer(dm,label+" before maximize");
-                    const string sentMessage="Проверка ввода";
-                    const string draft="Проверка масштабирования";
-                    if(firstContact)yield return TypeComposer(dm,sentMessage,label+" first Cyrillic message");
-                    else Check("previous draft survives across resolution and scale",dm.text==draft);
-                    var expected=firstContact?sentMessage:draft;
-                    yield return Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
-                    yield return FocusComposer(dm,label+" maximized");
-                    Check("maximize keeps same real composer and unsent text",ReferenceEquals(dm,second.GetComponentInChildren<InputField>())&&dm.text==expected);
-                    yield return Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
-                    yield return FocusComposer(dm,label+" after restore");
-                    Check("restored real text input remains focusable and retains text",dm.IsInteractable()&&dm.text==expected);
-                    if(firstContact)
-                    {
-                        yield return Click("Отправить личное сообщение");
-                        bool saved=false;foreach(var m in new CareerService(store).Profile.CreatorMessages("nika"))if(m.FromPlayer&&m.Text==sentMessage)saved=true;
-                        Check("actual clicked Send persists typed private message and clears composer",saved&&dm.text=="");
-                        yield return FocusComposer(dm,label+" compose unsent draft");
-                        yield return TypeComposer(dm,draft,label+" persistent Cyrillic draft");
-                    }
-                    var before=second.anchoredPosition;yield return DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
-                    Check("window drag changes position",Vector2.Distance(second.anchoredPosition,before)>1);
-                    yield return Click("Журнал");yield return Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
-                    yield return FocusComposer(dm,label+" after application reparent");
-                    before=second.anchoredPosition;yield return DragWindow("Messenger",45,-7);
-                    Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
-                    yield return DragWindow("Messenger",0,0,new Vector2(0,.5f));
-                    Check("dropping at the left edge snaps the live window without resizing",Mathf.Abs(second.anchoredPosition.x)<.1f&&Mathf.Approximately(second.localScale.x,1));
-                    if(requested.x==1280&&Mathf.Approximately(scale,1f)){
-                        var pinned=second.anchoredPosition;
-                        yield return DragWindow("Messenger",0,0,new Vector2(.5f,1),PointerEventData.InputButton.Right);
-                        Check("right-button release at the top cannot maximize the regular window",Mathf.Approximately(second.localScale.x,1)&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
-                        yield return DragWindow("Messenger",0,0,new Vector2(1,.5f));
-                        Check("dropping at the right edge uses the same app",Mathf.Abs(second.anchoredPosition.x+second.rect.width-1152)<.1f&&Mathf.Approximately(second.localScale.x,1));
-                        yield return DragWindow("Messenger",0,0,new Vector2(.5f,1));
-                        Check("dropping at the top edge maximizes the same window",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
-                        pinned=second.anchoredPosition;
-                        yield return DragWindow("Messenger",0,0,new Vector2(0,.5f),PointerEventData.InputButton.Right);
-                        Check("right drag cannot restore or move the maximized window",second.localScale.x>1&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
-                        yield return Click("Развернуть связь");
-                        Check("restore after snapping preserves the draft",Mathf.Approximately(second.localScale.x,1)&&dm.text=="Проверка масштабирования");
-                    }
-                    Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
-                    if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
-                    if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"messenger");
-                    Check("Escape dismisses top actual app",desktop.HandleEscape()&&!second.gameObject.activeSelf);
-                    yield return Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));yield return Click("Свернуть платформу");
-                    yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
-                    // PC catalog's category controls reflect actual server-model-free products.
-                    yield return null;ProbeVisibleButtonTypography(label+" shop");
-                    if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
-                    if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"store");
-                    yield return Click("Студия");yield return Click("Приложения");
-                    InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
-                    Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";
-                    Check("search has an honest empty result",TextContains("Ничего не найдено"));
-                    find.text="журнал";yield return Click("Открыть из меню Журнал");Page("Journal");yield return Click("Студия");
-                    yield return Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));yield return Click("Закрыть уведомления");
                 }
             }
-            Screen.SetResolution(oldWidth,oldHeight,oldFullscreen);desktop.SetTextScale(1);
+            finally {Screen.SetResolution(oldWidth,oldHeight,oldFullscreen);if(desktop!=null)desktop.SetTextScale(1);}
+        }
+        IEnumerator VerifyLayoutCase(Transform anchor,Camera view,CareerStore store,bool fresh,Vector2Int requested,float scale,string pixels)
+        {
+            if(fresh)
+            {
+                service=new CareerService(store);
+                Check("new isolated layout profile",service.StartNewCareer(false));desktop.Initialize(service,anchor,view);
+                desktop.SetSeated(true);desktop.SetViewMode(ComputerViewMode.Focus);
+                Check("layout uses actual game canvas",desktop.ProbeCanvas.renderMode==RenderMode.ScreenSpaceOverlay);
+            }
+            string label=pixels+" at "+Mathf.RoundToInt(scale*100)+"%";
+            desktop.SetTextScale(scale);desktop.ProbeRefresh();yield return Click("Платформа Волна");yield return Click("Платформа Каталог");yield return Click("Категория 0");yield return Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
+            yield return null;ProbeVisibleButtonTypography(label+" platform");ProbeDockCaptionGeometry(label+" direct");
+            var first=desktop.ProbeWindow("Portal");yield return Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
+            Check("newer window is foreground",desktop.ProbeTopWindow==second);
+            var blocked=WindowButton("Portal","Смотреть выбранный канал");
+            Check("covered target cannot be submitted",!blocked.IsInteractable());int oldId=service.Profile.Subscribers;
+            ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
+            Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
+            yield return null;ProbeVisibleButtonTypography(label+" messenger");
+            yield return Click("ЛС nika");var dm=second.GetComponentInChildren<InputField>();
+            Check("actual messenger has one composed input field",dm!=null);
+            bool firstContact=!service.Profile.IsCreatorFriend("nika");
+            if(firstContact)
+            {
+                // RC2 correctly disabled a stranger's DM: the fixture had never
+                // used its own Add Friend button. Assert the restriction first.
+                Check("new stranger cannot type or send a private message",!dm.IsInteractable()&&
+                    !WindowButton("Messenger","Отправить личное сообщение").IsInteractable());
+                yield return Click("Добавить стримера");
+                Check("friend added through actual UI and persisted exactly to same selected contact",
+                    service.Profile.IsCreatorFriend("nika")&&new CareerService(store).Profile.IsCreatorFriend("nika"));
+            }
+            yield return FocusComposer(dm,label+" before maximize");
+            const string sentMessage="Проверка ввода";
+            const string draft="Проверка масштабирования";
+            if(firstContact)yield return TypeComposer(dm,sentMessage,label+" first Cyrillic message");
+            else Check("previous draft survives across resolution and scale",dm.text==draft);
+            var expected=firstContact?sentMessage:draft;
+            yield return Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+            yield return FocusComposer(dm,label+" maximized");
+            Check("maximize keeps same real composer and unsent text",ReferenceEquals(dm,second.GetComponentInChildren<InputField>())&&dm.text==expected);
+            yield return Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
+            yield return FocusComposer(dm,label+" after restore");
+            Check("restored real text input remains focusable and retains text",dm.IsInteractable()&&dm.text==expected);
+            if(firstContact)
+            {
+                yield return Click("Отправить личное сообщение");
+                bool saved=false;foreach(var m in new CareerService(store).Profile.CreatorMessages("nika"))if(m.FromPlayer&&m.Text==sentMessage)saved=true;
+                Check("actual clicked Send persists typed private message and clears composer",saved&&dm.text=="");
+                yield return FocusComposer(dm,label+" compose unsent draft");
+                yield return TypeComposer(dm,draft,label+" persistent Cyrillic draft");
+            }
+            var before=second.anchoredPosition;yield return DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
+            Check("window drag changes position",Vector2.Distance(second.anchoredPosition,before)>1);
+            yield return Click("Журнал");yield return Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
+            yield return FocusComposer(dm,label+" after application reparent");
+            before=second.anchoredPosition;yield return DragWindow("Messenger",45,-7);
+            Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
+            yield return DragWindow("Messenger",0,0,new Vector2(0,.5f));
+            Check("dropping at the left edge snaps the live window without resizing",Mathf.Abs(second.anchoredPosition.x)<.1f&&Mathf.Approximately(second.localScale.x,1));
+            if(requested.x==1280&&Mathf.Approximately(scale,1f)){
+                var pinned=second.anchoredPosition;
+                yield return DragWindow("Messenger",0,0,new Vector2(.5f,1),PointerEventData.InputButton.Right);
+                Check("right-button release at the top cannot maximize the regular window",Mathf.Approximately(second.localScale.x,1)&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
+                yield return DragWindow("Messenger",0,0,new Vector2(1,.5f));
+                Check("dropping at the right edge uses the same app",Mathf.Abs(second.anchoredPosition.x+second.rect.width-1152)<.1f&&Mathf.Approximately(second.localScale.x,1));
+                yield return DragWindow("Messenger",0,0,new Vector2(.5f,1));
+                Check("dropping at the top edge maximizes the same window",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                pinned=second.anchoredPosition;
+                yield return DragWindow("Messenger",0,0,new Vector2(0,.5f),PointerEventData.InputButton.Right);
+                Check("right drag cannot restore or move the maximized window",second.localScale.x>1&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
+                yield return Click("Развернуть связь");
+                Check("restore after snapping preserves the draft",Mathf.Approximately(second.localScale.x,1)&&dm.text=="Проверка масштабирования");
+            }
+            Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
+            yield return SaveDirectLayout("layout-request-"+requested.x+"x"+requested.y+"-actual-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
+            if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"messenger");
+            // Capturing physical glass happens at 100/130%, not at 115%. Do not
+            // rely on those projection transitions incidentally releasing the caret.
+            yield return FocusComposer(dm,label+" before Escape");
+            Check("first Escape releases real typing but keeps same app and unsent draft",
+                desktop.HandleEscape()&&!desktop.ProbeTypingOwned&&second.gameObject.activeSelf&&dm.text==draft&&desktop.ProbeTopWindow==second);
+            Check("second Escape dismisses top actual app without clearing draft",
+                desktop.HandleEscape()&&!second.gameObject.activeSelf&&dm.text==draft);
+            yield return Click("Платформа Волна");Check("same portal survives foreground changes",ReferenceEquals(first,desktop.ProbeWindow("Portal")));yield return Click("Свернуть платформу");
+            yield return Click("Лавка");yield return Click("Витрина электроники");Page("Equipment");
+            // PC catalog's category controls reflect actual server-model-free products.
+            yield return null;ProbeVisibleButtonTypography(label+" shop");
+            yield return SaveDirectLayout("layout-request-"+requested.x+"x"+requested.y+"-actual-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-store.png");
+            if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"store");
+            yield return Click("Студия");yield return Click("Приложения");
+            InputField find=null;foreach(var input in desktop.ProbeCanvas.GetComponentsInChildren<InputField>())if(input.name=="Поиск приложений")find=input;
+            Check("start menu search is actual editable field",find!=null);find.text="неизвестный запрос";
+            Check("search has an honest empty result",TextContains("Ничего не найдено"));
+            find.text="журнал";yield return Click("Открыть из меню Журнал");Page("Journal");yield return Click("Студия");
+            yield return Click("Уведомления станции");Check("notification center uses actual empty profile",TextContains("Новых событий нет."));yield return Click("Закрыть уведомления");
         }
     }
 }

@@ -20,6 +20,7 @@ namespace StreamerLifeTrue
         private readonly StringBuilder report=new StringBuilder("Streamer desktop runtime probe\n");
         private string directory;
         private int checks;
+        private readonly List<string> phaseFailures=new List<string>();
         private bool skipped, captureDashboard, originalBackground;
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void TryRun()
@@ -48,10 +49,10 @@ namespace StreamerLifeTrue
                 if(current is IEnumerator next){steps.Push(next);continue;}
                 yield return current;
             }
-            Complete(null);
+            Complete(phaseFailures.Count==0?null:"Independent desktop phase failures: "+string.Join(" | ",phaseFailures));
         }
         void DisposeStep(IEnumerator step)
-        {try{(step as IDisposable)?.Dispose();}catch(Exception e){report.AppendLine("Iterator cleanup: "+e);}}
+        {try{(step as IDisposable)?.Dispose();}catch(Exception e){report.AppendLine("Iterator cleanup: "+e);phaseFailures.Add("iterator cleanup: "+e.Message);}}
         void DisposeSteps(Stack<IEnumerator> steps){while(steps.Count>0)DisposeStep(steps.Pop());}
         private IEnumerator Steps()
         {
@@ -214,13 +215,68 @@ namespace StreamerLifeTrue
             if(DeskFormatBridge.Has("sound_workshop"))yield return VerifyFormatReviewDisplay();
             yield return VerifyPlatformJourneys(anchor,view);yield return VerifySocialJourneys(anchor,view);yield return VerifyEquipmentMerchant(anchor,view);
             yield return VerifyPublicProgram();
-            yield return VerifyWindowUsability(anchor,view);
-            yield return VerifyPartnershipJourneys(anchor,view);
-            yield return VerifyCreatorIncoming(anchor,view);
-            yield return VerifyHostCondition(anchor,view);
-            yield return VerifyWindowLifecycle(anchor,view);
+            // The initial path above is intentionally one dependent career. Each following
+            // scenario owns a different isolated profile and fresh desktop; its failure is
+            // recorded permanently, but cannot erase evidence from other independent paths.
+            yield return IndependentDesktopPhase("layout sweep",view,VerifyWindowUsability(anchor,view));
+            yield return IndependentDesktopPhase("studio partnerships",view,VerifyPartnershipJourneys(anchor,view));
+            yield return IndependentDesktopPhase("incoming creator",view,VerifyCreatorIncoming(anchor,view));
+            yield return IndependentDesktopPhase("presenter condition",view,VerifyHostCondition(anchor,view));
+            yield return IndependentDesktopPhase("window lifecycle",view,VerifyWindowLifecycle(anchor,view));
+            yield return IndependentDesktopPhase("live departure",view,VerifyDepartureAndStanding(anchor,view));
+        }
+        IEnumerator VerifyDepartureAndStanding(Transform anchor,Camera view)
+        {
             yield return VerifyExplicitLiveLeave(anchor,view);
             desktop.SetSeated(false);Check("standing leaves the actual desktop on glass without input",desktop.ProbeCanvas.gameObject.activeInHierarchy&&desktop.ProbeCanvas.renderMode==RenderMode.WorldSpace&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts);
+        }
+        IEnumerator RenewProbeDesktop(Camera view)
+        {
+            EndGlassCapture();ReleasePointerProjection();
+            if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);
+            if(desktop!=null){desktop.enabled=false;Destroy(desktop);}
+            desktop=null;
+            // Wait until the previous scene-owned desktop destroyed its real Canvas,
+            // render targets and callbacks. Never disable the actual game/menu under test.
+            yield return null;
+            view.enabled=false;view.targetTexture=null;view.ResetAspect();
+            desktop=gameObject.AddComponent<ComputerDesktop>();
+        }
+        IEnumerator IndependentDesktopPhase(string name,Camera view,IEnumerator scenario)
+        {
+            yield return RenewProbeDesktop(view);
+            yield return RecordedPhase(name,scenario);
+        }
+        IEnumerator RecordedPhase(string name,IEnumerator scenario,Action<bool> ended=null)
+        {
+            int before=checks,failuresBefore=phaseFailures.Count;
+            report.AppendLine("PHASE BEGIN "+name+" at frame "+Time.frameCount);
+            var local=new Stack<IEnumerator>();local.Push(scenario);
+            try
+            {
+                while(local.Count>0)
+                {
+                    bool more=false;object current=null;Exception error=null;
+                    var head=local.Peek();
+                    try{more=head.MoveNext();if(more)current=head.Current;}catch(Exception e){error=e;}
+                    if(error!=null)
+                    {
+                        phaseFailures.Add(name+": "+error.Message);
+                        report.AppendLine("PHASE FAILURE "+name+" after "+(checks-before)+" passed assertions: "+error);
+                        break;
+                    }
+                    if(!more){DisposeStep(local.Pop());continue;}
+                    if(current is IEnumerator child){local.Push(child);continue;}
+                    yield return current;
+                }
+            }
+            finally {DisposeSteps(local);}
+            bool ok=phaseFailures.Count==failuresBefore;
+            report.AppendLine("PHASE "+(ok?"PASS ":"FAIL ")+name+"; "+(checks-before)+" actual passed assertions.");
+            // Durable progress if runner later reaches the external timeout, never a PASS marker
+            // or substitute for the final desktop-probe.txt and process exit status.
+            File.WriteAllText(Path.Combine(directory,"desktop-progress.txt"),report.ToString());
+            ended?.Invoke(ok);
         }
         private void ReadSurface(string name="arena-probe.png")
         {

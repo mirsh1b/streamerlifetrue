@@ -273,8 +273,8 @@ namespace StreamerLifeTrue
             foreach(ApartmentMode m in Enum.GetValues(typeof(ApartmentMode)))
             foreach(bool started in new[]{false,true})foreach(bool windowFocus in new[]{false,true})foreach(bool paused in new[]{false,true})
                 Assert(SeatedViewPolicy.MayToggle(m,started,windowFocus,paused)==(m==ApartmentMode.Computer&&started&&windowFocus&&!paused),"mode switch gated by real seat and active window");
-            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})foreach(bool popup in new[]{false,true})
-                Assert(SeatedViewPolicy.Escape(captured,focusView,popup)==(!captured&&!popup&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer");
+            foreach(bool captured in new[]{false,true})foreach(bool focusView in new[]{false,true})foreach(bool popup in new[]{false,true})foreach(bool typing in new[]{false,true})
+                Assert(SeatedViewPolicy.Escape(captured,focusView,popup,typing)==(!captured&&!popup&&!typing&&focusView?SeatedEscape.PhysicalView:SeatedEscape.Desktop),"correct single Esc layer including real typing owner");
             // Compare cached path samples against the exact former per-frame distance algorithm.
             Assert(SeatPathSolver.Plan(start,Seat,Seat,Right,Forward,(x,y)=>Clear(x,y,barrier),out var route,out var length),"sample real checked detour");
             var sampler=new SeatDistanceSampler(route,length);
