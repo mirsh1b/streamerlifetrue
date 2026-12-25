@@ -103,6 +103,15 @@ namespace StreamerLifeTrue
             ApplyVolumes();
         }
         private static float Gain(float x,float fallback)=>float.IsNaN(x)||float.IsInfinity(x)?fallback:Mathf.Clamp01(x);
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        // Values from the actual synthetic-only brand test. Normal play never logs them.
+        internal string SyntheticBrandMixerReport()
+        {
+            bool Get(string name,out float value){value=float.NaN;return mixer&&mixer.GetFloat(name,out value);}
+            bool a=Get("MasterDb",out float master),b=Get("RoomDb",out float room),c=Get("UiDb",out float ui);
+            return FormattableString.Invariant($"mixerCanSet={mixerCanSet} busesReady={busesReady} masterDb={a}:{master:R} roomDb={b}:{room:R} uiDb={c}:{ui:R}");
+        }
+#endif
         private static float Db(float gain)=>gain<=.0001f?-80f:Mathf.Clamp(20f*Mathf.Log10(gain),-80f,0f);
         private void ApplyVolumes()
         {

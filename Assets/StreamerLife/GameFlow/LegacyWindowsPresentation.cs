@@ -47,6 +47,16 @@ namespace StreamerLifeTrue
         static extern int RegQueryValueExW(IntPtr key,string name,IntPtr reserved,out uint kind,[Out] byte[] data,ref uint length);
         [DllImport("advapi32.dll",ExactSpelling=true)]
         static extern int RegCloseKey(IntPtr key);
+        // Purely diagnostic on the guarded disposable BrandStorageProbe fixture.
+        // Release builds compile out both the call and its arguments; ordinary
+        // Development starts also never emit registry details.
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        internal static void TraceSynthetic(string diagnostic)
+        {
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if(BrandStorageProbe.SyntheticDiagnosticsEnabled)Debug.Log("STL_BRAND_LEGACY_LOOKUP "+diagnostic);
+#endif
+        }
         internal static void ReadMissing(ApartmentPreferences p)
         {
             if(Application.platform!=RuntimePlatform.WindowsPlayer||Application.companyName!="Streamer Life"||Application.productName!="Streamer Life")return;
@@ -56,7 +66,9 @@ namespace StreamerLifeTrue
                 // KEY_QUERY_VALUE only. Enumerate value *names* in one former product key
                 // to resolve Unity's optional numeric hash suffix; query bytes only for the
                 // exact ten recognized keys without a current-product PlayerPrefs value.
-                if(RegOpenKeyExW(new IntPtr(unchecked((int)0x80000001)),OldKey,0,1,out key)!=Success)return;
+                int openResult=RegOpenKeyExW(new IntPtr(unchecked((int)0x80000001)),OldKey,0,1,out key);
+                TraceSynthetic("openCode="+openResult+" handlePresent="+(key!=IntPtr.Zero));
+                if(openResult!=Success)return;
                 var names=new Dictionary<string,string>(StringComparer.Ordinal);var ambiguous=new HashSet<string>(StringComparer.Ordinal);
                 for(int i=0;i<FloatNames.Length;i++)names.Add(FullFloat(i),null);
                 for(int i=0;i<IntNames.Length;i++)names.Add(FullInt(i),null);
@@ -66,25 +78,38 @@ namespace StreamerLifeTrue
                 {
                     raw.Clear();uint count=(uint)raw.Capacity;
                     int result=RegEnumValueW(key,index,raw,ref count,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero,IntPtr.Zero);
-                    if(result==NoMore){complete=true;break;}
-                    if(result==MoreData)continue; // a name longer than 255 chars cannot be a supported key
-                    if(result!=Success)return;
-                    string actual=raw.ToString();
+                    if(result==NoMore){complete=true;TraceSynthetic("enumComplete count="+index);break;}
+                    if(result==MoreData){TraceSynthetic("enumOversize index="+index+" count="+count);continue;} // a name longer than 255 chars cannot be a supported key
+                    if(result!=Success){TraceSynthetic("enumFailure index="+index+" code="+result);return;}
+                    string actual=raw.ToString();bool matched=false;
                     foreach(var known in expected)if(Matches(actual,known))
-                    {if(names[known]!=null)ambiguous.Add(known);else names[known]=actual;break;}
+                    {
+                        if(names[known]!=null)ambiguous.Add(known);else names[known]=actual;
+                        matched=true;TraceSynthetic("enumMatch "+known+" nameChars="+count+" managedChars="+actual.Length);
+                        break;
+                    }
+                    if(!matched)TraceSynthetic("enumUnmatched nameChars="+count+" managedChars="+actual.Length);
                 }
                 if(!complete)return;
                 Action<string,float,float,Action<float>> readFloat=(known,min,max,assign)=>{
-                    if(PlayerPrefs.HasKey(known)||ambiguous.Contains(known)||names[known]==null)return;
+                    bool current=PlayerPrefs.HasKey(known),multiple=ambiguous.Contains(known),present=names[known]!=null;
+                    TraceSynthetic("float "+known+" current="+current+" multiple="+multiple+" present="+present);
+                    if(current||multiple||!present)return;
                     byte[] data=new byte[4];uint length=4;
-                    if(RegQueryValueExW(key,names[known],IntPtr.Zero,out var kind,data,ref length)==Success&&length==4&&
-                        DecodeFloat(kind,data,min,max,out var value))assign(value);
+                    int result=RegQueryValueExW(key,names[known],IntPtr.Zero,out var kind,data,ref length);
+                    float value=0;bool decoded=result==Success&&length==4&&DecodeFloat(kind,data,min,max,out value);
+                    TraceSynthetic("float "+known+" query="+result+" kind="+kind+" length="+length+" hex="+BitConverter.ToString(data)+" decoded="+decoded+" value="+value.ToString("R",System.Globalization.CultureInfo.InvariantCulture));
+                    if(decoded)assign(value);
                 };
                 Action<string,int,Action<int>> readInt=(known,max,assign)=>{
-                    if(PlayerPrefs.HasKey(known)||ambiguous.Contains(known)||names[known]==null)return;
+                    bool current=PlayerPrefs.HasKey(known),multiple=ambiguous.Contains(known),present=names[known]!=null;
+                    TraceSynthetic("int "+known+" current="+current+" multiple="+multiple+" present="+present);
+                    if(current||multiple||!present)return;
                     byte[] data=new byte[4];uint length=4;
-                    if(RegQueryValueExW(key,names[known],IntPtr.Zero,out var kind,data,ref length)==Success&&length==4&&
-                        DecodeInt(kind,data,max,out var value))assign(value);
+                    int result=RegQueryValueExW(key,names[known],IntPtr.Zero,out var kind,data,ref length);
+                    int value=0;bool decoded=result==Success&&length==4&&DecodeInt(kind,data,max,out value);
+                    TraceSynthetic("int "+known+" query="+result+" kind="+kind+" length="+length+" hex="+BitConverter.ToString(data)+" decoded="+decoded+" value="+value);
+                    if(decoded)assign(value);
                 };
                 readFloat(FullFloat(0),.3f,4f,v=>p.Sensitivity=v);
                 readFloat(FullFloat(1),1f,1.3f,v=>p.TextScale=v);
@@ -97,7 +122,7 @@ namespace StreamerLifeTrue
                 readInt(FullInt(3),2,v=>p.Resolution=v);
                 readInt(FullInt(4),2,v=>p.FrameLimit=v);
             }
-            catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+            catch(DllNotFoundException){TraceSynthetic("dllMissing");}catch(EntryPointNotFoundException){TraceSynthetic("entryMissing");}
             finally{if(key!=IntPtr.Zero)RegCloseKey(key);}
         }
     }

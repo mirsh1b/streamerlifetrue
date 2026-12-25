@@ -27,13 +27,13 @@ namespace StreamerLifeTrue
             if(p.UsesFileSettings)
             {
                 var data=PortablePresentation.Load(p.settingsRoot);
-                if(data!=null){p.Use(data);return p;}
+                if(data!=null){p.Use(data);LegacyWindowsPresentation.TraceSynthetic("source=existing-sidecar");return p;}
                 if(!ContainsSettings(p.settingsRoot))
                 {
                     // Exact ordinary/old file sources are optional and only consulted for the
                     // first new sidecar. Existing portable/current prefs always win.
-                    if(p.ReadPrevious(ordinarySettingsRoot))return p;
-                    if(legacySettingsRoot!=null&&p.ReadPrevious(legacySettingsRoot()))return p;
+                    if(p.ReadPrevious(ordinarySettingsRoot)){LegacyWindowsPresentation.TraceSynthetic("source=ordinary-sidecar");return p;}
+                    if(legacySettingsRoot!=null&&p.ReadPrevious(legacySettingsRoot())){LegacyWindowsPresentation.TraceSynthetic("source=legacy-sidecar");return p;}
                 }
             }
             p.Sensitivity = ReadFloat("look", p.Sensitivity, .3f, 4f);
@@ -52,6 +52,7 @@ namespace StreamerLifeTrue
                 p.Interface=ClampInput(PlayerPrefs.GetFloat("StreamerLife.Audio.ui",.77f),.77f,0,1);
                 if(!ContainsSettings(p.settingsRoot))
                 {
+                    LegacyWindowsPresentation.TraceSynthetic("source=playerprefs-and-legacy-registry");
                     LegacyWindowsPresentation.ReadMissing(p);
                     p.Save();
                 }
