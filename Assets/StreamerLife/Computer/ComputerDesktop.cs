@@ -208,7 +208,7 @@ namespace StreamerLifeTrue
             if(sideCanvas!=null&&DirectSide)sidePanel.localScale=Vector3.one*Mathf.Max(.01f,Mathf.Min(Screen.width/1152f,Screen.height/648f));
             float scale=IsDirectMonitor&&!DirectSide?Mathf.Min(Screen.width/1152f,Screen.height/648f):1f;
             viewport.localScale=Vector3.one*Mathf.Max(.01f,scale);
-            arenaStage?.SetSurfaceDemand(captured,IsDirectMonitor);
+            UpdateArenaDemand();
         }
         private Canvas NewCanvas(Transform parent,string title,RenderMode mode)
         {
