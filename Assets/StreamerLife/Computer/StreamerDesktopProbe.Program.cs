@@ -52,7 +52,11 @@ namespace StreamerLifeTrue
                 marker.transform.localPosition=new Vector3(.59f,0,1);
                 for(int i=0;i<150&&desktop.ProbeWebcamFrames<=beforeMove+1;i++)yield return null;
                 Check("moving the subject produced fresh public frames",desktop.ProbeWebcamFrames>beforeMove+1);
-                var center=ChartCenter(surface,null);var right=ChartCenter(surface,null,.85f);
+                var center=ChartCenter(surface,null);
+                // Expected independent optical projection of the marker centre, not a
+                // point chosen from the captured image after the fact.
+                float projectedRight=.5f+.5f*.59f/(Mathf.Tan(StudioDevices.PortraitVerticalFov*.5f*Mathf.Deg2Rad)*surface.width/surface.height);
+                var right=ChartCenter(surface,null,projectedRight);
                 Check("subject leaves fixed webcam centre instead of dragging the camera",center.r<=center.g+12);
                 Check("same subject remains visible on the right of the fixed webcam",right.r>right.g+12);
                 marker.transform.localPosition=Vector3.forward;

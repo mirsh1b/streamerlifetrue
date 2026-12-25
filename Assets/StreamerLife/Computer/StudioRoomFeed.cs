@@ -15,7 +15,7 @@ namespace StreamerLifeTrue
         {
             var o=new GameObject("Внутриигровая камера ведущего");o.transform.SetParent(owner,false);
             camera=o.AddComponent<Camera>();camera.enabled=false;
-            camera.allowMSAA=false;camera.fieldOfView=49;camera.nearClipPlane=.065f;camera.farClipPlane=18;
+            camera.allowMSAA=false;camera.fieldOfView=StudioDevices.PortraitVerticalFov;camera.nearClipPlane=.065f;camera.farClipPlane=18;
             camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=DeskPalette.Ink;
             var hd=o.GetComponent<HDAdditionalCameraData>()??o.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;hd.backgroundColorHDR=DeskPalette.Ink;
