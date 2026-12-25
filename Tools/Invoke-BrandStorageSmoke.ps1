@@ -35,17 +35,41 @@ foreach($product in @('Streamer Life','Streamer Life True')){
     if(Test-Path -LiteralPath (Join-Path $low ($product+'\'+$product+'\career'))){throw 'An ordinary career appeared; refuse.'}
 }
 New-Item -Path $legacy -Force | Out-Null
-$values=@{
- 'afterSix.presentation.v1.look_h123'=[BitConverter]::GetBytes([single]1.35)
- 'afterSix.presentation.v1.type_h124'=[BitConverter]::GetBytes([single]1.2)
- 'StreamerLife.Audio.master_h125'=[BitConverter]::GetBytes([single].42)
- 'StreamerLife.Audio.room_h126'=[BitConverter]::GetBytes([single].34)
- 'StreamerLife.Audio.ui_h127'=[BitConverter]::GetBytes([single].53)
+# Exact IEEE754 binary32 bytes, not PowerShell's ambiguous leading-dot
+# cast syntax: [single].42 was measured as zero on Windows.  Validate
+# the actual stored kind and bytes before any Player can consume them.
+$values=[ordered]@{
+ 'afterSix.presentation.v1.look_h123'='CDCCAC3F' # 1.35f
+ 'afterSix.presentation.v1.type_h124'='9A99993F' # 1.2f
+ 'StreamerLife.Audio.master_h125'='3D0AD73E'     # 0.42f
+ 'StreamerLife.Audio.room_h126'='7B14AE3E'       # 0.34f
+ 'StreamerLife.Audio.ui_h127'='14AE073F'         # 0.53f
 }
-foreach($item in $values.GetEnumerator()){
-    New-ItemProperty -LiteralPath $legacy -Name $item.Key -Value $item.Value -PropertyType Binary | Out-Null
+$legacySubkey='Software\Streamer Life True\Streamer Life True'
+function Assert-LegacyFixture {
+    $key=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($legacySubkey,$false)
+    if(!$key){throw 'Synthetic legacy fixture is absent.'}
+    try {
+        foreach($item in $values.GetEnumerator()){
+            $kind=$key.GetValueKind($item.Key)
+            $raw=$key.GetValue($item.Key)
+            if($kind -ne [Microsoft.Win32.RegistryValueKind]::Binary -or $raw -isnot [byte[]] -or $raw.Length -ne 4 -or
+                [Convert]::ToHexString($raw) -cne $item.Value){throw 'Known synthetic legacy binary fixture differs: '+$item.Key}
+        }
+        if($key.GetValueKind('afterSix.presentation.v1.calm_h128') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or
+            $key.GetValue('afterSix.presentation.v1.calm_h128') -ne 1){throw 'Known synthetic legacy dword fixture differs.'}
+    }finally{$key.Dispose()}
 }
-New-ItemProperty -LiteralPath $legacy -Name 'afterSix.presentation.v1.calm_h128' -Value 1 -PropertyType DWord | Out-Null
+$seed=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($legacySubkey,$true)
+if(!$seed){throw 'Could not open the newly generated synthetic legacy fixture.'}
+try {
+    foreach($item in $values.GetEnumerator()){
+        $seed.SetValue($item.Key,[Convert]::FromHexString($item.Value),[Microsoft.Win32.RegistryValueKind]::Binary)
+    }
+    $seed.SetValue('afterSix.presentation.v1.calm_h128',[int]1,[Microsoft.Win32.RegistryValueKind]::DWord)
+}finally{$seed.Dispose()}
+Assert-LegacyFixture
+'Exact synthetic legacy registry types and five nonzero binary32 values verified before Player.'
 [IO.File]::WriteAllText((Join-Path $fixture 'brand-fixture.txt'),"STL_BRAND_NATIVE_V1`n",[Text.UTF8Encoding]::new($false))
 $env:STL_EXPECTED_BRAND_VERSION=$ExpectedVersion
 $summary=Join-Path $evidence 'brand-native-result.txt'
@@ -72,11 +96,7 @@ try {
             if($p){if(!$p.HasExited){[void]$p.CloseMainWindow();if(!$p.WaitForExit(8000)){$p.Kill();$p.WaitForExit()}};$p.Dispose()}
         }
     }
-    foreach($item in $values.GetEnumerator()){
-        $got=Get-ItemPropertyValue -LiteralPath $legacy -Name $item.Key
-        if ([Convert]::ToBase64String($got) -cne [Convert]::ToBase64String($item.Value)){throw 'A known synthetic legacy preference was unexpectedly altered.'}
-    }
-    if ((Get-ItemPropertyValue -LiteralPath $legacy -Name 'afterSix.presentation.v1.calm_h128') -ne 1) {throw 'Legacy synthetic integer preference was altered.'}
+    Assert-LegacyFixture
     "PASS: exact actual renamed Company/Product, candidate version and stable configured identifier/actual native Win32 layout; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA $env:VERIFIED_BUILD_SHA. No GPU benchmark or automatic NVIDIA recognition." | Add-Content $summary
     Get-Content -LiteralPath $summary
 }catch{("FAIL: "+$_.Exception.Message) | Add-Content $summary;throw}
