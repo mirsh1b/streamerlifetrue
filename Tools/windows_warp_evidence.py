@@ -221,6 +221,91 @@ def check_installed_game_quality(report,progress,dimensions):
         need(dimensions.get("game-quality-"+label+".png")==row[:2],"Missing actual game graphics PNG or size mismatch")
 
 
+def check_premium_encoder_journey(report,log,dimensions):
+    # Only the reviewed >=0.1.4 Development Player has this additional actual
+    # geometry/encoder scenario. Headers and the source-bound ordered native
+    # assertions must agree; a well-named PNG or configured rate is not a GPU
+    # benchmark and cannot independently qualify an absent real phase.
+    pictures={"presenter-webcam-premium-ultra-448x252.png":(448,252),
+              "presenter-webcam-premium-flagship-512x288.png":(512,288)}
+    need({k:v for k,v in dimensions.items() if k.startswith("presenter-webcam-premium-")}==pictures,
+         "Missing, mislabeled, or unexpected actual premium portrait PNG")
+    lines=report.splitlines(); log_lines=log.splitlines()
+    result=re.fullmatch(r"STL_PLAYER_PROBE_PASS checks=([1-9][0-9]*)",lines[-1] if lines else "")
+    logged=[re.fullmatch(r"STL_PLAYER_PROBE_PASS checks=([1-9][0-9]*) output=.+",line) for line in log_lines
+            if line.startswith("STL_PLAYER_PROBE_PASS")]
+    need(result is not None and len(logged)==1 and logged[0] is not None and logged[0].group(1)==result.group(1) and
+         sum(line.startswith("OK ") for line in lines)==int(result.group(1)) and
+         sum(line.startswith("STL_PLAYER_PROBE_PASS") for line in lines)==1 and
+         not any(line.startswith(("POSE FAIL ","FAIL ","PHASE FAIL")) for line in lines),
+         "Actual premium Player report/assertion count or final marker differs from native log")
+    def one(line):
+        hits=[i for i,item in enumerate(lines) if item==line]
+        need(len(hits)==1,"Missing or repeated actual premium assertion: "+line)
+        return hits[0]
+    def ordered(items):
+        need(all(a<b for a,b in zip(items,items[1:])),"Actual premium sequence is out of order")
+    shared=[one("OK both physical screens share the on-air room image: "+label) for label in ("primary","side","free")]
+    # Existing genuine neutral same-session live dual-screen program checks
+    # are retained. Premium itself tests the actual Director texture, not an
+    # invented second public channel or an owner's private model.
+    begin=one("OK premium encoder uses only the disposable career")
+    setup=[begin,one("OK premium encoder isolated balanced seed, not gameplay income"),
+           *[one("OK premium encoder actual paid and installed: "+sku) for sku in ("camera_cinema","pc_studio_ultra","pc_flagship")],
+           one("OK select owned Ultra hardware before opening studio"),
+           one("OK installed Cinema has an actual fixed scene lens and seated public presenter")]
+    ordered([*shared,*setup])
+    aim="OK fixed premium lens remains aimed at the same real seated framing after physical support registration"
+    mesh="OK actual imported monitor geometry available for Cinema ray checks"
+    center="OK Cinema centre ray does not cross any actual monitor triangle"
+    landmarks="OK Cinema evaluates actual seated anatomical landmarks"
+    ray_prefix="OK Cinema physical sight reaches real ";ray_suffix=" without the monitor shell"
+    known={"Анатомическая ось взгляда","StudioCrown","Neck","LeftArm","RightArm","LeftForeArm","RightForeArm","LeftHand","RightHand"}
+    bare=one("OK Cinema standing device follows real desk support: bare ash")
+    mat=one("OK wide desk mat is bought, carried and actually installed before premium lens inspection")
+    retained=one("OK changing physical support retains the installed Cinema device")
+    cloth=one("OK Cinema standing device follows real desk support: wide cloth")
+    chosen27=one("OK actual Director selects the new 27 preset")
+    ordered([setup[-1],bare,mat,retained,cloth,chosen27])
+    def mount(start,end):
+        block=lines[start+1:end]
+        indexes=[]
+        for marker in (aim,mesh,center,landmarks):
+            hits=[i for i,item in enumerate(block) if item==marker]
+            need(len(hits)==1,"Missing exact actual Cinema mount assertion: "+marker)
+            indexes.append(hits[0])
+        ordered(indexes)
+        rays=[(i,item[len(ray_prefix):-len(ray_suffix)]) for i,item in enumerate(block)
+              if item.startswith(ray_prefix) and item.endswith(ray_suffix)]
+        names={name for _,name in rays}
+        need(8<=len(rays)==len(names)<=len(known) and names<=known and
+             all(indexes[2]<i<indexes[3] for i,_ in rays),
+             "Incomplete actual anatomical Cinema monitor-clearance rays")
+        return names,len(rays)
+    bare_names,bare_count=mount(bare,mat);cloth_names,cloth_count=mount(cloth,chosen27)
+    need(bare_names==cloth_names and sum(item.startswith(ray_prefix) for item in lines)==bare_count+cloth_count and
+         all(lines.count(marker)==2 for marker in (aim,mesh,center,landmarks)),
+         "Cinema mount/ray proof does not cover the same real seated landmarks before and after desk mat")
+    def frame(name,width,height,cap):
+        return [one(f"OK premium real fresh program texture and requested rate: {name} {width}x{height} / {cap}"),
+                one("OK visible Director reports the actual constrained output, not a claimed hardware FPS: "+name),
+                one(f"PREMIUM FRAME {name} actual={width}x{height} requestedCap={cap}")]
+    ultra=frame("ultra",448,252,27);ultra30=frame("ultra with requested 30",448,252,27)
+    flagship=frame("flagship live",512,288,30);reduced=frame("flagship live reduced bitrate",362,204,30)
+    need([i for i,line in enumerate(lines) if line.startswith("PREMIUM FRAME ")]==[ultra[-1],ultra30[-1],flagship[-1],reduced[-1]],
+         "Extra, malformed or unordered actual premium measurement")
+    end=one("PREMIUM ENCODER actual Texture and requested cap proved; WARP is not an achieved 27/30 FPS benchmark.")
+    need(end==len(lines)-2,"Premium completion must precede the actual final Player PASS")
+    ordered([chosen27,*ultra,one("OK true program frame has a nonblank central subject area: premium-ultra"),
+             one("OK actual Director selects 30 and persisted selection is independent of device cap"),*ultra30,
+             one("OK requested 30 does not rebuild unchanged Ultra camera output"),
+             one("OK owned Flagship reselect is free"),one("OK upgraded PC does not move the physical Cinema lens"),
+             one("OK premium on-air host remains a real free broadcast"),*flagship,
+             one("OK true program frame has a nonblank central subject area: premium-flagship"),
+             one("OK real live bitrate control computes a smaller bounded texture"),*reduced,
+             one("OK both premium presets and bitrate changes preserve one live session and one settlement"),end,len(lines)-1])
+
+
 def phase_pass(root,phase,files,version,*,aggregated=False):
     def path(name):return root/(aggregate_path(name,phase) if aggregated else name)
     log=text(path("RuntimeSmoke/"+phase+"-Player.log"))
@@ -269,6 +354,7 @@ def phase_pass(root,phase,files,version,*,aggregated=False):
         report=text(path("RuntimeSmoke/player-evidence/player-probe.txt"))
         need(re.search(r"(?m)^STL_PLAYER_PROBE_PASS checks=[1-9][0-9]*\s*$",report) and failure(report) is None,
              "Actual player report incomplete")
+        if wants_game_quality(version):check_premium_encoder_journey(report,log,dimensions)
     summary=text(path("RuntimeSmoke/smoke.txt"))
     line=f"{phase} PASS, {len(pngs)} actual Unity WARP PNG(s)."
     need(summary.splitlines().count(line)==1 and "FAIL:" not in summary and "SKIP:" not in summary,
