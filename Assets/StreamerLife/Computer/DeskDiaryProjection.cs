@@ -18,6 +18,20 @@ namespace StreamerLifeTrue
     // Presentation projects existing immutable results. These helpers never start or settle anything.
     internal static class DeskDiaryProjection
     {
+        internal static string WeekSettlement(BroadcastWeek week)
+        {
+            // Values are the recorded platform ledger, not a fresh calculation or a wallet transfer.
+            return "Донаты: "+StreamRules.Rubles(week.GrossDonationsRubles)+"\n"+
+                "Платные подписки: "+StreamRules.Rubles(week.GrossPaidSubscriptionsRubles)+"\n"+
+                "Комиссия платформы: "+StreamRules.Rubles(week.PlatformFeeRubles)+"\n"+
+                "Начислено на счёт: "+StreamRules.Rubles(week.PayoutRubles);
+        }
+        internal static string WeekKnownVisits(BroadcastWeek week)
+        {
+            return "Визиты известных зрителей: "+(week.ViewerHistoryComplete?"новые ":"впервые учтённые ")+
+                week.NewViewerVisits+", повторные "+week.ReturningViewerVisits+"."+
+                (week.HasHistoricalGap?" Часть старых записей отсутствует.":"");
+        }
         internal static StreamResult LatestSource(IReadOnlyList<StreamResult> history,int week)
         {
             foreach(var entry in history)

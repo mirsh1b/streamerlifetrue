@@ -34,11 +34,12 @@ namespace StreamerLifeTrue
             for(int k=start;k<end;k++)maximum=Math.Max(maximum,ordered[k].CompletedStreams);
             var right=DeskWidgets.Box(body,"Недельные показатели",561,88,551,410);
             ui.Fill(right,"Фон",0,0,551,410,DeskPalette.Base);
-            var selectedLabel=ui.Label(right,"Выбранная неделя",14,7,523,53,"",25,true);
-            var facts=ui.Label(right,"Агрегаты",15,65,521,146,"",16,true,DeskPalette.White,TextAnchor.UpperLeft);
-            var gap=ui.Label(right,"Охват",15,217,521,61,"",15,false,DeskPalette.Soft);
-            ui.Fill(right,"Граница",15,281,521,1,DeskPalette.Rim);
-            var sourceLabel=ui.Label(right,"Источник",15,291,521,29,"",14,true,DeskPalette.Soft);
+            var selectedLabel=ui.Label(right,"Выбранная неделя",14,3,523,39,"",23,true);
+            var facts=ui.Label(right,"Агрегаты",15,44,521,72,"",14,true,DeskPalette.White,TextAnchor.UpperLeft);
+            var settlement=ui.Label(right,"Расчёт платформы",15,119,521,110,"",15,true,DeskPalette.White,TextAnchor.UpperLeft);
+            var gap=ui.Label(right,"Охват",15,230,521,64,"",14,false,DeskPalette.Soft);
+            ui.Fill(right,"Граница",15,296,521,1,DeskPalette.Rim);
+            var sourceLabel=ui.Label(right,"Источник",15,299,521,22,"",13,true,DeskPalette.Soft);
             var source=ui.Button(right,"Открыть источник недели",15,350,521,46,"Открыть запись",()=>{
                 var entry=DeskDiaryProjection.LatestSource(profile.History,selected.WeekIndex);
                 if(entry!=null){
@@ -54,9 +55,9 @@ namespace StreamerLifeTrue
                 DeskWidgets.Set(selectedLabel,"Неделя "+selected.WeekIndex);
                 DeskWidgets.Set(facts,"Эфиры: "+selected.CompletedStreams+"   /   Активно: "+Timecode(selected.ActiveSeconds)+"\n"+
                     "Средняя аудитория: "+selected.AverageViewers.ToString("0.0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+"   /   Пик: "+selected.PeakViewers+"\n"+
-                    "Донаты: "+StreamRules.Rubles(selected.GrossDonationsRubles)+"   /   Комиссия: "+StreamRules.Rubles(selected.PlatformFeeRubles)+"\n"+
-                    "На счёт: "+StreamRules.Rubles(selected.PayoutRubles)+"\nПодписки: +"+selected.NewSubscribers+"   /   −"+selected.LostSubscribers);
-                DeskWidgets.Set(gap,(selected.HasHistoricalGap?"Часть старых данных отсутствует. ":"")+(selected.ViewerHistoryComplete?"Новые визиты: ":"Впервые учтённые: ")+selected.NewViewerVisits+"   /   Повторные: "+selected.ReturningViewerVisits+".");
+                    "Фолловеры: +"+selected.NewSubscribers+"   /   −"+selected.LostSubscribers);
+                DeskWidgets.Set(settlement,DeskDiaryProjection.WeekSettlement(selected));
+                DeskWidgets.Set(gap,DeskDiaryProjection.WeekKnownVisits(selected));
                 StreamResult kept=DeskDiaryProjection.LatestSource(profile.History,selected.WeekIndex);
                 source.interactable=kept!=null;
                 DeskWidgets.Set(sourceLabel,kept==null?"ПОДРОБНОСТИ":"ИСТОЧНИК  /  ЭФИР №"+kept.Id);
