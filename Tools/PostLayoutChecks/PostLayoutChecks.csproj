@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net8.0</TargetFramework><OutputType>Exe</OutputType><EnableDefaultCompileItems>false</EnableDefaultCompileItems><LangVersion>9.0</LangVersion></PropertyGroup>
+<ItemGroup>
+<Compile Include="Program.cs"/>
+<Compile Include="../../Assets/StreamerLife/Simulation/*.cs"/>
+<Compile Include="../../Assets/StreamerLife/Persistence/*.cs"
+         Exclude="../../Assets/StreamerLife/Persistence/PortableCareerPaths.cs;../../Assets/StreamerLife/Persistence/StandaloneCareerPaths.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourMap.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourArchitecture.cs;../../Assets/StreamerLife/Computer/ContourArchitecture.Features.cs;../../Assets/StreamerLife/Computer/ContourArchitecture.ServiceYard.cs;../../Assets/StreamerLife/Computer/ContourArchitecture.Variants.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourRound.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourTeammate.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourReposition.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/ContourViewRecipe.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/CreatorPracticeReceipt.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/LocalChannelMatch.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/Formats/FormatActivity.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/Formats/TimedFormatActivity.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/Formats/SoundWorkshopRun.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/Formats/ResultReviewRun.cs"/>
+<Compile Include="../../Assets/StreamerLife/Computer/Formats/ChannelQuestionsRun.cs"/>
+</ItemGroup>
+</Project>
