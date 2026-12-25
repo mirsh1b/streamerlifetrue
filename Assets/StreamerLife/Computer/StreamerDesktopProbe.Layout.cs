@@ -47,6 +47,44 @@ namespace StreamerLifeTrue
             ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.endDragHandler);ev.dragging=false;
             Canvas.ForceUpdateCanvases();
         }
+        IEnumerator FocusComposer(InputField field,string label)
+        {
+            // This is the real current projection's complete UGUI pointer sequence, not
+            // ActivateInputField, setting isFocused, or assigning EventSystem selection.
+            PreparePointerProjection();yield return null;Canvas.ForceUpdateCanvases();
+            Check(label+" friend composer is interactable",field!=null&&field.isActiveAndEnabled&&field.IsInteractable());
+            var rect=field.textComponent.rectTransform;
+            var pointer=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(EventCamera(),rect.TransformPoint(rect.rect.center)),button=PointerEventData.InputButton.Left,clickCount=1};
+            var hits=new System.Collections.Generic.List<RaycastResult>();
+            desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(pointer,hits);
+            var top=hits.Count>0?hits[0].gameObject.GetComponentInParent<InputField>():null;
+            if(top!=field)report.AppendLine("Composer ray "+label+": target="+(top==null?"none":top.name)+
+                ", graphic="+(hits.Count==0?"none":hits[0].gameObject.name)+", pixel="+pointer.position);
+            Check(label+" composer top graphics hit",top==field&&field.targetGraphic.depth>=0);
+            pointer.pointerCurrentRaycast=pointer.pointerPressRaycast=hits[0];pointer.pressPosition=pointer.position;pointer.eligibleForClick=true;
+            var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,pointer,ExecuteEvents.pointerDownHandler);
+            Check(label+" composer actual pointer press",pressed==field.gameObject);
+            pointer.pointerPress=pressed;ExecuteEvents.Execute(pressed,pointer,ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(pressed,pointer,ExecuteEvents.pointerClickHandler);
+            // InputField defers activation until its ordinary LateUpdate after a click.
+            for(int i=0;i<4&&!field.isFocused;i++)yield return null;
+            Check(label+" composer owns real caret and input selection",field.isFocused&&desktop.ProbeTypingOwned&&
+                EventSystem.current.currentSelectedGameObject==field.gameObject);
+        }
+        IEnumerator TypeComposer(InputField field,string text,string label)
+        {
+            Check(label+" keyboard starts in real focused empty composer",field.isFocused&&field.text.Length==0&&
+                EventSystem.current.currentSelectedGameObject==field.gameObject);
+            // Deliver character events through Unity's normal InputField keyboard handler.
+            // This is not real OS key injection, and no probe assignment of InputField.text.
+            foreach(char c in text)
+            {
+                var e=new Event{type=EventType.KeyDown,character=c};field.ProcessEvent(e);
+            }
+            yield return null;
+            Check(label+" actual keyboard path writes Cyrillic and advances caret",field.text==text&&field.caretPosition==text.Length&&field.isFocused&&desktop.ProbeTypingOwned);
+        }
+
         void ProbeVisibleButtonTypography(string label)
         {
             Canvas.ForceUpdateCanvases();int visible=0;
@@ -137,14 +175,43 @@ namespace StreamerLifeTrue
                     ExecuteEvents.Execute<ISubmitHandler>(blocked.gameObject,new BaseEventData(EventSystem.current),ExecuteEvents.submitHandler);
                     Check("keyboard did not activate covered navigation",desktop.ProbeTopWindow==second&&service.Profile.Subscribers==oldId);
                     yield return null;ProbeVisibleButtonTypography(label+" messenger");
+                    yield return Click("ЛС nika");var dm=second.GetComponentInChildren<InputField>();
+                    Check("actual messenger has one composed input field",dm!=null);
+                    bool firstContact=!service.Profile.IsCreatorFriend("nika");
+                    if(firstContact)
+                    {
+                        // RC2 correctly disabled a stranger's DM: the fixture had never
+                        // used its own Add Friend button. Assert the restriction first.
+                        Check("new stranger cannot type or send a private message",!dm.IsInteractable()&&
+                            !WindowButton("Messenger","Отправить личное сообщение").IsInteractable());
+                        yield return Click("Добавить стримера");
+                        Check("friend added through actual UI and persisted exactly to same selected contact",
+                            service.Profile.IsCreatorFriend("nika")&&new CareerService(store).Profile.IsCreatorFriend("nika"));
+                    }
+                    yield return FocusComposer(dm,label+" before maximize");
+                    const string sentMessage="Проверка ввода";
+                    const string draft="Проверка масштабирования";
+                    if(firstContact)yield return TypeComposer(dm,sentMessage,label+" first Cyrillic message");
+                    else Check("previous draft survives across resolution and scale",dm.text==draft);
+                    var expected=firstContact?sentMessage:draft;
                     yield return Click("Развернуть связь");Check("maximize preserves app and enlarges it without distorted font",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                    yield return FocusComposer(dm,label+" maximized");
+                    Check("maximize keeps same real composer and unsent text",ReferenceEquals(dm,second.GetComponentInChildren<InputField>())&&dm.text==expected);
                     yield return Click("Развернуть связь");Check("restore returns to authored size",Mathf.Approximately(second.localScale.x,1));
-                    var dm=second.GetComponentInChildren<InputField>();
-                    Check("messenger real text input remains focusable",dm!=null&&dm.interactable);
-                    dm.text="Проверка масштабирования";
+                    yield return FocusComposer(dm,label+" after restore");
+                    Check("restored real text input remains focusable and retains text",dm.IsInteractable()&&dm.text==expected);
+                    if(firstContact)
+                    {
+                        yield return Click("Отправить личное сообщение");
+                        bool saved=false;foreach(var m in new CareerService(store).Profile.CreatorMessages("nika"))if(m.FromPlayer&&m.Text==sentMessage)saved=true;
+                        Check("actual clicked Send persists typed private message and clears composer",saved&&dm.text=="");
+                        yield return FocusComposer(dm,label+" compose unsent draft");
+                        yield return TypeComposer(dm,draft,label+" persistent Cyrillic draft");
+                    }
                     var before=second.anchoredPosition;yield return DragWindow("Messenger",before.x<50?60:-60,before.y>-48?-10:10);
                     Check("window drag changes position",Vector2.Distance(second.anchoredPosition,before)>1);
                     yield return Click("Журнал");yield return Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
+                    yield return FocusComposer(dm,label+" after application reparent");
                     before=second.anchoredPosition;yield return DragWindow("Messenger",45,-7);
                     Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
                     yield return DragWindow("Messenger",0,0,new Vector2(0,.5f));
