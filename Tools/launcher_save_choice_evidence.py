@@ -72,8 +72,8 @@ SNAPSHOT_KEYS={"schemaVersion","repo","workflowRunId","workflowRunAttempt","vers
 
 def fixture_pins(development_version):
     # The historical writer is compiled from the immutable 0.1.2 tag, but its
-    # reviewed wrapper must be the exact qualifying Development source. RC4
-    # includes the verified nonzero registry/compiler fixture correction, not
+    # reviewed wrapper must be the exact qualifying Development source. RC4/RC5
+    # include the verified nonzero registry/compiler fixture correction, not
     # the old RC2 wrapper. No arbitrary fixture files are accepted.
     need(qualified.win_identity.required(development_version),"Legacy diagnostic fixtures may not authorize a marked shipping game")
     pins=native.probe_pins(development_version)

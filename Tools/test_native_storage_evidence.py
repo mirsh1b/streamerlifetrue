@@ -1,4 +1,4 @@
-"""Offline checks for reviewed RC2/RC3/RC4 native storage evidence authentication.
+"""Offline checks for reviewed RC2/RC3/RC4/RC5 native storage evidence authentication.
 Only inert strings, synthetic archive wrappers and temporary file fixtures; no Unity or real save.
 """
 import contextlib
@@ -51,15 +51,17 @@ class NativeEvidence(unittest.TestCase):
             report=(marker+"; actual company/product Streamer Life; version "+version if kind=="brand" else
                     marker+" — exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
             (self.evidence/(prefix+"-"+phase+".txt")).write_text(report,encoding="utf-8")
-            identity=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version+"\n" if version in ("0.1.3-rc.3","0.1.3-rc.4") else "")
-            (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+identity+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
+            identity=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version+"\n" if version!=n.VERSION else "")
+            bootstrap="STL_BOOTSTRAP_READY: real apartment, workstation, camera and game flow initialized.\n" if version!=n.VERSION else ""
+            second_identity=identity if kind=="brand" and version!=n.VERSION else ""
+            (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+identity+bootstrap+second_identity+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
         if kind=="brand":
             summary=("legacy actual Windows Player PASS\ncurrent actual Windows Player PASS\n"
                      "PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SRC+". No GPU benchmark or automatic NVIDIA recognition.\n")
         else:
             summary=("write native process: PASS\nread native process: PASS\n"
                      "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SRC+". No shipping marker or GPU benchmark.\n")
-        if kind=="brand" and version in ("0.1.3-rc.3","0.1.3-rc.4"):summary=summary.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
+        if kind=="brand" and version!=n.VERSION:summary=summary.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
         (self.evidence/(prefix+"-native-result.txt")).write_text(summary,encoding="utf-8")
 
     def test_distinct_good_brand(self):
@@ -129,7 +131,8 @@ class NativeEvidence(unittest.TestCase):
         self.assertTrue(n.eligible_request({"version":n.VERSION,"kind":"development"}))
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.3","kind":"development"}))
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.4","kind":"development"}))
-        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.5","development"),("0.1.2","development"),(n.VERSION,"shipping")):
+        self.assertTrue(n.eligible_request({"version":"0.1.3-rc.5","kind":"development"}))
+        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.6","development"),("0.1.2","development"),(n.VERSION,"shipping")):
             self.assertFalse(n.eligible_request(dict(version=v,kind=k)))
         self.assertFalse(n.eligible_request(dict(version=n.VERSION,kind="development",other=True)))
 
@@ -188,7 +191,7 @@ class NativeEvidence(unittest.TestCase):
         r=dict(schemaVersion=1,action="verify-only",buildRunId=RUN,expectedSource=SRC,
                expectedArchiveSha256=DIGEST,expectedVersion="0.1.3-rc.3")
         self.assertEqual(n.guarded_request(r),r)
-        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.5"),
+        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.6"),
                         dict(expectedSource="latest"),dict(expectedArchiveSha256="wrong"),dict(buildRunId=True),dict(other=True)):
             with self.assertRaises(ValueError):n.guarded_request({**r,**changed})
 
@@ -241,6 +244,30 @@ class NativeEvidence(unittest.TestCase):
             path.write_text(original,encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):n.complete("brand",self.receipt,self.evidence)
         self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],rc4)
+
+    def test_rc5_same_reviewed_pins_but_exact_rc5_manifest_and_native_phase_order(self):
+        rc4="0.1.3-rc.4";rc5="0.1.3-rc.5"
+        self.assertEqual(n.probe_pins(rc5),n.probe_pins(rc4));self.assertEqual(len(n.probe_pins(rc5)),11)
+        with self.assertRaises(ValueError):n.probe_pins("0.1.3-rc.6")
+        pair=self.root/"pair";pair.mkdir()
+        with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr("StreamerLifeTrue.exe",b"inert")
+        with patch.object(n,"verify",return_value=dict(version=rc4,buildKind="development")):
+            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,rc5)
+        with patch.object(n,"verify",return_value=dict(version=rc5,buildKind="development")):
+            self.assertEqual(n.verify_development_pair(pair,SRC,rc5)["version"],rc5)
+        self.receipt.write_text(json.dumps({**input_record(),"version":rc5,"probeBlobShas":n.probe_pins(rc5)}),encoding="utf-8")
+        self.write_phase_fixture("brand",rc5)
+        log=self.evidence/"brand-current-Player.log";good=log.read_text(encoding="utf-8")
+        ready=next(line for line in good.splitlines() if line.startswith("STL_WIN32_IDENTITY_READY:"))
+        with patch.dict(os.environ,env("brand",rc5),clear=True):
+            for bad in (good.replace("version="+rc5,"version="+rc4),good.replace(ready+"\n","",1),
+                        good.replace("<empty>","<null>",1),good.replace(ready,ready+"\n"+ready,1),
+                        good.replace("STL_BOOTSTRAP_READY: real apartment, workstation, camera and game flow initialized.\n","")):
+                log.write_text(bad,encoding="utf-8")
+                with self.assertRaises(ValueError):n.complete("brand",self.receipt,self.evidence)
+            log.write_text(good,encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):n.complete("brand",self.receipt,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],rc5)
 
 if __name__=="__main__":
     print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)

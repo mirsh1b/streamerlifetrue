@@ -112,6 +112,33 @@ class OptionalNativeTests(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()):o.complete(self.snap,self.evidence)
         self.assertEqual(n.read_json(self.evidence/"OptionalLocalActorReceipt.json")["version"],rc4)
 
+    def test_rc5_exact_same_optional_fixture_pins_and_versioned_marker(self):
+        rc4="0.1.3-rc.4";rc5="0.1.3-rc.5"
+        self.assertEqual(n.probe_pins(rc5),n.probe_pins(rc4))
+        self.assertEqual(len(o.PINS),7)
+        r={**mandatory(),"version":rc5,"probeBlobShas":n.probe_pins(rc5)}
+        self.assertEqual(o.storage_input(r,STORAGE,1),r)
+        with self.assertRaises(ValueError):o.storage_input({**r,"probeBlobShas":n.probe_pins(n.VERSION)},STORAGE,1)
+        snap={**snapshot(),"version":rc5}
+        self.snap.write_text(json.dumps(snap),encoding="utf-8")
+        with patch.dict(os.environ,env(rc5),clear=True):
+            self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+rc4+"\n",encoding="utf-8")
+            with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+            self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+rc5+"\n",encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):o.complete(self.snap,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"OptionalLocalActorReceipt.json")["version"],rc5)
+
+    def test_current_optional_verifier_cannot_relabel_old_candidate_after_validator_change(self):
+        from unittest.mock import Mock
+        client=Mock();head="d"*40
+        with patch.dict(os.environ,{"GITHUB_SHA":head},clear=True),patch.object(n,"command",return_value=head):
+            client.trees.side_effect=[{"lock":"same"},{"lock":"same"}]
+            o.require_current_verifier(client,SRC)
+            client.trees.side_effect=[{"lock":"old"},{"lock":"new"}]
+            with self.assertRaises(ValueError):o.require_current_verifier(client,SRC)
+        with patch.dict(os.environ,{"GITHUB_SHA":head},clear=True),patch.object(n,"command",return_value="e"*40):
+            with self.assertRaises(ValueError):o.require_current_verifier(client,SRC)
+
 if __name__=="__main__":
     print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
     unittest.main()

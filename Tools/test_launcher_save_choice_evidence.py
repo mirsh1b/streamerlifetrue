@@ -51,11 +51,12 @@ class SeamGuards(unittest.TestCase):
         fresh=seam.fixture_pins(rc4)
         self.assertNotEqual(pins,fresh)
         self.assertEqual(fresh["Tools/prepare_native_brand_fixture.py"],"9397cfb13240f6bb5571b5e94006ab53ffc4ed9a")
+        self.assertEqual(seam.fixture_pins("0.1.3-rc.5"),fresh)
         with self.assertRaises(ValueError):seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4},321,1)
         self.assertEqual(seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4,"fixtureBlobShas":fresh},321,1)["fixtureBlobShas"],fresh)
 
     def invoke_prepare(self,*,failed=False):
-        req=self.req();dev="0.1.3-rc.4";pins=seam.fixture_pins(dev)
+        req=self.req();dev="0.1.3-rc.5";pins=seam.fixture_pins(dev)
         tree="e"*40
         def command(*args,**kwargs):
             self.assertEqual(args[0],"git");self.assertEqual(args[1],"rev-parse")
@@ -90,7 +91,7 @@ class SeamGuards(unittest.TestCase):
                 self.assertEqual(snap["fixtureDevelopmentVersion"],dev);self.assertEqual(snap["fixtureBlobShas"],pins)
                 self.assertEqual(snap["shippingBuildRunAttempt"],2);self.assertEqual(snap["shippingWarpRunAttempt"],1)
 
-    def test_actual_seam_prepare_depends_on_shared_ordinary_pair_and_rc4_source_pins(self):
+    def test_actual_seam_prepare_depends_on_shared_ordinary_pair_and_rc5_source_pins(self):
         self.invoke_prepare()
     def test_actual_seam_prepare_never_emits_snapshot_when_shared_route_rejected(self):
         self.invoke_prepare(failed=True)
