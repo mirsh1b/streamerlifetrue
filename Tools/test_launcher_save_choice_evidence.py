@@ -52,6 +52,7 @@ class SeamGuards(unittest.TestCase):
         self.assertNotEqual(pins,fresh)
         self.assertEqual(fresh["Tools/prepare_native_brand_fixture.py"],"9397cfb13240f6bb5571b5e94006ab53ffc4ed9a")
         self.assertEqual(seam.fixture_pins("0.1.3-rc.5"),fresh)
+        self.assertEqual(seam.fixture_pins("0.1.4-rc.1"),{**fresh,**seam.EXISTING_V6_FIXTURE_PINS})
         with self.assertRaises(ValueError):seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4},321,1)
         self.assertEqual(seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4,"fixtureBlobShas":fresh},321,1)["fixtureBlobShas"],fresh)
 
@@ -84,6 +85,7 @@ class SeamGuards(unittest.TestCase):
                     seam.prepare(target)
                     download.assert_called_once_with(target/"LauncherPair")
                     self.assertIn(req["sourceCommit"],output.read_text())
+                    self.assertIn('scenarios=["yes","cancel","no","existing"]' if version=="0.1.4" else 'scenarios=["yes","cancel","no"]',output.read_text())
                     # read_json is mocked only during prepare; inspect actual JSON after.
                 shared.assert_called_once_with(req["sourceCommit"],version,req["archiveSha256"],100,200,target/"GamePair",expect_portable=True)
             if not failed:
@@ -107,7 +109,8 @@ class SeamGuards(unittest.TestCase):
 
     def test_v14_snapshot_rejects_v13_even_equal_fixture_hashes(self):
         old="0.1.3-rc.5";new="0.1.4-rc.1";pins=seam.fixture_pins(new)
-        self.assertEqual(pins,seam.fixture_pins(old))
+        self.assertEqual({p:pins[p] for p in seam.FIXTURE_PATHS},seam.fixture_pins(old))
+        self.assertEqual({p:pins[p] for p in seam.EXISTING_V6_FIXTURE_PINS},seam.EXISTING_V6_FIXTURE_PINS)
         snap=dict(schemaVersion=1,repo=seam.native.REPO,workflowRunId=321,workflowRunAttempt=1,version="0.1.4",
                   shippingSource="a"*40,shippingTree="b"*40,shippingBuildRun=100,shippingBuildRunAttempt=2,
                   shippingWarpRun=200,shippingWarpRunAttempt=1,shippingArchiveSha256="c"*64,shippingArchiveSize=42,

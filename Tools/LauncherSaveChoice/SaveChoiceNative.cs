@@ -21,6 +21,7 @@ internal static class SaveChoiceNative
     const string Game="StreamerLifeTrue.exe", Launcher="StreamerLifeTrue.Launcher.exe";
     const string ExeHash="1a13572f3a6e0f4b858885229bd4e094569ad627cffd3220338ae533a06a92e9";
     const string OldSource="8cf311a6fb1285890b7c2878e0400a05059bf88d";
+    const string ExistingSource="12a1a1578ba5de275255fbd7fe28c560110abc57";
     const string Marker="streamer-portable-save-v1.txt";
     const BindingFlags Any=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
     [DataContract]sealed class Input {
@@ -38,6 +39,18 @@ internal static class SaveChoiceNative
         [DataMember(Name="id")]public string Id="";
         [DataMember(Name="hash")]public string Hash="";
     }
+    [DataContract]sealed class ExistingV6 {
+        [DataMember(Name="schemaVersion")]public int Envelope=0;
+        [DataMember(Name="schema")]public int Schema=0;
+        [DataMember(Name="source")]public string Source="";
+        [DataMember(Name="id")]public string Id="";
+        [DataMember(Name="revision")]public long Revision=0;
+        [DataMember(Name="balance")]public long Balance=0;
+        [DataMember(Name="primarySha256")]public string Primary="";
+        [DataMember(Name="backupSha256")]public string Backup="";
+        [DataMember(Name="settingsSha256")]public string Settings="";
+        [DataMember(Name="settingsBackupSha256")]public string SettingsBackup="";
+    }
     [DataContract]sealed class Receipt {
         [DataMember]public int schemaVersion=1;
         [DataMember]public long workflowRunId,workflowRunAttempt;
@@ -47,6 +60,9 @@ internal static class SaveChoiceNative
         [DataMember]public bool actualAppDialogObserved,oldPrimaryUnchanged,oldBackupUnchanged,observedCopiedPrimary,
             observedCopiedBackup,freshDecision,deferralReopened,actualGameProcessObserved,normalArgsObserved,
             actualGameBootMarkerObserved,actualGameClosedCleanly,ordinaryInternetZonePreserved,osSecurityAcknowledged=false;
+        [DataMember(EmitDefaultValue=false)]public bool existingProfileVerifiedBeforePlay,existingNoLegacyDialog,existingSaveUnchangedAtBoundary,existingCareerIdentityPreserved;
+        [DataMember(EmitDefaultValue=false)]public string existingSource,existingPrimarySha256,existingBackupSha256;
+        [DataMember(EmitDefaultValue=false)]public int existingSyntheticFileCount;
     }
     static void Need(bool b,string msg){if(!b)throw new InvalidDataException(msg);}
     static T Read<T>(string file){using(var src=File.OpenRead(file))return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(src);}
@@ -138,15 +154,121 @@ internal static class SaveChoiceNative
         if(p==null)return;
         try{if(!p.HasExited){p.CloseMainWindow();if(!p.WaitForExit(5000)){p.Kill();p.WaitForExit();}}}finally{p.Dispose();}
     }
+    static readonly string[] ExistingFiles={"career.json","career.json.bak","career.lock","settings.json","settings.json.bak","Avatar/synthetic-existing-avatar-sentinel.txt"};
+    static string ExistingFile(string root,string name)=>Path.Combine(root,name.Replace('/',Path.DirectorySeparatorChar));
+    static void RegularFixture(string p){
+        Need(File.Exists(p)&&(File.GetAttributes(p)&(FileAttributes.ReparsePoint|FileAttributes.Directory))==0,"Synthetic existing file missing or linked.");
+    }
+    static Dictionary<string,string> SeedExistingFixture(string fixture,string save,string oldCareerId,out ExistingV6 previous){
+        const string prefix="stl-choice-existing-";
+        string leaf=Path.GetFileName(fixture),runner=Path.GetFullPath(Environment.GetEnvironmentVariable("RUNNER_TEMP")).TrimEnd(Path.DirectorySeparatorChar);
+        Need(EqualsPath(Path.GetDirectoryName(fixture),runner)&&leaf.StartsWith(prefix,StringComparison.Ordinal)&&
+             Guid.TryParseExact(leaf.Substring(prefix.Length),"N",out _),"Only disposable owned existing-v6 fixture root.");
+        Need((File.GetAttributes(fixture)&FileAttributes.ReparsePoint)==0,"Synthetic fixture root is linked.");
+        string receipt=Path.Combine(fixture,"existing-013.json");RegularFixture(receipt);
+        Need(new FileInfo(receipt).Length<=2048,"Unexpected existing receipt size");
+        previous=Read<ExistingV6>(receipt);
+        Need(previous.Envelope==1&&previous.Schema==6&&previous.Source==ExistingSource&&previous.Revision>0&&previous.Balance>=0&&
+             Guid.TryParseExact(previous.Id,"N",out _)&&previous.Id!=oldCareerId,"Wrong genuine old .3 v6 fixture identity.");
+        string source=Path.Combine(fixture,"Save"),avatar=Path.Combine(source,"Avatar");
+        Need(Directory.Exists(source)&&Directory.Exists(avatar)&&(File.GetAttributes(source)&FileAttributes.ReparsePoint)==0&&
+             (File.GetAttributes(avatar)&FileAttributes.ReparsePoint)==0,"Wrong synthetic existing Save directory");
+        Need(Directory.GetDirectories(source).Length==1&&Directory.GetDirectories(avatar).Length==0&&
+             Directory.GetFiles(source).Length==5&&Directory.GetFiles(avatar).Length==1,"No arbitrary files or private model may enter existing fixture");
+        var expected=new Dictionary<string,string>(StringComparer.Ordinal){
+            {"career.json",previous.Primary},{"career.json.bak",previous.Backup},
+            {"settings.json",previous.Settings},{"settings.json.bak",previous.SettingsBackup}
+        };
+        Absent(save);Directory.CreateDirectory(Path.Combine(save,"Avatar"));
+        var hashes=new Dictionary<string,string>(StringComparer.Ordinal);
+        foreach(string n in ExistingFiles){
+            string path=ExistingFile(source,n),dest=ExistingFile(save,n);RegularFixture(path);
+            string hash=Hash(path);
+            if(expected.TryGetValue(n,out string bound))Need(hash==bound,"Exact official .3 synthetic file digest differs.");
+            if(n=="career.lock")Need(new FileInfo(path).Length==0,"Unexpected preexisting synthetic lock");
+            if(n.StartsWith("Avatar/",StringComparison.Ordinal))Need(File.ReadAllText(path)=="STL synthetic .3 existing Avatar folder sentinel; no model or private data.\n","Unexpected avatar sentinel");
+            File.Copy(path,dest,false);Need(Hash(dest)==hash,"Existing synthetic v6 copy differs");hashes.Add(n,hash);
+        }
+        Need(previous.Primary!=previous.Backup&&previous.Settings!=previous.SettingsBackup,"Synthetic .3 backup must be independent");
+        return hashes;
+    }
+    static bool ExistingSaveSame(string save,Dictionary<string,string> hashes){
+        try{
+            if(!Directory.Exists(save)||Directory.GetFiles(save,"*",SearchOption.AllDirectories).Length!=hashes.Count)return false;
+            foreach(var pair in hashes)if(!SameHash(ExistingFile(save,pair.Key),pair.Value))return false;
+            return true;
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
+    static bool ExistingIdentity(string save,ExistingV6 existing,string oldId){
+        string p=Path.Combine(save,"career.json");
+        try{if(!File.Exists(p)||new FileInfo(p).Length>2*1024*1024)return false;
+            string text=File.ReadAllText(p);return text.Contains(existing.Id)&&!text.Contains(oldId);
+        }catch(IOException){return false;}catch(UnauthorizedAccessException){return false;}
+    }
+    static void ObserveExisting(Process app,string gameExe,string save,string logs,string decision,ExistingV6 existing,
+        Dictionary<string,string> hashes,string oldId,Receipt result,ref Process game){
+        Need(ExistingSaveSame(save,hashes)&&ExistingIdentity(save,existing,oldId),"Existing v6 Save not unchanged before actual Play.");
+        result.existingProfileVerifiedBeforePlay=true;
+        result.existingSource=existing.Source;result.existingPrimarySha256=existing.Primary;result.existingBackupSha256=existing.Backup;
+        result.existingSyntheticFileCount=hashes.Count;
+        OwnedSaveChoiceWindows.ClickPlay(app);
+        var clock=Stopwatch.StartNew();
+        while(clock.Elapsed.TotalSeconds<60){
+            Need(!app.HasExited,"Actual launcher exited unexpectedly with existing adjacent Save.");
+            Need(OwnedSaveChoiceWindows.ChoiceDialog(app)==IntPtr.Zero,"Existing portable v6 profile was incorrectly offered legacy import; no answer clicked.");
+            if(game==null)game=FindActualGame(gameExe);
+            bool warning=OwnedSaveChoiceWindows.OsWarningVisible(app);
+            if(game!=null||warning){
+                result.existingNoLegacyDialog=true;
+                result.existingSaveUnchangedAtBoundary=ExistingSaveSame(save,hashes);
+                Need(!File.Exists(decision)&&!File.Exists(Path.Combine(Path.GetDirectoryName(decision),"save-import-v1.json")),
+                     "Already existing adjacent Save created an import or new-profile decision.");
+                if(game==null){
+                    Need(result.existingSaveUnchangedAtBoundary&&ExistingIdentity(save,existing,oldId),
+                        "Existing profile changed before ordinary unacknowledged OS confirmation.");
+                    result.existingCareerIdentityPreserved=true;
+                    result.launchOutcome="existing-ordinary-os-confirmation-observed-not-acknowledged";
+                }else{
+                    result.actualGameProcessObserved=true;
+                    var argsClock=Stopwatch.StartNew();
+                    while(!game.HasExited&&!result.normalArgsObserved&&argsClock.Elapsed.TotalSeconds<5){
+                        try{result.normalArgsObserved=NativeArguments(game,save,logs);}
+                        catch(ManagementException){}catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}
+                        if(!result.normalArgsObserved)Thread.Sleep(100);
+                    }
+                    Need(result.normalArgsObserved,"Actual existing-profile Player arguments not proven; do not certify the wrong Save root.");
+                    result.launchOutcome="existing-ordinary-player-process-observed";
+                    string log=Path.Combine(logs,"Player.log");
+                    var boot=Stopwatch.StartNew();
+                    while(boot.Elapsed.TotalSeconds<45&&!game.HasExited){
+                        Need(OwnedSaveChoiceWindows.ChoiceDialog(app)==IntPtr.Zero,"Existing game startup showed first-time legacy question.");
+                        try{if(File.Exists(log)&&File.ReadAllText(log).Contains("STL_BOOTSTRAP_READY:")){result.actualGameBootMarkerObserved=true;break;}}catch(IOException){}
+                        Thread.Sleep(500);
+                    }
+                    if(!game.HasExited&&game.CloseMainWindow()&&game.WaitForExit(15000))result.actualGameClosedCleanly=game.ExitCode==0;
+                    else if(game.HasExited)result.actualGameClosedCleanly=game.ExitCode==0;
+                    // A normally started game may legitimately save a new revision. Never
+                    // require stale bytes after actual process writes, but the existing
+                    // identity must still be the same synthetic .3 career, not the old .2.
+                    Need(ExistingIdentity(save,existing,oldId),"Actual ordinary startup replaced the existing v6 identity.");
+                    result.existingCareerIdentityPreserved=true;
+                }
+                return;
+            }
+            Thread.Sleep(100);
+        }
+        throw new TimeoutException("Existing adjacent v6 Play did not reach an actual owned ordinary OS/process boundary; no proof.");
+    }
     [STAThread]static int Main(string[] args){
         Process app=null,game=null; TcpListener block=null;Thread worker=null;bool stopped=false;int rejected=0;
         try{
             Need(Environment.OSVersion.Platform==PlatformID.Win32NT&&Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"&&Environment.GetEnvironmentVariable("RUNNER_OS")=="Windows","Fresh disposable Actions Windows required.");
-            Need(args.Length==5,"SaveChoiceNative case actual-launcher-exe game-pair historical-fixture evidence.json");
+            Need(args.Length==5||args.Length==6,"SaveChoiceNative case actual-launcher-exe game-pair historical-fixture evidence.json [existing-v6-fixture]");
             string choice=args[0],binary=Path.GetFullPath(args[1]),pair=Path.GetFullPath(args[2]),historical=Path.GetFullPath(args[3]),outFile=Path.GetFullPath(args[4]);
-            Need(choice=="yes"||choice=="cancel"||choice=="no","Wrong isolated choice.");
+            bool already=choice=="existing";
+            Need(already?args.Length==6:args.Length==5&&(choice=="yes"||choice=="cancel"||choice=="no"),"Wrong isolated choice.");
             var x=Read<Input>(Path.Combine(Path.GetDirectoryName(pair),"SeamInput.json"));
-            Need(x.Marked&&(x.Version=="0.1.3"||x.Version=="0.1.4")&&x.LauncherHash==ExeHash&&Hash(binary)==ExeHash&&
+            Need(x.Marked&&(x.Version=="0.1.3"||x.Version=="0.1.4")&&(!already||x.Version=="0.1.4")&&x.LauncherHash==ExeHash&&Hash(binary)==ExeHash&&
                  FileVersionInfo.GetVersionInfo(binary).FileVersion=="1.2.1.0"&&
                  Hash(Path.Combine(pair,"StreamerLifeTrue-Windows-x64.zip"))==x.Archive&&x.Run.ToString()==Environment.GetEnvironmentVariable("GITHUB_RUN_ID")&&
                  x.Attempt.ToString()==Environment.GetEnvironmentVariable("GITHUB_RUN_ATTEMPT"),"Wrong authentic shared exact launcher/shipping input.");
@@ -167,9 +289,12 @@ internal static class SaveChoiceNative
             string root=Path.Combine(Environment.GetEnvironmentVariable("RUNNER_TEMP"),"stl-save-choice-"+Guid.NewGuid().ToString("N"),"Игра с пробелом");
             Directory.CreateDirectory(root);
             string exe=Path.Combine(root,Launcher);File.Copy(binary,exe,false);
+            string save=Path.Combine(root,"Save");ExistingV6 existing=null;Dictionary<string,string> prior=null;
+            if(already)prior=SeedExistingFixture(Path.GetFullPath(args[5]),save,h.Id,out existing);
             SeedThroughPublishedStore(exe,root,pair,x);
+            if(already)Need(ExistingSaveSame(save,prior),"Installing marked shipping .4 modified existing adjacent v6 Save.");
             int installedFiles=VerifySeededFiles(Path.Combine(pair,"StreamerLifeTrue-Windows-x64.zip"),Path.Combine(root,"Game"));
-            string gameExe=Path.Combine(root,"Game",Game),save=Path.Combine(root,"Save"),logs=Path.Combine(root,"Logs"),decision=Path.Combine(root,"LauncherData","save-origin-v1.txt");
+            string gameExe=Path.Combine(root,"Game",Game),logs=Path.Combine(root,"Logs"),decision=Path.Combine(root,"LauncherData","save-origin-v1.txt");
             bool zone=ReadZone(gameExe).Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Contains("ZoneId=3");
             Need(zone,"Ordinary published store did not preserve Internet zone.");
             Directory.CreateDirectory(logs);File.WriteAllText(Path.Combine(logs,"synthetic-retained.txt"),"keep");
@@ -184,12 +309,16 @@ internal static class SaveChoiceNative
             File.WriteAllText(exe+".config","<configuration><system.net><defaultProxy enabled=\"true\"><proxy usesystemdefault=\"false\" bypassonlocal=\"false\" proxyaddress=\"http://127.0.0.1:"+port+"\"/></defaultProxy></system.net></configuration>");
             app=Process.Start(new ProcessStartInfo(exe){UseShellExecute=true,WorkingDirectory=root});
             Until(app,()=>OwnedSaveChoiceWindows.PlayReady(app)&&Volatile.Read(ref rejected)>0,75,"Actual owned launcher Play did not enable offline.");
+            var result=new Receipt{workflowRunId=x.Run,workflowRunAttempt=x.Attempt,shippingSource=x.Source,shippingVersion=x.Version,
+                shippingArchiveSha256=x.Archive,launcherExeSha256=ExeHash,historicalSource=OldSource,choice=choice,
+                originalPrimarySha256=oldPrimary,originalBackupSha256=oldBackup,installedFileCount=installedFiles,ordinaryInternetZonePreserved=zone};
+            if(already){
+                ObserveExisting(app,gameExe,save,logs,decision,existing,prior,h.Id,result,ref game);
+            }else{
             OwnedSaveChoiceWindows.ClickPlay(app);
             IntPtr dialog=IntPtr.Zero;
             Until(app,()=>{dialog=OwnedSaveChoiceWindows.ChoiceDialog(app);return dialog!=IntPtr.Zero;},30,"Actual app-owned legacy profile question absent.");
-            var result=new Receipt{workflowRunId=x.Run,workflowRunAttempt=x.Attempt,shippingSource=x.Source,shippingVersion=x.Version,
-                shippingArchiveSha256=x.Archive,launcherExeSha256=ExeHash,historicalSource=OldSource,choice=choice,
-                originalPrimarySha256=oldPrimary,originalBackupSha256=oldBackup,installedFileCount=installedFiles,actualAppDialogObserved=true,ordinaryInternetZonePreserved=zone};
+            result.actualAppDialogObserved=true;
             OwnedSaveChoiceWindows.Answer(app,dialog,choice);
             if(choice=="cancel"){
                 Until(app,()=>OwnedSaveChoiceWindows.PlayReady(app),20,"Cancel did not restore Play.");
@@ -241,13 +370,15 @@ internal static class SaveChoiceNative
                     }else result.actualGameClosedCleanly=game.ExitCode==0;
                 }else result.launchOutcome=OwnedSaveChoiceWindows.OsWarningVisible(app)?"ordinary-os-confirmation-observed-not-acknowledged":"normal-player-launch-unconfirmed";
             }
+            }
             result.oldPrimaryUnchanged=SameHash(Path.Combine(old,"career.json"),oldPrimary);
             result.oldBackupUnchanged=SameHash(Path.Combine(old,"career.json.bak"),oldBackup);
             Need(result.oldPrimaryUnchanged&&result.oldBackupUnchanged&&File.ReadAllText(Path.Combine(logs,"synthetic-retained.txt"))=="keep",
                  "Legacy source or unrelated synthetic logs changed.");
             Need(!Directory.Exists(named),"Unexpected write to renamed ordinary LocalLow.");
             using(var f=new FileStream(outFile,FileMode.CreateNew,FileAccess.Write,FileShare.None))new DataContractJsonSerializer(typeof(Receipt)).WriteObject(f,result);
-            Console.WriteLine("PASS: actual published launcher app-owned "+choice+" choice; exact old source preserved. Launch outcome is recorded separately: "+result.launchOutcome);
+            Console.WriteLine(already?"PASS: actual published launcher retained existing adjacent v6 identity and skipped first-time legacy question. Launch outcome: "+result.launchOutcome:
+                "PASS: actual published launcher app-owned "+choice+" choice; exact old source preserved. Launch outcome is recorded separately: "+result.launchOutcome);
             return 0;
         }catch(Exception e){Console.Error.WriteLine(e);return 1;}
         finally{

@@ -64,6 +64,10 @@ def verify_shipping(path,r):
 
 
 FIXTURE_PATHS=("Tools/prepare_native_brand_fixture.py","Tools/LegacySaveProof/BrandV5Writer.cs")
+EXISTING_V6_FIXTURE_PINS={
+    "Tools/prepare_native_existing_fixture.py": "feeb5bc94e621fa4ee0584495f1a7896eca5da32",
+    "Tools/LegacySaveProof/ExistingV6Writer.cs": "a4575fe6c443c98529109979f7277f0b89f1c2a5"
+}
 SNAPSHOT_KEYS={"schemaVersion","repo","workflowRunId","workflowRunAttempt","version","shippingSource","shippingTree",
                "shippingBuildRun","shippingBuildRunAttempt","shippingWarpRun","shippingWarpRunAttempt",
                "shippingArchiveSha256","shippingArchiveSize","shippingArtifactId","shippingArtifactSha256",
@@ -78,7 +82,10 @@ def fixture_pins(development_version):
     # the old RC2 wrapper. No arbitrary fixture files are accepted.
     need(qualified.win_identity.required(development_version),"Legacy diagnostic fixtures may not authorize a marked shipping game")
     pins=native.probe_pins(development_version)
-    return {p:pins[p] for p in FIXTURE_PATHS}
+    result={p:pins[p] for p in FIXTURE_PATHS}
+    if native.ordinary_game_version(development_version)=="0.1.4":
+        result.update(EXISTING_V6_FIXTURE_PINS)
+    return result
 
 
 def validate_snapshot(s,run,attempt):
@@ -127,7 +134,10 @@ def prepare(path):
                fixtureDevelopmentVersion=dev_version,fixtureBlobShas=fixture_files,historicalFixture=OLD,portableMarkerVerified=True)
     validate_snapshot(value,run,attempt)
     native.write_json(path/INPUT,value)
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:f.write("source="+source+"\n")
+    scenarios=["yes","cancel","no"]+(["existing"] if version=="0.1.4" else [])
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:
+        f.write("source="+source+"\n")
+        f.write("scenarios="+json.dumps(scenarios,separators=(",",":"))+"\n")
 
 
 def verify_worker(path,source_directory):
