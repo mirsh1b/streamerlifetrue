@@ -63,15 +63,7 @@ namespace StreamerLifeTrue
                 new Vector3(.527f,1.473f,-2.496f),Vector3.down,LightUnit.Nits,false,2f);
             taskStrip.areaSize=new Vector2(1.18f,.031f);
             if (dorm) taskStrip.enabled=false;
-            // The real idle desktop stays on in both time states. Realtime HDRP emissive UI
-            // does not spill onto neighbouring opaque geometry without ray-traced GI.
-            // Approximate just that indirect 16:9 panel contribution: 23 nits across 0.18m².
-            var screen = Make("Monitor spill • powered screen",LightType.Rectangle,
-                dorm ? new Vector3(1.59f,1.0284f,-.14f) : new Vector3(.65f,1.0284f,1.9088f),
-                dorm ? new Vector3(-.99863f,.05234f,0) : new Vector3(0,.05234f,-.99863f),
-                LightUnit.Nits,false,1.45f);
-            screen.areaSize=new Vector2(.558f,.310f);
-            screen.colorTemperature=6400f;screen.intensity=23f;
+            // Powered monitor rectangles now follow the real workstation glass.
             // HDRP without baked GI sees direct lamps and almost no diffuse room return. Use
             // only broad, low-luminance reflected indoor light, not another visible lamp or sun.
             bounce=Make("Interior diffuse wall return",LightType.Rectangle,
