@@ -79,7 +79,7 @@ def fetch_shared_input(info,out):
 def storage_input(r,storage_id,storage_attempt):
     n.need(type(r) is dict and set(r)==STORAGE_KEYS and r["schemaVersion"]==1 and r["repo"]==n.REPO and
            r["workflowPath"]==n.WORKFLOW and r["workflowRunId"]==storage_id and r["workflowRunAttempt"]==storage_attempt and
-           isinstance(r["version"],str) and r["version"] in n.SUPPORTED_VERSIONS and r["buildKind"]=="development" and r["probeBlobShas"]==n.PROBE_PINS and
+           isinstance(r["version"],str) and r["version"] in n.SUPPORTED_VERSIONS and r["buildKind"]=="development" and r["probeBlobShas"]==n.probe_pins(r["version"]) and
            r["shippingMarkerPresent"] is False and q.hex_value(r["sourceCommit"],q.HEX40) and
            q.hex_value(r["sourceTreeSha"],q.HEX40) and q.hex_value(r["archiveSha256"]) and
            q.artifact_digest(r["candidateArtifactSha256"]) and all(q.valid_id(r[k]) for k in
@@ -125,7 +125,7 @@ def prepare(storage_run,out,expected_source="",expected_archive="",expected_vers
     else:n.need(os.environ.get("GITHUB_EVENT_NAME")=="workflow_run" and not expected_source and not expected_archive and not expected_version,"Wrong optional qualification trigger")
     subprocess.run(["git","merge-base","--is-ancestor",source,"HEAD"],check=True)
     n.need(n.command("git","rev-parse",source+"^{tree}")==original["sourceTreeSha"],"Wrong actual shared Development tree")
-    n.need(n.verify_probe_source(Path.cwd(),source)==original["probeBlobShas"],"Wrong actual original qualification probes")
+    n.need(n.verify_probe_source(Path.cwd(),source,original["version"])==original["probeBlobShas"],"Wrong actual original qualification probes")
     pins=proof_pins(source)
     mandatory_trees=client.trees(source,q.STORAGE_LOCK)
     n.need(mandatory_trees==client.trees(sr["head_sha"],q.STORAGE_LOCK),"Original required evidence procedure changed")
@@ -146,7 +146,7 @@ def prepare(storage_run,out,expected_source="",expected_archive="",expected_vers
             folder=root/kind;folder.mkdir();extracted=folder/"evidence"
             client.download(storage_run,name,extracted,a)
             record["evidence"][kind]=dict(artifactId=a["id"],artifactSha256=a["digest"],receiptSha256=n.sha(extracted/"NativeStorageReceipt.json"))
-            q.validate_receipt(record,kind,extracted,n.PROBE_PINS)
+            q.validate_receipt(record,kind,extracted,n.probe_pins(original["version"]))
     q.validate_record(record,"0.1.3")
     result=dict(schemaVersion=1,repo=n.REPO,workflowPath=WORKFLOW,workflowRunId=run,workflowRunAttempt=attempt,
                 storageWorkflowRunId=storage_run,storageWorkflowRunAttempt=sr["run_attempt"],
@@ -180,7 +180,7 @@ def current_snapshot(path):
 def extract(snapshot,pair,source_path,target):
     r=current_snapshot(snapshot)
     n.need(os.environ.get("GITHUB_JOB")=="optional" and os.environ.get("RUNNER_OS")=="Windows","Required independent fresh Windows job")
-    n.require_exact_git(source_path,r["sourceCommit"],r["sourceTreeSha"]);proof_pins(r["sourceCommit"],source_path)
+    n.require_exact_git(source_path,r["sourceCommit"],r["sourceTreeSha"],r["version"]);proof_pins(r["sourceCommit"],source_path)
     m=n.verify_development_pair(pair,r["sourceCommit"],r["version"])
     n.need(m["sha256"]==r["archiveSha256"] and m["sizeBytes"]==r["archiveSizeBytes"] and not target.exists(),"Original verified native input bytes changed")
     target.mkdir()
