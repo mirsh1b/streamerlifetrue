@@ -1,0 +1,13 @@
+# Windows product identity: don't strand saves
+
+This change only adds a read-only selector and an isolated .NET filesystem test. It **does not** rename the Unity company/product, change the executable name, advertise portable capability or alter any existing Player.
+
+GameFlow: keep isolated probe first, explicitly validated portable Save second, otherwise call `StandaloneCareerPaths.Resolve(Application.persistentDataPath, Application.platform == RuntimePlatform.WindowsPlayer)`. Do not swallow an access/IO error and create a fresh career elsewhere. The same selected slot is the proposed sidecar location for nonportable preferences. If the selected slot has no primary/backup presentation settings of its own, optional `StandaloneCareerPaths.LegacySettingsRoot(persistentDataPath, windowsPlayer)` returns only the exact previous career directory containing a settings sidecar. This settings-only lookup never selects or merges an old career. The selector does not read preference contents or open the Windows registry.
+
+- Regular new namespace: `LocalLow/Streamer Life/Streamer Life/career`.
+- Only for that exact Windows namespace, if neither its primary nor backup exists, check the former `LocalLow/Streamer Life True/Streamer Life True/career`. If there is a primary **or a backup**, continue that entire slot in place; no bytes are moved and progress is not forked.
+- Otherwise use the ordinary new path. An existing new slot, even corrupt, wins. Its own loader can recover or ask about corruption; never splice in a different career. A settings-only directory does not hide an existing career. Refuse uncertain access, exclusive writer locks and links masquerading as known directories/save files.
+- Explicit portable installs do **not** fall back to LocalLow. Launcher import is a separate, user-approved, copy-only operation after the native capability gate. Neither the executable's stable name nor NVIDIA's optional catalogue can guarantee detection.
+- Rolling out the Unity display-name change requires the GameFlow and preference bridge, shipping the pre-rename sidecar (or narrowly tested old-identity preference reads for users skipping it), and a real Windows launch/migrate/reload on clean, legacy-only, both and corrupted fixture slots. Never declare this done from a Linux managed test.
+
+Run `dotnet run --project Tools/StandaloneIdentityChecks -c Release`. It creates two real synthetic careers in an isolated temporary hierarchy with different IDs, tests retained progress, single-slot recovery and busy/linked path handling. It never touches the player's account, LocalLow or registry.

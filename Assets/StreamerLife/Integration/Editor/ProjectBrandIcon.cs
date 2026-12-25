@@ -6,7 +6,7 @@ using UnityEngine;
 namespace StreamerLifeTrue
 {
     // Same original brand authored for the launcher, configured through the native Unity API.
-    // Product/company and persistent career paths intentionally remain unchanged.
+    // Product/company changes use StandaloneCareerPaths; icon does not alter save paths.
     internal static class ProjectBrandIcon
     {
         private const string Path = "Assets/StreamerLife/Integration/Brand/StreamerLife.png";

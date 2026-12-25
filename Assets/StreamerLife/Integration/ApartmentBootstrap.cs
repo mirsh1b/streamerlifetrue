@@ -25,6 +25,8 @@ namespace StreamerLifeTrue
         private void Awake()
         {
 #if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            if (!BrandStorageProbe.BeforeWorld(out string brandPhase)) return;
+            if (!PortableCareerProbe.BeforeWorld(out string portableProbePhase)) return;
             if (!ApartmentPlayerProbe.BeforeWorld(this, out string playerProbeDirectory)) return;
             if (!ApartmentPlayerEvidence.BeforeWorld(this)) return;
             bool initialized = TryInitialize();
@@ -32,6 +34,16 @@ namespace StreamerLifeTrue
             {
                 if (initialized) ApartmentPlayerProbe.Attach(this, playerProbeDirectory);
                 else ApartmentPlayerProbe.FailStartup(playerProbeDirectory, StartupError);
+            }
+            if(portableProbePhase!=null)
+            {
+                if(initialized)PortableCareerProbe.Attach(this,portableProbePhase);
+                else PortableCareerProbe.FailStartup(StartupError);
+            }
+            if(brandPhase!=null)
+            {
+                if(initialized)BrandStorageProbe.Attach(this,brandPhase);
+                else BrandStorageProbe.Fail(StartupError);
             }
 #else
             TryInitialize();
