@@ -28,14 +28,10 @@ namespace StreamerLifeTrue
             yield return Click("Платформа Волна");Check("reopen creates actual new platform presentation",!ReferenceEquals(one,desktop.ProbeWindow("Portal"))&&TextContains("СЕЙЧАС НЕ В ЭФИРЕ"));
             yield return Click("Закрыть платформу");
             yield return Click("Связь с авторами");yield return Click("ЛС nika");yield return Click("Добавить стримера");
-            var messenger=desktop.ProbeWindow("Messenger");var dm=messenger.GetComponentInChildren<InputField>();dm.text="Неотправленный черновик";
-            desktop.SetViewMode(ComputerViewMode.Physical);PreparePointerProjection();yield return null;Canvas.ForceUpdateCanvases();
-            var rect=(RectTransform)dm.transform;var hit=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(EventCamera(),rect.TransformPoint(rect.rect.center)),button=PointerEventData.InputButton.Left};
-            var hits=new System.Collections.Generic.List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
-            Check("physical input field has the top actual hit",hits.Count>0&&hits[0].gameObject.GetComponentInParent<InputField>()==dm);
-            hit.pointerCurrentRaycast=hit.pointerPressRaycast=hits[0];hit.pressPosition=hit.position;hit.eligibleForClick=true;
-            var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,hit,ExecuteEvents.pointerDownHandler);Check("physical text field got actual pointer press",pressed==dm.gameObject);
-            hit.pointerPress=pressed;ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerUpHandler);ExecuteEvents.Execute(pressed,hit,ExecuteEvents.pointerClickHandler);yield return null;
+            var messenger=desktop.ProbeWindow("Messenger");var dm=messenger.GetComponentInChildren<InputField>();
+            desktop.SetViewMode(ComputerViewMode.Physical);
+            yield return FocusComposer(dm,"physical lifecycle");
+            yield return TypeComposer(dm,"Неотправленный черновик","physical lifecycle real keyboard");
             Check("desktop owns actual typed input in physical projection",desktop.ProbeTypingOwned);
             desktop.SetSeatedLookInput(true);
             Check("physical head-look correctly releases input ownership, no field submission",!desktop.ProbeTypingOwned&&!desktop.ProbeCanvas.GetComponent<CanvasGroup>().blocksRaycasts&&dm.text=="Неотправленный черновик");
