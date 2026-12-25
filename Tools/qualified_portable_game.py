@@ -38,7 +38,7 @@ PROBE_PATHS = (
     "Assets/StreamerLife/Integration/PortableCareerProbe.cs", "Assets/StreamerLife/Integration/BrandStorageProbe.cs",
     "Assets/StreamerLife/Persistence/PortableCareerPaths.cs", "Assets/StreamerLife/Persistence/StandaloneCareerPaths.cs",
 )
-STORAGE_LOCK = (WORKFLOW, "Tools/native_storage_evidence.py", "Tools/qualified_portable_game.py", "Tools/verify_qualified_game_tree.py",
+STORAGE_LOCK = (WORKFLOW, "Tools/windows_game_identity.py", "Tools/native_storage_evidence.py", "Tools/qualified_portable_game.py", "Tools/verify_qualified_game_tree.py",
                 "Tools/verify_game_promotion_request.py", "Tools/verify_release_pair.py",
                 "Tools/verify_player_exceptions.py", *PROBE_PATHS)
 JOBS = {

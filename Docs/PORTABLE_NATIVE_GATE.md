@@ -58,7 +58,14 @@ native evidence artifact or a release.
    proof. Marked packaging rechecks the same authorities and inserts exactly
    the root file `streamer-portable-save-v1.txt` containing
    `streamer-portable-save-v1\n` only inside the new ZIP, with
-   `portableSave: true` in its bound JSON manifest. No change to raw Build,
+   `portableSave: true` in its bound JSON manifest. The actual new
+   Player ZIP (including unmarked future Development and ordinary builds)
+   must contain the genuine Unity-generated Windows identity record inside
+   `StreamerLifeTrue_Data`, with the precise build version/kind and actual
+   `app.info` consistent with its configured company/product. Packaging
+   only validates these files; it never creates or repairs them. Reading the
+   older published 0.1.0–0.1.2 archives and 0.1.3-rc.1/rc.2 diagnostics
+   remains supported without retroactive identity assertions. No change to raw Build,
    any previous release, or the player's save path occurs here.
 6. Run the ordinary shipping WARP test on that exact new archive. The
    existing game promotion gate checks the actual ZIP, source tree and both

@@ -9,6 +9,7 @@ import zipfile
 import struct
 
 from verify_release_pair import NAMES, verify
+import windows_game_identity as wi
 
 COMMIT="a"*40
 
@@ -32,6 +33,10 @@ def fixture(root, kind, extra=None, **changes):
             z.writestr("UnityPlayer.dll",pe())
             for p in ["StreamerLifeTrue_Data/globalgamemanagers","StreamerLifeTrue_Data/Managed/StreamerLifeTrue.Runtime.dll","MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll","ThirdPartyNotices.txt"]:
                 z.writestr(p,b"fixture-only")
+            version=changes.get("version","1.1.2")
+            if wi.required(version):
+                z.writestr(wi.RECORD,wi.expected_bytes(version,changes.get("buildKind","release")))
+                z.writestr(wi.APP_INFO,wi.APP_BYTES)
         if extra:
             z.writestr(extra,b"fixture-only")
     info=dict(schemaVersion=1,repo="mirsh1b/streamerlifetrue",commit=COMMIT,version="1.1.2",builtUtc="2026-12-23T12:00:00Z",archive=archive,entryPoint=exe,sha256=hashlib.sha256((root/archive).read_bytes()).hexdigest(),sizeBytes=(root/archive).stat().st_size)

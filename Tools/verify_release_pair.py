@@ -13,6 +13,7 @@ import struct
 import zipfile
 
 import qualified_portable_game as portable
+import windows_game_identity as identity
 
 REPO = "mirsh1b/streamerlifetrue"
 HEX40 = re.compile(r"[a-f0-9]{40}")
@@ -92,6 +93,12 @@ def verify(kind: str, directory: Path, expected_commit: str, allow_development: 
             require(required <= names and any(n.startswith("monobleedingedge/") for n in names), "Incomplete Unity Windows player")
             require(pe_x64(z, "UnityPlayer.dll"), "UnityPlayer.dll must be x64 PE")
             require(not any(PurePosixPath(n).name in {"career.json", "career.json.bak", "career.lock"} for n in names), "Personal save prohibited")
+            def bounded_identity_read(name,limit):
+                entry=z.getinfo(name)
+                require(not entry.is_dir() and entry.file_size<=limit, "Unsafe native identity archive entry: "+name)
+                return z.read(entry)
+            identity.validate([x.filename for x in entries], bounded_identity_read,version,build_kind,
+                              require_identity="portableSave" in info)
             marker_names=[x for x in entries if PurePosixPath(x.filename.rstrip("/")).name.casefold()==portable.MARKER.casefold()]
             marked = "portableSave" in info
             if marked:
