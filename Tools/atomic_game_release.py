@@ -5,13 +5,17 @@ No licensed Unity invocation in either phase. The write phase requires exact pla
 from __future__ import annotations
 import argparse
 import base64
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -306,11 +310,77 @@ class NoUploadRedirect(urllib.request.HTTPRedirectHandler):
         raise ApiFailure(code)
 
 
+# The anonymous verification is an independent witness of what an ordinary
+# launcher can see. Throttling is neither absence nor evidence of a private draft.
+ANONYMOUS_RATE_BUDGET = 13 * 60
+ANONYMOUS_MAX_ATTEMPTS = 5
+PUBLIC_VISIBILITY_DELAYS = (2, 4, 8, 16, 30)
+
+
+def _safe_datetime(epoch):
+    try:
+        return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    except (ValueError, OverflowError, OSError):
+        return "outside supported UTC range"
+
+
+def _header_seconds(value):
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{1,12}", value.strip(), re.ASCII):
+        return int(value.strip())
+    return None
+
+
+def _retry_after(value, now):
+    seconds = _header_seconds(value)
+    if seconds is not None:
+        return seconds
+    if not isinstance(value, str) or len(value) > 128:
+        return None
+    try:
+        date = parsedate_to_datetime(value)
+        return max(0, math.ceil(date.timestamp() - now)) if date is not None and date.tzinfo is not None else None
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
+def anonymous_throttle_delay(error, now, attempt):
+    """Return a safe minimum delay, or None for anything but observed throttling."""
+    if error.code not in (403, 429):
+        return None
+    headers = error.headers or {}
+    retry_after = _retry_after(headers.get("Retry-After"), now)
+    reset = _header_seconds(headers.get("X-RateLimit-Reset"))
+    primary = headers.get("X-RateLimit-Remaining") == "0" and reset is not None
+    secondary = False
+    if retry_after is None and not primary and error.code == 403:
+        # GitHub's documented, explicit secondary-limit message in its JSON
+        # error response is a rate signal. Never log arbitrary body text.
+        try:
+            body = error.read(16385)
+            data = json.loads(body) if len(body) <= 16384 else None
+            message = data.get("message") if type(data) is dict else None
+            secondary = isinstance(message, str) and re.match(
+                r"^(you have exceeded (?:a|the) secondary rate limit|secondary rate limit exceeded)(?:[\s.!:,]|$)",
+                message.strip().casefold()) is not None
+        except (OSError, ValueError, TypeError):
+            pass
+    if error.code != 429 and retry_after is None and not primary and not secondary:
+        return None
+    declared = [retry_after] if retry_after is not None else []
+    if primary:
+        # Wait through the stated reset; a small margin avoids rounding just
+        # before that second. Respect both headers if GitHub returns both.
+        declared.append(max(1, math.ceil(reset - now) + 1))
+    return max(1, *declared) if declared else 60 * (2 ** attempt)
+
+
 class GhReleaseGateway:
     """Exact repo-scoped API calls; fake gateways can exercise the transaction without writes."""
-    def __init__(self):
+    def __init__(self, *, monotonic=time.monotonic, wall_clock=time.time, sleep=time.sleep):
         self.public = urllib.request.build_opener(SafePublicRedirect())
         self.auth_upload = urllib.request.build_opener(NoUploadRedirect())
+        self._monotonic, self._wall_clock, self._sleep = monotonic, wall_clock, sleep
+        self._anonymous_deadline = None
 
     def api(self, route, method="GET", body=None, allow_missing=False):
         args = ["gh", "api", "--include", "--method", method, "repos/" + REPO + "/" + route]
@@ -393,22 +463,55 @@ class GhReleaseGateway:
         return self.api("releases/" + str(ident), "PATCH", {"draft": False, "prerelease": False})
 
     def _anonymous_json(self, route, allow_missing=False):
+        # This opener sends no GH token. Never substitute an authenticated
+        # response to prove anonymous discovery or anonymous draft invisibility.
         req = urllib.request.Request("https://api.github.com/repos/" + REPO + "/" + route,
                                      headers={"User-Agent": "StreamerLife-release-validation", "Accept": "application/vnd.github+json"})
-        try:
-            with self.public.open(req, timeout=60) as response:
-                body = response.read(8 * 1024 * 1024 + 1)
-                need(len(body) <= 8 * 1024 * 1024 and response.status == 200, "Unexpected anonymous API response")
-                return json.loads(body)
-        except urllib.error.HTTPError as e:
-            if e.code == 404 and allow_missing:
-                return None
-            raise ApiFailure(e.code) from None
-        except urllib.error.URLError:
-            raise ApiFailure(0) from None
+        for attempt in range(ANONYMOUS_MAX_ATTEMPTS):
+            timeout = 60
+            if attempt:
+                remaining = self._anonymous_deadline - self._monotonic()
+                if remaining <= 0:
+                    raise ApiFailure(last_status)
+                timeout = min(timeout, remaining)
+            try:
+                with self.public.open(req, timeout=timeout) as response:
+                    body = response.read(8 * 1024 * 1024 + 1)
+                    need(len(body) <= 8 * 1024 * 1024 and response.status == 200, "Unexpected anonymous API response")
+                    payload = json.loads(body)
+                    need(type(payload) in (dict, list), "Invalid anonymous API JSON object/list")
+                    return payload
+            except urllib.error.HTTPError as e:
+                try:
+                    if e.code == 404 and allow_missing:
+                        return None
+                    last_status = e.code
+                    now = self._wall_clock()
+                    delay = anonymous_throttle_delay(e, now, attempt)
+                finally:
+                    e.close()
+                if delay is None:
+                    raise ApiFailure(last_status) from None
+                if self._anonymous_deadline is None:
+                    self._anonymous_deadline = self._monotonic() + ANONYMOUS_RATE_BUDGET
+                remaining = self._anonymous_deadline - self._monotonic()
+                # All rate waits for this release share one deadline. Do not
+                # sleep until the end just to retry in violation of a reset.
+                if attempt + 1 >= ANONYMOUS_MAX_ATTEMPTS or delay >= remaining:
+                    print("Anonymous GitHub throttled; retry due UTC " + _safe_datetime(now + delay) +
+                          " exceeds retry budget/attempt limit. No anonymous proof.")
+                    raise ApiFailure(last_status) from None
+                print("Anonymous GitHub throttled (HTTP " + str(last_status) + "); retry in " +
+                      str(delay) + " s, UTC " + _safe_datetime(now + delay) + ".")
+                self._sleep(delay)
+            except urllib.error.URLError:
+                raise ApiFailure(0) from None
+        raise ApiFailure(last_status)
 
     def anonymous_tag(self, tag):
-        return self._anonymous_json("releases/tags/" + tag, allow_missing=True)
+        payload = self._anonymous_json("releases/tags/" + tag, allow_missing=True)
+        need(payload is None or type(payload) is dict, "Invalid anonymous tag response")
+        return payload
 
     def anonymous_list(self):
         return self._listed(self._anonymous_json)
@@ -490,10 +593,50 @@ def require_current_signal(gateway):
          "Game signal already moved to another version; refusing any publication mutation")
 
 
-def require_anonymous_invisible(gateway):
+def checked_anonymous_listing(gateway):
+    listing = gateway.anonymous_list()
+    need(type(listing) is list and all(type(r) is dict and type(r.get("id")) is int and r["id"] > 0
+         and isinstance(r.get("tag_name"), str) and bool(r["tag_name"]) for r in listing),
+         "Invalid anonymous ordinary listing")
+    return listing
+
+
+def require_anonymous_invisible(gateway, ident=None):
     need(gateway.anonymous_tag(TARGET_TAG) is None, "Anonymous tag lookup exposed the draft")
-    need(not any(r.get("tag_name") == TARGET_TAG for r in gateway.anonymous_list()),
+    need(not any(r.get("tag_name") == TARGET_TAG or r.get("id") == ident for r in checked_anonymous_listing(gateway)),
          "Anonymous ordinary list exposed the draft")
+
+
+def require_public_discovery(gateway, source, marker, ident, ids, files, sleep=None):
+    """Wait briefly for propagation only after authenticated ordinary release proof."""
+    sleep = time.sleep if sleep is None else sleep
+    tag_verified = list_verified = False
+    for attempt in range(len(PUBLIC_VISIBILITY_DELAYS) + 1):
+        if not tag_verified:
+            published = gateway.anonymous_tag(TARGET_TAG)
+            if published is not None:  # Only an actual 404 can mean "not visible yet".
+                release_identity(published, source, marker, False, ident)
+                need(asset_map(published, files) == ids, "Public release metadata conflicts")
+                tag_verified = True
+        if not list_verified:
+            listing = checked_anonymous_listing(gateway)
+            # A matching tag OR ID is positive evidence. Any mismatch of the
+            # other identity, public state or asset IDs must fail immediately.
+            matches = [r for r in listing if r.get("tag_name") == TARGET_TAG or r.get("id") == ident]
+            need(len(matches) <= 1, "Public ordinary listing duplicated release")
+            if matches:
+                release_identity(matches[0], source, marker, False, ident)
+                need(asset_map(matches[0], files) == ids, "Public list asset IDs mismatch")
+                list_verified = True
+        if tag_verified and list_verified:
+            return
+        if attempt < len(PUBLIC_VISIBILITY_DELAYS):
+            delay = PUBLIC_VISIBILITY_DELAYS[attempt]
+            print("Ordinary release not yet visible in anonymous " +
+                  ("tag and list" if not tag_verified and not list_verified else "tag" if not tag_verified else "list") +
+                  "; retry in " + str(delay) + " s.")
+            sleep(delay)
+    raise ValueError("Public ordinary release discovery not ready; no signal advance")
 
 
 def advance_signal(gateway):
@@ -512,7 +655,7 @@ def advance_signal(gateway):
     raise ValueError("Signal CAS conflict; complete release is public but poll hint needs a safe retry")
 
 
-def publish(pair, out, source, digest, plan_hash, gateway=None):
+def publish(pair, out, source, digest, plan_hash, gateway=None, *, visibility_sleep=None):
     pair, out = Path(pair).absolute(), Path(out).absolute()
     plan = load_plan(pair, out, source, digest, plan_hash)
     files = plan["assets"]
@@ -541,7 +684,7 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
         ids = asset_map(draft, files)
         # Prove the ordinary REST fallback cannot see a draft even before the
         # first upload (including an interrupted, partially staged draft).
-        require_anonymous_invisible(gateway)
+        require_anonymous_invisible(gateway, ident)
         for name in MANDATORY + OPTIONAL:
             if name not in files:
                 continue
@@ -563,20 +706,20 @@ def publish(pair, out, source, digest, plan_hash, gateway=None):
         need(asset_map(complete, files) == ids and set(ids) == set(files), "Draft not complete and exact")
         need(gateway.tag_commit(TARGET_TAG) == source and verify_base(gateway.base_snapshot()) == plan["base"],
              "Tag or official base changed before promotion")
-        require_anonymous_invisible(gateway)
+        require_anonymous_invisible(gateway, ident)
+        # A genuine rate-limit wait can outlive the earlier authenticated
+        # observation. Re-read the same immutable binding before any promotion.
+        complete = gateway.release_by_id(ident)
+        release_identity(complete, source, marker, True, ident)
+        need(asset_map(complete, files) == ids and gateway.tag_commit(TARGET_TAG) == source and
+             verify_base(gateway.base_snapshot()) == plan["base"], "Draft or its base changed during anonymous proof")
         require_current_signal(gateway)
         promoted = gateway.promote(ident)
         release_identity(promoted, source, marker, False, ident)
         need(asset_map(promoted, files) == ids, "Promotion changed exact asset IDs/bytes")
     # Never advance the raw hint until anonymous public discovery and actual downloads
     # prove the now-ordinary release contains the exact full pair and all beneficial delta.
-    published = gateway.anonymous_tag(TARGET_TAG)
-    release_identity(published, source, marker, False, ident)
-    need(asset_map(published, files) == ids, "Public release metadata conflicts")
-    listing = [r for r in gateway.anonymous_list() if r.get("tag_name") == TARGET_TAG]
-    need(len(listing) == 1, "Public ordinary release listing not ready")
-    release_identity(listing[0], source, marker, False, ident)
-    need(asset_map(listing[0], files) == ids, "Public list asset IDs mismatch")
+    require_public_discovery(gateway, source, marker, ident, ids, files, visibility_sleep)
     for name, expected in files.items():
         need(gateway.public_asset_hash(TARGET_TAG, name, expected) == expected, "Public download bytes differ")
     live = gateway.release_by_id(ident)
