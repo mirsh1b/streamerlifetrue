@@ -67,6 +67,17 @@ jobs:
         run: |
           python3 Tools/native_build_request.py --selftest
           python3 Tools/native_build_request.py
+      - name: Verify requested portable-save capability before consuming Unity license
+        id: portable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+          DEVELOPMENT: ${{ steps.candidate.outputs.development }}
+        shell: bash
+        run: |
+          args=()
+          [[ "$DEVELOPMENT" != 'true' ]] || args+=(--development)
+          python3 Tools/qualified_portable_game.py "$GITHUB_SHA" "$VERSION" "${args[@]}" --github-output "$GITHUB_OUTPUT"
       - name: Require actual startup scene and valid source structure
         run: python3 Tools/verify_project.py --require-startup
       - name: Free space on ephemeral standard runner for Unity/HDRP import
@@ -205,17 +216,24 @@ jobs:
           retention-days: 1
       - name: Validate and package candidate build (not a release)
         env:
+          GH_TOKEN: ${{ github.token }}
+          PORTABLE_ARG: ${{ steps.portable.outputs.packaging }}
           BUILD_VERSION: ${{ steps.candidate.outputs.version }}
           DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
         run: |
-          python3 Tools/package_game_release.py --build-dir Build/StandaloneWindows64 --output-dir Artifacts --version "$BUILD_VERSION" --commit "$GITHUB_SHA" $DEVELOPMENT_ARG
+          args=()
+          [[ "$DEVELOPMENT_ARG" != '--development' ]] || args+=(--development)
+          case "$PORTABLE_ARG" in '') ;; --portable-save) args+=(--portable-save);; *) exit 1;; esac
+          python3 Tools/package_game_release.py --build-dir Build/StandaloneWindows64 --output-dir Artifacts --version "$BUILD_VERSION" --commit "$GITHUB_SHA" "${args[@]}"
       - name: Verify the exact candidate ZIP against the shipping contract
         env:
+          PORTABLE_ARG: ${{ steps.portable.outputs.packaging }}
           DEVELOPMENT_ARG: ${{ steps.candidate.outputs.packaging }}
         shell: bash
         run: |
           args=()
           if [[ "$DEVELOPMENT_ARG" == '--development' ]]; then args+=(--allow-development); fi
+          case "$PORTABLE_ARG" in '') args+=(--forbid-portable);; --portable-save) args+=(--expect-portable);; *) exit 1;; esac
           python3 Tools/verify_release_pair.py --kind game --directory Artifacts --expected-commit "$GITHUB_SHA" "${args[@]}"
       - name: Store candidate for manual Windows playtest
         if: github.event_name == 'push' || inputs.upload_artifact == true

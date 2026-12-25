@@ -12,6 +12,8 @@ import stat
 import struct
 import zipfile
 
+import qualified_portable_game as portable
+
 REPO = "mirsh1b/streamerlifetrue"
 HEX40 = re.compile(r"[a-f0-9]{40}")
 HEX64 = re.compile(r"[a-f0-9]{64}")
@@ -42,7 +44,7 @@ def pe_x64(z: zipfile.ZipFile, name: str, gui: bool = False) -> bool:
     return not gui or struct.unpack_from("<H", head, offset + 24 + 68)[0] == 2
 
 
-def verify(kind: str, directory: Path, expected_commit: str, allow_development: bool = False) -> dict:
+def verify(kind: str, directory: Path, expected_commit: str, allow_development: bool = False, *, expect_portable: bool | None = None) -> dict:
     archive, manifest, exe, zip_limit, total_limit, entry_limit = NAMES[kind]
     require(directory.is_dir() and not directory.is_symlink(), "Invalid artifact directory")
     require(HEX40.fullmatch(expected_commit) is not None, "Invalid source commit")
@@ -83,12 +85,26 @@ def verify(kind: str, directory: Path, expected_commit: str, allow_development: 
         require(z.testzip() is None, "ZIP CRC error")
         require(exe.casefold() in names and pe_x64(z, exe, gui=(kind == "launcher")), "Invalid entry point Windows x64 PE")
         if kind == "launcher":
+            require("portableSave" not in info and expect_portable is not True, "Unexpected game capability on launcher")
             require(names <= {exe.casefold(), "прочти.txt"}, "Unexpected launcher ZIP member")
         else:
             required = {"unityplayer.dll", "streamerlifetrue_data/globalgamemanagers", "streamerlifetrue_data/managed/streamerlifetrue.runtime.dll", "thirdpartynotices.txt"}
             require(required <= names and any(n.startswith("monobleedingedge/") for n in names), "Incomplete Unity Windows player")
             require(pe_x64(z, "UnityPlayer.dll"), "UnityPlayer.dll must be x64 PE")
             require(not any(PurePosixPath(n).name in {"career.json", "career.json.bak", "career.lock"} for n in names), "Personal save prohibited")
+            marker_names=[x for x in entries if PurePosixPath(x.filename.rstrip("/")).name.casefold()==portable.MARKER.casefold()]
+            marked = "portableSave" in info
+            if marked:
+                require(not any(portable.private_portable_name(PurePosixPath(n).name) for n in names),
+                        "Local performer or personal settings prohibited in portable package")
+                require(info["portableSave"] is True and build_kind=="release" and portable.target_version(version),
+                        "Portable capability forbidden on unqualified version/kind")
+                require(len(marker_names)==1 and marker_names[0].filename==portable.MARKER and
+                        marker_names[0].file_size==len(portable.MARKER_BYTES) and z.read(portable.MARKER)==portable.MARKER_BYTES,
+                        "Portable marker differs from exact root capability")
+            else:
+                require(not marker_names, "Unexpected portable marker without qualification claim")
+            require(expect_portable is None or expect_portable is marked, "Expected portable capability status mismatch")
     return info
 
 
@@ -99,8 +115,13 @@ def main() -> None:
     parser.add_argument("--expected-commit", required=True)
     parser.add_argument("--github-output", type=Path)
     parser.add_argument("--allow-development", action="store_true", help="Read-only smoke verification only; never use for publication")
+    caps = parser.add_mutually_exclusive_group()
+    caps.add_argument("--expect-portable", dest="expect_portable", action="store_true")
+    caps.add_argument("--forbid-portable", dest="expect_portable", action="store_false")
+    parser.set_defaults(expect_portable=None)
     args = parser.parse_args()
-    result = verify(args.kind, args.directory, args.expected_commit, args.allow_development)
+    result = verify(args.kind, args.directory, args.expected_commit, args.allow_development,
+                    expect_portable=args.expect_portable)
     print(f"Verified {args.kind} {result['version']}, SHA {result['sha256']}, source {result['commit']}; no Windows execution claimed.")
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as o:

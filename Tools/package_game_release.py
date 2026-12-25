@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import zipfile
 
+import qualified_portable_game as portable
+
 ARCHIVE = "StreamerLifeTrue-Windows-x64.zip"
 MANIFEST = "streamerlifetrue-win-x64.json"
 EXE = "StreamerLifeTrue.exe"
@@ -66,6 +68,8 @@ def validate_build(source: Path) -> list[Path]:
     for path in files:
         relative = path.relative_to(source)
         name = path.name.lower()
+        if name == portable.MARKER.casefold():
+            raise ValueError("Portable marker must originate in the qualified packaging path, never in Build.")
         if name in {"career.json", "career.json.bak", "career.lock"} or any(
             part.lower() in {"library", "temp", "usersettings", ".git"} for part in relative.parts
         ):
@@ -73,11 +77,15 @@ def validate_build(source: Path) -> list[Path]:
     return files
 
 
-def make_release(source: Path, destination: Path, version: str, commit: str, development: bool = False) -> dict:
+def make_release(source: Path, destination: Path, version: str, commit: str, development: bool = False, *, portable_save: bool = False) -> dict:
     if not SEMVER.fullmatch(version) or len(version) > 40:
         raise ValueError("Version must be a supported semantic version (e.g. 0.1.0).")
     if not re.fullmatch(r"[a-f0-9]{40}", commit):
         raise ValueError("Commit must be a full lowercase Git SHA.")
+    if portable_save:
+        # The caller can request, but cannot self-authorize, adjacent Save.
+        if not portable.authorized(version, commit, development, required=True):
+            raise ValueError("Native portable proof required")
     if source.is_symlink():
         raise ValueError("Build directory symlink is not allowed.")
     source = source.resolve(strict=True)
@@ -85,6 +93,8 @@ def make_release(source: Path, destination: Path, version: str, commit: str, dev
     if source == destination or source in destination.parents:
         raise ValueError("Destination must not be inside the build directory.")
     files = validate_build(source)
+    if portable_save and any(portable.private_portable_name(path.name) for path in files):
+        raise ValueError("Portable package may not include a local performer or personal settings")
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / ARCHIVE
     manifest = destination / MANIFEST
@@ -100,6 +110,10 @@ def make_release(source: Path, destination: Path, version: str, commit: str, dev
                              compresslevel=6, allowZip64=True) as output:
             for path in files:
                 output.write(path, path.relative_to(source).as_posix())
+            if portable_save:
+                # Only the archive gets the literal capability. No changes to
+                # Unity assets, raw Build tree, personal paths or any old ZIP.
+                output.writestr(portable.MARKER, portable.MARKER_BYTES)
         if temporary.stat().st_size > MAX_RELEASE_ASSET:
             raise ValueError("Player ZIP exceeds GitHub's single release asset limit.")
         with zipfile.ZipFile(temporary, "r") as check:
@@ -122,6 +136,8 @@ def make_release(source: Path, destination: Path, version: str, commit: str, dev
             "entryPoint": EXE,
             "buildKind": "development" if development else "release",
         }
+        if portable_save:
+            info["portableSave"] = True
         # The destination was required to be empty of these files. Publish local ZIP then manifest.
         temporary.replace(archive)
         temporary = None
@@ -141,13 +157,14 @@ def main() -> None:
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--development", action="store_true", help="Mark a probe-only Development Player (never publish as game)")
+    parser.add_argument("--portable-save", action="store_true", help="Only with exact qualified native storage receipts on trusted main")
     args = parser.parse_args()
     # In a repository checkout the caller must identify exactly the source revision.
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True)
     if result.returncode == 0 and result.stdout.strip() != args.commit:
         raise SystemExit("Commit argument does not match the repository HEAD.")
-    info = make_release(args.build_dir, args.output_dir, args.version, args.commit, args.development)
+    info = make_release(args.build_dir, args.output_dir, args.version, args.commit, args.development, portable_save=args.portable_save)
     print(json.dumps(info, indent=2))
     print("Packaging verified the archive format/digest, NOT a Windows gameplay or HDRP test.")
 

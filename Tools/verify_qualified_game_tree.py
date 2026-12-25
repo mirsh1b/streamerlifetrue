@@ -40,12 +40,12 @@ def check_evidence(qual, receipt, summary, game_version="0.1.2"):
     for name in ("apartment","desktop","player"):
         need(len(re.findall(r"(?m)^"+name+r" PASS, [1-9]\d* actual Unity WARP PNG\(s\)\.\s*$",summary))==1, f"Missing exact completed {name} gameplay probe")
     need("FAIL:" not in summary and "SKIP:" not in summary and f"Development Player actual WARP scene/UI/world probes passed; source {qual['devSource']}." in summary, "Incomplete Development summary")
-def get_tree(sha):
+def get_tree(sha, paths=LOCK):
     q=api(f"git/commits/{sha}")
     need(q["sha"]==sha and SHA.fullmatch(q["tree"]["sha"]), "Could not verify source tree")
     # Fetch direct path objects, never truncate and then infer equality from an incomplete diff.
     trees={"":q["tree"]["sha"]}
-    for name in LOCK:
+    for name in paths:
         parts=name.split("/"); prefix=""
         for i,part in enumerate(parts):
             child=(prefix+"/" if prefix else "")+part
@@ -57,15 +57,13 @@ def get_tree(sha):
                 need(len(matches)==1 and matches[0]["type"]==want and matches[0]["mode"] in ("040000","100644","100755"), "Required source path is not the expected regular path")
                 trees[child]=matches[0]["sha"]
             prefix=child
-    return {k:trees[k] for k in LOCK}
-def main():
-    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument("shipping_source");ap.add_argument("--version",default="0.1.2"); args=ap.parse_args()
-    source=args.shipping_source
-    need(os.environ.get("GITHUB_REPOSITORY")==REPO and SHA.fullmatch(source) and VERSION.fullmatch(args.version), "Invalid repository or shipping commit/version")
+    return {k:trees[k] for k in paths}
+def verify_source(source, version):
+    need(os.environ.get("GITHUB_REPOSITORY")==REPO and SHA.fullmatch(source) and VERSION.fullmatch(version), "Invalid repository or shipping commit/version")
     # Read the reviewed qualification from the shipping commit itself rather than ambient main.
-    record=api(f"contents/{QUAL}{args.version}.json?ref={source}")
+    record=api(f"contents/{QUAL}{version}.json?ref={source}")
     import base64
-    qual=json.loads(base64.b64decode(record["content"])); validate_record(qual,args.version)
+    qual=json.loads(base64.b64decode(record["content"])); validate_record(qual,version)
     build=api("actions/runs/"+str(qual["buildRun"])); smoke=api("actions/runs/"+str(qual["warpRun"]))
     check_run(build,qual["buildRun"],NATIVE,{"push","workflow_dispatch"})
     check_run(smoke,qual["warpRun"],SMOKE,{"workflow_run","workflow_dispatch"})
@@ -75,10 +73,20 @@ def main():
     with tempfile.TemporaryDirectory() as td:
         gh("run","download",str(qual["warpRun"]),"--repo",REPO,"--name","windows-warp-smoke-evidence","--dir",td)
         root=Path(td)
-        check_evidence(qual,json.loads((root/"RuntimeRun.json").read_text(encoding="utf-8-sig")),(root/"RuntimeSmoke"/"smoke.txt").read_text(encoding="utf-8-sig"),args.version)
+        receipt=json.loads((root/"RuntimeRun.json").read_text(encoding="utf-8-sig"))
+        check_evidence(qual,receipt,(root/"RuntimeSmoke"/"smoke.txt").read_text(encoding="utf-8-sig"),version)
     trusted=get_tree(qual["devSource"]); actual_verifier=get_tree(smoke["head_sha"])
     need(all(trusted[p]==actual_verifier[p] for p in (SMOKE,"Tools/Invoke-WindowsSmoke.ps1","Tools/verify_player_exceptions.py")), "Runtime verifier differs from committed development procedure")
     need(trusted==get_tree(source), "Shipping game source or native procedure differs from the qualified Development Player")
     print(f"Qualified {source}: identical game trees to {qual['devSource']} (Unity {qual['buildRun']}, real Windows WARP {qual['warpRun']}).")
+    return receipt
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("shipping_source")
+    ap.add_argument("--version",default="0.1.2")
+    args=ap.parse_args()
+    verify_source(args.shipping_source,args.version)
+
 if __name__=="__main__":
     main()
