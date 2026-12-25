@@ -33,6 +33,10 @@ internal static class Program
             Reject(()=>WindowsGameIdentityContract.ValidateConfigured("Streamer Life True","Streamer Life","com.streamerlifetrue.game"),"wrong company");
             Reject(()=>WindowsGameIdentityContract.ValidateConfigured("Streamer Life","Other","com.streamerlifetrue.game"),"wrong product");
             Reject(()=>WindowsGameIdentityContract.ValidateConfigured("Streamer Life","Streamer Life","WindowsPlayer"),"unsupported runtime sentinel as configured identifier");
+            WindowsGameIdentityContract.ValidateEffectiveStandaloneIdentifier("");count++;
+            WindowsGameIdentityContract.ValidateEffectiveStandaloneIdentifier(null);count++;
+            Reject(()=>WindowsGameIdentityContract.ValidateEffectiveStandaloneIdentifier("WindowsPlayer"),"unexpected actual package identity");
+            Reject(()=>WindowsGameIdentityContract.ValidateEffectiveStandaloneIdentifier("com.streamerlifetrue.game"),"configured ID not accepted as an observed unsupported API value");
             Reject(()=>WindowsGameIdentityContract.ExpectedRecord("0.1.3\nforged",true),"version injection");
             Reject(()=>WindowsGameIdentityContract.Verify(exe,data,dev,true),"missing build attestation");
             WindowsGameIdentityContract.WriteForActualBuild(exe,dev,true);count++;

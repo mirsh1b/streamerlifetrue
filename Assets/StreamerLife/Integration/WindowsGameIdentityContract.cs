@@ -17,6 +17,12 @@ namespace StreamerLifeTrue
         static void Need(bool ok,string reason){if(!ok)throw new InvalidDataException(reason);}
         public static void ValidateConfigured(string company,string product,string identifier)
             =>Need(company==Company&&product==Product&&identifier==ConfiguredIdentifier,"Windows player configured identity differs from the stable contract.");
+        // Actual qualified Unity 6000.7.1f1 Win32 RC2 reported an empty
+        // Application.identifier. Absence on the unsupported desktop mapping is
+        // distinct from the configured build ID; an unexpected runtime package ID
+        // cannot silently pass this exact platform's native storage gate.
+        public static void ValidateEffectiveStandaloneIdentifier(string identifier)
+            =>Need(string.IsNullOrEmpty(identifier),"Unexpected runtime package identifier for the measured Win32 standalone player.");
         public static byte[] ExpectedRecord(string version,bool development)
         {
             Need(version!=null&&version.Length<=40&&Regex.IsMatch(version,@"\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?\z"),

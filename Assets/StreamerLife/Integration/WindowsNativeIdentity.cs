@@ -26,6 +26,9 @@ namespace StreamerLifeTrue
             string raw=Application.identifier;
             string escaped=raw==null?"<null>":raw.Length==0?"<empty>":
                 raw.Length<=128&&Regex.IsMatch(raw,@"\A[A-Za-z0-9 ._-]+\z")?"'"+raw+"'":"<non-token>";
+            if(!string.IsNullOrEmpty(raw))
+                UnityEngine.Debug.Log("STL_WIN32_IDENTITY_OBSERVED: effectiveApplicationIdentifier="+escaped);
+            WindowsGameIdentityContract.ValidateEffectiveStandaloneIdentifier(raw);
             UnityEngine.Debug.Log("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier="+escaped+
                 "; configuredIdentifier="+WindowsGameIdentityContract.ConfiguredIdentifier+
                 "; company="+Application.companyName+"; product="+Application.productName+
