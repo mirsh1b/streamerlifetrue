@@ -83,3 +83,50 @@ jobs:
           path: PortableEvidence/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Preserve the exact binary pair that passed the native gate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: qualified-portable-121-pair
+          path: ${{ runner.temp }}/LauncherPair/
+          if-no-files-found: error
+          retention-days: 7
+  sender:
+    needs: gui
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'qa/isolated-portable-121-candidate'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: qualified-portable-121-pair
+          path: QualifiedCandidate
+      - name: Obtain exact published launcher 1.2.0, never recompile it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path Previous121Sender | Out-Null
+          $old='https://github.com/mirsh1b/streamerlifetrue/releases/download/launcher-1.2.0/'
+          foreach($name in @('StreamerLifeTrue-Launcher-Windows-x64.zip','streamerlifetrue-launcher-win-x64.json')){
+              curl.exe --fail --show-error --silent --location --retry 2 --output (Join-Path 'Previous121Sender' $name) ($old+$name)
+              if ($LASTEXITCODE -ne 0) {throw 'Unable to get immutable old launcher pair'}
+          }
+      - name: Observe actual old-to-new sender, never confirm OS security or choose a folder
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -NonInteractive -File Tools/PortableQualification/ObserveOfficialSender.ps1 -PairDirectory QualifiedCandidate -PriorDirectory Previous121Sender -EvidenceDirectory NativeSenderEvidence
+          if ($LASTEXITCODE -ne 0) {throw 'The real sender boundary was not verified'}
+          $e=Get-Content NativeSenderEvidence/native-sender.json -Raw|ConvertFrom-Json
+          $m=Get-Content QualifiedCandidate/streamerlifetrue-launcher-win-x64.json -Raw|ConvertFrom-Json
+          if($e.source -ne $env:CANDIDATE_SOURCE -or $e.sha256 -ne $m.sha256 -or $e.previous -ne '1.2.0' -or $e.candidate -ne '1.2.1' -or !$e.oldPreserved -or !$e.internetZoneVerified -or $e.automaticHandoffVerified -ne $false -or $e.folderConfirmed -ne $false -or @('manual-confirmation-required','handoff-awaiting-portable-folder') -notcontains $e.mode){throw 'Wrong sender evidence'}
+      - name: Retain read-only sender receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-121-published-sender
+          path: NativeSenderEvidence/
+          if-no-files-found: warn
+          retention-days: 7
