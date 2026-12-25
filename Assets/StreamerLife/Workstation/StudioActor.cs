@@ -52,13 +52,21 @@ namespace StreamerLifeTrue
         }
         static bool dataChecked;
         static StudioActorData cached;
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        static bool cachedLocal;
+#endif
         internal static StudioActorData ReadInstalledData()
         {
             if(dataChecked)return cached;
             dataChecked=true;StudioActorData data=null;
             // One fixed private file; no directory scan, OS device, cloud account or network.
             try{var path=StudioAvatarPath.ForNormalPlay(Environment.GetCommandLineArgs(),Application.dataPath);
-                if(path!=null&&File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
+                if(path!=null&&File.Exists(path)){
+                    data=StudioActorData.Parse(LoadLocal(path));
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+                    cachedLocal=data!=null;
+#endif
+                }}
             catch(Exception ex) when(ex is InvalidDataException||ex is IOException||ex is ArgumentException||ex is UnauthorizedAccessException)
             {Debug.LogWarning("Локальная модель камеры не загружена; используется стандартный ведущий.");}
             if(data==null)
@@ -76,7 +84,17 @@ namespace StreamerLifeTrue
             if(!parent||!template)return null;var data=ReadInstalledData();
             if(data!=null)
             {
-                try{return CreateVisual(parent,template,data);}
+                try{
+                    var instance=CreateVisual(parent,template,data);
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+                    // Normal Development start only. A privacy-safe proof after actual
+                    // mesh/skin/material creation, not just a successful file parse.
+                    // Never log filename, person, transforms, textures, data or paths.
+                    if(cachedLocal&&instance&&instance.Subject&&instance.GetComponentInChildren<SkinnedMeshRenderer>(true))
+                        Debug.Log("STL_OPTIONAL_STUDIOACTOR_READY "+Application.version);
+#endif
+                    return instance;
+                }
                 catch(InvalidDataException)
                 {
                     // Even a bounded JPEG can fail the native decoder. No invalid personal material may prevent gameplay.
