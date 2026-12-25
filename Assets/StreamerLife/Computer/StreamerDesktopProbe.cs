@@ -92,6 +92,7 @@ namespace StreamerLifeTrue
                 foreach(int h in new[]{720,1080}){
                     BeginGlassCapture(view,h);
                     yield return null;yield return null;yield return null;
+                    ProbeDockCaptionGeometry("physical studio "+h+"p");
                     SaveGlassCapture(h);EndGlassCapture();
                 }
             }
@@ -271,15 +272,30 @@ namespace StreamerLifeTrue
             // player frame for newly opened windows and z-order changes; do not synthesize hits.
             yield return null;
             Canvas.ForceUpdateCanvases();
-            var b=ButtonNamed(name);Check(name+" interactable",b.isActiveAndEnabled&&b.IsInteractable());
+            var b=ButtonNamed(name);
+            // A domain event can finish a broadcast during that Update: Show(Result) then
+            // legitimately replaces the entire dock just before this coroutine resumes.
+            // Only wait for a real Graphic which has not yet been submitted. A rendered
+            // target that is hidden, covered or not clickable fails on the first hit below.
+            int renderWait=0;
+            while(b.targetGraphic!=null&&b.targetGraphic.depth<0&&renderWait<3)
+            {
+                report.AppendLine("Waiting for unsubmitted graphic "+name+" on "+desktop.ProbePage+
+                    " at frame "+Time.frameCount+", replaced="+(!ReferenceEquals(before,b))+", priorDepth="+depthBefore);
+                renderWait++;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                b=ButtonNamed(name);
+            }
+            Check(name+" interactable",b.isActiveAndEnabled&&b.IsInteractable());
             if(!FitsViewport(b))throw new InvalidOperationException(name+" outside viewport.");
             var rect=(RectTransform)b.transform;
             var hit=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(EventCamera(),rect.TransformPoint(rect.rect.center)),button=PointerEventData.InputButton.Left};
             var hits=new List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(hit,hits);
             var actual=hits.Count==0?null:hits[0].gameObject.GetComponentInParent<Button>();
             int depthAfter=b.targetGraphic!=null?b.targetGraphic.depth:-1;
-            if(depthBefore<0||actual!=b||name=="Открыть из меню Журнал")
-                report.AppendLine("Ray "+name+": priorDepth="+depthBefore+", renderedDepth="+depthAfter+", target="+(actual==null?"none":actual.name)+", graphic="+(hits.Count==0?"none":hits[0].gameObject.name)+", pixel="+hit.position+", hits="+hits.Count);
+            if(depthBefore<0||renderWait>0||actual!=b||name=="Открыть из меню Журнал")
+                report.AppendLine("Ray "+name+": priorDepth="+depthBefore+", renderedDepth="+depthAfter+", renderWait="+renderWait+", target="+(actual==null?"none":actual.name)+", graphic="+(hits.Count==0?"none":hits[0].gameObject.name)+", pixel="+hit.position+", hits="+hits.Count);
             Check(name+" top graphics hit",actual==b&&depthAfter>=0);
             hit.pointerCurrentRaycast=hits[0];hit.pointerPressRaycast=hits[0];hit.pressPosition=hit.position;hit.eligibleForClick=true;
             var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,hit,ExecuteEvents.pointerDownHandler);

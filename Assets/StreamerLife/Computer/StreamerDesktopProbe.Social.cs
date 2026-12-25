@@ -45,7 +45,11 @@ namespace StreamerLifeTrue
             Check("co-stream from DM opens a real free broadcast",service.ActiveSession!=null&&service.ActiveSession.IsFreeBroadcast&&TextContains("СОВМЕСТНО"));
             service.Advance(2);Check("end collaboration before waiting for another schedule",service.FinishStream());
             for(int i=0;i<100&&service.WorldMinutes<1024;i++)service.AdvanceWorldTime(60);
-            yield return Click("Связь с авторами");yield return Click("ЛС sova");yield return Click("Узнать ответ автора");
+            yield return Click("Связь с авторами");
+            Page("Result");
+            Check("fresh result taskbar opens the real messenger without leaving the settled result",
+                desktop.ProbeWindow("Messenger")!=null&&desktop.ProbeWindow("Messenger").gameObject.activeInHierarchy&&service.ActiveSession==null);
+            yield return Click("ЛС sova");yield return Click("Узнать ответ автора");
             Check("offline invitation resolves only after real work shift",service.Profile.GetCreatorInvite("sova")==CreatorInviteStage.Declined);
         }
     }
