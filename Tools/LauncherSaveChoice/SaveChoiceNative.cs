@@ -24,19 +24,19 @@ internal static class SaveChoiceNative
     const string Marker="streamer-portable-save-v1.txt";
     const BindingFlags Any=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic;
     [DataContract]sealed class Input {
-        [DataMember(Name="shippingSource")]public string Source;
-        [DataMember(Name="shippingArchiveSha256")]public string Archive;
-        [DataMember(Name="shippingArchiveSize")]public long Size;
-        [DataMember(Name="version")]public string Version;
-        [DataMember(Name="workflowRunId")]public long Run;
-        [DataMember(Name="workflowRunAttempt")]public long Attempt;
-        [DataMember(Name="launcherExeSha256")]public string LauncherHash;
-        [DataMember(Name="portableMarkerVerified")]public bool Marked;
+        [DataMember(Name="shippingSource")]public string Source="";
+        [DataMember(Name="shippingArchiveSha256")]public string Archive="";
+        [DataMember(Name="shippingArchiveSize")]public long Size=0;
+        [DataMember(Name="version")]public string Version="";
+        [DataMember(Name="workflowRunId")]public long Run=0;
+        [DataMember(Name="workflowRunAttempt")]public long Attempt=0;
+        [DataMember(Name="launcherExeSha256")]public string LauncherHash="";
+        [DataMember(Name="portableMarkerVerified")]public bool Marked=false;
     }
     [DataContract]sealed class Historical {
-        [DataMember(Name="schema")]public int Schema;
-        [DataMember(Name="id")]public string Id;
-        [DataMember(Name="hash")]public string Hash;
+        [DataMember(Name="schema")]public int Schema=0;
+        [DataMember(Name="id")]public string Id="";
+        [DataMember(Name="hash")]public string Hash="";
     }
     [DataContract]sealed class Receipt {
         [DataMember]public int schemaVersion=1;
