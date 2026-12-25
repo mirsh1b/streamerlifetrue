@@ -22,19 +22,29 @@ namespace StreamerLifeTrue
             foreach(var b in window.GetComponentsInChildren<Button>())if(b.name==name)return b;
             throw new InvalidOperationException("No active button in "+id+": "+name);
         }
-        IEnumerator DragWindow(string id,float x,float y)
+        IEnumerator DragWindow(string id,float x,float y,Vector2? edge=null,PointerEventData.InputButton button=PointerEventData.InputButton.Left)
         {
             yield return null;Canvas.ForceUpdateCanvases();
             var window=desktop.ProbeWindow(id);var header=(RectTransform)window.Find("Перемещение окна");var item=header.GetComponent<DeskWindowDrag>();
             Canvas.ForceUpdateCanvases();
             var src=RectTransformUtility.WorldToScreenPoint(EventCamera(),header.TransformPoint(header.rect.center));
-            var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=PointerEventData.InputButton.Left};
+            var ev=new PointerEventData(EventSystem.current){position=src,pressPosition=src,button=button};
             var hits=new System.Collections.Generic.List<RaycastResult>();desktop.ProbeCanvas.GetComponent<GraphicRaycaster>().Raycast(ev,hits);
             Check("real window header top hit",hits.Count>0&&hits[0].gameObject.GetComponentInParent<DeskWindowDrag>()==item);
             ev.pointerCurrentRaycast=ev.pointerPressRaycast=hits[0];
             var pressed=ExecuteEvents.ExecuteHierarchy(hits[0].gameObject,ev,ExecuteEvents.pointerDownHandler);Check("actual window drag pointer press",pressed==item.gameObject);
-            ev.position=src+new Vector2(x,y);
-            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.beginDragHandler);ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.dragHandler);
+            var parent=(RectTransform)window.parent;
+            Vector2 dest=src+new Vector2(x,y);
+            if(edge.HasValue){
+                var uv=edge.Value;var rect=parent.rect;
+                var point=new Vector2(Mathf.Lerp(rect.xMin+2,rect.xMax-2,uv.x),Mathf.Lerp(rect.yMin+2,rect.yMax-2,uv.y));
+                dest=RectTransformUtility.WorldToScreenPoint(EventCamera(),parent.TransformPoint(point));
+            }
+            ev.position=dest;ev.delta=dest-src;ev.pointerPress=pressed;ev.pointerDrag=item.gameObject;
+            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.beginDragHandler);ev.dragging=true;
+            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.dragHandler);
+            ExecuteEvents.Execute(pressed,ev,ExecuteEvents.pointerUpHandler);
+            ExecuteEvents.Execute(item.gameObject,ev,ExecuteEvents.endDragHandler);ev.dragging=false;
             Canvas.ForceUpdateCanvases();
         }
         void ProbeVisibleButtonTypography(string label)
@@ -114,7 +124,22 @@ namespace StreamerLifeTrue
                     yield return Click("Журнал");yield return Click("Связь с авторами");Check("same messenger survives page change",ReferenceEquals(second,desktop.ProbeWindow("Messenger"))&&dm.text=="Проверка масштабирования");
                     before=second.anchoredPosition;yield return DragWindow("Messenger",45,-7);
                     Check("drag after reparent still works",Vector2.Distance(second.anchoredPosition,before)>1);
-                    yield return DragWindow("Messenger",-5000,5000);
+                    yield return DragWindow("Messenger",0,0,new Vector2(0,.5f));
+                    Check("dropping at the left edge snaps the live window without resizing",Mathf.Abs(second.anchoredPosition.x)<.1f&&Mathf.Approximately(second.localScale.x,1));
+                    if(requested.x==1280&&Mathf.Approximately(scale,1f)){
+                        var pinned=second.anchoredPosition;
+                        yield return DragWindow("Messenger",0,0,new Vector2(.5f,1),PointerEventData.InputButton.Right);
+                        Check("right-button release at the top cannot maximize the regular window",Mathf.Approximately(second.localScale.x,1)&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
+                        yield return DragWindow("Messenger",0,0,new Vector2(1,.5f));
+                        Check("dropping at the right edge uses the same app",Mathf.Abs(second.anchoredPosition.x+second.rect.width-1152)<.1f&&Mathf.Approximately(second.localScale.x,1));
+                        yield return DragWindow("Messenger",0,0,new Vector2(.5f,1));
+                        Check("dropping at the top edge maximizes the same window",second.localScale.x>1&&Mathf.Approximately(second.localScale.x,second.localScale.y));
+                        pinned=second.anchoredPosition;
+                        yield return DragWindow("Messenger",0,0,new Vector2(0,.5f),PointerEventData.InputButton.Right);
+                        Check("right drag cannot restore or move the maximized window",second.localScale.x>1&&Vector2.Distance(pinned,second.anchoredPosition)<.1f);
+                        yield return Click("Развернуть связь");
+                        Check("restore after snapping preserves the draft",Mathf.Approximately(second.localScale.x,1)&&dm.text=="Проверка масштабирования");
+                    }
                     Check("window is clamped clear of taskbar and titlebar",second.anchoredPosition.x>=0&&-second.anchoredPosition.y>=31&&second.anchoredPosition.x+second.rect.width<=1152.1f&&-second.anchoredPosition.y+second.rect.height<=585.1f);
                     if(captureDashboard)yield return new WaitForEndOfFrame();else yield return null;SaveLayout("layout-"+pixels+"-"+Mathf.RoundToInt(scale*100)+"-messenger.png");
                     if(scale<1.01f||scale>1.25f)yield return CaptureAppOnPhysicalGlass(view,requested.y,Mathf.RoundToInt(scale*100),"messenger");

@@ -226,7 +226,7 @@ namespace StreamerLifeTrue
         private void Deselect(){if(EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(null);}
         private void TearDown()
         {
-            virtualFeed?.Dispose();virtualFeed=null;studioLens=studioSubject=null;ClearCompanion();DropPortal();DropMessenger();DropGearPreview();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
+            virtualFeed?.Dispose();virtualFeed=null;studioLens=null;ClearCompanion();DropPortal();DropMessenger();DropGearPreview();CloseAppMenu(false);DropChatWindow();DropFormatView();entertainment?.Unmount();entertainment=null;browser?.Unmount();browser=null;browserReturnFrom=null;Capture(false);arenaStage?.Dispose();arenaStage=null;round=preview=null;
             if(overlay!=null){overlay.gameObject.SetActive(false);Destroy(overlay.gameObject);}
             overlay=null;pageRoot=null;appWindow=null;primaryClosed=false;appMinimized=false;
         }

@@ -6,7 +6,7 @@ namespace StreamerLifeTrue
 {
     public sealed partial class ComputerDesktop
     {
-        Transform studioLens,studioSubject;
+        Transform studioLens;
         StudioRoomFeed virtualFeed;
         RawImage gameFeed,hostFeed;
         Text videoState,qualityState,studioCounts,sourceLabel,encodeMode;
@@ -18,7 +18,9 @@ namespace StreamerLifeTrue
         public void SetStudioCamera(Transform lens,Transform subject=null)
         {
             if(studioLens!=lens){virtualFeed?.Dispose();virtualFeed=null;}
-            studioLens=lens;studioSubject=subject;
+            // The optional subject is retained for existing workstation integrations; it
+            // must not become a moving look-at target for an already installed camera.
+            studioLens=lens;
         }
         bool LensReady=>studioLens!=null&&studioLens.gameObject.activeInHierarchy;
         static int NextChoice(int n,int[] choices){int at=Array.IndexOf(choices,n);return choices[(at+1)%choices.Length];}
@@ -99,7 +101,7 @@ namespace StreamerLifeTrue
             if(suspended||career==null||!ProgramVisible||!LensReady||!career.Profile.CameraEnabled||career.Profile.SceneSelection==BroadcastScene.Game){virtualFeed?.Sleep();return;}
             CameraOutput(out int w,out int h,out int fps);if(w<2||h<2||fps<1){virtualFeed?.Sleep();return;}
             if(virtualFeed==null)virtualFeed=new StudioRoomFeed(transform);
-            virtualFeed.Request(studioLens,studioSubject,roomCamera,w,h,fps);
+            virtualFeed.Request(studioLens,roomCamera,w,h,fps);
         }
         void RefreshDirector()
         {

@@ -33,6 +33,35 @@ internal static class DiaryProjectionTests
             check(p.Balance==wallet&&p.CompletedStreams==22&&c.ActiveSession==null,"viewing diary cannot earn, charge or settle");
             var loaded=new CareerService(new CareerStore(temporary));
             check(loaded.Profile.History.Count==20&&loaded.Profile.BroadcastWeeks[0].CompletedStreams==22&&DeskDiaryProjection.LatestSource(loaded.Profile.History,1).Id==22,"projection survived file-backed reload");
+
+            // A real free broadcast must produce both kinds of income before checking the displayed rows.
+            var high=CareerProfile.New();
+            high.AnonymousFollowers=5000000;high.LifetimeFollows=5000000;high.Reputation=85;
+            var highStore=new CareerStore(Path.Combine(temporary,"large"));
+            check(highStore.Commit(high,null,CareerLoadStatus.Missing,true,out _),"isolated large-channel calibration");
+            var live=new CareerService(highStore);
+            check(live.StartFreeStream(4813)&&live.SetMicGain(.55)&&live.SetFreeStreamGame(true),"real streamed game for weekly platform breakdown");
+            for(int sec=0;sec<600;sec+=2){
+                live.Advance(2);if(sec%6==0)live.RecordFpsShot(true,true);
+                if(sec%40==0&&sec>0)live.RecordFpsRound(true);
+                if(live.ActiveSession.ActiveQuestion!=null)live.AnswerQuestion();
+            }
+            check(live.FinishStream(),"settled once before reading week");
+            live=new CareerService(highStore);var week=live.Profile.BroadcastWeeks[0];var episode=live.Profile.History[0];
+            check(week.GrossDonationsRubles>0&&week.GrossPaidSubscriptionsRubles>0&&
+                episode.GrossDonationsRubles==week.GrossDonationsRubles&&episode.GrossPaidSubscriptionsRubles==week.GrossPaidSubscriptionsRubles&&
+                episode.PlatformFeeRubles==week.PlatformFeeRubles&&episode.PayoutRubles==week.PayoutRubles&&
+                week.GrossDonationsRubles+week.GrossPaidSubscriptionsRubles-week.PlatformFeeRubles==live.Profile.PendingDonations,
+                "positive donations plus paid memberships minus single platform fee reconcile to actual credited amount");
+            check(DeskDiaryProjection.WeekSettlement(week)=="Донаты: "+StreamRules.Rubles(episode.GrossDonationsRubles)+"\n"+
+                "Платные подписки: "+StreamRules.Rubles(episode.GrossPaidSubscriptionsRubles)+"\n"+
+                "Комиссия платформы: "+StreamRules.Rubles(episode.PlatformFeeRubles)+"\n"+
+                "Начислено на счёт: "+StreamRules.Rubles(episode.PayoutRubles),"weekly breakdown labels every actual movement");
+            check(episode.AnonymousPeakViewers>0&&DeskDiaryProjection.WeekKnownVisits(week)=="Визиты известных зрителей: новые "+
+                episode.Recap.NewViewers+", повторные "+episode.Recap.ReturningViewers+".",
+                "anonymous audience is not falsely included in identified visits");
+            Console.WriteLine("Weekly platform journal: "+week.GrossDonationsRubles+" + "+week.GrossPaidSubscriptionsRubles+
+                " - "+week.PlatformFeeRubles+" = "+week.PayoutRubles+" RUB, actual persisted settlement.");
         }finally{if(Directory.Exists(temporary))Directory.Delete(temporary,true);}
     }
 }
