@@ -1,0 +1,103 @@
+name: Launcher 1.2.1 marked ordinary game save choices
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-requests/launcher-save-choice-proof.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: launcher-ordinary-save-choice-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      source: ${{ steps.proof.outputs.source }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          sparse-checkout: |
+            Tools
+            .github/release-requests
+          persist-credentials: false
+      - id: proof
+        name: Authenticate exact marked ordinary shipping Player and actual published launcher pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Tools/launcher_save_choice_evidence.py prepare SeamInput
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: launcher-save-choice-exact-input
+          path: |
+            SeamInput/GamePair/StreamerLifeTrue-Windows-x64.zip
+            SeamInput/GamePair/streamerlifetrue-win-x64.json
+            SeamInput/LauncherPair/StreamerLifeTrue-Launcher-Windows-x64.zip
+            SeamInput/LauncherPair/streamerlifetrue-launcher-win-x64.json
+            SeamInput/SeamInput.json
+          if-no-files-found: error
+          retention-days: 1
+  choice:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: ['yes', 'cancel', 'no']
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      SELECTED_CHOICE: ${{ matrix.scenario }}
+      SHIPPING_SOURCE: ${{ needs.prepare.outputs.source }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          path: CandidateSource
+          sparse-checkout: Tools
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: launcher-save-choice-exact-input
+          path: ExactInput
+      - name: Reverify exact shipping marker and immutable already-published launcher
+        shell: pwsh
+        run: |
+          python Tools/launcher_save_choice_evidence.py worker ExactInput CandidateSource
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong exact launcher/game pair'}
+          Expand-Archive -LiteralPath ExactInput/LauncherPair/StreamerLifeTrue-Launcher-Windows-x64.zip -DestinationPath ActualLauncher
+      - name: Produce inert historical schema-5 source fixture from exact official 0.1.2 tag
+        shell: pwsh
+        run: |
+          git -C CandidateSource fetch --depth=1 --no-tags origin refs/tags/game-0.1.2:refs/tags/game-0.1.2
+          if ($LASTEXITCODE -ne 0) {throw 'Historical tag fetch failed'}
+          $old=(git -C CandidateSource rev-parse 'game-0.1.2^{commit}').Trim()
+          if ($LASTEXITCODE -ne 0 -or $old -ne '8cf311a6fb1285890b7c2878e0400a05059bf88d') {throw 'Wrong historical source'}
+          $fixture=Join-Path $env:RUNNER_TEMP ('stl-choice-historical-'+[Guid]::NewGuid().ToString('N'))
+          python CandidateSource/Tools/prepare_native_brand_fixture.py $fixture
+          if ($LASTEXITCODE -ne 0) {throw 'Historical inert profile creation failed'}
+          "FIXTURE=$fixture" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Actual native launcher profile choice with marked game (never OS consent)
+        shell: pwsh
+        run: |
+          dotnet build Tools/LauncherSaveChoice/SaveChoiceNative.csproj -c Release -warnaserror
+          if ($LASTEXITCODE -ne 0) {throw 'Native test compilation failed'}
+          New-Item -ItemType Directory -Path SaveChoiceEvidence | Out-Null
+          & Tools/LauncherSaveChoice/bin/Release/net48/SaveChoiceNative.exe $env:SELECTED_CHOICE ActualLauncher/StreamerLifeTrue.Launcher.exe ExactInput/GamePair $env:FIXTURE SaveChoiceEvidence/native-save-choice.json
+          if ($LASTEXITCODE -ne 0) {throw 'Actual app save-choice check failed. No proof claim.'}
+      - name: Retain only scoped synthetic choice receipt (never source profile, Save, game or model)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: launcher-save-choice-${{ matrix.scenario }}
+          path: SaveChoiceEvidence/native-save-choice.json
+          if-no-files-found: error
+          retention-days: 7
