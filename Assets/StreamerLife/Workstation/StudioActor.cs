@@ -57,8 +57,8 @@ namespace StreamerLifeTrue
             if(dataChecked)return cached;
             dataChecked=true;StudioActorData data=null;
             // One fixed private file; no directory scan, OS device, cloud account or network.
-            try{var path=StudioAvatarPath.Resolve(Environment.GetCommandLineArgs(),Application.dataPath);
-                if(File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
+            try{var path=StudioAvatarPath.ForNormalPlay(Environment.GetCommandLineArgs(),Application.dataPath);
+                if(path!=null&&File.Exists(path))data=StudioActorData.Parse(LoadLocal(path));}
             catch(Exception ex) when(ex is InvalidDataException||ex is IOException||ex is ArgumentException||ex is UnauthorizedAccessException)
             {Debug.LogWarning("Локальная модель камеры не загружена; используется стандартный ведущий.");}
             if(data==null)

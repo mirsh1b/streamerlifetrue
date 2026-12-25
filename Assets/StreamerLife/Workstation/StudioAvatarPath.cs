@@ -6,6 +6,16 @@ namespace StreamerLifeTrue
     // never be written to it. A normal standalone Player retains its older read-only convention.
     internal static class StudioAvatarPath
     {
+        // Evidence builds may be run on an owner's PC. Never open their optional likeness,
+        // even for automated read-only screenshots of a different subject.
+        internal static string ForNormalPlay(string[] args,string dataPath)
+        {
+            if(args!=null)foreach(string a in args)
+                if(string.Equals(a,"-probeApartmentPlayer",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probeStreamerDesktop",StringComparison.OrdinalIgnoreCase)||
+                   string.Equals(a,"-probeStreamerApartment",StringComparison.OrdinalIgnoreCase))return null;
+            return Resolve(args,dataPath);
+        }
         internal static string Resolve(string[] args,string dataPath)
         {
             if(string.IsNullOrWhiteSpace(dataPath)||!Path.IsPathFullyQualified(dataPath)||

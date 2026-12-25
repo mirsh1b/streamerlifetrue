@@ -18,14 +18,29 @@ namespace StreamerLifeTrue
             var shell=b.Surface("Корпус",new Color(.18f,.19f,.20f),.25f,.32f);
             var caps=b.Surface("Колпачки",new Color(.105f,.111f,.118f),.03f,.25f);
             var print=b.Surface("Пиктограммы",new Color(.84f,.85f,.83f),.05f,.38f);
-            Plate(b,t,shell,"Корпус",new Vector3(0,.009f,0),new Vector3(.099f,.018f,.06f));
-            for(int i=0;i<3;i++){float x=(i-1)*.029f;Plate(b,t,caps,"Клавиша",new Vector3(x,.021f,0),new Vector3(.022f,.007f,.021f));
-                if(i==0)b.MeshObject(t,"Игра",new[]{new Vector3(x-.003f,.025f,-.004f),new Vector3(x-.003f,.025f,.004f),new Vector3(x+.004f,.025f,0)},new[]{0,1,2},null,print);
-                else if(i==1){foreach(float dx in new[]{-.002f,.002f})Plate(b,t,print,"Пауза",new Vector3(x+dx,.025f,0),new Vector3(.0015f,.0003f,.007f));}
-                else{Plate(b,t,print,"Разговор",new Vector3(x,.025f,0),new Vector3(.009f,.0003f,.005f));}
+            var frame=new GameObject("Основание пульта").transform;frame.SetParent(t,false);
+            Plate(b,frame,shell,"Корпус",new Vector3(0,.009f,0),new Vector3(.099f,.018f,.06f));
+            OriginalStudioCamera.Rod(b,frame,caps,"Кабель USB",new Vector3(0,.008f,.027f),new Vector3(-.010f,.002f,.094f),.0018f);
+            b.MergeChildren(frame);
+            for(int i=0;i<3;i++)
+            {
+                var cap=new GameObject("KeyCap"+i).transform;cap.SetParent(t,false);cap.localPosition=new Vector3((i-1)*.029f,0,0);
+                Plate(b,cap,caps,"Клавиша",Vector3.up*.021f,new Vector3(.022f,.007f,.021f));
+                if(i==0)b.MeshObject(cap,"Игра",new[]{new Vector3(-.003f,.025f,-.004f),new Vector3(-.003f,.025f,.004f),new Vector3(.004f,.025f,0)},new[]{0,1,2},null,print);
+                else if(i==1)
+                {
+                    Plate(b,cap,print,"Рамка",Vector3.up*.025f,new Vector3(.011f,.0003f,.008f));
+                    Plate(b,cap,caps,"Экран",Vector3.up*.0254f,new Vector3(.0085f,.0003f,.0055f));
+                    Plate(b,cap,print,"Вкладка",new Vector3(.0021f,.0258f,-.0013f),new Vector3(.0033f,.0003f,.0022f));
+                }
+                else
+                {
+                    b.Oval(cap,"Голова",print,new Vector3(0,.025f,.0025f),new Vector3(.0022f,.00024f,.0022f),12);
+                    b.Oval(cap,"Плечи",print,new Vector3(0,.025f,-.0024f),new Vector3(.005f,.00024f,.0020f),12);
+                }
+                b.MergeChildren(cap);
             }
-            OriginalStudioCamera.Rod(b,t,caps,"Кабель USB",new Vector3(0,.008f,.027f),new Vector3(-.010f,.002f,.094f),.0018f);
-            b.MergeChildren(t);return t;
+            return t;
         }
         internal static Transform Tower(string sku,Transform parent,out Transform[] rotors)
         {

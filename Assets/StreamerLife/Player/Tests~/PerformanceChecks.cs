@@ -145,6 +145,9 @@ namespace StreamerLifeTrue
                 string[] portable={"-streamerSaveRoot",save};string target=Path.Combine(save,"Avatar","Presenter.studioactor");
                 Check(StudioAvatarPath.Resolve(portable,data)==target&&!Directory.Exists(Path.GetDirectoryName(target)),"portable path in persistent Save without creating/scanning folders");
                 Check(StudioAvatarPath.Resolve(Array.Empty<string>(),data)==Path.Combine(game,"Avatar","Presenter.studioactor"),"standalone manual local override");
+                Check(StudioAvatarPath.ForNormalPlay(portable,data)==target,"ordinary local player still prefers owner override");
+                foreach(string probe in new[]{"-probeApartmentPlayer","-probeStreamerDesktop","-probeStreamerApartment","-PROBEAPARTMENTPLAYER"})
+                    Check(StudioAvatarPath.ForNormalPlay(new[]{"-streamerSaveRoot","invalid",probe},null)==null,"capture never resolves or opens owner data: "+probe);
                 bool rejected=false;try{StudioAvatarPath.Resolve(new[]{"-streamerSaveRoot",game},data);}catch(ArgumentException){rejected=true;}
                 Check(rejected,"invalid portable flag never probes legacy location");
                 // Simulate atomic Game replacement with only our synthetic fixture, never a user installation.
@@ -169,7 +172,7 @@ namespace StreamerLifeTrue
                 foreach(var x in EquipmentCatalog.Items){
                     if(!x.IsPurchasable)continue;var card=DeliveryCard.For(x.Id);
                     Check(card.Name==x.Name&&card.PickupHint.Contains(x.Name)&&card.InstallHint.Contains(x.Name)&&card.Completed.Contains(x.Name),"canonical name "+x.Id);
-                    int before=service.Profile.Balance;Check(service.PurchaseEquipment(x.Id),"order actual "+x.Id);
+                    long before=service.Profile.Balance;Check(service.PurchaseEquipment(x.Id),"order actual "+x.Id);
                     var atDoor=new PresentationSnapshot(service.Profile,false);Check(atDoor.Place==ParcelPlace.Door&&atDoor.Goal.Contains(x.Name),"door shows actual ordered "+x.Id);
                     service=new CareerService(store);Check(service.PickUpDelivery(),"pickup persisted "+x.Id);
                     var carried=new PresentationSnapshot(service.Profile,false);Check(carried.Place==ParcelPlace.Hands&&carried.Goal.Contains(x.Name),"hands show "+x.Id);
