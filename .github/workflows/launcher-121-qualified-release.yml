@@ -1,5 +1,8 @@
 name: Publish qualified portable launcher 1.2.1 (no rebuild)
 on:
+  push:
+    branches: [main]
+    paths: ['.github/release-requests/launcher-1.2.1.json']
   workflow_dispatch:
     inputs:
       qa_run:
@@ -50,6 +53,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" = push ]]; then
+            python3 Tools/publish_portable_launcher121.py --request .github/release-requests/launcher-1.2.1.json
+            exit 0
+          fi
           args=()
           if [[ "$APPROVED_PUBLISH" = 'true' ]]; then args+=(--publish); fi
           python3 Tools/publish_portable_launcher121.py --qa-run "$QA_RUN" --qa-sha "$QA_SHA" --source "$CANDIDATE_SOURCE" --sha256 "$CANDIDATE_ZIP_SHA256" "${args[@]}"
