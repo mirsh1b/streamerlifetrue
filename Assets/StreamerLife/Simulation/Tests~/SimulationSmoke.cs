@@ -21,6 +21,7 @@ internal static partial class SimulationSmoke
             if(args.Length==2&&args[0]=="--verify-release-save"){ReleaseSaveChecks(args[1]);return 0;}
             if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
+            if(args.Contains("--game-quality-only")){GameQualityChecks();Console.WriteLine($"PASS: {_checks} installed game quality checks");return 0;}
             if(args.Contains("--friend-inbox-only")){CreatorInboxChecks();Console.WriteLine($"PASS: {_checks} creator inbox checks");return 0;}
             if(args.Contains("--wide-wallet-only")){WideWalletChecks();Console.WriteLine($"PASS: {_checks} wide-wallet checks");return 0;}
             if(args.Contains("--host-away-only")){HostAwayChecks();Console.WriteLine($"PASS: {_checks} host-away checks");return 0;}
@@ -41,7 +42,7 @@ internal static partial class SimulationSmoke
             BroadcastDiaryChecks();
             EntertainmentChecks();
             AlternativeFormatChecks();
-            EquipmentChecks();
+            EquipmentChecks();GameQualityChecks();
             FreeBroadcastChecks();
             StudioDealChecks();
             ReturningViewerChecks();

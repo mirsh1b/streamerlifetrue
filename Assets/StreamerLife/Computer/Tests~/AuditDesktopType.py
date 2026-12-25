@@ -133,6 +133,20 @@ audit('weekly metrics','Эфиры: 112   /   Активно: 280:00\nСредн
 audit('weekly source','Записанное событие 00:35. Открыть детали.',521,28,15,False,True)
 audit('old audience','Впервые учтённые: 105   /   Вернувшиеся: 16. Старая история неполная.',615,47,17,True,True)
 audit('goal result','Ответить зрителям: наблюдение выполнено',409,62,16,False,True)
+
+# Dynamic hardware settings/state and compact PC catalogue rows.
+for name,value,w,h,size,bold in [
+ ('quality disabled','900p · нужна техника',203,45,17,True),
+ ('quality selected','432p · выбрано',203,45,17,True),
+ ('quality auto','Авто · выбрано',203,45,17,True),
+ ('quality pc','Установлено: ПК Studio Ultra\nЛимит ПК: 1440 × 810   /   до 60 к/с',659,57,17,True),
+ ('quality demand','Выбрано: 900p\nВ игровом режиме на текущем экране: до 1600 × 900',659,49,16,True),
+ ('quality allocated','Выделенная текстура: 1600 × 900   /   до 60 к/с',659,31,14,False),
+ ('compact PC name','ПК Studio Ultra',395,27,17,True),
+ ('compact PC price','2 049 900 ₽',395,24,15,False),
+ ('live resume','Вернуться в матч',166,47,17,True),
+ ('live lobby disabled','Лобби: от 3 побед',195,47,17,True),
+ ]:audit(name,value,w,h,size,bold,True)
 fonts=list((base/'Resources/Volna').glob('*.ttf'))
 seen=set()
 for p in base.glob('*.cs'):
