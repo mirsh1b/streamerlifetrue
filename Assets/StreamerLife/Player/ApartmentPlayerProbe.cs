@@ -107,6 +107,7 @@ namespace StreamerLifeTrue
             yield return PerformanceWindow("walk-idle",72,true);
             yield return MonitorJourney();
             yield return EquipmentJourney();
+            yield return PresenterWebcamJourney();
         }
         void VerifyComposition(bool loaded)
         {

@@ -46,6 +46,16 @@ namespace StreamerLifeTrue
                 Check("studio and channel use precisely the same rendered texture",viewer!=null&&desk!=null&&viewer.enabled&&desk.enabled&&viewer.texture!=null&&viewer.texture==desk.texture);
                 var surface=(RenderTexture)viewer.texture;var before=ChartCenter(surface,captureDashboard?"public-program-test-chart.png":null);
                 Check("private virtual test chart reached the public channel output",before.r>before.g+12);
+                // Move only the in-scene subject. A real fixed webcam leaves its old centre
+                // empty and shows that same marker at the projected right-hand position.
+                int beforeMove=desktop.ProbeWebcamFrames;
+                marker.transform.localPosition=new Vector3(.59f,0,1);
+                for(int i=0;i<150&&desktop.ProbeWebcamFrames<=beforeMove+1;i++)yield return null;
+                Check("moving the subject produced fresh public frames",desktop.ProbeWebcamFrames>beforeMove+1);
+                var center=ChartCenter(surface,null);var right=ChartCenter(surface,null,.85f);
+                Check("subject leaves fixed webcam centre instead of dragging the camera",center.r<=center.g+12);
+                Check("same subject remains visible on the right of the fixed webcam",right.r>right.g+12);
+                marker.transform.localPosition=Vector3.forward;
                 yield return Click("Журнал");Page("Journal");yield return Click("Платформа Волна");var tick=desktop.ProbeWebcamFrames;chartInk.SetColor("_UnlitColor",new Color(.02f,1,.02f));
                 for(int i=0;i<150&&desktop.ProbeWebcamFrames<=tick+1;i++)yield return null;
                 desktop.ProbeRefresh();viewer=ProgramLayer("Ведущий в эфире канала");
@@ -85,14 +95,14 @@ namespace StreamerLifeTrue
                 if(fixtureExposure!=null){foreach(var effect in fixtureExposure.components)if(effect!=null)Destroy(effect);Destroy(fixtureExposure);}
             }
         }
-        Color32 ChartCenter(RenderTexture target,string captured)
+        Color32 ChartCenter(RenderTexture target,string captured,float horizontal=.5f)
         {
             var previous=RenderTexture.active;Texture2D frame=null;
             try{
                 RenderTexture.active=target;frame=new Texture2D(target.width,target.height,TextureFormat.RGBA32,false);
                 frame.ReadPixels(new Rect(0,0,target.width,target.height),0,0);frame.Apply();
                 if(captured!=null)File.WriteAllBytes(Path.Combine(directory,captured),frame.EncodeToPNG());
-                return frame.GetPixel(target.width/2,target.height/2);
+                return frame.GetPixel(Mathf.Clamp((int)(horizontal*target.width),0,target.width-1),target.height/2);
             }finally{RenderTexture.active=previous;if(frame!=null)Destroy(frame);}
         }
     }

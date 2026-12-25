@@ -105,6 +105,12 @@ for name,text,w,h,size,bold in [
  ('inbox deadline','Друг предлагает командный Контур. · До 17:24',655,44,15,False),
  ]:audit(name,text,w,h,size,bold,True)
 audit('fridge actual budget','До порции не хватает 20 ₽. На платформе 35 ₽; до минимального вывода нужно ещё 65 ₽.',1094,56,16,False,True)
+# Reach counts refer only to identified profiles. Ledger rows must fit separately even at 130%.
+for name,txt,height,size,bold in [
+ ('weekly metrics','Эфиры: 112   /   Активно: 283:06\nСредняя аудитория: 763147,5   /   Пик: 1051000\nФолловеры: +125079   /   −1250',72,14,True),
+ ('weekly platform receipt','Донаты: 57 453 870 ₽\nПлатные подписки: 84 044 104 ₽\nКомиссия платформы: 16 979 757 ₽\nНачислено на счёт: 124 518 217 ₽',110,15,True),
+ ('weekly known visits','Визиты известных зрителей: впервые учтённые 14845, повторные 12450. Часть старых записей отсутствует.',64,14,False)]:
+ audit(name,txt,521,height,size,bold,False)
 # Shared real domain labels and representative numeric combinations.
 import sys
 domain=Path(sys.argv[1]) if len(sys.argv)>1 else base.parent/'Simulation'
