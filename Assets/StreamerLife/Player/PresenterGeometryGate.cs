@@ -45,6 +45,46 @@ namespace StreamerLifeTrue
                 if(collider.enabled)distance=Mathf.Min(distance,Vector3.Distance(collider.ClosestPoint(contact),contact));
             return distance;
         }
+        static bool ActualCushionContact(Transform hips,BoxCollider cushion)
+        {
+            int near=0;float top=cushion.center.y+cushion.size.y*.5f;
+            foreach(var filter in hips.GetComponentsInChildren<MeshFilter>(false))
+            {
+                if(!filter.sharedMesh||!filter.sharedMesh.isReadable||!filter.TryGetComponent<MeshRenderer>(out var renderer)||!renderer.enabled)continue;
+                var local=cushion.transform.worldToLocalMatrix*filter.transform.localToWorldMatrix;
+                foreach(var vertex in filter.sharedMesh.vertices)
+                {
+                    var pos=local.MultiplyPoint3x4(vertex)-cushion.center;
+                    if(Mathf.Abs(pos.x)>.17f||Mathf.Abs(pos.z)>.14f)continue;
+                    float gap=pos.y+cushion.center.y-top;
+                    if(gap>=-.020f&&gap<=.024f&&++near>=8)return true;
+                }
+            }
+            return false;
+        }
+        static float PalmGeometryGap(Transform hand,Transform device)
+        {
+            float nearest=float.PositiveInfinity;
+            foreach(var box in device.GetComponentsInChildren<BoxCollider>(false))
+            {
+                if(!box.enabled)continue;
+                foreach(var filter in hand.GetComponentsInChildren<MeshFilter>(false))
+                {
+                    if(!filter.sharedMesh||!filter.sharedMesh.isReadable||
+                        !filter.TryGetComponent<MeshRenderer>(out var renderer)||!renderer.enabled)continue;
+                    var local=box.transform.worldToLocalMatrix*filter.transform.localToWorldMatrix;
+                    Vector3 half=box.size*.5f;
+                    foreach(var vertex in filter.sharedMesh.vertices)
+                    {
+                        Vector3 p=local.MultiplyPoint3x4(vertex)-box.center;
+                        Vector3 outOfBox=new Vector3(Mathf.Max(0,Mathf.Abs(p.x)-half.x),Mathf.Max(0,Mathf.Abs(p.y)-half.y),
+                            Mathf.Max(0,Mathf.Abs(p.z)-half.z));
+                        nearest=Mathf.Min(nearest,outOfBox.magnitude);
+                    }
+                }
+            }
+            return nearest;
+        }
         internal static void Read(WorkstationRig rig,StudioActor actor,Camera optical,string label,Action<bool,string> visual)
         {
             if(!actor||!rig||!optical){visual(false,"presenter geometry missing real rig/camera: "+label);return;}
@@ -67,6 +107,7 @@ namespace StreamerLifeTrue
             var pelvis=cushion.transform.InverseTransformPoint(hips.position)-cushion.center;
             Check(Mathf.Abs(pelvis.x)<cushion.size.x*.5f-.03f&&Mathf.Abs(pelvis.z)<cushion.size.z*.5f-.03f&&
                 Between(pelvis.y-cushion.size.y*.5f,.025f,.14f),"pelvis supported by actual chair cushion (not floating): "+pelvis.ToString("F3"));
+            Check(ActualCushionContact(hips,cushion),"real visible seated cloth vertices meet the chair cushion within 24 mm");
             var local=rig.transform;
             float headRise=Vector3.Dot(head.position-neck.position,local.up);
             float torsoRise=Vector3.Dot(neck.position-hips.position,local.up);
@@ -98,11 +139,14 @@ namespace StreamerLifeTrue
                     Mathf.Abs(fore-Vector3.Distance(nominalElbow,nominalWrist))<.020f,
                     side+" real limb segment lengths remain within 20 mm of anatomical authored rest lengths: "+upper.ToString("F3")+"/"+fore.ToString("F3"));
                 var relative=desk.transform.InverseTransformPoint(wrist.position)-desk.center;
-                float contact=relative.y-desk.size.y*.5f,dist=DistanceToDevice(side=="Left"?rig.Keyboard:rig.Mouse,wrist.position);
+                var device=side=="Left"?rig.Keyboard:rig.Mouse;
+                float contact=relative.y-desk.size.y*.5f,dist=DistanceToDevice(device,wrist.position);
                 // Wrist is at the back of palm, so allow a few centimetres above the desk
                 // and behind actual peripheral. It must not hover, intersect or leave contact.
                 Check(Between(contact,.005f,.09f)&&dist<.11f,
                     side+" wrist is supported next to actual desk peripheral: height "+contact.ToString("F3")+", gap "+dist.ToString("F3"));
+                float palmGap=PalmGeometryGap(wrist,device);
+                Check(palmGap<.030f,side+" visible hand vertices meet actual peripheral within 30 mm: "+palmGap.ToString("F3"));
                 Check(NearGeometry(actor,elbow,.045f)&&NearGeometry(actor,wrist,.035f),
                     side+" elbow and wrist have visible mesh beside their pivots");
             }
