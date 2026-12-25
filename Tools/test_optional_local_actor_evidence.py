@@ -1,5 +1,5 @@
 """Synthetic receipt/marker tests only; no Unity, private asset, real profile or GitHub writes."""
-import json,os,tempfile,unittest
+import contextlib,io,json,os,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
 import native_storage_evidence as n
@@ -44,7 +44,8 @@ class OptionalNativeTests(unittest.TestCase):
                         dict(probeBlobShas={}),dict(shippingMarkerPresent=True),dict(archiveSha256="wrong")):
             with self.assertRaises(ValueError):o.storage_input({**r,**changed},STORAGE,1)
     def test_exact_optional_log_and_summary(self):
-        with patch.dict(os.environ,env(),clear=True):o.complete(self.snap,self.evidence)
+        with patch.dict(os.environ,env(),clear=True), contextlib.redirect_stdout(io.StringIO()):
+            o.complete(self.snap,self.evidence)
         r=n.read_json(self.evidence/"OptionalLocalActorReceipt.json")
         self.assertTrue(r["passed"]);self.assertEqual(r["storageWorkflowRunId"],STORAGE)
         self.assertEqual(r["logSha256"],n.sha(self.log))
@@ -69,4 +70,6 @@ class OptionalNativeTests(unittest.TestCase):
             with patch.dict(os.environ,{**env(),**altered},clear=True):
                 with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
 
-if __name__=="__main__":unittest.main()
+if __name__=="__main__":
+    print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
+    unittest.main()
