@@ -50,6 +50,24 @@ namespace StreamerLifeTrue
             }
         }
 
+        IEnumerator VerifyVisibleEquipmentModel(string sku,string label)
+        {
+            string expected=EquipmentCatalog.Get(sku).Name;Text model=null;
+            // The real click rebuilds the selected device card. Do not mistake
+            // the new, unsubmitted label for a selected rendered model; wait
+            // only for that exact label, never for a wrong/absent selection.
+            for(int frame=0;frame<=3;frame++)
+            {
+                model=null;
+                foreach(var text in desktop.ProbeCanvas.GetComponentsInChildren<Text>())
+                    if(text.name=="Модель"){model=text;break;}
+                if(model==null||model.text!=expected||model.depth>=0||frame==3)break;
+                yield return null;Canvas.ForceUpdateCanvases();
+            }
+            Check(label,model!=null&&model.text==expected&&model.depth>=0&&model.cachedTextGenerator.vertexCount>4&&
+                !ButtonNamed("Действие с устройством").IsInteractable());
+        }
+
         IEnumerator VerifyGameGraphicsSettings(Transform anchor,Camera view)
         {
             var store=new CareerStore(Path.Combine(directory,"installed-game-quality"));
@@ -83,11 +101,14 @@ namespace StreamerLifeTrue
             foreach(float scale in new[]{1f,1.3f})
             {
                 desktop.SetTextScale(scale);yield return null;yield return null;Canvas.ForceUpdateCanvases();
-                CheckVisiblePcRows("PC catalogue "+Mathf.RoundToInt(scale*100)+"%");
+                string label="PC catalogue "+Mathf.RoundToInt(scale*100)+"%";
+                CheckVisiblePcRows(label);
+                yield return Click("Устройство pc_flagship");
+                yield return VerifyVisibleEquipmentModel("pc_flagship",label+" fifth Flagship row is actually reachable");
+                yield return Click("Устройство "+EquipmentCatalog.StarterPc);
+                yield return VerifyVisibleEquipmentModel(EquipmentCatalog.StarterPc,label+" can return to actual equipped first PC");
             }
             desktop.SetTextScale(1);
-            yield return Click("Устройство pc_flagship");
-            Check("all five PC rows including flagship are reachable with real pointer",TextContains("ПК Flagship")&&!ButtonNamed("Действие с устройством").IsInteractable());
             yield return Click("Устройство pc_performance");yield return Click("Действие с устройством");Page("EquipmentReview");
             yield return Click("Оплатить устройство");Page("Equipment");
             int price=EquipmentCatalog.Get("pc_performance").PriceRubles;

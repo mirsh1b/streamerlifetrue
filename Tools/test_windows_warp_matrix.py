@@ -299,6 +299,31 @@ class MatrixChecks(unittest.TestCase):
         direct.write_bytes(png(1024,720));self.assertEqual(w.phase_record(i,h,"desktop","success",root)["status"],"PASS")
         (d/"layout-store-130pct-glass-1920x1080.png").unlink()
         self.assertEqual(w.phase_record(i,h,"desktop","success",root)["status"],"FAIL")
+    def test_post013_requires_actual_installed_graphics_route_and_pngs(self):
+        i=dict(snapshot(),version="0.1.4-rc.1");root=self.root/"desktop"
+        # The same 0.1.3 fixture alone must not qualify a different future version.
+        self.assertEqual(phase_fixture(root,"desktop",i)["status"],"FAIL")
+        h=w.sha(root/w.INPUT_NAME);d=root/"RuntimeSmoke/desktop-evidence"
+        report=d/"desktop-probe.txt";base=report.read_text();marker="PHASE PASS installed game graphics; 83 actual passed assertions.\n"
+        rows=["GAME QUALITY starter: pc_starter, actual desktop=1024x720, host reported VRAM=128, chosen=432, texture=768x432, cadence cap=30, successful allocations=1; not measured GPU performance.\n",
+              "GAME QUALITY performance: pc_performance, actual desktop=1024x720, host reported VRAM=128, chosen=720, texture=960x540, cadence cap=60, successful allocations=2; not measured GPU performance.\n",
+              "GAME QUALITY downgraded: pc_starter, actual desktop=1024x720, host reported VRAM=128, chosen=0, texture=768x432, cadence cap=30, successful allocations=3; not measured GPU performance.\n"]
+        whole="".join(rows)+marker+base
+        report.write_text(whole)
+        starter=d/"game-quality-starter.png";upgraded=d/"game-quality-upgraded.png"
+        starter.write_bytes(png(768,432));upgraded.write_bytes(png(960,540))
+        (root/"RuntimeSmoke/smoke.txt").write_text(f"desktop PASS, {len(wanted('desktop'))+2} actual Unity WARP PNG(s).\n")
+        def result():return w.phase_record(i,h,"desktop","success",root)["status"]
+        self.assertEqual(result(),"PASS")
+        for changed in (whole.replace(marker,""),whole.replace(rows[1],""),whole+rows[0],whole.replace("chosen=720","chosen=540"),
+                        whole.replace("cadence cap=60","cadence cap=30"),whole.replace("allocations=2","allocations=1"),
+                        whole.replace("texture=960x540","texture=1280x720"),whole.replace("pc_performance","pc_starter")):
+            report.write_text(changed);self.assertEqual(result(),"FAIL")
+        report.write_text(whole);upgraded.write_bytes(png(1280,720));self.assertEqual(result(),"FAIL")
+        report.write_text(whole.replace(rows[1],rows[1].replace("VRAM=128","VRAM=2048").replace("texture=960x540","texture=1280x720")))
+        self.assertEqual(result(),"PASS")
+        starter.unlink();self.assertEqual(result(),"FAIL")
+
     def test_raw_outer_artifact_endpoint_negotiation_hash_and_paths(self):
         def run(entries,wrong=False):
             data=io.BytesIO()

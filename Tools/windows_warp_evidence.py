@@ -42,9 +42,11 @@ def need(ok,why):
 def positive(value):return type(value) is int and 0<value<10**20
 def is_hex(value,pattern=HEX64):return isinstance(value,str) and pattern.fullmatch(value) is not None
 def digest(value):return isinstance(value,str) and value.startswith("sha256:") and is_hex(value[7:])
-def wants_new(version):
+def game_version(version):
     need(isinstance(version,str) and VERSION.fullmatch(version),"Invalid exact WARP version")
-    return tuple(map(int,version.split("-")[0].split("."))) >= (0,1,3)
+    return tuple(map(int,version.split("-")[0].split(".")))
+def wants_new(version):return game_version(version) >= (0,1,3)
+def wants_game_quality(version):return game_version(version) >= (0,1,4)
 def phase_job(phase):return "development ("+phase+")"
 def json_bytes(value):return (json.dumps(value,sort_keys=True,indent=2)+"\n").encode()
 def write_json(path,value):
@@ -168,6 +170,38 @@ def aggregate_path(relative,phase):
     return summary_path(phase) if relative=="RuntimeSmoke/smoke.txt" else relative
 
 
+def check_installed_game_quality(report,dimensions):
+    # 0.1.4 introduces a new independent live Player route. Keep historical
+    # 0.1.3 qualification reproducible; require each exact new proof for future versions.
+    need(len(re.findall(r"(?m)^PHASE PASS installed game graphics; [1-9][0-9]* actual passed assertions\.\s*$",report))==1,
+         "Missing successful actual installed-game-graphics phase")
+    rows={}
+    pattern=(r"GAME QUALITY (starter|performance|downgraded): (pc_starter|pc_performance), actual desktop=([1-9][0-9]*)x([1-9][0-9]*), "
+             r"host reported VRAM=(-?[0-9]+), chosen=([0-9]+), texture=([1-9][0-9]*)x([1-9][0-9]*), cadence cap=([1-9][0-9]*), "
+             r"successful allocations=([1-9][0-9]*); not measured GPU performance\.")
+    for line in report.splitlines():
+        if not line.startswith("GAME QUALITY "):continue
+        match=re.fullmatch(pattern,line)
+        need(match is not None,"Invalid actual installed game graphics measurement")
+        label,sku,*numeric=match.groups()
+        need(label not in rows,"Duplicate actual installed game graphics measurement")
+        width,height,vram,chosen,tex_width,tex_height,cap,allocations=map(int,numeric)
+        # Both captures are from actual focused/primary rendering. The starter
+        # PC always limits to 432p; Performance may be lower than 720p on WARP.
+        expected_pc,expected_choice,expected_cap=("pc_performance",720,60) if label=="performance" else ("pc_starter",432 if label=="starter" else 0,30)
+        need((sku,chosen,cap)==(expected_pc,expected_choice,expected_cap),"Virtual PC/selected preset/cadence evidence mismatch")
+        # Same independently calculable quantized display demand as the direct view:
+        # cap 540p below 1024MB actual reported VRAM, not simulated virtual hardware.
+        expected_height=432 if label!="performance" else (540 if min(height*16,width*9)<=555*16 or 0<vram<1024 else 720)
+        need((tex_width,tex_height)==(expected_height*16//9,expected_height),"Actual arena texture exceeds host or installed PC limit")
+        rows[label]=(tex_width,tex_height,allocations)
+    need(set(rows)=={"starter","performance","downgraded"},"Missing one actual virtual PC measurement")
+    start,performance,down=(rows[label] for label in ("starter","performance","downgraded"))
+    need(performance[2]>start[2] and down[2]>performance[2],"Changed physical target did not allocate as required")
+    for label,row in (("starter",start),("upgraded",performance)):
+        need(dimensions.get("game-quality-"+label+".png")==row[:2],"Missing actual game graphics PNG or size mismatch")
+
+
 def phase_pass(root,phase,files,version,*,aggregated=False):
     def path(name):return root/(aggregate_path(name,phase) if aggregated else name)
     log=text(path("RuntimeSmoke/"+phase+"-Player.log"))
@@ -203,6 +237,7 @@ def phase_pass(root,phase,files,version,*,aggregated=False):
                         need(dimensions.get(glass)==tuple(map(int,resolution.split("x"))),"Missing actual requested physical glass capture")
         report=text(path("RuntimeSmoke/desktop-evidence/desktop-probe.txt"))
         need(re.search(r"(?m)^PASS [1-9][0-9]* checks\.\s*$",report) and not re.search(r"(?m)^FAIL\b",report),"Actual desktop report incomplete")
+        if wants_game_quality(version):check_installed_game_quality(report,dimensions)
     else:
         need(all(has(n) for n in ("dorm-entry-","comfort-entry-","physical-","focus-","presenter-webcam-primary-",
                                   "presenter-webcam-side-","presenter-webcam-free-")),"Incomplete actual housing/monitor/webcam capture set")
