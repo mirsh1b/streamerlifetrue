@@ -40,6 +40,7 @@ jobs:
           python3 Tools/test_release_asset_plan.py
           python3 Tools/test_qualified_game_tree.py
           python3 Tools/test_qualified_portable_game.py
+          python3 Tools/test_native_storage_evidence.py
           python3 Tools/test_atomic_game_release.py
           python3 Tools/test_verify_player_exceptions.py
           python3 Tools/test_publish_game_delta.py

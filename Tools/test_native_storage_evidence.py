@@ -3,6 +3,7 @@ Only inert strings, synthetic archive wrappers and temporary file fixtures; no U
 """
 import contextlib
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -61,7 +62,8 @@ class NativeEvidence(unittest.TestCase):
 
     def test_distinct_good_brand(self):
         self.write_phase_fixture("brand")
-        with patch.dict(os.environ,env("brand"),clear=True):n.complete("brand",self.receipt,self.evidence)
+        with patch.dict(os.environ,env("brand"),clear=True), contextlib.redirect_stdout(io.StringIO()):
+            n.complete("brand",self.receipt,self.evidence)
         r=n.read_json(self.evidence/"NativeStorageReceipt.json")
         self.assertEqual(r["sourceCommit"],SRC);self.assertEqual(r["archiveSha256"],DIGEST)
         self.assertEqual(r["historicalFixture"],dict(tag=n.OLD_TAG,sourceCommit=n.OLD_SOURCE,schemaVersion=5))
@@ -69,7 +71,8 @@ class NativeEvidence(unittest.TestCase):
 
     def test_distinct_good_adjacent(self):
         self.write_phase_fixture("adjacent")
-        with patch.dict(os.environ,env(),clear=True):n.complete("adjacent",self.receipt,self.evidence)
+        with patch.dict(os.environ,env(),clear=True), contextlib.redirect_stdout(io.StringIO()):
+            n.complete("adjacent",self.receipt,self.evidence)
         r=n.read_json(self.evidence/"NativeStorageReceipt.json")
         self.assertIsNone(r["historicalFixture"]);self.assertTrue(r["passed"])
         self.assertEqual([p["name"] for p in r["phases"]],["write","read"])
@@ -162,4 +165,5 @@ class NativeEvidence(unittest.TestCase):
 
 
 if __name__=="__main__":
+    print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)
     unittest.main()
