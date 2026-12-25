@@ -12,6 +12,7 @@ import tempfile
 
 import atomic_game_release as atomic
 import verify_qualified_game_tree as gate
+import qualified_portable_game as portable
 from verify_release_pair import verify
 
 REPO = "mirsh1b/streamerlifetrue"
@@ -77,6 +78,10 @@ def main():
     m=verify("game",v.pair,source)
     need(m["version"]==version and m.get("buildKind")=="release" and m["sha256"]==digest,
          "Native shipping receipt does not bind the actual player package")
+    # Marker content alone is not proof. Independently authenticate the exact
+    # shipping source's opt-in and both native storage evidence jobs again.
+    expected_portable=portable.authorized(version,source)
+    need((m.get("portableSave") is True)==expected_portable, "Published package must match reviewed portable qualification")
     v.scope.write_bytes(atomic.json_bytes(scope))
     with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:
         f.write(f"source={source}\ndigest={digest}\nversion={version}\nscope_sha={atomic.sha(v.scope)}\n")
