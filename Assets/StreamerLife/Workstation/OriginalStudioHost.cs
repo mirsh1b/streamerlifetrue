@@ -45,8 +45,9 @@ namespace StreamerLifeTrue
                 V(0,.546f,-.735f)-HipAt,V(0,.586f,-.741f)-HipAt,V(0,.617f,-.741f)-HipAt},
                 new[]{.083f,.135f,.153f,.149f,.115f},new[]{.064f,.102f,.120f,.112f,.089f},36,.94f);
             foreach(int side in new[]{-1,1}){
-                var thigh=V(side*.103f,.557f,-.731f)-HipAt;
-                var knee=V(side*.112f,.515f,-.337f)-HipAt;
+                // Femur surface clears the measured cushion instead of sinking through it.
+                var thigh=V(side*.103f,.585f,-.731f)-HipAt;
+                var knee=V(side*.112f,.548f,-.337f)-HipAt;
                 var ankle=V(side*.119f,.091f,-.360f)-HipAt;
                 Segment(b,lower,trousers,thigh,knee,.094f,.072f);
                 Segment(b,lower,trousers,knee,ankle,.074f,.047f);
