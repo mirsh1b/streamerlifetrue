@@ -11,9 +11,18 @@ if(args.Length>=1&&args[0]=="--alpha-only")
 }
 checks+=PerformerMotionChecks.Run();
 if(args.Length==1&&args[0]=="--motion-only"){Console.WriteLine($"PASS: {checks} shared motion checks.");return 0;}
+bool neutralMaterial=args.Length>0&&args[0]=="--neutral-source-material";
+if(neutralMaterial){if(args.Length!=2)throw new ArgumentException("Expected one locally prepared neutral file.");args=args[1..];}
 foreach(string file in args)
 {
     var bytes=File.ReadAllBytes(file);var data=StudioActorData.Parse(bytes);int triangles=0,vertices=0;
+    if(neutralMaterial)
+    {
+        Check(bytes[4]==(byte)'4'&&data.Parts.Length==1,"pinned public mesh uses one bounded STAC4 surface");
+        var part=data.Parts[0];Check(part.DoubleSided,"retain original neutral shirt fabric back-faces");
+        Check(part.AlphaMode==StudioActorData.SurfaceAlpha.Opaque&&part.Alpha==null,"opaque authoring, no invented alpha plane");
+        Check(part.NormalMap!=null&&part.SurfaceMap!=null,"do not drop original normal or physical maps");
+    }
     var c=new Dictionary<string,Vector3>(StringComparer.OrdinalIgnoreCase);for(int i=0;i<data.Bones.Length;i++){
         var b=data.Bones[i];Check(b.Parent<i,"topological order");c.Add(b.Name,new Vector3(b.Pos[0],b.Pos[1],b.Pos[2]));
     }
