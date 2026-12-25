@@ -1,0 +1,210 @@
+name: Portable game storage native evidence
+on:
+  workflow_run:
+    workflows: [Unity Windows x64 (licensed)]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful main Unity Development RC2 build run
+        type: string
+        required: true
+      expected_source:
+        description: Exact already built source SHA
+        type: string
+        required: true
+      expected_archive_sha256:
+        description: Exact already built full game ZIP SHA256
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: native-storage-evidence-${{ github.event.workflow_run.id || inputs.build_run_id }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: >
+      github.repository == 'mirsh1b/streamerlifetrue' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      eligible: ${{ steps.authenticate.outputs.eligible }}
+      source: ${{ steps.authenticate.outputs.source }}
+      version: ${{ steps.authenticate.outputs.version }}
+    steps:
+      - name: Checkout trusted qualification code and source history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Authenticate only the reviewed RC2 Development Player and exact original build artifact
+        id: authenticate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+          EXACT_SOURCE: ${{ inputs.expected_source }}
+          EXACT_ARCHIVE: ${{ inputs.expected_archive_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 Tools/native_storage_evidence.py prepare "$BUILD_RUN_ID" RuntimePair NativeStorageRun.json --expected-source "$EXACT_SOURCE" --expected-archive "$EXACT_ARCHIVE"
+      - name: Transfer one authenticated exact Player input to two independent fresh Windows jobs
+        if: steps.authenticate.outputs.eligible == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-game-pinned-input
+          path: |
+            RuntimePair/StreamerLifeTrue-Windows-x64.zip
+            RuntimePair/streamerlifetrue-win-x64.json
+            NativeStorageRun.json
+          if-no-files-found: error
+          retention-days: 1
+  brand:
+    needs: prepare
+    if: needs.prepare.outputs.eligible == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERIFIED_BUILD_SHA: ${{ needs.prepare.outputs.source }}
+      VERIFIED_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout trusted qualification tools
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Checkout the actual verified candidate source (read only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          path: CandidateSource
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Setup .NET 8 for immutable historical-source synthetic fixture generator (no Unity)
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-game-pinned-input
+          path: Input
+      - name: Reverify same archive and exact probe source; prepare clean native player
+        shell: pwsh
+        run: |
+          python Tools/native_storage_evidence.py extract Input/RuntimePair Input/NativeStorageRun.json CandidateSource VerifiedPlayer
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong native test input'}
+      - name: Fetch only immutable official predecessor source used to write schema-5 inert fixture
+        shell: pwsh
+        run: |
+          git -C CandidateSource fetch --depth=1 --no-tags origin refs/tags/game-0.1.2:refs/tags/game-0.1.2
+          if ($LASTEXITCODE -ne 0) {throw 'Official historical tag unavailable'}
+          $old=(git -C CandidateSource rev-parse 'game-0.1.2^{commit}').Trim()
+          if ($LASTEXITCODE -ne 0 -or $old -ne '8cf311a6fb1285890b7c2878e0400a05059bf88d') {throw 'Official historical tag changed'}
+      - name: Run actual branded ordinary legacy and current Unity processes
+        shell: pwsh
+        run: |
+          CandidateSource/Tools/Invoke-BrandStorageSmoke.ps1 -GameDirectory VerifiedPlayer -EvidenceDirectory NativeBrandEvidence -ExpectedVersion $env:VERIFIED_VERSION
+      - name: Create exact branded native storage receipt
+        shell: pwsh
+        run: |
+          python Tools/native_storage_evidence.py complete brand Input/NativeStorageRun.json NativeBrandEvidence
+          if ($LASTEXITCODE -ne 0) {throw 'No exact successful branded evidence receipt'}
+      - name: Retain branded native storage receipt and actual phase evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-game-brand-evidence
+          path: |
+            NativeBrandEvidence/NativeStorageReceipt.json
+            NativeBrandEvidence/brand-native-result.txt
+            NativeBrandEvidence/brand-legacy.txt
+            NativeBrandEvidence/brand-legacy-Player.log
+            NativeBrandEvidence/brand-current.txt
+            NativeBrandEvidence/brand-current-Player.log
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain brand failure diagnostics only (no valid receipt, no career files)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-game-brand-diagnostic-only
+          path: |
+            NativeBrandEvidence/brand-native-result.txt
+            NativeBrandEvidence/brand-legacy.txt
+            NativeBrandEvidence/brand-legacy-Player.log
+            NativeBrandEvidence/brand-current.txt
+            NativeBrandEvidence/brand-current-Player.log
+          if-no-files-found: warn
+          retention-days: 7
+  adjacent:
+    needs: prepare
+    if: needs.prepare.outputs.eligible == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERIFIED_BUILD_SHA: ${{ needs.prepare.outputs.source }}
+      VERIFIED_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - name: Checkout trusted qualification tools
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Checkout the actual verified candidate source (read only)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          path: CandidateSource
+          sparse-checkout: Tools
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: portable-game-pinned-input
+          path: Input
+      - name: Reverify same archive and exact probe source; prepare clean native player
+        shell: pwsh
+        run: |
+          python Tools/native_storage_evidence.py extract Input/RuntimePair Input/NativeStorageRun.json CandidateSource VerifiedPlayer
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong native test input'}
+      - name: Run actual adjacent portable write and read Unity processes
+        shell: pwsh
+        run: |
+          CandidateSource/Tools/Invoke-PortableCareerSmoke.ps1 -GameDirectory VerifiedPlayer -EvidenceDirectory NativeAdjacentEvidence -ExpectedVersion $env:VERIFIED_VERSION
+      - name: Create exact adjacent native storage receipt
+        shell: pwsh
+        run: |
+          python Tools/native_storage_evidence.py complete adjacent Input/NativeStorageRun.json NativeAdjacentEvidence
+          if ($LASTEXITCODE -ne 0) {throw 'No exact successful adjacent evidence receipt'}
+      - name: Retain adjacent native storage receipt and actual phase evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-game-adjacent-evidence
+          path: |
+            NativeAdjacentEvidence/NativeStorageReceipt.json
+            NativeAdjacentEvidence/portable-native-result.txt
+            NativeAdjacentEvidence/portable-write.txt
+            NativeAdjacentEvidence/portable-write-Player.log
+            NativeAdjacentEvidence/portable-read.txt
+            NativeAdjacentEvidence/portable-read-Player.log
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain adjacent failure diagnostics only (no valid receipt, no career files)
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-game-adjacent-diagnostic-only
+          path: |
+            NativeAdjacentEvidence/portable-native-result.txt
+            NativeAdjacentEvidence/portable-write.txt
+            NativeAdjacentEvidence/portable-write-Player.log
+            NativeAdjacentEvidence/portable-read.txt
+            NativeAdjacentEvidence/portable-read-Player.log
+          if-no-files-found: warn
+          retention-days: 7

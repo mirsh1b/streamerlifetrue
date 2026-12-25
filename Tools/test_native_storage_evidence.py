@@ -1,0 +1,165 @@
+"""Offline checks for RC2 native storage evidence authentication.
+Only inert strings, synthetic archive wrappers and temporary file fixtures; no Unity or real save.
+"""
+import contextlib
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import native_storage_evidence as n
+
+SRC="a"*40
+TREE="b"*40
+DIGEST="c"*64
+RUN=1234
+ATTEMPT=2
+NATIVE=5678
+ARTIFACT_ID=9012
+
+
+def input_record():
+    return dict(schemaVersion=1,repo=n.REPO,workflowPath=n.WORKFLOW,workflowRunId=NATIVE,
+                workflowRunAttempt=ATTEMPT,buildRunId=RUN,buildRunAttempt=1,sourceCommit=SRC,sourceTreeSha=TREE,
+                archiveSha256=DIGEST,archiveSizeBytes=42,version=n.VERSION,buildKind="development",
+                candidateArtifactId=ARTIFACT_ID,candidateArtifactSha256="sha256:"+"d"*64,
+                probeBlobShas=dict(n.PROBE_PINS),shippingMarkerPresent=False)
+
+
+def env(kind="adjacent"):
+    return {"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":n.REPO,"GITHUB_REF":"refs/heads/main",
+            "GITHUB_RUN_ID":str(NATIVE),"GITHUB_RUN_ATTEMPT":str(ATTEMPT),"GITHUB_JOB":kind,
+            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC}
+
+
+class NativeEvidence(unittest.TestCase):
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory(prefix="stl-storage-evidence-test-")
+        self.addCleanup(tmp.cleanup);self.root=Path(tmp.name)
+        self.receipt=self.root/"NativeStorageRun.json";n.write_json(self.receipt,input_record())
+        self.evidence=self.root/"Evidence";self.evidence.mkdir()
+
+    def write_phase_fixture(self,kind):
+        prefix="brand" if kind=="brand" else "portable"
+        for phase in n.PHASES[kind]:
+            marker=("STL_BRAND_STORAGE_PASS " if kind=="brand" else "STL_PORTABLE_CAREER_PASS ")+phase
+            report=(marker+"; actual company/product Streamer Life; version "+n.VERSION if kind=="brand" else
+                    marker+" — exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
+            (self.evidence/(prefix+"-"+phase+".txt")).write_text(report,encoding="utf-8")
+            (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
+        if kind=="brand":
+            summary=("legacy actual Windows Player PASS\ncurrent actual Windows Player PASS\n"
+                     "PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SRC+". No GPU benchmark or automatic NVIDIA recognition.\n")
+        else:
+            summary=("write native process: PASS\nread native process: PASS\n"
+                     "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SRC+". No shipping marker or GPU benchmark.\n")
+        (self.evidence/(prefix+"-native-result.txt")).write_text(summary,encoding="utf-8")
+
+    def test_distinct_good_brand(self):
+        self.write_phase_fixture("brand")
+        with patch.dict(os.environ,env("brand"),clear=True):n.complete("brand",self.receipt,self.evidence)
+        r=n.read_json(self.evidence/"NativeStorageReceipt.json")
+        self.assertEqual(r["sourceCommit"],SRC);self.assertEqual(r["archiveSha256"],DIGEST)
+        self.assertEqual(r["historicalFixture"],dict(tag=n.OLD_TAG,sourceCommit=n.OLD_SOURCE,schemaVersion=5))
+        self.assertEqual([p["name"] for p in r["phases"]],["legacy","current"])
+
+    def test_distinct_good_adjacent(self):
+        self.write_phase_fixture("adjacent")
+        with patch.dict(os.environ,env(),clear=True):n.complete("adjacent",self.receipt,self.evidence)
+        r=n.read_json(self.evidence/"NativeStorageReceipt.json")
+        self.assertIsNone(r["historicalFixture"]);self.assertTrue(r["passed"])
+        self.assertEqual([p["name"] for p in r["phases"]],["write","read"])
+        for p in r["phases"]:
+            self.assertEqual(p["reportSha256"],n.sha(self.evidence/p["reportFile"]))
+            self.assertEqual(p["logSha256"],n.sha(self.evidence/p["logFile"]))
+
+    def test_missing_or_wrong_native_markers(self):
+        self.write_phase_fixture("adjacent")
+        report=self.evidence/"portable-read.txt";old=report.read_text(encoding="utf-8")
+        log=self.evidence/"portable-read-Player.log";prior=log.read_text(encoding="utf-8")
+        with patch.dict(os.environ,env(),clear=True):
+            for changed in ("STL_PORTABLE_CAREER_PASS write","STL_PORTABLE_CAREER_PASS read; wrong data"):
+                report.write_text(changed,encoding="utf-8")
+                with self.assertRaises(ValueError):n.complete("adjacent",self.receipt,self.evidence)
+            report.write_text(old,encoding="utf-8")
+            for changed in ("STL_PORTABLE_CAREER_PASS write\n","prefix STL_PORTABLE_CAREER_PASS read\n",
+                            prior+"STL_PORTABLE_CAREER_FAIL\n"):
+                log.write_text(changed,encoding="utf-8")
+                with self.assertRaises(ValueError):n.complete("adjacent",self.receipt,self.evidence)
+        self.assertFalse((self.evidence/"NativeStorageReceipt.json").exists())
+
+    def test_wrong_job_and_fixture_extra_not_accepted(self):
+        self.write_phase_fixture("adjacent")
+        with patch.dict(os.environ,env("brand"),clear=True):
+            with self.assertRaises(ValueError):n.complete("adjacent",self.receipt,self.evidence)
+        (self.evidence/"unexpected-profile.json").write_text("synthetic extra")
+        with patch.dict(os.environ,env(),clear=True):
+            with self.assertRaises(ValueError):n.complete("adjacent",self.receipt,self.evidence)
+
+    def test_failed_summary_no_receipt(self):
+        self.write_phase_fixture("brand")
+        p=self.evidence/"brand-native-result.txt";s=p.read_text(encoding="utf-8")
+        with patch.dict(os.environ,env("brand"),clear=True):
+            for changed in (s.replace(SRC,"f"*40),s+"FAIL: fake\n",s.replace("current actual Windows Player PASS","")):
+                p.write_text(changed,encoding="utf-8")
+                with self.assertRaises(ValueError):n.complete("brand",self.receipt,self.evidence)
+
+    def test_run_receipt_exact_source_scope(self):
+        r=input_record()
+        with patch.dict(os.environ,env(),clear=True):
+            self.assertEqual(n.validate_run(r),r)
+            for changed in (dict(workflowRunId=NATIVE+1),dict(workflowRunAttempt=1),dict(version="0.1.3"),
+                            dict(buildKind="release"),dict(shippingMarkerPresent=True),dict(probeBlobShas={}),
+                            dict(archiveSha256="invalid"),dict(candidateArtifactSha256="invalid")):
+                with self.assertRaises(ValueError):n.validate_run({**r,**changed})
+        for changed in ({"GITHUB_REF":"refs/heads/other"}, {"GITHUB_REPOSITORY":"other/repo"}):
+            with patch.dict(os.environ,{**env(),**changed},clear=True):
+                with self.assertRaises(ValueError):n.validate_run(r)
+
+    def test_unrelated_versions_never_eligible(self):
+        self.assertTrue(n.eligible_request({"version":n.VERSION,"kind":"development"}))
+        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.2","development"),(n.VERSION,"shipping")):
+            self.assertFalse(n.eligible_request(dict(version=v,kind=k)))
+        self.assertFalse(n.eligible_request(dict(version=n.VERSION,kind="development",other=True)))
+
+    def test_trusted_completed_build_identity(self):
+        run=dict(id=RUN,status="completed",conclusion="success",head_sha=SRC,path=n.UNITY_WORKFLOW,
+                 head_branch="main",head_repository={"full_name":n.REPO},event="push",run_attempt=1)
+        self.assertEqual(n.build_source(run,RUN),SRC)
+        for changed in (dict(status="in_progress"),dict(conclusion="failure"),dict(head_sha="invalid"),
+                        dict(head_branch="feature"),dict(head_repository={"full_name":"fork/game"}),dict(event="pull_request"),
+                        dict(path=".github/workflows/another.yml")):
+            with self.assertRaises(ValueError):n.build_source({**run,**changed},RUN)
+
+    def test_same_exact_artifact_identity_and_outer_hash(self):
+        outer=self.root/"artifact.zip"
+        with zipfile.ZipFile(outer,"w") as z:
+            z.writestr(n.ZIP,b"synthetic archived candidate, not a real player")
+            z.writestr(n.MAN,b"{}")
+        a=dict(id=ARTIFACT_ID,name=n.ARTIFACT,expired=False,size_in_bytes=outer.stat().st_size,
+               digest="sha256:"+n.sha(outer),workflow_run={"id":RUN})
+        self.assertEqual(n.select_artifact([a],RUN),a)
+        for invalid in ([a,a],[{**a,"digest":"unknown"}],[{**a,"workflow_run":{"id":RUN+1}}],[{**a,"expired":True}]):
+            with self.assertRaises(ValueError):n.select_artifact(invalid,RUN)
+        pair=self.root/"pair"
+        n.materialize_outer(outer,a,pair)
+        self.assertEqual({p.name for p in pair.iterdir()},{n.ZIP,n.MAN})
+        with self.assertRaises(ValueError):n.materialize_outer(outer,{**a,"digest":"sha256:"+"f"*64},self.root/"wrong")
+
+    def test_unqualified_archive_member_prohibited(self):
+        pair=self.root/"pair";pair.mkdir()
+        for name in ("streamer-portable-save-v1.txt","Save/Avatar/Presenter.studioactor","career.json","settings.json"):
+            with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr(name,b"synthetic")
+            with patch.object(n,"verify",return_value=dict(version=n.VERSION,buildKind="development")):
+                with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC)
+        with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr("StreamerLifeTrue.exe",b"inert")
+        with patch.object(n,"verify",return_value=dict(version=n.VERSION,buildKind="release")):
+            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC)
+
+
+if __name__=="__main__":
+    unittest.main()
