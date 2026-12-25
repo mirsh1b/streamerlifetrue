@@ -6,14 +6,12 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import subprocess
-import tempfile
 import urllib.request
 
 import native_storage_evidence as native
 import qualified_portable_game as qualified
-import verify_qualified_game_tree as gate
+import shipping_native_evidence as shipping
 from verify_release_pair import verify
 
 VERSION="0.1.3"
@@ -64,65 +62,86 @@ def verify_shipping(path,r):
     return m
 
 
+FIXTURE_PATHS=("Tools/prepare_native_brand_fixture.py","Tools/LegacySaveProof/BrandV5Writer.cs")
+SNAPSHOT_KEYS={"schemaVersion","repo","workflowRunId","workflowRunAttempt","version","shippingSource","shippingTree",
+               "shippingBuildRun","shippingBuildRunAttempt","shippingWarpRun","shippingWarpRunAttempt",
+               "shippingArchiveSha256","shippingArchiveSize","shippingArtifactId","shippingArtifactSha256",
+               "launcherVersion","launcherSource","launcherArchiveSha256","launcherExeSha256","fixtureDevelopmentVersion",
+               "fixtureBlobShas","historicalFixture","portableMarkerVerified"}
+
+
+def fixture_pins(development_version):
+    # The historical writer is compiled from the immutable 0.1.2 tag, but its
+    # reviewed wrapper must be the exact qualifying Development source. RC4
+    # includes the verified nonzero registry/compiler fixture correction, not
+    # the old RC2 wrapper. No arbitrary fixture files are accepted.
+    need(qualified.win_identity.required(development_version),"Legacy diagnostic fixtures may not authorize a marked shipping game")
+    pins=native.probe_pins(development_version)
+    return {p:pins[p] for p in FIXTURE_PATHS}
+
+
+def validate_snapshot(s,run,attempt):
+    need(type(s) is dict and set(s)==SNAPSHOT_KEYS and type(s.get("schemaVersion")) is int and s["schemaVersion"]==1 and
+         s["repo"]==native.REPO and s["workflowRunId"]==run and s["workflowRunAttempt"]==attempt and s["version"]==VERSION and
+         all(native.positive_int(s[k]) for k in ("workflowRunId","workflowRunAttempt","shippingBuildRun","shippingBuildRunAttempt",
+              "shippingWarpRun","shippingWarpRunAttempt","shippingArchiveSize","shippingArtifactId")) and
+         s["shippingBuildRun"]!=s["shippingWarpRun"] and qualified.hex_value(s["shippingSource"],qualified.HEX40) and
+         qualified.hex_value(s["shippingTree"],qualified.HEX40) and qualified.hex_value(s["shippingArchiveSha256"]) and
+         qualified.artifact_digest(s["shippingArtifactSha256"]) and
+         s["launcherVersion"]==LVER and s["launcherSource"]==LSOURCE and s["launcherArchiveSha256"]==LHASH and
+         s["launcherExeSha256"]==LEXEHASH and s["portableMarkerVerified"] is True and s["historicalFixture"]==OLD and
+         isinstance(s["fixtureDevelopmentVersion"],str) and s["fixtureDevelopmentVersion"] in native.SUPPORTED_VERSIONS and
+         s["fixtureBlobShas"]==fixture_pins(s["fixtureDevelopmentVersion"]),
+         "Incorrect exact shipping and reviewed synthetic fixture qualification snapshot")
+    return s
+
+
 def prepare(path):
-    native.current_run()
+    run,attempt=native.current_run()
     need(os.environ.get("GITHUB_EVENT_NAME")=="push","Only explicit trusted-main diagnostic receipt")
     r=request(native.read_json(REQ))
     source=r["sourceCommit"]
     build_id,warp_id=r["shippingBuildRun"],r["shippingWarpRun"]
-    build,warp=native.github(f"actions/runs/{build_id}"),native.github(f"actions/runs/{warp_id}")
-    need(native.build_source(build,build_id)==source,"Wrong actual ordinary shipping source")
-    gate.check_run(warp,warp_id,gate.SMOKE,{"workflow_run","workflow_dispatch"})
-    j=native.github(f"actions/runs/{warp_id}/attempts/{warp['run_attempt']}/jobs?per_page=100")["jobs"]
-    need(any(a["conclusion"]=="success" and any(s["name"]=="Start actual Windows Player with Direct3D11 WARP" and s["conclusion"]=="success" for s in a["steps"]) for a in j),"No actual shipping native WARP run")
+    need(not path.exists() and not path.is_symlink(),"Expected new pinned input")
     subprocess.run(["git","merge-base","--is-ancestor",source,"HEAD"],check=True)
-    trusted,actual=gate.get_tree(source),gate.get_tree(warp["head_sha"])
-    need(all(trusted[p]==actual[p] for p in (gate.SMOKE,"Tools/Invoke-WindowsSmoke.ps1","Tools/verify_player_exceptions.py")),
-         "Shipping WARP procedure changed")
-    with tempfile.TemporaryDirectory(prefix="stl-shipping-seam-receipt-") as td:
-        root=Path(td)
-        subprocess.run(["gh","run","download",str(warp_id),"--repo",native.REPO,"--name","windows-warp-smoke-evidence","--dir",td],check=True)
-        m=native.read_json(root/"RuntimeRun.json")
-        need(m.get("schemaVersion")==1 and m.get("buildKind")=="release" and m.get("sourceCommit")==source and
-             m.get("version")==VERSION and m.get("archiveSha256")==r["archiveSha256"] and str(m.get("buildRunId"))==str(build_id),
-             "Ordinary WARP does not bind exact marked shipping game")
     need(qualified.authorized(VERSION,source,required=True),"No true native storage qualification for this shipping marker")
-    native.check_build_steps(native.github(f"actions/runs/{build_id}/attempts/{build['run_attempt']}/jobs?per_page=100")["jobs"])
-    a=native.select_artifact(native.github(f"actions/runs/{build_id}/artifacts?per_page=100")["artifacts"],build_id)
-    need(not path.exists(),"Expected new pinned input")
-    path.mkdir()
-    with tempfile.TemporaryDirectory(prefix="stl-save-seam-archive-") as td:
-        outer=Path(td)/"artifact.zip"
-        with outer.open("xb") as f:subprocess.run(native.actions_zip_command(a["id"]),stdout=f,check=True,timeout=300)
-        native.materialize_outer(outer,a,path/"GamePair")
-    m=verify_shipping(path/"GamePair",r)
-    download_launcher(path/"LauncherPair")
-    fixture_files={p:native.PROBE_PINS[p] for p in ("Tools/prepare_native_brand_fixture.py","Tools/LegacySaveProof/BrandV5Writer.cs")}
+    record=qualified.record_at(source,qualified.RECORD+VERSION+".json")
+    qualified.validate_record(record,VERSION)
+    dev_version=record["developmentVersion"]
+    fixture_files=fixture_pins(dev_version)
     actual={p:native.command("git","rev-parse",source+":"+p) for p in fixture_files}
     need(actual==fixture_files,"Reviewed exact historical synthetic writer changed")
-    run,attempt=native.current_run()
+    path.mkdir()
+    m,a,binding=shipping.prepare_shipping_pair(source,VERSION,r["archiveSha256"],build_id,warp_id,path/"GamePair",expect_portable=True)
+    need(type(binding) is dict and m.get("portableSave") is True,"Marked game requires exact ordinary shipping boot proof")
+    download_launcher(path/"LauncherPair")
     value=dict(schemaVersion=1,repo=native.REPO,workflowRunId=run,workflowRunAttempt=attempt,version=VERSION,
                shippingSource=source,shippingTree=native.command("git","rev-parse",source+"^{tree}"),shippingBuildRun=build_id,
-               shippingWarpRun=warp_id,shippingArchiveSha256=m["sha256"],shippingArchiveSize=m["sizeBytes"],
+               shippingBuildRunAttempt=binding["buildRunAttempt"],shippingWarpRun=warp_id,
+               shippingWarpRunAttempt=binding["workflowRunAttempt"],shippingArchiveSha256=m["sha256"],shippingArchiveSize=m["sizeBytes"],
                shippingArtifactId=a["id"],shippingArtifactSha256=a["digest"],launcherVersion=LVER,
-               launcherSource=LSOURCE,launcherArchiveSha256=LHASH,launcherExeSha256=LEXEHASH,fixtureBlobShas=fixture_files,
-               historicalFixture=OLD,portableMarkerVerified=True)
+               launcherSource=LSOURCE,launcherArchiveSha256=LHASH,launcherExeSha256=LEXEHASH,
+               fixtureDevelopmentVersion=dev_version,fixtureBlobShas=fixture_files,historicalFixture=OLD,portableMarkerVerified=True)
+    validate_snapshot(value,run,attempt)
     native.write_json(path/INPUT,value)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as f:f.write("source="+source+"\n")
 
 
 def verify_worker(path,source_directory):
     run,attempt=native.current_run()
-    s=native.read_json(path/INPUT)
-    need(s["workflowRunId"]==run and s["workflowRunAttempt"]==attempt and s["version"]==VERSION and
-         s["launcherSource"]==LSOURCE and s["launcherArchiveSha256"]==LHASH and s["launcherExeSha256"]==LEXEHASH and
-         s["portableMarkerVerified"] is True and s["historicalFixture"]==OLD,"Incorrect actual qualification snapshot")
+    s=validate_snapshot(native.read_json(path/INPUT),run,attempt)
     r={"sourceCommit":s["shippingSource"],"archiveSha256":s["shippingArchiveSha256"]}
-    verify_shipping(path/"GamePair",r);verify_launcher(path/"LauncherPair")
+    m=verify_shipping(path/"GamePair",r);verify_launcher(path/"LauncherPair")
+    need(m.get("sizeBytes")==s["shippingArchiveSize"],"Shipping full ZIP size no longer binds native boot")
     need(native.command("git","rev-parse","HEAD",cwd=source_directory)==s["shippingSource"] and
-         native.command("git","rev-parse","HEAD^{tree}",cwd=source_directory)==s["shippingTree"],"Wrong actual shipping source checkout")
+         native.command("git","rev-parse","HEAD^{tree}",cwd=source_directory)==s["shippingTree"] and
+         not native.command("git","status","--porcelain","--untracked-files=no",cwd=source_directory),
+         "Wrong actual shipping source checkout")
+    record=json.loads(native.command("git","show","HEAD:"+qualified.RECORD+VERSION+".json",cwd=source_directory))
+    qualified.validate_record(record,VERSION)
+    need(record["developmentVersion"]==s["fixtureDevelopmentVersion"],"Synthetic writer version is not the committed shipping qualification")
     for p,h in s["fixtureBlobShas"].items():
-        need(native.command("git","rev-parse","HEAD:"+p,cwd=source_directory)==h and native.PROBE_PINS[p]==h,"Wrong historical source writer")
+        need(native.command("git","rev-parse","HEAD:"+p,cwd=source_directory)==h,"Wrong historical source writer")
 
 
 def main():
