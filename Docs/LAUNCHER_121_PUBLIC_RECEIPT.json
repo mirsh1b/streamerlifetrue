@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "repository": "mirsh1b/streamerlifetrue",
+  "tag": "launcher-1.2.1",
+  "source": "dce87a9d100c50820cfc130308472b77dbc4d3d8",
+  "releaseId": 497614899,
+  "officialRelease": "https://github.com/mirsh1b/streamerlifetrue/releases/tag/launcher-1.2.1",
+  "qualifiedWindowsRun": 51829432019,
+  "blankFolderWindowsRun": 51830829396,
+  "blankFolderEvidenceArtifact": {
+    "id": 17866630534,
+    "sha256": "d3b7930437ab21d555839545d1c4df201ea955511b3a5974014367c8410bf575"
+  },
+  "productionRun": 51830724966,
+  "assets": [
+    {
+      "name": "streamerlifetrue-launcher-win-x64.json",
+      "id": 942159318,
+      "size": 352,
+      "sha256": "2ac82fa9e875a6b6d151b8c67853e84d793de154f3fe0c71e802bb8c833eff1d"
+    },
+    {
+      "name": "StreamerLifeTrue-Launcher-Windows-x64.zip",
+      "id": 942159143,
+      "size": 211012,
+      "sha256": "c45dd47f9460457b67ed6a58ac55255f6dd5149ae4589ea34024a4766327eb22"
+    }
+  ],
+  "executable": {
+    "size": 539648,
+    "sha256": "1a13572f3a6e0f4b858885229bd4e094569ad627cffd3220338ae533a06a92e9"
+  },
+  "signalCommit": "82cc9d519c03422ceef0a9e863bc261785e297ea",
+  "consumer": {
+    "version": "1.2.0",
+    "source": "010d9bda7a73a83dd2b88c278486be6a59637bc5",
+    "game": "game-0.1.2",
+    "launcher": "launcher-1.2.1",
+    "rawRequestsDirectTrial": 1,
+    "restRequestsDirectTrial": 0,
+    "independentPublicTagAndAssetsVerified": true,
+    "storedGameFileHashChecks": 189
+  },
+  "limitations": [
+    "Manual Windows confirmation is not bypassed or automatically accepted.",
+    "Game 0.1.2 still uses its existing Unity career folder.",
+    "The new development-only desktop and presenter are not in game 0.1.2."
+  ]
+}
