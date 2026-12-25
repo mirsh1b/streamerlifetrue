@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "repo": "mirsh1b/streamerlifetrue",
+  "tag": "launcher-1.2.1",
+  "gameTag": "game-0.1.2",
+  "previousTag": "launcher-1.2.0",
+  "qualifyingRun": 51829432019,
+  "qaSha": "4b69f94ce4fd9ab7d0f199645dc3badd1ad16830",
+  "candidateSource": "dce87a9d100c50820cfc130308472b77dbc4d3d8",
+  "archiveSha256": "c45dd47f9460457b67ed6a58ac55255f6dd5149ae4589ea34024a4766327eb22",
+  "artifacts": {
+    "portable-migration-acceptance": {
+      "id": 17865458637,
+      "digest": "sha256:e0d866f3dcada52716580d5badcbf0485098f11d6a5be0737c6350275cfe07a2"
+    },
+    "qualified-portable-121-pair": {
+      "id": 17865364075,
+      "digest": "sha256:56f37f98fc64f2a51e2f0873197b1dac0f1bb60b7d6c1ec8dae1cbd9fe7a68e9"
+    },
+    "portable-121-published-sender": {
+      "id": 17864499134,
+      "digest": "sha256:4db52d6b7c457998b66ea472001e745a97f51791035e027fe7b516d5f8f56cdd"
+    }
+  },
+  "action": "publish"
+}
