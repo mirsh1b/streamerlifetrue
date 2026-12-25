@@ -51,7 +51,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-          sparse-checkout: Tools
+          sparse-checkout: |
+            Tools
+            .github/release-requests
           persist-credentials: false
       - name: Reverify exact two mandatory native receipts and same original Player for optional proof only
         id: original
