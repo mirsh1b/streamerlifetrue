@@ -6,12 +6,12 @@ from unittest.mock import patch
 import launcher_save_choice_evidence as seam
 
 class SeamGuards(unittest.TestCase):
-    def req(self):
-        return dict(schemaVersion=1,action="verify-only",version="0.1.3",shippingBuildRun=100,shippingWarpRun=200,
+    def req(self,version="0.1.3"):
+        return dict(schemaVersion=1,action="verify-only",version=version,shippingBuildRun=100,shippingWarpRun=200,
                     sourceCommit="a"*40,archiveSha256="b"*64)
     def test_exact_deliberate_shipping_request(self):
-        r=self.req();self.assertEqual(seam.request(r),r)
-        for changed in (dict(action="publish"),dict(version="0.1.3-rc.3"),dict(shippingBuildRun=True),
+        r=self.req();self.assertEqual(seam.request(r),r);self.assertEqual(seam.request(self.req("0.1.4")),self.req("0.1.4"))
+        for changed in (dict(action="publish"),dict(version="0.1.3-rc.3"),dict(version="0.1.4-rc.1"),dict(version="0.1.5"),dict(shippingBuildRun=True),
                         dict(shippingWarpRun=100),dict(sourceCommit="latest"),dict(archiveSha256="invalid"),dict(extra=True)):
             with self.assertRaises(ValueError):seam.request({**r,**changed})
     def test_not_an_unmarked_development_or_other_archive(self):
@@ -33,7 +33,7 @@ class SeamGuards(unittest.TestCase):
     def test_exact_reviewed_fixture_snapshot_rejects_old_or_empty_pin_map(self):
         dev="0.1.3-rc.3"
         pins=seam.fixture_pins(dev)
-        snap=dict(schemaVersion=1,repo=seam.native.REPO,workflowRunId=321,workflowRunAttempt=1,version=seam.VERSION,
+        snap=dict(schemaVersion=1,repo=seam.native.REPO,workflowRunId=321,workflowRunAttempt=1,version="0.1.3",
                   shippingSource="a"*40,shippingTree="b"*40,shippingBuildRun=100,shippingBuildRunAttempt=2,
                   shippingWarpRun=200,shippingWarpRunAttempt=1,shippingArchiveSha256="c"*64,shippingArchiveSize=42,
                   shippingArtifactId=300,shippingArtifactSha256="sha256:"+"d"*64,launcherVersion=seam.LVER,
@@ -55,8 +55,8 @@ class SeamGuards(unittest.TestCase):
         with self.assertRaises(ValueError):seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4},321,1)
         self.assertEqual(seam.validate_snapshot({**snap,"fixtureDevelopmentVersion":rc4,"fixtureBlobShas":fresh},321,1)["fixtureBlobShas"],fresh)
 
-    def invoke_prepare(self,*,failed=False):
-        req=self.req();dev="0.1.3-rc.5";pins=seam.fixture_pins(dev)
+    def invoke_prepare(self,*,failed=False,version="0.1.3"):
+        req=self.req(version);dev="0.1.3-rc.5" if version=="0.1.3" else "0.1.4-rc.1";pins=seam.fixture_pins(dev)
         tree="e"*40
         def command(*args,**kwargs):
             self.assertEqual(args[0],"git");self.assertEqual(args[1],"rev-parse")
@@ -85,16 +85,38 @@ class SeamGuards(unittest.TestCase):
                     download.assert_called_once_with(target/"LauncherPair")
                     self.assertIn(req["sourceCommit"],output.read_text())
                     # read_json is mocked only during prepare; inspect actual JSON after.
-                shared.assert_called_once_with(req["sourceCommit"],seam.VERSION,req["archiveSha256"],100,200,target/"GamePair",expect_portable=True)
+                shared.assert_called_once_with(req["sourceCommit"],version,req["archiveSha256"],100,200,target/"GamePair",expect_portable=True)
             if not failed:
                 snap=seam.native.read_json(target/seam.INPUT)
-                self.assertEqual(snap["fixtureDevelopmentVersion"],dev);self.assertEqual(snap["fixtureBlobShas"],pins)
+                self.assertEqual(snap["version"],version);self.assertEqual(snap["fixtureDevelopmentVersion"],dev);self.assertEqual(snap["fixtureBlobShas"],pins)
                 self.assertEqual(snap["shippingBuildRunAttempt"],2);self.assertEqual(snap["shippingWarpRunAttempt"],1)
 
     def test_actual_seam_prepare_depends_on_shared_ordinary_pair_and_rc5_source_pins(self):
         self.invoke_prepare()
     def test_actual_seam_prepare_never_emits_snapshot_when_shared_route_rejected(self):
         self.invoke_prepare(failed=True)
+
+    def test_v14_request_and_exact_marked_pair_do_not_relabel_v13(self):
+        r=self.req("0.1.4")
+        m=dict(version="0.1.4",buildKind="release",portableSave=True,sha256=r["archiveSha256"])
+        with patch.object(seam,"verify",return_value=m):
+            self.assertEqual(seam.verify_shipping(Path("synthetic"),r),m)
+            with self.assertRaises(ValueError):seam.verify_shipping(Path("synthetic"),self.req("0.1.3"))
+        self.invoke_prepare(version="0.1.4")
+        self.invoke_prepare(version="0.1.4",failed=True)
+
+    def test_v14_snapshot_rejects_v13_even_equal_fixture_hashes(self):
+        old="0.1.3-rc.5";new="0.1.4-rc.1";pins=seam.fixture_pins(new)
+        self.assertEqual(pins,seam.fixture_pins(old))
+        snap=dict(schemaVersion=1,repo=seam.native.REPO,workflowRunId=321,workflowRunAttempt=1,version="0.1.4",
+                  shippingSource="a"*40,shippingTree="b"*40,shippingBuildRun=100,shippingBuildRunAttempt=2,
+                  shippingWarpRun=200,shippingWarpRunAttempt=1,shippingArchiveSha256="c"*64,shippingArchiveSize=42,
+                  shippingArtifactId=300,shippingArtifactSha256="sha256:"+"d"*64,launcherVersion=seam.LVER,
+                  launcherSource=seam.LSOURCE,launcherArchiveSha256=seam.LHASH,launcherExeSha256=seam.LEXEHASH,
+                  fixtureDevelopmentVersion=new,fixtureBlobShas=pins,historicalFixture=seam.OLD,portableMarkerVerified=True)
+        self.assertEqual(seam.validate_snapshot(snap,321,1),snap)
+        for changed in (dict(fixtureDevelopmentVersion=old),dict(version="0.1.3"),dict(version="0.1.5")):
+            with self.assertRaises(ValueError):seam.validate_snapshot({**snap,**changed},321,1)
 
 if __name__=="__main__":
     print("Synthetic shipping seam input guards only; no actual native processes started.",flush=True)

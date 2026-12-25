@@ -139,6 +139,24 @@ class OptionalNativeTests(unittest.TestCase):
         with patch.dict(os.environ,{"GITHUB_SHA":head},clear=True),patch.object(n,"command",return_value="e"*40):
             with self.assertRaises(ValueError):o.require_current_verifier(client,SRC)
 
+    def test_v14_optional_record_targets_ordinary_v14_not_v13(self):
+        old="0.1.3-rc.5";new="0.1.4-rc.1"
+        old_record=o.mandatory_record({**mandatory(),"version":old,"probeBlobShas":n.probe_pins(old)})
+        r={**mandatory(),"version":new,"probeBlobShas":n.probe_pins(new)}
+        self.assertEqual(o.storage_input(r,STORAGE,1),r)
+        got=o.mandatory_record(r)
+        self.assertEqual(old_record["gameVersion"],"0.1.3");self.assertEqual(got["gameVersion"],"0.1.4")
+        self.assertEqual(got["developmentVersion"],new);self.assertEqual(got["devSource"],SRC)
+        self.assertEqual(len(o.PINS),7)
+        with self.assertRaises(ValueError):o.mandatory_record({**r,"version":"0.1.4-rc.2"})
+        self.snap.write_text(json.dumps({**snapshot(),"version":new}),encoding="utf-8")
+        self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+old+"\n",encoding="utf-8")
+        with patch.dict(os.environ,env(new),clear=True):
+            with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+            self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+new+"\n",encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):o.complete(self.snap,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"OptionalLocalActorReceipt.json")["version"],new)
+
 if __name__=="__main__":
     print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
     unittest.main()

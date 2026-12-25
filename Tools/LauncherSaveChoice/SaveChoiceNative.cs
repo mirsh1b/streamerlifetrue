@@ -146,7 +146,7 @@ internal static class SaveChoiceNative
             string choice=args[0],binary=Path.GetFullPath(args[1]),pair=Path.GetFullPath(args[2]),historical=Path.GetFullPath(args[3]),outFile=Path.GetFullPath(args[4]);
             Need(choice=="yes"||choice=="cancel"||choice=="no","Wrong isolated choice.");
             var x=Read<Input>(Path.Combine(Path.GetDirectoryName(pair),"SeamInput.json"));
-            Need(x.Marked&&x.Version=="0.1.3"&&x.LauncherHash==ExeHash&&Hash(binary)==ExeHash&&
+            Need(x.Marked&&(x.Version=="0.1.3"||x.Version=="0.1.4")&&x.LauncherHash==ExeHash&&Hash(binary)==ExeHash&&
                  FileVersionInfo.GetVersionInfo(binary).FileVersion=="1.2.1.0"&&
                  Hash(Path.Combine(pair,"StreamerLifeTrue-Windows-x64.zip"))==x.Archive&&x.Run.ToString()==Environment.GetEnvironmentVariable("GITHUB_RUN_ID")&&
                  x.Attempt.ToString()==Environment.GetEnvironmentVariable("GITHUB_RUN_ATTEMPT"),"Wrong authentic shared exact launcher/shipping input.");
