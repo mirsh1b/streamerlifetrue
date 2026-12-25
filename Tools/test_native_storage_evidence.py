@@ -31,10 +31,10 @@ def input_record():
                 probeBlobShas=dict(n.PROBE_PINS),shippingMarkerPresent=False)
 
 
-def env(kind="adjacent"):
+def env(kind="adjacent",version=n.VERSION):
     return {"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":n.REPO,"GITHUB_REF":"refs/heads/main",
             "GITHUB_RUN_ID":str(NATIVE),"GITHUB_RUN_ATTEMPT":str(ATTEMPT),"GITHUB_JOB":kind,
-            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC}
+            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC,"VERIFIED_VERSION":version}
 
 
 class NativeEvidence(unittest.TestCase):
@@ -44,11 +44,11 @@ class NativeEvidence(unittest.TestCase):
         self.receipt=self.root/"NativeStorageRun.json";n.write_json(self.receipt,input_record())
         self.evidence=self.root/"Evidence";self.evidence.mkdir()
 
-    def write_phase_fixture(self,kind):
+    def write_phase_fixture(self,kind,version=n.VERSION):
         prefix="brand" if kind=="brand" else "portable"
         for phase in n.PHASES[kind]:
             marker=("STL_BRAND_STORAGE_PASS " if kind=="brand" else "STL_PORTABLE_CAREER_PASS ")+phase
-            report=(marker+"; actual company/product Streamer Life; version "+n.VERSION if kind=="brand" else
+            report=(marker+"; actual company/product Streamer Life; version "+version if kind=="brand" else
                     marker+" — exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
             (self.evidence/(prefix+"-"+phase+".txt")).write_text(report,encoding="utf-8")
             (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
@@ -125,7 +125,8 @@ class NativeEvidence(unittest.TestCase):
 
     def test_unrelated_versions_never_eligible(self):
         self.assertTrue(n.eligible_request({"version":n.VERSION,"kind":"development"}))
-        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.2","development"),(n.VERSION,"shipping")):
+        self.assertTrue(n.eligible_request({"version":"0.1.3-rc.3","kind":"development"}))
+        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.4","development"),("0.1.2","development"),(n.VERSION,"shipping")):
             self.assertFalse(n.eligible_request(dict(version=v,kind=k)))
         self.assertFalse(n.eligible_request(dict(version=n.VERSION,kind="development",other=True)))
 
@@ -158,11 +159,43 @@ class NativeEvidence(unittest.TestCase):
         for name in ("streamer-portable-save-v1.txt","Save/Avatar/Presenter.studioactor","career.json","settings.json"):
             with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr(name,b"synthetic")
             with patch.object(n,"verify",return_value=dict(version=n.VERSION,buildKind="development")):
-                with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC)
+                with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,n.VERSION)
         with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr("StreamerLifeTrue.exe",b"inert")
         with patch.object(n,"verify",return_value=dict(version=n.VERSION,buildKind="release")):
-            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC)
+            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,n.VERSION)
 
+
+    def test_exact_rc3_native_identity_and_no_version_relabel(self):
+        rc3="0.1.3-rc.3"; r=input_record();r["version"]=rc3
+        self.receipt.write_text(json.dumps(r),encoding="utf-8")
+        self.write_phase_fixture("brand",rc3)
+        with patch.dict(os.environ,env("brand",n.VERSION),clear=True):
+            with self.assertRaises(ValueError):n.complete("brand",self.receipt,self.evidence)
+        with patch.dict(os.environ,env("brand",rc3),clear=True), contextlib.redirect_stdout(io.StringIO()):
+            n.complete("brand",self.receipt,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],rc3)
+
+    def test_artifact_zip_is_documented_rest_json_request(self):
+        args=n.actions_zip_command(ARTIFACT_ID)
+        self.assertEqual(args,["gh","api","-H","Accept: application/vnd.github+json",
+                               f"repos/{n.REPO}/actions/artifacts/{ARTIFACT_ID}/zip"])
+        with self.assertRaises(ValueError):n.actions_zip_command(True)
+
+    def test_guarded_read_only_request_binds_exact_allowed_version(self):
+        r=dict(schemaVersion=1,action="verify-only",buildRunId=RUN,expectedSource=SRC,
+               expectedArchiveSha256=DIGEST,expectedVersion="0.1.3-rc.3")
+        self.assertEqual(n.guarded_request(r),r)
+        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.4"),
+                        dict(expectedSource="latest"),dict(expectedArchiveSha256="wrong"),dict(buildRunId=True),dict(other=True)):
+            with self.assertRaises(ValueError):n.guarded_request({**r,**changed})
+
+    def test_actual_manifest_version_must_match_the_deliberate_request(self):
+        pair=self.root/"pair";pair.mkdir()
+        with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr("StreamerLifeTrue.exe",b"inert")
+        rc3="0.1.3-rc.3"
+        with patch.object(n,"verify",return_value=dict(version=rc3,buildKind="development")):
+            self.assertEqual(n.verify_development_pair(pair,SRC,rc3)["version"],rc3)
+            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,n.VERSION)
 
 if __name__=="__main__":
     print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)

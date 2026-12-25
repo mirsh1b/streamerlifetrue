@@ -61,8 +61,7 @@ def fetch_shared_input(info,out):
     with tempfile.TemporaryDirectory(prefix="stl-local-neutral-input-") as d:
         outer=Path(d)/"input.zip"
         with outer.open("xb") as f:
-            subprocess.run(["gh","api","-H","Accept: application/octet-stream",
-                            f"repos/{n.REPO}/actions/artifacts/{info['id']}/zip"],
+            subprocess.run(n.actions_zip_command(info["id"]),
                            stdout=f,check=True,timeout=300)
         n.need(outer.stat().st_size==info["size_in_bytes"] and "sha256:"+n.sha(outer)==info["digest"],
                "Shared authenticated input outer digest changed")
@@ -80,7 +79,7 @@ def fetch_shared_input(info,out):
 def storage_input(r,storage_id,storage_attempt):
     n.need(type(r) is dict and set(r)==STORAGE_KEYS and r["schemaVersion"]==1 and r["repo"]==n.REPO and
            r["workflowPath"]==n.WORKFLOW and r["workflowRunId"]==storage_id and r["workflowRunAttempt"]==storage_attempt and
-           r["version"]==n.VERSION and r["buildKind"]=="development" and r["probeBlobShas"]==n.PROBE_PINS and
+           isinstance(r["version"],str) and r["version"] in n.SUPPORTED_VERSIONS and r["buildKind"]=="development" and r["probeBlobShas"]==n.PROBE_PINS and
            r["shippingMarkerPresent"] is False and q.hex_value(r["sourceCommit"],q.HEX40) and
            q.hex_value(r["sourceTreeSha"],q.HEX40) and q.hex_value(r["archiveSha256"]) and
            q.artifact_digest(r["candidateArtifactSha256"]) and all(q.valid_id(r[k]) for k in
@@ -88,12 +87,21 @@ def storage_input(r,storage_id,storage_attempt):
     return r
 
 
-def prepare(storage_run,out,expected_source="",expected_archive=""):
+def prepare(storage_run,out,expected_source="",expected_archive="",expected_version=""):
     run,attempt=n.current_run()
     client=q.GithubProof()
     sr=client.api(f"actions/runs/{storage_run}")
-    q.run_metadata(client,storage_run,sr["run_attempt"],n.WORKFLOW,{"workflow_run","workflow_dispatch"})
+    q.run_metadata(client,storage_run,sr["run_attempt"],n.WORKFLOW,{"workflow_run","workflow_dispatch","push"})
     n.need(sr.get("name")=="Portable game storage native evidence","Wrong required native workflow")
+    if sr["event"]=="push":
+        # Explicit historic diagnostic retries are real Windows evidence, but the optional
+        # gate deliberately keeps the original source-equivalence lock. Never present
+        # a mismatched verifier run as qualified for today's ordinary native candidate.
+        n.guarded_request(json.loads(n.command("git","show",sr["head_sha"]+":"+n.REQUEST_PATH)))
+        n.need(os.environ.get("GITHUB_EVENT_NAME")=="workflow_run","A manual optional request must use the coherent native workflow, not a diagnostic push")
+        with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:f.write("eligible=false\n")
+        print("Guarded trusted-main diagnostic storage retry; optional native qualification intentionally skipped. Await coherent next Development candidate.")
+        return
     jobs=q.successful_jobs(client,storage_run,sr["run_attempt"])
     by_name={j["name"]:j for j in jobs}
     if all(by_name.get(k,{}).get("conclusion")=="skipped" for k in q.JOBS):
@@ -113,8 +121,8 @@ def prepare(storage_run,out,expected_source="",expected_archive=""):
     source=original["sourceCommit"]
     if os.environ.get("GITHUB_EVENT_NAME") in ("workflow_dispatch","push"):
         n.need(q.hex_value(expected_source,q.HEX40) and q.hex_value(expected_archive) and
-               source==expected_source and original["archiveSha256"]==expected_archive,"Manual retry must bind exact already-qualified source/ZIP")
-    else:n.need(os.environ.get("GITHUB_EVENT_NAME")=="workflow_run" and not expected_source and not expected_archive,"Wrong optional qualification trigger")
+               source==expected_source and original["archiveSha256"]==expected_archive and expected_version in n.SUPPORTED_VERSIONS and original["version"]==expected_version,"Manual retry must bind exact already-qualified source/ZIP/version")
+    else:n.need(os.environ.get("GITHUB_EVENT_NAME")=="workflow_run" and not expected_source and not expected_archive and not expected_version,"Wrong optional qualification trigger")
     subprocess.run(["git","merge-base","--is-ancestor",source,"HEAD"],check=True)
     n.need(n.command("git","rev-parse",source+"^{tree}")==original["sourceTreeSha"],"Wrong actual shared Development tree")
     n.need(n.verify_probe_source(Path.cwd(),source)==original["probeBlobShas"],"Wrong actual original qualification probes")
@@ -124,9 +132,9 @@ def prepare(storage_run,out,expected_source="",expected_archive=""):
     build=q.run_metadata(client,original["buildRunId"],original["buildRunAttempt"],n.UNITY_WORKFLOW,{"push","workflow_dispatch"})
     n.need(build["head_sha"]==source,"Wrong original licensed build")
     q.checked_artifact(client,original["buildRunId"],source,q.CANDIDATE,original["candidateArtifactId"],original["candidateArtifactSha256"])
-    m=n.verify_development_pair(out/"RuntimePair",source)
+    m=n.verify_development_pair(out/"RuntimePair",source,original["version"])
     n.need(m["sha256"]==original["archiveSha256"] and m["sizeBytes"]==original["archiveSizeBytes"],"Shared exact Player ZIP changed")
-    record=dict(schemaVersion=1,gameVersion="0.1.3",developmentVersion=n.VERSION,devSource=source,
+    record=dict(schemaVersion=1,gameVersion="0.1.3",developmentVersion=original["version"],devSource=source,
                 **{k:original[k] for k in ("sourceTreeSha","buildRunId","buildRunAttempt","workflowRunId","workflowRunAttempt",
                                            "archiveSha256","archiveSizeBytes","candidateArtifactId","candidateArtifactSha256")},
                 evidence={})
@@ -149,7 +157,7 @@ def prepare(storage_run,out,expected_source="",expected_archive=""):
     n.write_json(out/SNAPSHOT,result)
     # Keep only exact pair and new optional receipt in the transfer. Original mandatory
     # receipt remains independently held by its own workflow; no result is overwritten.
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:f.write(f"eligible=true\nsource={source}\nversion={n.VERSION}\n")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:f.write(f"eligible=true\nsource={source}\nversion={original['version']}\n")
     print("Original two isolated real native storage receipts verified; optional test will use their exact Development ZIP.")
 
 
@@ -158,7 +166,7 @@ def current_snapshot(path):
     run,attempt=n.current_run()
     n.need(r.get("schemaVersion")==1 and r.get("repo")==n.REPO and r.get("workflowPath")==WORKFLOW and
            r.get("workflowRunId")==run and r.get("workflowRunAttempt")==attempt and r.get("fixtureKind")=="generated-neutral-source-only" and
-           r.get("version")==n.VERSION and r.get("buildKind")=="development" and r.get("shippingMarkerPresent") is False and
+           isinstance(r.get("version"),str) and r.get("version") in n.SUPPORTED_VERSIONS and r.get("buildKind")=="development" and r.get("shippingMarkerPresent") is False and
            r.get("reviewedFixtureBlobShas")==PINS and q.hex_value(r.get("sourceCommit"),q.HEX40) and
            q.hex_value(r.get("sourceTreeSha"),q.HEX40) and q.hex_value(r.get("archiveSha256")) and
            q.artifact_digest(r.get("sharedInputArtifactSha256")) and
@@ -173,7 +181,7 @@ def extract(snapshot,pair,source_path,target):
     r=current_snapshot(snapshot)
     n.need(os.environ.get("GITHUB_JOB")=="optional" and os.environ.get("RUNNER_OS")=="Windows","Required independent fresh Windows job")
     n.require_exact_git(source_path,r["sourceCommit"],r["sourceTreeSha"]);proof_pins(r["sourceCommit"],source_path)
-    m=n.verify_development_pair(pair,r["sourceCommit"])
+    m=n.verify_development_pair(pair,r["sourceCommit"],r["version"])
     n.need(m["sha256"]==r["archiveSha256"] and m["sizeBytes"]==r["archiveSizeBytes"] and not target.exists(),"Original verified native input bytes changed")
     target.mkdir()
     with zipfile.ZipFile(pair/n.ZIP) as z:z.extractall(target)
@@ -182,10 +190,10 @@ def extract(snapshot,pair,source_path,target):
 def complete(snapshot,evidence):
     r=current_snapshot(snapshot)
     n.need(os.environ.get("GITHUB_JOB")=="optional" and os.environ.get("RUNNER_OS")=="Windows" and
-           os.environ.get("VERIFIED_BUILD_SHA")==r["sourceCommit"],"Wrong actual optional Windows source")
+           os.environ.get("VERIFIED_BUILD_SHA")==r["sourceCommit"] and os.environ.get("VERIFIED_VERSION")==r["version"],"Wrong actual optional Windows source/version")
     n.need({p.name for p in evidence.iterdir()}=={LOG,SUMMARY},"Refuse unrelated fixture bytes or paths")
     log=n.text_file(evidence/LOG)
-    marker="STL_OPTIONAL_STUDIOACTOR_READY "+n.VERSION
+    marker="STL_OPTIONAL_STUDIOACTOR_READY "+r["version"]
     n.need(re.search(r"(?m)^"+re.escape(marker)+r"\s*$",log) is not None and "STL_BOOTSTRAP_READY:" in log and failure(log) is None,
            "Actual ordinary local skinned actor and clean native bootstrap not verified")
     want="PASS: actual ordinary native Development Player accepted anonymous self-authored local STAC4 mesh and exited 0; exact verified build SHA "+r["sourceCommit"]+"."
@@ -199,11 +207,11 @@ def complete(snapshot,evidence):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="mode",required=True)
-    a=sub.add_parser("prepare");a.add_argument("storage_run",type=int);a.add_argument("out",type=Path);a.add_argument("--expected-source",default="");a.add_argument("--expected-archive",default="")
+    a=sub.add_parser("prepare");a.add_argument("storage_run",type=int);a.add_argument("out",type=Path);a.add_argument("--expected-source",default="");a.add_argument("--expected-archive",default="");a.add_argument("--expected-version",default="")
     a=sub.add_parser("extract");a.add_argument("snapshot",type=Path);a.add_argument("pair",type=Path);a.add_argument("source_path",type=Path);a.add_argument("target",type=Path)
     a=sub.add_parser("complete");a.add_argument("snapshot",type=Path);a.add_argument("evidence",type=Path)
     a=p.parse_args()
-    if a.mode=="prepare":prepare(a.storage_run,a.out,a.expected_source,a.expected_archive)
+    if a.mode=="prepare":prepare(a.storage_run,a.out,a.expected_source,a.expected_archive,a.expected_version)
     elif a.mode=="extract":extract(a.snapshot,a.pair,a.source_path,a.target)
     else:complete(a.snapshot,a.evidence)
 

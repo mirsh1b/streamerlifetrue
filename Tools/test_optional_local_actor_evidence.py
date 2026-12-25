@@ -11,10 +11,10 @@ TREE="c"*40
 RUN=20
 STORAGE=30
 
-def env():
+def env(version=n.VERSION):
     return {"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":n.REPO,"GITHUB_REF":"refs/heads/main",
             "GITHUB_RUN_ID":str(RUN),"GITHUB_RUN_ATTEMPT":"1","GITHUB_JOB":"optional",
-            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC}
+            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC,"VERIFIED_VERSION":version}
 
 def mandatory():
     return dict(schemaVersion=1,repo=n.REPO,workflowPath=n.WORKFLOW,workflowRunId=STORAGE,workflowRunAttempt=1,
@@ -69,6 +69,30 @@ class OptionalNativeTests(unittest.TestCase):
         for altered in ({"GITHUB_RUN_ID":str(RUN+1)},{"GITHUB_JOB":"brand"},{"VERIFIED_BUILD_SHA":"f"*40}):
             with patch.dict(os.environ,{**env(),**altered},clear=True):
                 with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+
+    def test_exact_rc3_optional_marker_not_confused_with_rc2(self):
+        rc3="0.1.3-rc.3";r=snapshot();r["version"]=rc3
+        self.snap.write_text(json.dumps(r),encoding="utf-8")
+        with patch.dict(os.environ,env(rc3),clear=True):
+            with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+            self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+rc3+"\n",encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):o.complete(self.snap,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"OptionalLocalActorReceipt.json")["version"],rc3)
+
+    def test_guarded_historical_push_does_not_claim_optional_qualification(self):
+        req=dict(schemaVersion=1,action="verify-only",buildRunId=10,expectedSource=SRC,
+                 expectedArchiveSha256=ZIP,expectedVersion=n.VERSION)
+        sr=dict(run_attempt=1,head_sha=SRC,event="push",name="Portable game storage native evidence")
+        output=self.root/"output.txt"
+        from unittest.mock import Mock
+        client=Mock();client.api.return_value=sr
+        with patch.dict(os.environ,{**env(),"GITHUB_EVENT_NAME":"workflow_run","GITHUB_OUTPUT":str(output)},clear=True), \
+             patch.object(o.q,"GithubProof",return_value=client), patch.object(o.q,"run_metadata"), \
+             patch.object(n,"command",return_value=json.dumps(req)), patch.object(o,"fetch_shared_input") as fetch, \
+             contextlib.redirect_stdout(io.StringIO()):
+            o.prepare(STORAGE,self.root/"unused")
+            fetch.assert_not_called()
+        self.assertEqual(output.read_text(),"eligible=false\n")
 
 if __name__=="__main__":
     print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)

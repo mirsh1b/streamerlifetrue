@@ -20,7 +20,9 @@ from verify_release_pair import verify
 REPO = "mirsh1b/streamerlifetrue"
 WORKFLOW = ".github/workflows/portable-game-evidence.yml"
 UNITY_WORKFLOW = ".github/workflows/unity-windows.yml"
-VERSION = "0.1.3-rc.2"
+VERSION = "0.1.3-rc.2" # Legacy synthetic fixture default, not an implicit runtime selection
+SUPPORTED_VERSIONS = frozenset(("0.1.3-rc.2", "0.1.3-rc.3"))
+REQUEST_PATH = ".github/release-requests/portable-game-evidence.json"
 BUILD_REQUEST = ".github/release-requests/windows-player.json"
 ARTIFACT = "Streamer-Life-True-Windows-x64-candidate"
 ZIP = "StreamerLifeTrue-Windows-x64.zip"
@@ -101,7 +103,24 @@ def build_source(run, expected_id):
 
 def eligible_request(record):
     # Unrelated successful Unity runs are expected. They are not storage tests.
-    return type(record) is dict and set(record) == {"version","kind"} and record == {"version": VERSION, "kind": "development"}
+    return type(record) is dict and set(record) == {"version","kind"} and record["kind"]=="development" and isinstance(record["version"],str) and record["version"] in SUPPORTED_VERSIONS
+
+
+def guarded_request(data):
+    need(type(data) is dict and set(data)=={"schemaVersion","action","buildRunId","expectedSource","expectedArchiveSha256","expectedVersion"} and
+         type(data["schemaVersion"]) is int and data["schemaVersion"]==1 and data["action"]=="verify-only" and
+         positive_int(data["buildRunId"]) and isinstance(data["expectedSource"],str) and HEX40.fullmatch(data["expectedSource"]) and
+         isinstance(data["expectedArchiveSha256"],str) and HEX64.fullmatch(data["expectedArchiveSha256"]) and
+         isinstance(data["expectedVersion"],str) and data["expectedVersion"] in SUPPORTED_VERSIONS,
+         "Trusted read-only request must bind a deliberate RC2 or RC3 actual Development run/source/archive/version")
+    return data
+
+
+def actions_zip_command(artifact_id):
+    # GitHub's Actions ZIP endpoint is a JSON REST API request that returns a redirect.
+    # The returned archive bytes are verified independently; do not use this for release assets.
+    need(positive_int(artifact_id),"Invalid exact Actions artifact ID")
+    return ["gh","api","-H","Accept: application/vnd.github+json",f"repos/{REPO}/actions/artifacts/{artifact_id}/zip"]
 
 
 def check_build_steps(jobs):
@@ -154,9 +173,9 @@ def materialize_outer(outer, artifact, pair):
                 shutil.copyfileobj(src,dst,1024*1024)
 
 
-def verify_development_pair(pair,source):
+def verify_development_pair(pair,source,expected_version):
     m=verify("game",pair,source,allow_development=True)
-    need(m["version"] == VERSION and m.get("buildKind") == "development", "Only the deliberate RC2 Development artifact may enter native tests")
+    need(isinstance(expected_version,str) and expected_version in SUPPORTED_VERSIONS and m["version"] == expected_version and m.get("buildKind") == "development", "Only the exact deliberate RC2/RC3 Development artifact may enter native tests")
     with zipfile.ZipFile(pair/ZIP) as z:
         for entry in z.infolist():
             name=PurePosixPath(entry.filename).name.casefold()
@@ -166,22 +185,32 @@ def verify_development_pair(pair,source):
     return m
 
 
-def prepare(run_id,pair,receipt,expected_source=None,expected_archive=None):
+def prepare(run_id,pair,receipt,expected_source=None,expected_archive=None,expected_version=None):
     native_id,native_attempt=current_run()
     run=github(f"actions/runs/{run_id}")
     source=build_source(run,run_id)
-    if os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch":
+    event=os.environ.get("GITHUB_EVENT_NAME")
+    manual=event in ("workflow_dispatch","push")
+    if event=="push":
+        request=guarded_request(read_json(Path(REQUEST_PATH)))
+        need((run_id,expected_source,expected_archive,expected_version)==(request["buildRunId"],request["expectedSource"],
+             request["expectedArchiveSha256"],request["expectedVersion"]),"Trusted-main request coordinates changed")
+    if manual:
         need(expected_source and expected_archive and HEX40.fullmatch(expected_source) and HEX64.fullmatch(expected_archive)
-             and source==expected_source,"Manual qualification must name the exact already built source and archive")
+             and source==expected_source and expected_version in SUPPORTED_VERSIONS,
+             "Deliberate native qualification must name the exact already built source, archive and Development version")
     else:
-        need(os.environ.get("GITHUB_EVENT_NAME")=="workflow_run" and not expected_source and not expected_archive,
-             "Only trusted completion or deliberately pinned manual qualification may prepare evidence")
+        need(event=="workflow_run" and not expected_source and not expected_archive and not expected_version,
+             "Only trusted completion or deliberately pinned read-only native qualification may prepare evidence")
     subprocess.run(["git","merge-base","--is-ancestor",source,"HEAD"],check=True)
     request=json.loads(command("git","show",source+":"+BUILD_REQUEST))
     if not eligible_request(request):
+        need(not manual,"Explicit request names an unrelated/non-Development candidate")
         print("Unrelated version/build request; no storage probe was run.")
         with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:f.write("eligible=false\n")
         return
+    version=request["version"]
+    need(not manual or version==expected_version,"Explicit expected version differs from actual committed build request")
     pins=verify_probe_source(Path.cwd(),source)
     tree=command("git","rev-parse",source+"^{tree}")
     need(HEX40.fullmatch(tree), "Invalid actual source tree")
@@ -192,19 +221,18 @@ def prepare(run_id,pair,receipt,expected_source=None,expected_archive=None):
     with tempfile.TemporaryDirectory(prefix="stl-storage-pair-") as temp:
         outer=Path(temp)/"artifact.zip"
         with outer.open("xb") as f:
-            subprocess.run(["gh","api","-H","Accept: application/octet-stream",
-                            f"repos/{REPO}/actions/artifacts/{a['id']}/zip"],
+            subprocess.run(actions_zip_command(a["id"]),
                            stdout=f,check=True,timeout=300)
         materialize_outer(outer,a,pair)
-    m=verify_development_pair(pair,source)
+    m=verify_development_pair(pair,source,version)
     need(not expected_archive or m["sha256"]==expected_archive,"Manual qualification supplied a different actual archive")
     metadata=dict(schemaVersion=1,repo=REPO,workflowPath=WORKFLOW,workflowRunId=native_id,workflowRunAttempt=native_attempt,
                   buildRunId=run_id,buildRunAttempt=run["run_attempt"],sourceCommit=source,sourceTreeSha=tree,
-                  archiveSha256=m["sha256"],archiveSizeBytes=m["sizeBytes"],version=VERSION,buildKind="development",
+                  archiveSha256=m["sha256"],archiveSizeBytes=m["sizeBytes"],version=version,buildKind="development",
                   candidateArtifactId=a["id"],candidateArtifactSha256=a["digest"],probeBlobShas=pins,shippingMarkerPresent=False)
     write_json(receipt,metadata)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a",encoding="utf-8") as f:
-        f.write(f"eligible=true\nsource={source}\nversion={VERSION}\n")
+        f.write(f"eligible=true\nsource={source}\nversion={version}\n")
     print("Eligible exact authenticated Development artifact; no Player was executed in preparation.")
 
 
@@ -214,7 +242,7 @@ def validate_run(r):
               "sourceCommit","sourceTreeSha","archiveSha256","archiveSizeBytes","version","buildKind","candidateArtifactId",
               "candidateArtifactSha256","probeBlobShas","shippingMarkerPresent"}
     need(set(r)==expected and r["schemaVersion"]==1 and r["repo"]==REPO and r["workflowPath"]==WORKFLOW and
-         r["workflowRunId"]==native_id and r["workflowRunAttempt"]==native_attempt and r["version"]==VERSION and
+         r["workflowRunId"]==native_id and r["workflowRunAttempt"]==native_attempt and isinstance(r["version"],str) and r["version"] in SUPPORTED_VERSIONS and
          r["buildKind"]=="development" and r["shippingMarkerPresent"] is False and r["probeBlobShas"]==PROBE_PINS and
          all(positive_int(r[k]) for k in ("buildRunId","buildRunAttempt","candidateArtifactId","archiveSizeBytes")) and
          HEX40.fullmatch(r["sourceCommit"]) and HEX40.fullmatch(r["sourceTreeSha"]) and HEX64.fullmatch(r["archiveSha256"])
@@ -226,7 +254,9 @@ def extract(pair,receipt,source_dir,out):
     r=validate_run(read_json(receipt))
     need(os.environ.get("GITHUB_JOB") in PHASES, "A non-native job may not extract or execute the candidate")
     require_exact_git(source_dir,r["sourceCommit"],r["sourceTreeSha"])
-    m=verify_development_pair(pair,r["sourceCommit"])
+    committed=json.loads(command("git","show",r["sourceCommit"]+":"+BUILD_REQUEST,cwd=source_dir))
+    need(eligible_request(committed) and committed["version"]==r["version"],"Actual checkout build request version changed")
+    m=verify_development_pair(pair,r["sourceCommit"],r["version"])
     need(m["sha256"]==r["archiveSha256"] and m["sizeBytes"]==r["archiveSizeBytes"], "Test input ZIP no longer matches the shared authenticated snapshot")
     need(not out.exists() and not out.is_symlink(), "Expected fresh native Player directory")
     out.mkdir()
@@ -243,7 +273,7 @@ def text_file(path, limit=32*1024*1024):
 def complete(kind,receipt,evidence):
     r=validate_run(read_json(receipt))
     need(kind in PHASES and os.environ.get("GITHUB_JOB")==kind and os.environ.get("RUNNER_OS")=="Windows" and
-         os.environ.get("VERIFIED_BUILD_SHA")==r["sourceCommit"],"Wrong actual independent native job/source")
+         os.environ.get("VERIFIED_BUILD_SHA")==r["sourceCommit"] and os.environ.get("VERIFIED_VERSION")==r["version"],"Wrong actual independent native job/source/version")
     prefix="brand" if kind=="brand" else "portable"
     marker_prefix="STL_BRAND_STORAGE_PASS " if kind=="brand" else "STL_PORTABLE_CAREER_PASS "
     summary_name=prefix+"-native-result.txt"
@@ -259,7 +289,7 @@ def complete(kind,receipt,evidence):
              "STL_BRAND_STORAGE_FAIL" not in player and "STL_PORTABLE_CAREER_FAIL" not in player,
              "Missing exact success report and independent actual Player log marker for "+phase)
         if kind=="brand":
-            need("actual company/product Streamer Life; version "+VERSION in content, "Actual renamed Player identity/version not in receipt")
+            need("actual company/product Streamer Life; version "+r["version"] in content, "Actual renamed Player identity/version not in receipt")
         else:
             need("exact adjacent career, encoder, home, backup and mixer values" in content and
                  "Ordinary career absent; legacy settings unchanged." in content,"Actual portable path/ordinary isolation not in receipt")
@@ -285,11 +315,11 @@ def complete(kind,receipt,evidence):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="mode",required=True)
-    a=sub.add_parser("prepare");a.add_argument("run_id",type=int);a.add_argument("pair",type=Path);a.add_argument("receipt",type=Path);a.add_argument("--expected-source");a.add_argument("--expected-archive")
+    a=sub.add_parser("prepare");a.add_argument("run_id",type=int);a.add_argument("pair",type=Path);a.add_argument("receipt",type=Path);a.add_argument("--expected-source");a.add_argument("--expected-archive");a.add_argument("--expected-version")
     a=sub.add_parser("extract");a.add_argument("pair",type=Path);a.add_argument("receipt",type=Path);a.add_argument("source_dir",type=Path);a.add_argument("out",type=Path)
     a=sub.add_parser("complete");a.add_argument("kind",choices=PHASES);a.add_argument("receipt",type=Path);a.add_argument("evidence",type=Path)
     a=p.parse_args()
-    if a.mode=="prepare":prepare(a.run_id,a.pair,a.receipt,a.expected_source,a.expected_archive)
+    if a.mode=="prepare":prepare(a.run_id,a.pair,a.receipt,a.expected_source,a.expected_archive,a.expected_version)
     elif a.mode=="extract":extract(a.pair,a.receipt,a.source_dir,a.out)
     else:complete(a.kind,a.receipt,a.evidence)
 
