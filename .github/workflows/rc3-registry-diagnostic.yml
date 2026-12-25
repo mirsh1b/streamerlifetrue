@@ -1,0 +1,57 @@
+name: RC3 isolated legacy registry diagnosis (no release)
+on:
+  push:
+    branches: [diagnostic/rc3-legacy-registry]
+    paths:
+      - '.github/workflows/rc3-registry-diagnostic.yml'
+      - 'Tools/Rc3RegistryDiagnostic/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.ref == 'refs/heads/diagnostic/rc3-legacy-registry'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERIFIED_BUILD_SHA: daa801f34518f861fa2b71002ca3b8555b8e0ccb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools/Rc3RegistryDiagnostic
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: daa801f34518f861fa2b71002ca3b8555b8e0ccb
+          path: CandidateSource
+          sparse-checkout: |
+            Tools
+            Assets/StreamerLife/GameFlow
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Authenticate original immutable RC3 candidate (no Unity)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python Tools/Rc3RegistryDiagnostic/authenticate.py
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong diagnostic input'}
+          git -C CandidateSource fetch --depth=1 --no-tags origin refs/tags/game-0.1.2:refs/tags/game-0.1.2
+          if ($LASTEXITCODE -ne 0) {throw 'Official historical tag unavailable'}
+          if ((git -C CandidateSource rev-parse 'game-0.1.2^{commit}').Trim() -ne '8cf311a6fb1285890b7c2878e0400a05059bf88d') {throw 'Official historical tag changed'}
+      - name: Reproduce native legacy phase and inspect only six seeded settings
+        shell: pwsh
+        run: Tools/Rc3RegistryDiagnostic/Diagnose.ps1
+      - name: Retain diagnostic-only native logs and numeric settings observations
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc3-legacy-registry-diagnostic-only
+          path: |
+            Diagnostic/brand-legacy-Player.log
+            Diagnostic/brand-native-result.txt
+            Diagnostic/observations.txt
+          if-no-files-found: warn
+          retention-days: 3
