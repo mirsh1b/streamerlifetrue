@@ -44,7 +44,7 @@ function KnownFolderPrompt($process) {
     try {
         $condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty,[int]$process.Id)
         $windows=[System.Windows.Automation.AutomationElement]::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children,$condition)
-        $needle='Выберите папку игры и лаунчера. Старые файлы останутся на месте.'
+        $needle=(-join [char[]] @(1042,1099,1073,1077,1088,1080,1090,1077,32,1087,1072,1087,1082,1091,32,1080,1075,1088,1099,32,1080,32,1083,1072,1091,1085,1095,1077,1088,1072,46,32,1057,1090,1072,1088,1099,1077,32,1092,1072,1081,1083,1099,32,1086,1089,1090,1072,1085,1091,1090,1089,1103,32,1085,1072,32,1084,1077,1089,1090,1077,46))
         $nameCondition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,$needle)
         foreach($window in $windows) {
             if($window.Current.Name -eq $needle){return $true}
