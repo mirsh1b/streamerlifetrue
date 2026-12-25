@@ -11,9 +11,9 @@ foreach($path in @($legacy,$current,$oldCareer,$newCareer,'Diagnostic')){
 $known=[ordered]@{
  'afterSix.presentation.v1.look_h123'=[single]1.35
  'afterSix.presentation.v1.type_h124'=[single]1.2
- 'StreamerLife.Audio.master_h125'=[single].42
- 'StreamerLife.Audio.room_h126'=[single].34
- 'StreamerLife.Audio.ui_h127'=[single].53
+ 'StreamerLife.Audio.master_h125'=[single]0.42
+ 'StreamerLife.Audio.room_h126'=[single]0.34
+ 'StreamerLife.Audio.ui_h127'=[single]0.53
 }
 function Show-KnownValue($key,$name){
   $kind=$key.GetValueKind($name)
@@ -23,55 +23,11 @@ function Show-KnownValue($key,$name){
   $hex=if($raw -is [byte[]]){[Convert]::ToHexString($raw)}else{"not-byte-array"}
   "$name kind=$kind type=$type length=$len hex=$hex"
 }
-# Independent isolated synthetic scratch key: reproduce the original PowerShell
-# provider's write path and exact input expression before any game process.
-$scratch='HKCU:\Software\STL_RC3_ENCODING_DIAGNOSTIC_'+[Guid]::NewGuid().ToString('N')
-if(Test-Path -LiteralPath $scratch){throw 'Synthetic scratch collision'}
-New-Item -Path $scratch | Out-Null
-foreach($item in $known.GetEnumerator()){
-  $oldBytes=[BitConverter]::GetBytes([single]$item.Value)
-  "Original source BitConverter result $($item.Key) type=$($oldBytes.GetType().FullName) length=$($oldBytes.Length) hex=$([Convert]::ToHexString($oldBytes))"
-  New-ItemProperty -LiteralPath $scratch -Name $item.Key -Value $oldBytes -PropertyType Binary | Out-Null
-}
-$reg=Get-Item -LiteralPath $scratch
-try {foreach($name in $known.Keys){'Before Player, original PowerShell scratch '+(Show-KnownValue $reg $name)}} finally {$reg.Dispose()}
-# Keep authenticated source untouched; copy the reviewed original test, and replace
-# precisely its old seeding block with explicit native RegistryKey.SetValue calls.
-# This changed fixture may investigate a bug, not generate a qualification receipt.
-$original=Get-Content -LiteralPath 'CandidateSource/Tools/Invoke-BrandStorageSmoke.ps1' -Raw
-$replace=@'
-$values=@{}
-$known=[ordered]@{
- 'afterSix.presentation.v1.look_h123'=[single]1.35
- 'afterSix.presentation.v1.type_h124'=[single]1.2
- 'StreamerLife.Audio.master_h125'=[single].42
- 'StreamerLife.Audio.room_h126'=[single].34
- 'StreamerLife.Audio.ui_h127'=[single].53
-}
-$registry=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\Streamer Life True\Streamer Life True',$true)
-if(!$registry){throw 'Synthetic legacy key not created'}
-try {
- foreach($item in $known.GetEnumerator()){
-  [byte[]]$raw=[byte[]]::new(4)
-  [Buffer]::BlockCopy([single[]]@($item.Value),0,$raw,0,4)
-  $values[$item.Key]=$raw
-  $registry.SetValue($item.Key,$raw,[Microsoft.Win32.RegistryValueKind]::Binary)
-  $actual=$registry.GetValue($item.Key)
-  $kind=$registry.GetValueKind($item.Key)
-  $hex=[Convert]::ToHexString($actual)
-  "Corrected synthetic before Player $($item.Key): kind=$kind type=$($actual.GetType().FullName) length=$($actual.Length) hex=$hex"
-  if($kind -ne [Microsoft.Win32.RegistryValueKind]::Binary -or $actual -isnot [byte[]] -or $actual.Length -ne 4 -or $hex -cne [Convert]::ToHexString($raw)){throw 'Corrected binary fixture failed preverification'}
- }
- $registry.SetValue('afterSix.presentation.v1.calm_h128',[int]1,[Microsoft.Win32.RegistryValueKind]::DWord)
- if($registry.GetValueKind('afterSix.presentation.v1.calm_h128') -ne [Microsoft.Win32.RegistryValueKind]::DWord -or $registry.GetValue('afterSix.presentation.v1.calm_h128') -ne 1){throw 'Corrected calm fixture preverification failed'}
-}finally{$registry.Dispose()}
-'@
-$start=$original.IndexOf('$values=@{')
-$end=$original.IndexOf('[IO.File]::WriteAllText((Join-Path $fixture')
-if($start -lt 0 -or $end -le $start){throw 'Unexpected original fixture source'}
-$copy=$original.Substring(0,$start)+$replace+"`n"+$original.Substring($end)
-$script='CandidateSource/Tools/Invoke-BrandStorageDiagnostic.ps1'
-[IO.File]::WriteAllText((Join-Path (Get-Location) $script),$copy,[Text.UTF8Encoding]::new($false))
+# Confirm reviewed fix checkout itself before touching synthetic registry.
+if((git -C FixtureFix rev-parse HEAD).Trim() -cne '56510573e3768c0736a416764ba25ed284a34429' -or
+   (git -C FixtureFix rev-parse 'HEAD:Tools/Invoke-BrandStorageSmoke.ps1').Trim() -cne 'be758bdea3099022ca4b6a3478930794dd13e501' -or
+   (git -C FixtureFix rev-parse 'HEAD:Tools/prepare_native_brand_fixture.py').Trim() -cne '9397cfb13240f6bb5571b5e94006ab53ffc4ed9a'){throw 'Wrong exact reviewed fixture correction'}
+$script='FixtureFix/Tools/Invoke-BrandStorageSmoke.ps1'
 $observations='Diagnostic/observations.txt'
 $failed=$false
 try {
@@ -84,7 +40,7 @@ try {
   }
 }
 if(!(Test-Path -LiteralPath $legacy) -or !(Test-Path -LiteralPath 'Diagnostic' -PathType Container)){throw 'Expected generated synthetic key/evidence missing.'}
-"Corrected synthetic seed native RC3 reproduction. Original validation failed? $failed. Synthetic only; diagnostic, not qualification." | Set-Content -LiteralPath $observations
+"Corrected synthetic seed native RC3 reproduction. Original RC3 binary with independently corrected fixture failed? $failed. Synthetic only; diagnostic, not qualification." | Set-Content -LiteralPath $observations
 $key=Get-Item -LiteralPath $legacy
 try {
  foreach($name in @($known.Keys)+@('afterSix.presentation.v1.calm_h128')){
@@ -103,6 +59,8 @@ if(Test-Path -LiteralPath $sidecar -PathType Leaf){
     ("actual old-slot sidecar ${name}="+$v.ToString()) | Add-Content -LiteralPath $observations
   }
 }else{'actual old-slot sidecar absent' | Add-Content -LiteralPath $observations}
-& dotnet run --project 'Tools/Rc3RegistryDiagnostic/RegistryShim.csproj' -c Release | Tee-Object -FilePath $observations -Append
+& dotnet run --disable-build-servers -p:UseSharedCompilation=false --project 'Tools/Rc3RegistryDiagnostic/RegistryShim.csproj' -c Release | Tee-Object -FilePath $observations -Append
 if($LASTEXITCODE -ne 0){throw 'Exact-reader CoreCLR diagnostic failed'}
 Get-Content -LiteralPath $observations
+
+if($failed){throw 'Original RC3 native diagnostic did not pass both actual phases with corrected fixture.'}

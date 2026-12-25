@@ -28,6 +28,12 @@ jobs:
             Tools
             Assets/StreamerLife/GameFlow
           persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 56510573e3768c0736a416764ba25ed284a34429
+          path: FixtureFix
+          sparse-checkout: Tools
+          persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '8.0.x'
@@ -38,9 +44,9 @@ jobs:
         run: |
           python Tools/Rc3RegistryDiagnostic/authenticate.py
           if ($LASTEXITCODE -ne 0) {throw 'Wrong diagnostic input'}
-          git -C CandidateSource fetch --depth=1 --no-tags origin refs/tags/game-0.1.2:refs/tags/game-0.1.2
+          git -C FixtureFix fetch --depth=1 --no-tags origin refs/tags/game-0.1.2:refs/tags/game-0.1.2
           if ($LASTEXITCODE -ne 0) {throw 'Official historical tag unavailable'}
-          if ((git -C CandidateSource rev-parse 'game-0.1.2^{commit}').Trim() -ne '8cf311a6fb1285890b7c2878e0400a05059bf88d') {throw 'Official historical tag changed'}
+          if ((git -C FixtureFix rev-parse 'game-0.1.2^{commit}').Trim() -ne '8cf311a6fb1285890b7c2878e0400a05059bf88d') {throw 'Official historical tag changed'}
       - name: Reproduce native legacy phase and inspect only six seeded settings
         shell: pwsh
         run: Tools/Rc3RegistryDiagnostic/Diagnose.ps1
@@ -52,6 +58,9 @@ jobs:
           path: |
             Diagnostic/brand-legacy-Player.log
             Diagnostic/brand-native-result.txt
+            Diagnostic/brand-legacy.txt
+            Diagnostic/brand-current-Player.log
+            Diagnostic/brand-current.txt
             Diagnostic/observations.txt
           if-no-files-found: warn
           retention-days: 3
