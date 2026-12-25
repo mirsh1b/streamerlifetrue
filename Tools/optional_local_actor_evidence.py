@@ -44,6 +44,20 @@ def proof_pins(source,root=Path.cwd()):
     return found
 
 
+def require_current_verifier(client,source):
+    # A post-build correction to the canonical optional consumer must not
+    # silently manufacture a new canonical receipt for an old candidate.
+    # Manual diagnostics of historical artifacts belong to isolated,
+    # explicitly non-authorizing workflows. A coherent new candidate can
+    # use the canonical automatic/manual route with this same exact lock.
+    current=n.command("git","rev-parse","HEAD")
+    n.need(q.hex_value(current,q.HEX40) and current==os.environ.get("GITHUB_SHA"),
+           "Optional verifier checkout is not the actual trusted workflow source")
+    lock=tuple(dict.fromkeys((*q.STORAGE_LOCK,WORKFLOW,"Tools/optional_local_actor_evidence.py")))
+    n.need(client.trees(source,lock)==client.trees(current,lock),
+           "Canonical optional verifier changed since exact candidate; run only a separate non-authorizing historical diagnosis")
+
+
 def named_artifact(client,run,source,name):
     page=client.api(f"actions/runs/{run}/artifacts?per_page=100")
     rows=page["artifacts"]
@@ -127,6 +141,7 @@ def prepare(storage_run,out,expected_source="",expected_archive="",expected_vers
     n.need(n.command("git","rev-parse",source+"^{tree}")==original["sourceTreeSha"],"Wrong actual shared Development tree")
     n.need(n.verify_probe_source(Path.cwd(),source,original["version"])==original["probeBlobShas"],"Wrong actual original qualification probes")
     pins=proof_pins(source)
+    require_current_verifier(client,source)
     mandatory_trees=client.trees(source,q.STORAGE_LOCK)
     n.need(mandatory_trees==client.trees(sr["head_sha"],q.STORAGE_LOCK),"Original required evidence procedure changed")
     build=q.run_metadata(client,original["buildRunId"],original["buildRunAttempt"],n.UNITY_WORKFLOW,{"push","workflow_dispatch"})

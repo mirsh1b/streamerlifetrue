@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Authenticate one exact trusted-main reviewed RC2/RC3/RC4 Development artifact and qualify two independent
+"""Authenticate one exact trusted-main reviewed RC2/RC3/RC4/RC5 Development artifact and qualify two independent
 native storage probes. Never build Unity, run code from a PR, publish or manipulate real profiles.
 """
 from __future__ import annotations
@@ -21,7 +21,7 @@ REPO = "mirsh1b/streamerlifetrue"
 WORKFLOW = ".github/workflows/portable-game-evidence.yml"
 UNITY_WORKFLOW = ".github/workflows/unity-windows.yml"
 VERSION = "0.1.3-rc.2" # Legacy synthetic fixture default, not an implicit runtime selection
-SUPPORTED_VERSIONS = frozenset(("0.1.3-rc.2", "0.1.3-rc.3", "0.1.3-rc.4"))
+SUPPORTED_VERSIONS = frozenset(("0.1.3-rc.2", "0.1.3-rc.3", "0.1.3-rc.4", "0.1.3-rc.5"))
 REQUEST_PATH = ".github/release-requests/portable-game-evidence.json"
 BUILD_REQUEST = ".github/release-requests/windows-player.json"
 ARTIFACT = "Streamer-Life-True-Windows-x64-candidate"
@@ -63,6 +63,10 @@ RC4_PROBE_PINS = {
     "Tools/Invoke-BrandStorageSmoke.ps1": "be758bdea3099022ca4b6a3478930794dd13e501",
     "Tools/prepare_native_brand_fixture.py": "9397cfb13240f6bb5571b5e94006ab53ffc4ed9a"
 }
+# RC5 deliberately reuses the exact reviewed RC4 runtime/probe/writer
+# blobs, not a wildcard for later candidates. Its own manifest, source and
+# actual native log version must still be RC5.
+RC5_PROBE_PINS = {**RC4_PROBE_PINS}
 PHASES = {"brand": ("legacy", "current"), "adjacent": ("write", "read")}
 
 
@@ -132,7 +136,7 @@ def guarded_request(data):
          positive_int(data["buildRunId"]) and isinstance(data["expectedSource"],str) and HEX40.fullmatch(data["expectedSource"]) and
          isinstance(data["expectedArchiveSha256"],str) and HEX64.fullmatch(data["expectedArchiveSha256"]) and
          isinstance(data["expectedVersion"],str) and data["expectedVersion"] in SUPPORTED_VERSIONS,
-         "Trusted read-only request must bind a deliberate reviewed RC2, RC3 or RC4 actual Development run/source/archive/version")
+         "Trusted read-only request must bind a deliberate reviewed RC2, RC3, RC4 or RC5 actual Development run/source/archive/version")
     return data
 
 
@@ -155,7 +159,7 @@ def check_build_steps(jobs):
 
 def probe_pins(version):
     need(version in SUPPORTED_VERSIONS,"Unknown exact Development probe contract")
-    return {VERSION:PROBE_PINS, "0.1.3-rc.3":RC3_PROBE_PINS, "0.1.3-rc.4":RC4_PROBE_PINS}[version]
+    return {VERSION:PROBE_PINS, "0.1.3-rc.3":RC3_PROBE_PINS, "0.1.3-rc.4":RC4_PROBE_PINS, "0.1.3-rc.5":RC5_PROBE_PINS}[version]
 
 
 def verify_probe_source(repo_path, source, version=VERSION):
@@ -201,7 +205,7 @@ def materialize_outer(outer, artifact, pair):
 
 def verify_development_pair(pair,source,expected_version):
     m=verify("game",pair,source,allow_development=True)
-    need(isinstance(expected_version,str) and expected_version in SUPPORTED_VERSIONS and m["version"] == expected_version and m.get("buildKind") == "development", "Only the exact deliberate RC2/RC3/RC4 Development artifact may enter native tests")
+    need(isinstance(expected_version,str) and expected_version in SUPPORTED_VERSIONS and m["version"] == expected_version and m.get("buildKind") == "development", "Only the exact deliberate RC2/RC3/RC4/RC5 Development artifact may enter native tests")
     with zipfile.ZipFile(pair/ZIP) as z:
         for entry in z.infolist():
             name=PurePosixPath(entry.filename).name.casefold()
@@ -314,12 +318,13 @@ def complete(kind,receipt,evidence):
         need(content.startswith(marker) and re.search(r"(?m)^"+re.escape(marker)+r"\s*$",player) is not None and
              "STL_BRAND_STORAGE_FAIL" not in player and "STL_PORTABLE_CAREER_FAIL" not in player,
              "Missing exact success report and independent actual Player log marker for "+phase)
-        if r["version"] in ("0.1.3-rc.3","0.1.3-rc.4"):
-            identity=r"STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<(?:empty|null)>; configuredIdentifier=com\.streamerlifetrue\.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue\.exe; data=StreamerLifeTrue_Data; version="+re.escape(r["version"])
-            actual_identity=re.search(r"(?m)^"+identity+r"\s*$",player)
-            actual_pass=re.search(r"(?m)^"+re.escape(marker)+r"\s*$",player)
-            need(actual_identity is not None and actual_pass is not None and actual_identity.start()<actual_pass.start(),
-                 "Missing actual Windows native configured identity and observed empty runtime API before success")
+        if r["version"]!=VERSION:
+            # RC3+ uses the exact same source-proven phase semantics as the
+            # release/optional consumer: brand has two identical Win32
+            # identity observations bracketing bootstrap, adjacent only one.
+            # Keep historical RC2 behavior for diagnostic records only.
+            from qualified_portable_game import validate_phase_log
+            validate_phase_log(player,kind,r["version"],marker)
         if kind=="brand":
             need("actual company/product Streamer Life; version "+r["version"] in content, "Actual renamed Player identity/version not in receipt")
         else:
@@ -330,7 +335,7 @@ def complete(kind,receipt,evidence):
     need({f.name for f in evidence.iterdir()}==expected,"Refuse unrelated fixture contents in native evidence upload")
     summary=text_file(evidence/summary_name,8192).splitlines()
     final_brand="PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+r["sourceCommit"]+". No GPU benchmark or automatic NVIDIA recognition."
-    if r["version"] in ("0.1.3-rc.3","0.1.3-rc.4"):
+    if r["version"]!=VERSION:
         final_brand=final_brand.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
     final_portable="PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+r["sourceCommit"]+". No shipping marker or GPU benchmark."
     if kind=="brand":

@@ -22,7 +22,7 @@ on:
         description: Exact already-qualified Development version
         required: true
         type: choice
-        options: [0.1.3-rc.2, 0.1.3-rc.3, 0.1.3-rc.4]
+        options: [0.1.3-rc.2, 0.1.3-rc.3, 0.1.3-rc.4, 0.1.3-rc.5]
   push:
     branches: [main]
     paths: ['.github/release-requests/optional-local-actor-proof.json']
@@ -71,7 +71,7 @@ jobs:
           import json, pathlib, re
           r=json.loads(pathlib.Path('.github/release-requests/optional-local-actor-proof.json').read_text())
           assert set(r)=={'schemaVersion','action','storageRunId','expectedSource','expectedArchiveSha256','expectedVersion'} and r['schemaVersion']==1 and r['action']=='verify-only'
-          assert type(r['storageRunId']) is int and 0<r['storageRunId']<10**20 and re.fullmatch('[a-f0-9]{40}',r['expectedSource']) and re.fullmatch('[a-f0-9]{64}',r['expectedArchiveSha256']) and r['expectedVersion'] in ('0.1.3-rc.2','0.1.3-rc.3','0.1.3-rc.4')
+          assert type(r['storageRunId']) is int and 0<r['storageRunId']<10**20 and re.fullmatch('[a-f0-9]{40}',r['expectedSource']) and re.fullmatch('[a-f0-9]{64}',r['expectedArchiveSha256']) and r['expectedVersion'] in ('0.1.3-rc.2','0.1.3-rc.3','0.1.3-rc.4','0.1.3-rc.5')
           PY
             STORAGE_RUN="$(jq -er .storageRunId .github/release-requests/optional-local-actor-proof.json)"
             EXACT_SOURCE="$(jq -er .expectedSource .github/release-requests/optional-local-actor-proof.json)"
