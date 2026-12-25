@@ -1,0 +1,64 @@
+name: Publish qualified portable launcher 1.2.1 (no rebuild)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-requests/launcher-1.2.1.json']
+  workflow_dispatch:
+    inputs:
+      qa_run:
+        description: Successful combined native-migration and old-sender run
+        required: true
+        type: string
+      qa_sha:
+        description: Exact isolated QA workflow commit
+        required: true
+        type: string
+      candidate_source:
+        description: Exact qualified candidate commit already in main history
+        required: true
+        type: string
+      candidate_zip_sha256:
+        description: Exact qualified candidate ZIP SHA256
+        required: true
+        type: string
+      publish:
+        description: Explicitly stage & promote the qualified release (false only verifies)
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: ordinary-launcher-121-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      QA_RUN: ${{ inputs.qa_run }}
+      QA_SHA: ${{ inputs.qa_sha }}
+      CANDIDATE_SOURCE: ${{ inputs.candidate_source }}
+      CANDIDATE_ZIP_SHA256: ${{ inputs.candidate_zip_sha256 }}
+      APPROVED_PUBLISH: ${{ inputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact migration + sender receipts and draft pair before any visibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" = push ]]; then
+            python3 Tools/publish_portable_launcher121.py --request .github/release-requests/launcher-1.2.1.json
+            exit 0
+          fi
+          args=()
+          if [[ "$APPROVED_PUBLISH" = 'true' ]]; then args+=(--publish); fi
+          python3 Tools/publish_portable_launcher121.py --qa-run "$QA_RUN" --qa-sha "$QA_SHA" --source "$CANDIDATE_SOURCE" --sha256 "$CANDIDATE_ZIP_SHA256" "${args[@]}"
+      - name: Keep release signal separate until independently reviewed
+        run: echo "No source build, no Unity, no signal mutations. Integrator must verify receipt before updating launcherTag."
