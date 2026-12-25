@@ -62,6 +62,27 @@ internal static class AlphaLayoutChecks
         Reject(Packet(4,2,0,0,Pattern)[..^1],"truncated coverage");
         Reject(Packet(4,2,0,0,Pattern).Concat(new byte[]{0}).ToArray(),"trailing coverage");
         Reject(new byte[StudioActorData.MaxBytes+1],"bounded packet");
+        // Real temporary files with synthetic STAC4 bytes. No caller path, user model,
+        // PlayerPrefs, capture or network. Normal play chooses portable/standalone
+        // path; evidence opts out before it can resolve even an invalid provided root.
+        string root=Path.Combine(Path.GetTempPath(),"stl-actor-fixture-"+Guid.NewGuid().ToString("N"));
+        string data=Path.Combine(root,"Game","StreamerLifeTrue_Data"),save=Path.Combine(root,"Save");
+        string portable=Path.Combine(save,"Avatar","Presenter.studioactor"),ordinary=Path.Combine(root,"Game","Avatar","Presenter.studioactor");
+        try
+        {
+            Directory.CreateDirectory(data);Directory.CreateDirectory(Path.GetDirectoryName(portable));Directory.CreateDirectory(Path.GetDirectoryName(ordinary));
+            File.WriteAllBytes(portable,Packet(4,2,1,0,Pattern));File.WriteAllBytes(ordinary,Packet(4,1,0,16384,Half));
+            var p=StudioAvatarPath.ForNormalPlay(new[]{"-streamerSaveRoot",save},data);
+            var q=StudioAvatarPath.ForNormalPlay(Array.Empty<string>(),data);
+            Check(p==portable&&q==ordinary,"normal game resolves exactly adjacent Save or local standalone avatar");
+            var blend=StudioActorData.Parse(File.ReadAllBytes(p)).Parts.Single();
+            var mask=StudioActorData.Parse(File.ReadAllBytes(q)).Parts.Single();
+            Check(blend.AlphaMode==StudioActorData.SurfaceAlpha.Blend&&blend.Alpha.SequenceEqual(Pattern)&&blend.DoubleSided,"exact portable file parses STAC4 blended RGBA");
+            Check(mask.AlphaMode==StudioActorData.SurfaceAlpha.Mask&&mask.Alpha.SequenceEqual(Half)&&!mask.DoubleSided,"standalone file independent of portable one");
+            foreach(string probe in new[]{"-probeApartmentPlayer","-probeStreamerApartment","-probeStreamerDesktop","-probeBrandStorage","-probePortableCareer","-probeVirtualEntertainment","-probeStreamerEntertainment"})
+                Check(StudioAvatarPath.ForNormalPlay(new[]{"-streamerSaveRoot",save,probe},data)==null,"diagnostics bypass BOTH installed likeness files "+probe);
+        }
+        finally{if(Directory.Exists(root))Directory.Delete(root,true);}
         return count;
     }
     internal static int RunPacked(string[] paths)
