@@ -1,0 +1,75 @@
+"""Synthetic receipt/marker tests only; no Unity, private asset, real profile or GitHub writes."""
+import contextlib,io,json,os,tempfile,unittest
+from pathlib import Path
+from unittest.mock import patch
+import native_storage_evidence as n
+import optional_local_actor_evidence as o
+
+SRC="a"*40
+ZIP="b"*64
+TREE="c"*40
+RUN=20
+STORAGE=30
+
+def env():
+    return {"GITHUB_ACTIONS":"true","GITHUB_REPOSITORY":n.REPO,"GITHUB_REF":"refs/heads/main",
+            "GITHUB_RUN_ID":str(RUN),"GITHUB_RUN_ATTEMPT":"1","GITHUB_JOB":"optional",
+            "RUNNER_OS":"Windows","VERIFIED_BUILD_SHA":SRC}
+
+def mandatory():
+    return dict(schemaVersion=1,repo=n.REPO,workflowPath=n.WORKFLOW,workflowRunId=STORAGE,workflowRunAttempt=1,
+                buildRunId=10,buildRunAttempt=1,sourceCommit=SRC,sourceTreeSha=TREE,archiveSha256=ZIP,archiveSizeBytes=42,
+                version=n.VERSION,buildKind="development",candidateArtifactId=9,candidateArtifactSha256="sha256:"+"d"*64,
+                probeBlobShas=n.PROBE_PINS,shippingMarkerPresent=False)
+
+def snapshot():
+    return dict(schemaVersion=1,repo=n.REPO,workflowPath=o.WORKFLOW,workflowRunId=RUN,workflowRunAttempt=1,
+                storageWorkflowRunId=STORAGE,storageWorkflowRunAttempt=1,sharedInputArtifactId=8,
+                sharedInputArtifactSha256="sha256:"+"d"*64,requiredStorageEvidence={"brand":{},"adjacent":{}},
+                buildRunId=10,buildRunAttempt=1,sourceCommit=SRC,sourceTreeSha=TREE,archiveSha256=ZIP,archiveSizeBytes=42,
+                version=n.VERSION,buildKind="development",candidateArtifactId=9,candidateArtifactSha256="sha256:"+"d"*64,
+                shippingMarkerPresent=False,reviewedFixtureBlobShas=o.PINS,fixtureKind="generated-neutral-source-only")
+
+class OptionalNativeTests(unittest.TestCase):
+    def setUp(self):
+        temp=tempfile.TemporaryDirectory(prefix="stl-opt-evidence-test-");self.addCleanup(temp.cleanup)
+        self.root=Path(temp.name);self.snap=self.root/o.SNAPSHOT;n.write_json(self.snap,snapshot())
+        self.evidence=self.root/"evidence";self.evidence.mkdir()
+        self.log=self.evidence/o.LOG;self.summary=self.evidence/o.SUMMARY
+        self.log.write_text("STL_BOOTSTRAP_READY: synthetic fixture\nSTL_OPTIONAL_STUDIOACTOR_READY "+n.VERSION+"\n",encoding="utf-8")
+        self.summary.write_text("PASS: actual ordinary native Development Player accepted anonymous self-authored local STAC4 mesh and exited 0; exact verified build SHA "+SRC+".\n",encoding="utf-8")
+    def test_original_mandatory_snapshot_cannot_mix_run_or_release(self):
+        r=mandatory();self.assertEqual(o.storage_input(r,STORAGE,1),r)
+        for changed in (dict(workflowRunId=STORAGE+1),dict(workflowRunAttempt=2),dict(version="0.1.3"),dict(buildKind="release"),
+                        dict(probeBlobShas={}),dict(shippingMarkerPresent=True),dict(archiveSha256="wrong")):
+            with self.assertRaises(ValueError):o.storage_input({**r,**changed},STORAGE,1)
+    def test_exact_optional_log_and_summary(self):
+        with patch.dict(os.environ,env(),clear=True), contextlib.redirect_stdout(io.StringIO()):
+            o.complete(self.snap,self.evidence)
+        r=n.read_json(self.evidence/"OptionalLocalActorReceipt.json")
+        self.assertTrue(r["passed"]);self.assertEqual(r["storageWorkflowRunId"],STORAGE)
+        self.assertEqual(r["logSha256"],n.sha(self.log))
+    def test_no_actual_log_or_clean_exit_report_means_no_success(self):
+        orig=self.log.read_text(encoding="utf-8");summary=self.summary.read_text(encoding="utf-8")
+        with patch.dict(os.environ,env(),clear=True):
+            for text in ("STL_BOOTSTRAP_READY:\n","STL_OPTIONAL_STUDIOACTOR_READY "+n.VERSION+"\n",
+                         orig+"NullReferenceException: bad\n",orig.replace(n.VERSION,"0.1.3")):
+                self.log.write_text(text,encoding="utf-8")
+                with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+            self.log.write_text(orig,encoding="utf-8")
+            for text in ("FAIL: bad",summary.replace(SRC,"f"*40)):
+                self.summary.write_text(text,encoding="utf-8")
+                with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+        self.assertFalse((self.evidence/"OptionalLocalActorReceipt.json").exists())
+    def test_extra_fixture_file_refused(self):
+        (self.evidence/"fixture-extra.bin").write_bytes(b"synthetic inert")
+        with patch.dict(os.environ,env(),clear=True):
+            with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+    def test_stale_optional_workflow_or_different_job_rejected(self):
+        for altered in ({"GITHUB_RUN_ID":str(RUN+1)},{"GITHUB_JOB":"brand"},{"VERIFIED_BUILD_SHA":"f"*40}):
+            with patch.dict(os.environ,{**env(),**altered},clear=True):
+                with self.assertRaises(ValueError):o.complete(self.snap,self.evidence)
+
+if __name__=="__main__":
+    print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
+    unittest.main()

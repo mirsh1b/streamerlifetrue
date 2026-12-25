@@ -1,0 +1,150 @@
+name: Optional local neutral actor ordinary native evidence
+on:
+  workflow_run:
+    workflows: [Portable game storage native evidence]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      storage_run_id:
+        description: Exact successful mandatory native storage evidence run ID
+        type: string
+        required: true
+      expected_source:
+        description: Exact already-qualified Development source
+        type: string
+        required: true
+      expected_archive_sha256:
+        description: Exact already-qualified Development full ZIP SHA256
+        type: string
+        required: true
+  push:
+    branches: [main]
+    paths: ['.github/release-requests/optional-local-actor-proof.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ordinary-optional-neutral-${{ github.event.workflow_run.id || inputs.storage_run_id || github.sha }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: >
+      github.repository == 'mirsh1b/streamerlifetrue' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      eligible: ${{ steps.original.outputs.eligible }}
+      source: ${{ steps.original.outputs.source }}
+      version: ${{ steps.original.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Reverify exact two mandatory native receipts and same original Player for optional proof only
+        id: original
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STORAGE_RUN: ${{ github.event.workflow_run.id || inputs.storage_run_id }}
+          EXACT_SOURCE: ${{ inputs.expected_source }}
+          EXACT_ARCHIVE: ${{ inputs.expected_archive_sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 - <<'PY'
+          import json, pathlib, re
+          r=json.loads(pathlib.Path('.github/release-requests/optional-local-actor-proof.json').read_text())
+          assert set(r)=={'schemaVersion','action','storageRunId','expectedSource','expectedArchiveSha256'} and r['schemaVersion']==1 and r['action']=='verify-only'
+          assert type(r['storageRunId']) is int and 0<r['storageRunId']<10**20 and re.fullmatch('[a-f0-9]{40}',r['expectedSource']) and re.fullmatch('[a-f0-9]{64}',r['expectedArchiveSha256'])
+          PY
+            STORAGE_RUN="$(jq -er .storageRunId .github/release-requests/optional-local-actor-proof.json)"
+            EXACT_SOURCE="$(jq -er .expectedSource .github/release-requests/optional-local-actor-proof.json)"
+            EXACT_ARCHIVE="$(jq -er .expectedArchiveSha256 .github/release-requests/optional-local-actor-proof.json)"
+          fi
+          python3 Tools/optional_local_actor_evidence.py prepare "$STORAGE_RUN" ExactInput --expected-source "$EXACT_SOURCE" --expected-archive "$EXACT_ARCHIVE"
+      - name: Retain same authenticated Player input for third independent job
+        if: steps.original.outputs.eligible == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: optional-local-actor-pinned-input
+          path: |
+            ExactInput/RuntimePair/StreamerLifeTrue-Windows-x64.zip
+            ExactInput/RuntimePair/streamerlifetrue-win-x64.json
+            ExactInput/OptionalLocalActorRun.json
+          if-no-files-found: error
+          retention-days: 1
+  optional:
+    needs: prepare
+    if: needs.prepare.outputs.eligible == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERIFIED_BUILD_SHA: ${{ needs.prepare.outputs.source }}
+      VERIFIED_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools
+          persist-credentials: false
+      - name: Checkout the actual exact Development source and reviewed synthetic fixture generator
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          path: CandidateSource
+          sparse-checkout: |
+            Tools
+            Assets/StreamerLife/Persistence
+            Assets/StreamerLife/Simulation
+            Assets/StreamerLife/Computer/Formats
+            Assets/StreamerLife/Workstation
+          persist-credentials: false
+      - name: Setup .NET 8 for only the wholly authored neutral mathematical fixture
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: optional-local-actor-pinned-input
+          path: Input
+      - name: Verify same Player and exact reviewed ordinary neutral test source
+        shell: pwsh
+        run: |
+          python Tools/optional_local_actor_evidence.py extract Input/OptionalLocalActorRun.json Input/RuntimePair CandidateSource VerifiedPlayer
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong optional native input'}
+      - name: Run actual ordinary native Player with authored neutral STAC4 and clean exit
+        shell: pwsh
+        run: |
+          CandidateSource/Tools/Invoke-LocalStudioActorSmoke.ps1 -GameDirectory VerifiedPlayer -EvidenceDirectory NativeOptionalEvidence -ExpectedVersion $env:VERIFIED_VERSION
+      - name: Create exact ordinary optional neutral native receipt
+        shell: pwsh
+        run: |
+          python Tools/optional_local_actor_evidence.py complete Input/OptionalLocalActorRun.json NativeOptionalEvidence
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong optional actual native result'}
+      - name: Retain separate optional result only (never actor packet, Save or image)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: optional-local-actor-native-evidence
+          path: |
+            NativeOptionalEvidence/OptionalLocalActorReceipt.json
+            NativeOptionalEvidence/ordinary-local-actor-result.txt
+            NativeOptionalEvidence/ordinary-local-actor-Player.log
+          if-no-files-found: error
+          retention-days: 7
+      - name: Retain optional failure diagnostics without valid receipt
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: optional-local-actor-diagnostic-only
+          path: |
+            NativeOptionalEvidence/ordinary-local-actor-result.txt
+            NativeOptionalEvidence/ordinary-local-actor-Player.log
+          if-no-files-found: warn
+          retention-days: 7
