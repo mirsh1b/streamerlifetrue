@@ -42,12 +42,12 @@ namespace StreamerLifeTrue
             lobby=Mathf.Clamp(lobby,0,ArenaRules.MaxLobby(career.ArenaWins));
         }
         private string EquippedArenaPcId=>career?.Profile.EquippedEquipmentId(EquipmentCategory.PC)??EquipmentCatalog.StarterPc;
-        private void UpdateArenaDemand()=>arenaStage?.SetSurfaceDemand(EquippedArenaPcId,captured,IsDirectMonitor&&!DirectSide);
+        private void UpdateArenaDemand()=>arenaStage?.SetSurfaceDemand(EquippedArenaPcId,captured,IsDirectMonitor&&!DirectSide,career?.Profile.GameQualityHeight??0);
         private bool ReadyStage()
         {
             if(arenaStage!=null){UpdateArenaDemand();return true;}
             if(stageUnavailable||!seated)return false;
-            try{arenaStage=new ContourStage(transform,pcId:EquippedArenaPcId);UpdateArenaDemand();return true;}
+            try{arenaStage=new ContourStage(transform,pcId:EquippedArenaPcId,requestedHeight:career?.Profile.GameQualityHeight??0);UpdateArenaDemand();return true;}
             catch(Exception e){stageUnavailable=true;Debug.LogError("Не удалось открыть КОНТУР: "+e.Message);return false;}
         }
         private ContourRound CurrentMap()

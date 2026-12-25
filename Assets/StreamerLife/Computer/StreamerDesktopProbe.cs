@@ -224,6 +224,7 @@ namespace StreamerLifeTrue
             yield return IndependentDesktopPhase("presenter condition",view,VerifyHostCondition(anchor,view));
             yield return IndependentDesktopPhase("window lifecycle",view,VerifyWindowLifecycle(anchor,view));
             yield return IndependentDesktopPhase("live departure",view,VerifyDepartureAndStanding(anchor,view));
+            yield return IndependentDesktopPhase("installed game graphics",view,VerifyGameGraphicsSettings(anchor,view));
         }
         IEnumerator VerifyDepartureAndStanding(Transform anchor,Camera view)
         {

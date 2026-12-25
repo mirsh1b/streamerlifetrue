@@ -45,15 +45,21 @@ namespace StreamerLifeTrue
             int row=0;
             foreach(var product in EquipmentCatalog.Items){
                 if(product.Category!=item.Category)continue;
-                var choice=product;float y=126+row++*70;
+                var choice=product;bool compact=item.Category==EquipmentCategory.PC;
+                // Five PC tiers must fit above the actual taskbar (the old 70px rows
+                // put the Flagship entry outside this 410px catalogue panel).
+                float rowHeight=compact?52:64,y=126+row++*(compact?55:70);
                 Transform panel;
                 if(choice.Id==item.Id){
-                    panel=ui.Fill(list,"Текущее устройство",8,y,415,64,DeskPalette.Panel).transform;
-                    ui.Fill(panel,"Маркер выбора",0,0,3,64,DeskPalette.White);
-                }else panel=ui.Button(list,"Устройство "+choice.Id,8,y,415,64,"",()=>ViewEquipment(choice.Id)).transform;
-                SingleLineTitle(ui.Label(panel,"Название",10,2,395,31,choice.Name,17,true),choice.Name);
+                    panel=ui.Fill(list,"Текущее устройство",8,y,415,rowHeight,DeskPalette.Panel).transform;
+                    ui.Fill(panel,"Маркер выбора",0,0,3,rowHeight,DeskPalette.White);
+                }else panel=ui.Button(list,"Устройство "+choice.Id,8,y,415,rowHeight,"",()=>ViewEquipment(choice.Id)).transform;
+                var title=ui.Label(panel,"Название",10,compact?0:2,395,compact?27:31,choice.Name,17,true);
+                // Known short PC names keep responsive best-fit in the denser row, rather
+                // than the arbitrary-title helper forcing a tall 130% line into 27px.
+                if(!compact)SingleLineTitle(title,choice.Name);
                 string label=p.EquippedEquipmentId(choice.Category)==choice.Id?"Выбрано":p.IsEquipmentOwned(choice.Id)?"В коллекции":p.PendingEquipmentId==choice.Id?"Оплачено":StreamRules.Rubles(choice.PriceRubles);
-                ui.Label(panel,"Цена и состояние",10,34,395,29,label,16,false,DeskPalette.Soft);
+                ui.Label(panel,"Цена и состояние",10,compact?27:34,395,compact?24:29,label,compact?15:16,false,DeskPalette.Soft);
             }
             var detail=DeskWidgets.Box(body,"Паспорт устройства",447,88,665,410);
             ui.Fill(detail,"Фон",0,0,665,410,DeskPalette.Base);
