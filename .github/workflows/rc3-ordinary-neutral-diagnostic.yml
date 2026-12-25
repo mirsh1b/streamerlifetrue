@@ -1,0 +1,57 @@
+name: RC3 ordinary local neutral actor diagnosis (no release)
+on:
+  push:
+    branches: [diagnostic/rc3-ordinary-local-neutral]
+    paths:
+      - '.github/workflows/rc3-ordinary-neutral-diagnostic.yml'
+      - 'Tools/Rc3NeutralDiagnostic/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ordinary-neutral-diagnostic:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.ref == 'refs/heads/diagnostic/rc3-ordinary-local-neutral'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      VERIFIED_BUILD_SHA: daa801f34518f861fa2b71002ca3b8555b8e0ccb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: Tools/Rc3NeutralDiagnostic
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: daa801f34518f861fa2b71002ca3b8555b8e0ccb
+          path: CandidateSource
+          sparse-checkout: |
+            Tools
+            Assets/StreamerLife/Persistence
+            Assets/StreamerLife/Simulation
+            Assets/StreamerLife/Computer/Formats
+            Assets/StreamerLife/Workstation
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Authenticate original RC3 and exact genuine adjacent proof (not brand qualification)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python Tools/Rc3NeutralDiagnostic/authenticate.py
+          if ($LASTEXITCODE -ne 0) {throw 'Wrong diagnostic input'}
+      - name: Run original ordinary local generated neutral STAC4 fixture (no private data)
+        shell: pwsh
+        run: |
+          CandidateSource/Tools/Invoke-LocalStudioActorSmoke.ps1 -GameDirectory VerifiedPlayer -EvidenceDirectory Diagnostic -ExpectedVersion '0.1.3-rc.3'
+      - name: Retain diagnostic-only neutral ordinary native log and summary (no eligibility receipt)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc3-neutral-ordinary-diagnostic-only
+          path: |
+            Diagnostic/ordinary-local-actor-Player.log
+            Diagnostic/ordinary-local-actor-result.txt
+          if-no-files-found: warn
+          retention-days: 3
