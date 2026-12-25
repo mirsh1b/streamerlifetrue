@@ -40,6 +40,9 @@ jobs:
           python3 Tools/test_release_asset_plan.py
           python3 Tools/test_qualified_game_tree.py
           python3 Tools/test_windows_warp_matrix.py
+          python3 Tools/test_shipping_native_evidence.py
+          python3 Tools/test_game_promotion_request.py
+          python3 Tools/test_launcher_save_choice_evidence.py
           python3 Tools/test_qualified_portable_game.py
           python3 Tools/test_native_storage_evidence.py
           python3 Tools/test_optional_local_actor_evidence.py
@@ -52,6 +55,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Compile the domain against Unity-compatible .NET Standard 2.1 / C# 9
         run: dotnet build 'Assets/StreamerLife/Simulation/Tests~/Compatibility/DomainCompatibility.csproj' --configuration Release
+      - name: Validate later desktop scenarios against the actual domain (not a native UI test)
+        run: dotnet run --project Tools/PostLayoutChecks/PostLayoutChecks.csproj --configuration Release
       - name: Run pure simulation and persistence checks
         if: ${{ hashFiles('Assets/StreamerLife/Simulation/Tests~/SimulationSmoke.csproj') != '' }}
         env:
