@@ -10,12 +10,18 @@ namespace StreamerLifeTrue
         Transform camera, controller, tower;
         Transform[] fans=Array.Empty<Transform>();
         string cameraId="camera_none", towerId="pc_starter", controllerId="controller_none";
+        internal SceneConsolePanel Console {get;private set;}
         public Transform Lens {get;private set;}
         readonly Transform framing; StudioActor actor;
         public Transform Subject => actor && actor.Subject ? actor.Subject : framing;
         bool seated;
-        public void SetPerformerSeated(bool value){seated=value;if(actor && actor.gameObject.activeSelf!=value)actor.gameObject.SetActive(value);}
-        public void Animate(float dt,bool live){ if(actor && seated)actor.Animate(dt,live); }
+        public void SetPerformerSeated(bool value)
+        {
+            seated=value;bool visible=value&&camera;
+            if(actor&&actor.gameObject.activeSelf!=visible)
+            {if(!visible)actor.ResetMotion();actor.gameObject.SetActive(visible);}
+        }
+        public void Animate(float dt,StudioMotionInput pose){if(actor&&actor.isActiveAndEnabled)actor.Animate(dt,pose);}
         public StudioDevices(WorkstationRig rig)
         {
             this.rig=rig;
@@ -53,22 +59,26 @@ namespace StreamerLifeTrue
                     if(!camera){bool desk=c=="camera_cinema";camera=OriginalStudioCamera.Create(desk?rig.transform:rig.Monitor,c,out lens);camera.localPosition=desk?new Vector3(.330f,.7401f,.273f):new Vector3(0,.452f,-.026f);}
                     if(camera){
                         if(!actor){var renderer=rig.Monitor.GetComponent<Renderer>();if(renderer && renderer.sharedMaterial)actor=StudioActor.Create(rig.transform,renderer.sharedMaterial);}
-                        SetPerformerSeated(seated);
                         Lens=Point("StudioLens",camera,lens);
                     Lens.rotation=Quaternion.LookRotation(Subject.position-Lens.position,rig.transform.up);}
                 }
-                cameraId=c;
+                SetPerformerSeated(seated);cameraId=c;
             }
             if(k!=controllerId)
             {
-                Remove(ref controller);
-                if(k=="controller_compact"){controller=Make("SceneController",rig.transform,Vector3.zero);if(!controller)controller=OriginalDesktopHardware.Controller(rig.transform);controller.localPosition=new Vector3(-.330f,.7402f,-.176f);}
+                Console=null;Remove(ref controller);
+                if(k=="controller_compact")
+                {
+                    // The editable, articulated original is shared with the store; a single baked mesh cannot depress a cap.
+                    controller=OriginalDesktopHardware.Controller(rig.transform);
+                    controller.localPosition=new Vector3(-.330f,.7402f,-.176f);Console=new SceneConsolePanel(controller);
+                }
                 controllerId=k;
             }
             if(p!=towerId)
             {
                 fans=Array.Empty<Transform>();Remove(ref tower);
-                string model=p=="pc_creator"?"PcCreator":p=="pc_performance"?"PcPerformance":p=="pc_flagship"?"PcFlagship":null;
+                string model=p=="pc_creator"?"PcCreator":p=="pc_performance"?"PcPerformance":p=="pc_studio_ultra"?"PcStudioUltra":p=="pc_flagship"?"PcFlagship":null;
                 // Keep the original collider and audio mount stable, change only its visible assembly.
                 var stock=rig.Pc.GetComponent<Renderer>();
                 if(stock)stock.enabled=true;
@@ -89,6 +99,7 @@ namespace StreamerLifeTrue
         }
         public void Tick(float dt)
         {
+            Console?.Tick(dt);
             if(dt<=0 || fans.Length==0)return;
             for(int i=0;i<fans.Length;i++)if(fans[i])fans[i].Rotate(Vector3.up,520f*Mathf.Min(dt,.1f),Space.Self);
         }

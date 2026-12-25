@@ -17,6 +17,18 @@ namespace StreamerLifeTrue
         private readonly Transform old,swivel,lift,reach,capsule;
         private readonly Transform[] guides;
         private readonly Mesh[] owned;
+        readonly SkinnedMeshRenderer stand;
+        Transform broadcast;Mesh broadcastArm;bool equippedBroadcast;
+        public void SetBroadcastCapsule(bool value)
+        {
+            if(equippedBroadcast==value)return;
+            if(value && !broadcast){
+                broadcastArm=BroadcastCapsuleVisual.ArmOnly(owned[0],spec.runs);
+                broadcast=BroadcastCapsuleVisual.Create(capsule);
+            }
+            if(broadcast)broadcast.gameObject.SetActive(value);
+            stand.sharedMesh=value?broadcastArm:owned[0];equippedBroadcast=value;
+        }
         private readonly Vector3 home;private readonly Quaternion orientation;
         private bool target;private float phase,velocity;
         private Func<Vector2,float> supportHeight;
@@ -41,6 +53,7 @@ namespace StreamerLifeTrue
                 WorkstationSkin.Flexible(highCable,new[]{table,lift,reach,capsule},spec.studioGuide),
                 WorkstationSkin.Flexible(lowCable,new[]{table,low,guides[0],guides[1],guides[2]},spec.budgetGuide)
             };
+            stand=high.GetComponentInChildren<SkinnedMeshRenderer>(true);
         }
         private static Transform Child(Transform parent,string label,Vector3 p)
         { var t=new GameObject(label).transform;t.SetParent(parent,false);t.localPosition=p;return t; }
@@ -74,6 +87,7 @@ namespace StreamerLifeTrue
         }
         public void Dispose()
         {
+            if(broadcastArm){if(Application.isPlaying)UnityEngine.Object.Destroy(broadcastArm);else UnityEngine.Object.DestroyImmediate(broadcastArm);}
             foreach(var mesh in owned)if(mesh)
             { if(Application.isPlaying)UnityEngine.Object.Destroy(mesh);else UnityEngine.Object.DestroyImmediate(mesh); }
         }

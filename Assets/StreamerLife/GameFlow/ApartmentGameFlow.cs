@@ -175,6 +175,7 @@ namespace StreamerLifeTrue
                             if(ComputerView==ComputerViewMode.Focus)RequestComputerView(ComputerViewMode.Physical);
                             else RequestStandAtComputer();
                         }
+                        else ReadDeskSceneSwitch(ref hint);
                     }
                     else if (Mode == ApartmentMode.Seating || Mode == ApartmentMode.Standing) Travel();
                 }
@@ -182,7 +183,7 @@ namespace StreamerLifeTrue
             bool showWalking=walking&&!IsPaused&&Mode==ApartmentMode.Walking;
             if(!showWalking)aimHint.Invalidate();
             if(showWalking&&hint==null&&Career.Profile.HoldingFood)hint="F   Съесть порцию";
-            overlay.SetHud(showWalking,showWalking?HomeHudGoal(world.Goal):null,hint,Time.unscaledTime<noticeUntil?notice:null);
+            overlay.SetHud(showWalking||CanInspectConsole,showWalking?HomeHudGoal(world.Goal):null,hint,Time.unscaledTime<noticeUntil?notice:null);
         }
 
         void LateUpdate()
@@ -216,7 +217,7 @@ namespace StreamerLifeTrue
                 if(activeFrameSeconds>0f)using(ApartmentPerf.Career.Auto())Career.Advance(activeFrameSeconds);
             }
             world.Sync(Career);hardware.Sync(Career.Profile,Mode==ApartmentMode.Computer);
-            SyncPhysicalDisplays();world.MoveParcel();
+            SyncPhysicalDisplays();world.MoveParcel();PoseStudioPerformer();
         }
 
         // A public gameplay command for keyboard/accessibility/automated input. No remote target,
@@ -537,7 +538,7 @@ namespace StreamerLifeTrue
                 desktop.StandRequested -= RequestStand; desktop.PointerLockChanged -= SyncInput;
                 desktop.ToggleViewRequested -= ToggleComputerView;desktop.MonitorViewChanged -= OnComputerViewChanged;
             }
-            ResetHousePresentation();hardware?.Dispose();world?.Dispose();overlay.Dispose();
+            UnbindStudioEditor();ResetHousePresentation();hardware?.Dispose();world?.Dispose();overlay.Dispose();
             if (Player != null) Player.Stepped -= Footstep;
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true; AudioListener.pause = false;
         }

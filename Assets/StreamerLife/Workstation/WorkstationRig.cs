@@ -38,9 +38,19 @@ namespace StreamerLifeTrue
 
 #pragma warning restore CS0649
         private Transform budgetLead, studioLead;
+        BoxCollider microphoneCapsuleCollider,popScreenCollider;bool broadcastHead;
+        public void SetStudioMicrophone(string sku)
+        {
+            bool pro=sku=="mic_broadcast";if(broadcastHead==pro||mechanism==null)return;
+            mechanism.SetBroadcastCapsule(pro);broadcastHead=pro;
+            microphoneCapsuleCollider.center=pro?new Vector3(0,.008f,-.062f):new Vector3(0,.075f,-.005f);
+            microphoneCapsuleCollider.size=pro?new Vector3(.109f,.166f,.190f):new Vector3(.15f,.23f,.16f);
+            popScreenCollider.enabled=!pro;
+        }
         private bool broadcastKnown,lastBroadcast;
         private DeskFinish finish;
         private StudioDevices devices;
+        internal SceneConsolePanel SceneConsole=>devices?.Console;
         public Transform StudioLens => devices?.Lens;
         public Transform StudioSubject => devices?.Subject;
         public void SetStudioEquipment(string cameraSku,string pcSku,string controllerSku)
@@ -99,8 +109,9 @@ namespace StreamerLifeTrue
         }
         // Shared clock step for this component and deterministic native presentation tests.
         // GameFlow only sets targets; it must not drive a second clock.
-        public void AdvancePresentation(float deltaSeconds){mechanism?.Tick(deltaSeconds);devices?.Tick(deltaSeconds);devices?.Animate(deltaSeconds,lastBroadcast);}
+        public void AdvancePresentation(float deltaSeconds){mechanism?.Tick(deltaSeconds);devices?.Tick(deltaSeconds);}
         private void Update() => AdvancePresentation(Time.unscaledDeltaTime);
+        internal void AdvanceStudioPerformer(float dt,StudioMotionInput pose)=>devices?.Animate(dt,pose);
         private void OnDestroy() => mechanism?.Dispose();
         private const string Root = "Workstation/";
         private static Vector3 V(float[] xyz) => new Vector3(xyz[0],xyz[1],xyz[2]);
@@ -144,8 +155,8 @@ namespace StreamerLifeTrue
             Box(OldMicrophone,new Vector3(0,.139f,0),new Vector3(.141f,.278f,.163f));
             finish=new DeskFinish(DeskSurface);
             mechanism=new BroadcastMicMechanism(transform,OldMicrophone,NewMicrophone,budgetLead,studioLead);
-            Box(mechanism.Capsule,new Vector3(0,.075f,-.005f),new Vector3(.15f,.23f,.16f));
-            Box(mechanism.Capsule,new Vector3(0,.115f,-.130f),new Vector3(.151f,.151f,.014f));
+            microphoneCapsuleCollider=Box(mechanism.Capsule,new Vector3(0,.075f,-.005f),new Vector3(.15f,.23f,.16f));
+            popScreenCollider=Box(mechanism.Capsule,new Vector3(0,.115f,-.130f),new Vector3(.151f,.151f,.014f));
             Box(NewMicrophone,new Vector3(0,.027f,-.014f),new Vector3(.072f,.21f,.09f));
             Box(Keyboard,new Vector3(0,.021f,0),new Vector3(.36f,.042f,.138f));
             Box(Mouse,new Vector3(.082f,.024f,-.035f),new Vector3(.072f,.042f,.126f));
@@ -180,8 +191,8 @@ namespace StreamerLifeTrue
             var t=new GameObject(label).transform; t.SetParent(transform,false); t.localPosition=position; return t;
         }
 
-        private static void Box(Transform root,Vector3 center,Vector3 size)
-        { var box=root.gameObject.AddComponent<BoxCollider>(); box.center=center; box.size=size; }
+        private static BoxCollider Box(Transform root,Vector3 center,Vector3 size)
+        { var box=root.gameObject.AddComponent<BoxCollider>(); box.center=center; box.size=size; return box; }
 
         private static GameObject Spawn(string asset,Transform parent)
         {
