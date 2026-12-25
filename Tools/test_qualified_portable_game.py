@@ -11,6 +11,7 @@ import zipfile
 import qualified_portable_game as p
 import package_game_release as pack
 import test_package_game_release as base_tests
+import windows_game_identity as wi
 from verify_release_pair import verify
 
 
@@ -33,7 +34,7 @@ def paged(key,items):return {key:items,"total_count":len(items)}
 
 class FakeProof:
     def __init__(self):
-        self.record={"schemaVersion":1,"gameVersion":"0.1.3","developmentVersion":"0.1.3-rc.2","devSource":SOURCE,"sourceTreeSha":ROOT_TREE,
+        self.record={"schemaVersion":1,"gameVersion":"0.1.3","developmentVersion":"0.1.3-rc.3","devSource":SOURCE,"sourceTreeSha":ROOT_TREE,
                      "buildRunId":100,"buildRunAttempt":2,"workflowRunId":102,"workflowRunAttempt":3,
                      "archiveSha256":"e"*64,"archiveSizeBytes":10000000,"candidateArtifactId":200,"candidateArtifactSha256":"sha256:"+"1"*64,"evidence":{}}
         paths=tuple(dict.fromkeys((*p.native.LOCK,*p.STORAGE_LOCK)))
@@ -59,15 +60,17 @@ class FakeProof:
                 details=("actual company/product Streamer Life; version "+r["developmentVersion"] if name=="brand" else
                     "exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
                 content[report]=(expected+" — "+details+"\n").encode()
-                content[log]=(expected+"\nSynthetic clean test log only\n").encode()
+                identity_line=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; "
+                   "company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+r["developmentVersion"])
+                content[log]=(identity_line+"\n"+expected+"\nSynthetic clean test log only\n").encode()
                 summary.append(phase+(" actual Windows Player PASS" if name=="brand" else " native process: PASS"))
                 rows.append({"name":phase,"marker":expected,"reportFile":report,"reportSha256":sha(content[report]),"logFile":log,"logSha256":sha(content[log])})
             summary_name=prefix+"-native-result.txt"
-            final=("PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SOURCE+". No GPU benchmark or automatic NVIDIA recognition." if name=="brand" else
+            final=("PASS: exact actual renamed Company/Product, candidate version and stable configured identifier/actual native Win32 layout; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SOURCE+". No GPU benchmark or automatic NVIDIA recognition." if name=="brand" else
                 "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SOURCE+". No shipping marker or GPU benchmark.")
             content[summary_name]=("\n".join([*summary,final])+"\n").encode()
             receipt={"schemaVersion":1,"repo":p.REPO,"workflowPath":p.WORKFLOW,"validationJob":name,"buildKind":"development",
-                     "version":r["developmentVersion"],"sourceCommit":SOURCE,"probeBlobShas":{k:hashes[k] for k in p.PROBE_PATHS},
+                     "version":r["developmentVersion"],"sourceCommit":SOURCE,"probeBlobShas":{k:hashes[k] for k in p.probe_paths(r["developmentVersion"])},
                      "historicalFixture":p.HISTORICAL if name=="brand" else None,"shippingMarkerPresent":False,"passed":True,
                      "summaryFile":summary_name,"summarySha256":sha(content[summary_name]),"phases":rows}
             receipt.update({k:r[k] for k in ("workflowRunId","workflowRunAttempt","buildRunId","buildRunAttempt","sourceTreeSha",
@@ -104,7 +107,7 @@ class GateTests(unittest.TestCase):
         f=FakeProof();f.check()
         self.assertEqual(f.downloads,["portable-game-brand-evidence","portable-game-adjacent-evidence"])
     def test_no_candidate_unrelated_version_or_shared_artifact(self):
-        for edit in ({"developmentVersion":"0.1.2-rc.2"},{"gameVersion":"0.1.2"},{"schemaVersion":True},{"buildRunAttempt":True},
+        for edit in ({"developmentVersion":"0.1.2-rc.2"},{"developmentVersion":"0.1.3-rc.2"},{"gameVersion":"0.1.2"},{"schemaVersion":True},{"buildRunAttempt":True},
                      {"evidence":{"brand":{"artifactId":201,"artifactSha256":"sha256:"+"2"*64,"receiptSha256":"a"*64}}}):
             f=FakeProof();f.record.update(edit)
             with self.assertRaises(ValueError):f.check()
@@ -164,6 +167,21 @@ class GateTests(unittest.TestCase):
         content["portable-read-Player.log"]+=b"\nNullReferenceException: synthetic exception\n";r["phases"][1]["logSha256"]=sha(content["portable-read-Player.log"])
         f.alter_receipt("adjacent","phases",r["phases"])
         with self.assertRaises(ValueError):f.check()
+    def test_version_specific_identity_marker_must_be_real_and_before_pass(self):
+        for transform in (
+            lambda text:text.replace(b"<empty>",b"com.streamerlifetrue.game"),
+            lambda text:text.replace(b"configuredIdentifier=com.streamerlifetrue.game",b"configuredIdentifier=com.other.game"),
+            lambda text:text.replace(b"version=0.1.3-rc.3",b"version=0.1.3-rc.2"),
+            lambda text:b"\n".join(text.split(b"\n")[1:]),
+            lambda text:b"\n".join([text.split(b"\n")[1],text.split(b"\n")[0],*text.split(b"\n")[2:]]),
+            lambda text:text+text.split(b"\n")[0]+b"\n"):
+            f=FakeProof();content=f.view["portable-game-brand-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
+            path="brand-legacy-Player.log";content[path]=transform(content[path])
+            r["phases"][0]["logSha256"]=sha(content[path]);f.alter_receipt("brand","phases",r["phases"])
+            with self.assertRaisesRegex(ValueError,"Win32 identity"):f.check()
+        f=FakeProof();content=f.view["portable-game-adjacent-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
+        path="portable-read-Player.log";content[path]=content[path].replace(b"<empty>",b"<null>")
+        r["phases"][1]["logSha256"]=sha(content[path]);f.alter_receipt("adjacent","phases",r["phases"]);f.check()
     def test_actual_outer_zip_reader_binds_service_digest_and_paths(self):
         f=FakeProof();name="portable-game-brand-evidence"
         def run_with(entries,wrong_digest=False):
@@ -215,24 +233,80 @@ class GateTests(unittest.TestCase):
 
 
 class MarkerPackaging(base_tests.PackagingChecks):
+    def fake_generated_identity(self,version,dev=False):
+        record=self.source/wi.RECORD
+        app_info=self.source/wi.APP_INFO
+        for q in (record,app_info):
+            if q.exists():q.unlink()
+        if wi.required(version):
+            record.write_bytes(wi.expected_bytes(version,"development" if dev else "release"))
+            app_info.write_bytes(wi.APP_BYTES)
     def test_ordinary_and_dev_outputs_unmarked(self):
-        for i,(version,dev) in enumerate((("0.1.2",False),("0.1.3",False),("0.1.3-rc.2",True))):
+        for i,(version,dev) in enumerate((("0.1.2",False),("0.1.3",False),("0.1.3-rc.2",True),("0.1.3-rc.3",True))):
             dest=self.root/f"no-marker-{i}"
+            self.fake_generated_identity(version,dev)
             manifest=pack.make_release(self.source,dest,version,SHIP,dev)
             self.assertNotIn("portableSave",manifest)
             with zipfile.ZipFile(dest/pack.ARCHIVE) as z:self.assertNotIn(p.MARKER,z.namelist())
             verify("game",dest,SHIP,allow_development=dev,expect_portable=False)
+    def test_new_dev_and_ordinary_require_actual_generated_identity(self):
+        for i,(version,dev) in enumerate((("0.1.3",False),("0.1.3-rc.3",True),("0.1.4-rc.1",True))):
+            with self.assertRaisesRegex(ValueError,"Missing actual Unity-generated"):
+                pack.make_release(self.source,self.root/f"absent-{i}",version,SHIP,dev)
+            self.assertFalse((self.source/wi.RECORD).exists())
+        self.assertFalse(wi.required("0.1.2"));self.assertFalse(wi.required("0.1.3-rc.2"))
+    def test_new_identity_exact_record_and_app_info_binding(self):
+        self.fake_generated_identity("0.1.3")
+        record=self.source/wi.RECORD;app_info=self.source/wi.APP_INFO
+        original=record.read_bytes()
+        for i,changed in enumerate([original.replace(b"version=0.1.3",b"version=0.1.2"),
+            original.replace(b"buildKind=Release",b"buildKind=Development"),
+            original.replace(b"configuredIdentifier=com.streamerlifetrue.game",b"configuredIdentifier=com.other.game"),
+            original.replace(b"executable=StreamerLifeTrue.exe",b"executable=other.exe"),
+            original.replace(b"platform=StandaloneWindows64",b"platform=StandaloneLinux64"),
+            original.replace(b"company=Streamer Life",b"company=Other"),
+            original+b"extra=invalid\n",original.replace(b"\n",b"\r\n")]):
+            record.write_bytes(changed)
+            with self.assertRaises(ValueError):pack.make_release(self.source,self.root/f"wrong-record-{i}","0.1.3",SHIP)
+        record.write_bytes(original);app_info.write_bytes(b"Streamer Life True\nStreamer Life True")
+        with self.assertRaisesRegex(ValueError,"app.info"):pack.make_release(self.source,self.root/"wrong-app","0.1.3",SHIP)
+        app_info.write_bytes(wi.APP_BYTES.replace(b"\n",b"\r\n"))
+        good=self.root/"normalized-crlf-app"
+        pack.make_release(self.source,good,"0.1.3",SHIP)
+        verify("game",good,SHIP)
+    def test_new_archive_rejects_mismatched_identity_even_with_rehashed_manifest(self):
+        self.fake_generated_identity("0.1.3-rc.3",True)
+        source_pair=self.root/"new-dev"
+        pack.make_release(self.source,source_pair,"0.1.3-rc.3",SHIP,True)
+        verify("game",source_pair,SHIP,allow_development=True,expect_portable=False)
+        with zipfile.ZipFile(source_pair/pack.ARCHIVE) as z: files={n:z.read(n) for n in z.namelist()}
+        manifest=json.loads((source_pair/pack.MANIFEST).read_bytes())
+        wrongs=[{k:v for k,v in files.items() if k!=wi.RECORD},
+                {**files,wi.RECORD:wi.expected_bytes("0.1.3-rc.2","development")},
+                {**files,wi.RECORD:wi.expected_bytes("0.1.3-rc.3","release")},
+                {**files,wi.APP_INFO:b"Other company\nOther product"},
+                {**files,"bad/streamer-windows-identity-v1.txt":files[wi.RECORD]},
+                {**{k:v for k,v in files.items() if k!=wi.RECORD},wi.RECORD.upper():files[wi.RECORD]}]
+        for i,data in enumerate(wrongs):
+            root=self.root/f"bad-identity-zip-{i}";root.mkdir()
+            with zipfile.ZipFile(root/pack.ARCHIVE,"w") as z:
+                for k,v in data.items():z.writestr(k,v)
+            raw=(root/pack.ARCHIVE).read_bytes()
+            (root/pack.MANIFEST).write_bytes(as_bytes({**manifest,"sizeBytes":len(raw),"sha256":sha(raw)}))
+            with self.assertRaises(ValueError):verify("game",root,SHIP,allow_development=True)
     def test_marker_option_requires_read_only_native_authority(self):
         with patch.object(p,"record_at",return_value=None):
             for version,dev in (("0.1.2",False),("0.1.3",False),("0.1.3-rc.2",True)):
                 with self.assertRaises(ValueError):pack.make_release(self.source,self.root/"not-made",version,SHIP,dev,portable_save=True)
             self.assertFalse((self.root/"not-made").exists())
     def test_accidental_marker_in_raw_build_never_copied(self):
+        self.fake_generated_identity("0.1.3")
         (self.source/p.MARKER.upper()).write_bytes(p.MARKER_BYTES)
         with self.assertRaises(ValueError):pack.make_release(self.source,self.root/"not-made","0.1.3",SHIP)
         with patch.object(p,"authorized",return_value=True):
             with self.assertRaises(ValueError):pack.make_release(self.source,self.root/"also-not-made","0.1.3",SHIP,portable_save=True)
     def test_personal_portable_files_never_pack_even_with_test_authorization(self):
+        self.fake_generated_identity("0.1.3")
         with patch.object(p,"authorized",return_value=True):
             for name in ("Presenter.studioactor","arthas.zip","settings.json"):
                 path=self.source/name;path.write_bytes(b"synthetic only")
@@ -240,6 +314,7 @@ class MarkerPackaging(base_tests.PackagingChecks):
                 path.unlink()
     def test_verified_marker_only_in_zip_fixture(self):
         dest=self.root/"marked-fixture"
+        self.fake_generated_identity("0.1.3")
         # Only a test double proving package byte layout. This cannot authorize
         # any real build; the actual gate's tested use depends on immutable remote evidence.
         with patch.object(p,"authorized",return_value=True) as approved:
@@ -252,6 +327,7 @@ class MarkerPackaging(base_tests.PackagingChecks):
         with self.assertRaises(ValueError):verify("game",dest,SHIP,expect_portable=False)
     def test_marker_bytes_and_claim_must_both_match_version_and_root(self):
         original=self.root/"original"
+        self.fake_generated_identity("0.1.3")
         pack.make_release(self.source,original,"0.1.3",SHIP)
         manifest=json.loads((original/pack.MANIFEST).read_bytes())
         with zipfile.ZipFile(original/pack.ARCHIVE) as z:files={n:z.read(n) for n in z.namelist()}

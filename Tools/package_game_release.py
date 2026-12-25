@@ -14,6 +14,7 @@ import tempfile
 import zipfile
 
 import qualified_portable_game as portable
+import windows_game_identity as identity
 
 ARCHIVE = "StreamerLifeTrue-Windows-x64.zip"
 MANIFEST = "streamerlifetrue-win-x64.json"
@@ -93,6 +94,14 @@ def make_release(source: Path, destination: Path, version: str, commit: str, dev
     if source == destination or source in destination.parents:
         raise ValueError("Destination must not be inside the build directory.")
     files = validate_build(source)
+    # Validate the native build output, never generate the identity file here.
+    by_name={path.relative_to(source).as_posix():path for path in files}
+    def bounded_read(name,limit):
+        path=by_name[name]
+        if not path.is_file() or path.is_symlink() or path.stat().st_size>limit:
+            raise ValueError("Unsafe native identity file: "+name)
+        return path.read_bytes()
+    identity.validate(by_name,bounded_read,version,"development" if development else "release",require_identity=portable_save)
     if portable_save and any(portable.private_portable_name(path.name) for path in files):
         raise ValueError("Portable package may not include a local performer or personal settings")
     destination.mkdir(parents=True, exist_ok=True)

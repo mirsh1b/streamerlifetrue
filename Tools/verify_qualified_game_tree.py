@@ -7,6 +7,8 @@ import re
 import subprocess
 import tempfile
 
+import windows_game_identity as identity
+
 REPO = "mirsh1b/streamerlifetrue"
 QUAL = ".github/release-requests/qualified-development-"
 VERSION = re.compile(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}",re.ASCII)
@@ -75,9 +77,12 @@ def verify_source(source, version):
         root=Path(td)
         receipt=json.loads((root/"RuntimeRun.json").read_text(encoding="utf-8-sig"))
         check_evidence(qual,receipt,(root/"RuntimeSmoke"/"smoke.txt").read_text(encoding="utf-8-sig"),version)
-    trusted=get_tree(qual["devSource"]); actual_verifier=get_tree(smoke["head_sha"])
+    # Preserve the historical lock. For new actual Windows identity packages,
+    # also lock the exact shared native attestation verifier imported by both.
+    locked=(*LOCK,"Tools/windows_game_identity.py") if identity.required(version) else LOCK
+    trusted=get_tree(qual["devSource"],locked); actual_verifier=get_tree(smoke["head_sha"],locked)
     need(all(trusted[p]==actual_verifier[p] for p in (SMOKE,"Tools/Invoke-WindowsSmoke.ps1","Tools/verify_player_exceptions.py")), "Runtime verifier differs from committed development procedure")
-    need(trusted==get_tree(source), "Shipping game source or native procedure differs from the qualified Development Player")
+    need(trusted==get_tree(source,locked), "Shipping game source or native procedure differs from the qualified Development Player")
     print(f"Qualified {source}: identical game trees to {qual['devSource']} (Unity {qual['buildRun']}, real Windows WARP {qual['warpRun']}).")
     return receipt
 

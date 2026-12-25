@@ -21,6 +21,7 @@ from unittest.mock import patch
 import zipfile
 
 import atomic_game_release as a
+import windows_game_identity as wi
 
 SOURCE = "1"*40
 OTHER_SOURCE = "2"*40
@@ -145,6 +146,11 @@ class AtomicReleaseTests(unittest.TestCase):
                          "obsolete.dat":b"removed"}
         self.target_items={**common,"StreamerLifeTrue_Data/globalgamemanagers":b"second",
                            "new.dat":b"add this file"}
+        for tag,items in ((a.BASE_TAG,self.base_items),(a.TARGET_TAG,self.target_items)):
+            version=tag.removeprefix("game-")
+            if wi.required(version):
+                items[wi.RECORD]=wi.expected_bytes(version,"release")
+                items[wi.APP_INFO]=wi.APP_BYTES
         base_sha=make_pair(self.base,a.BASE_TAG.removeprefix("game-"),a.BASE_COMMIT,self.base_items)
         self.digest=make_pair(self.pair,a.TARGET_TAG.removeprefix("game-"),SOURCE,self.target_items)
         # Pin to actual synthetic offline bytes; production constants/remote contents are untouched.

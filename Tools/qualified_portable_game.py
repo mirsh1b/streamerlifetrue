@@ -17,6 +17,7 @@ import zipfile
 
 import verify_qualified_game_tree as native
 from verify_player_exceptions import failure
+import windows_game_identity as win_identity
 
 REPO = native.REPO
 MARKER = "streamer-portable-save-v1.txt"
@@ -38,9 +39,16 @@ PROBE_PATHS = (
     "Assets/StreamerLife/Integration/PortableCareerProbe.cs", "Assets/StreamerLife/Integration/BrandStorageProbe.cs",
     "Assets/StreamerLife/Persistence/PortableCareerPaths.cs", "Assets/StreamerLife/Persistence/StandaloneCareerPaths.cs",
 )
-STORAGE_LOCK = (WORKFLOW, "Tools/native_storage_evidence.py", "Tools/qualified_portable_game.py", "Tools/verify_qualified_game_tree.py",
+WIN32_PROBE_PATHS = (*PROBE_PATHS,
+    "Assets/StreamerLife/Integration/WindowsGameIdentityContract.cs",
+    "Assets/StreamerLife/Integration/WindowsNativeIdentity.cs",
+    "Assets/StreamerLife/Integration/Editor/PlayerBuild.cs")
+def probe_paths(development_version):
+    return WIN32_PROBE_PATHS if win_identity.required(development_version) else PROBE_PATHS
+
+STORAGE_LOCK = (WORKFLOW, "Tools/windows_game_identity.py", "Tools/native_storage_evidence.py", "Tools/qualified_portable_game.py", "Tools/verify_qualified_game_tree.py",
                 "Tools/verify_game_promotion_request.py", "Tools/verify_release_pair.py",
-                "Tools/verify_player_exceptions.py", *PROBE_PATHS)
+                "Tools/verify_player_exceptions.py", *WIN32_PROBE_PATHS)
 JOBS = {
     "brand": ("Run actual branded ordinary legacy and current Unity processes", "brand", "STL_BRAND_STORAGE_PASS", ("legacy", "current")),
     "adjacent": ("Run actual adjacent portable write and read Unity processes", "portable", "STL_PORTABLE_CAREER_PASS", ("write", "read")),
@@ -80,6 +88,8 @@ def validate_record(record, version):
          record["schemaVersion"] == 1 and record["gameVersion"] == version and target_version(version), "Invalid portable qualification")
     need(isinstance(record["developmentVersion"], str) and re.fullmatch(re.escape(version)+r"-rc\.[1-9]\d*", record["developmentVersion"]),
          "Portable proof must bind a specific Development candidate version")
+    need(win_identity.required(record["developmentVersion"]),
+         "Canonical portable shipping proof requires the new actual Win32 identity Development candidate; older diagnostics do not qualify")
     need(hex_value(record["devSource"], HEX40) and hex_value(record["sourceTreeSha"], HEX40) and hex_value(record["archiveSha256"]),
          "Invalid portable source/archive hashes")
     need(all(valid_id(record[k]) for k in ("buildRunId", "buildRunAttempt", "workflowRunId", "workflowRunAttempt", "candidateArtifactId"))
@@ -200,6 +210,9 @@ def read_bound(root, name, digest, max_bytes):
 
 def validate_receipt(record, job, root, probe_hashes):
     native_step, prefix, marker, phases = JOBS[job]
+    current_windows_identity = win_identity.required(record["developmentVersion"])
+    need(type(probe_hashes) is dict and set(probe_hashes)==set(probe_paths(record["developmentVersion"])) and
+         all(hex_value(v,HEX40) for v in probe_hashes.values()), "Native storage probe map is not the exact reviewed version's path set")
     names = {"NativeStorageReceipt.json", prefix+"-native-result.txt"}
     names.update(prefix+"-"+part+suffix for part in phases for suffix in (".txt", "-Player.log"))
     need(root.is_dir() and not root.is_symlink() and {p.name for p in root.iterdir()}==names,
@@ -220,7 +233,8 @@ def validate_receipt(record, job, root, probe_hashes):
     summary_name = prefix+"-native-result.txt"
     need(receipt["summaryFile"]==summary_name, "Unexpected storage summary")
     summary = read_bound(root, summary_name, receipt["summarySha256"], 65536)
-    final_brand="PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+record["devSource"]+". No GPU benchmark or automatic NVIDIA recognition."
+    brand_identity = ("stable configured identifier/actual native Win32 layout" if current_windows_identity else "stable Application.identifier")
+    final_brand="PASS: exact actual renamed Company/Product, candidate version and "+brand_identity+"; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+record["devSource"]+". No GPU benchmark or automatic NVIDIA recognition."
     final_portable="PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+record["devSource"]+". No shipping marker or GPU benchmark."
     wanted=(["legacy actual Windows Player PASS","current actual Windows Player PASS",final_brand] if job=="brand"
             else ["write native process: PASS","read native process: PASS",final_portable])
@@ -234,8 +248,15 @@ def validate_receipt(record, job, root, probe_hashes):
              "Native Player phase names/order mismatch")
         report_text=read_bound(root, report, row["reportSha256"], 65536)
         log_text=read_bound(root, log, row["logSha256"], 64*1024*1024)
-        need(report_text.startswith(expected_marker) and re.search(r"(?m)^"+re.escape(expected_marker)+r"\s*$",log_text) is not None and
-             failure(log_text) is None and failure(report_text) is None, "Missing or failed actual Player phase: "+phase)
+        pass_line=re.search(r"(?m)^"+re.escape(expected_marker)+r"\s*$",log_text)
+        need(report_text.startswith(expected_marker) and pass_line is not None and failure(log_text) is None and failure(report_text) is None,
+             "Missing or failed actual Player phase: "+phase)
+        if current_windows_identity:
+            expected_suffix="; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+record["developmentVersion"]
+            observed=re.search(r"(?m)^STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<(?:empty|null)>"+
+                               re.escape(expected_suffix)+r"\s*$",log_text)
+            need(observed is not None and observed.start()<pass_line.start() and log_text.count("STL_WIN32_IDENTITY_READY:")==1,
+                 "Missing exact actual Win32 identity evidence before phase pass")
         if job=="brand":
             need("actual company/product Streamer Life; version "+record["developmentVersion"] in report_text, "Missing actual native identity in report")
         else:
@@ -260,7 +281,7 @@ def prove(record, ordinary_qual, shipping_source, version, client):
     need(expected==client.trees(shipping_source, paths), "Shipping game, packaging or storage proof procedure changed since Development")
     verifier=client.trees(storage["head_sha"], paths)
     need(all(expected[k]==verifier[k] for k in STORAGE_LOCK), "Portable evidence workflow/probes differ from qualified Development source")
-    probe_hashes={p:expected[p] for p in PROBE_PATHS}
+    probe_hashes={p:expected[p] for p in probe_paths(record["developmentVersion"])}
     actual_job(successful_jobs(client,record["buildRunId"],record["buildRunAttempt"]), "build", (
         "Build Windows Mono x64 with official Unity 6000.7.1f1 image",
         "Validate and package candidate build (not a release)", "Verify the exact candidate ZIP against the shipping contract",
