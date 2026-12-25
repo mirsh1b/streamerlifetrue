@@ -173,7 +173,14 @@ class GateTests(unittest.TestCase):
                 for n,v in entries.items():z.writestr(n,v)
             payload=data.getvalue()
             info=dict(f.storage_artifacts[0],size_in_bytes=len(payload),digest="sha256:"+("0"*64 if wrong_digest else sha(payload)))
-            with tempfile.TemporaryDirectory() as td,patch.object(p.subprocess,"run",side_effect=lambda args,stdout,**kwargs:stdout.write(payload)):
+            def actual_endpoint(args, stdout, **kwargs):
+                # GitHub Actions rejected octet-stream negotiation, even though
+                # a successful endpoint redirects to actual binary ZIP bytes.
+                self.assertEqual(args,["gh","api","-H","Accept: application/vnd.github+json",
+                    f"repos/{p.REPO}/actions/artifacts/{info['id']}/zip"])
+                self.assertTrue(kwargs.get("check"))
+                stdout.write(payload)
+            with tempfile.TemporaryDirectory() as td,patch.object(p.subprocess,"run",side_effect=actual_endpoint):
                 root=Path(td)/"evidence"
                 p.GithubProof().download(102,name,root,info)
                 self.assertEqual({x.name:x.read_bytes() for x in root.iterdir()},entries)
