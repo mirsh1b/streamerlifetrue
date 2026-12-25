@@ -24,7 +24,8 @@ def sha(path):
         while block:=f.read(1024*1024):h.update(block)
     return h.hexdigest()
 
-def prepare(source,target,blender,dotnet,compat):
+def prepare(source,target,blender,dotnet,version):
+    if version not in (2,3,4): raise ValueError("Unsupported STAC target.")
     source=source.resolve(strict=True)
     target=target.resolve()
     if target==ROOT or ROOT in target.parents or target.exists() or not target.parent.is_dir():
@@ -39,15 +40,17 @@ def prepare(source,target,blender,dotnet,compat):
         unsub=lambda *args:subprocess.check_call([str(a) for a in args],cwd=stage)
         unsub(blender,"-b","-t","2","--disable-autoexec","-P",CODE/"reduce_studio_glb.py","--",source,reduced)
         args=[sys.executable,CODE/"pack_studio_actor.py",reduced,result]
-        if not compat:args.append("--pbr")
+        if version>=3:args.append("--alpha" if version==4 else "--pbr")
         unsub(*args)
-        unsub(dotnet,"run","--project",CODE/"Checks/ActorChecks.csproj","-c","Release","--",result)
+        check=[dotnet,"run","--project",CODE/"Checks/ActorChecks.csproj","-c","Release","--"]
+        if version==4:check.append("--neutral-source-material")
+        unsub(*check,result)
         fingerprint=sha(result)
         receipt={"source_page":SOURCE_PAGE,"source_url":SOURCE_URL,"license":"CC0-1.0",
                  "license_url":"https://creativecommons.org/publicdomain/zero/1.0/legalcode",
                  "source_bytes":SOURCE_BYTES,"source_sha256":SOURCE_SHA,
                  "origin":NOTICE,"reduced_sha256":sha(reduced),
-                 "format":"STAC2" if compat else "STAC3","output_bytes":result.stat().st_size,
+                 "format":f"STAC{version}","output_bytes":result.stat().st_size,
                  "output_sha256":fingerprint,"validation":"Passed local ActorChecks; NOT an actual Unity/Windows frame"}
         # Never overwrite a user's existing data. This uncopied directory is just a local test candidate.
         target.mkdir()
@@ -58,6 +61,9 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("source",type=Path);p.add_argument("new_private_dir",type=Path)
     p.add_argument("--blender",default="blender");p.add_argument("--dotnet",default="dotnet")
-    p.add_argument("--compat-stac2",action="store_true",help="Legacy albedo-only Player format")
+    v=p.add_mutually_exclusive_group()
+    v.add_argument("--compat-stac2",dest="version",action="store_const",const=2,help="Legacy albedo-only, single-sided Player format")
+    v.add_argument("--compat-stac3",dest="version",action="store_const",const=3,help="Legacy PBR, single-sided Player format")
+    p.set_defaults(version=4)
     a=p.parse_args()
-    prepare(a.source,a.new_private_dir,a.blender,a.dotnet,a.compat_stac2)
+    prepare(a.source,a.new_private_dir,a.blender,a.dotnet,a.version)
