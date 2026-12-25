@@ -1,5 +1,9 @@
 # Ход работ / handoff
 
+## Windows 0.1.2: RC4 прошёл, обычная сборка запрошена
+
+Исходник `fe217ff284186297bbe9f70977a4b487fdfee64c`. [Development Player](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51658120293), SHA256 игрового ZIP `7f2adbcbab505ff233e9b9e08fea08edf56f3951273eea1e7ffe76d5a445e89d`. [Нативная проверка Windows/WARP](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51659214839): квартира (2 кадра), компьютер (6), игрок (8) — PASS. Сверены RuntimeRun.json и RuntimeSmoke/smoke.txt из артефакта 17798947062; это программный D3D11, не замер железа. Development намеренно не опубликован. Запрос обычной 0.1.2 сохраняет те же Assets, Packages, ProjectSettings и сборочную процедуру. До успешной проверки обычного Player, сверки архива и публикации всех файлов через черновик публичной остаётся 0.1.1. Новая оболочка ПК и следующая работа с персонажем в этот срез не входят.
+
 ## Windows 0.1.2-rc.3: игра не выпущена
 
 Исходник `09e17b63282416fd4dd24e5dc794e656aad217af`, [нативная сборка 51654025869](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654025869) PASS, игровой ZIP SHA256 `c411f1e13edff66909b5729d7843ef9066ec52977a12420a60ea212696a5ed49`. [Реальный Windows WARP 51654996105](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654996105) **FAIL**, [исходные журналы и снимки](https://github.com/mirsh1b/streamerlifetrue/actions/runs/51654996105/artifacts/17797535327).
