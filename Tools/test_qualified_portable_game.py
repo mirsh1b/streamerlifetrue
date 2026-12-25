@@ -62,7 +62,10 @@ class FakeProof:
                 content[report]=(expected+" — "+details+"\n").encode()
                 identity_line=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; "
                    "company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+r["developmentVersion"])
-                content[log]=(identity_line+"\n"+expected+"\nSynthetic clean test log only\n").encode()
+                # Actual ordinary brand source calls Verify before world and
+                # after bootstrap. Portable calls once before world.
+                bootstrap="STL_BOOTSTRAP_READY: real apartment, workstation, camera and game flow initialized."
+                content[log]=(identity_line+"\n"+bootstrap+"\n"+(identity_line+"\n" if name=="brand" else "")+expected+"\nSynthetic clean test log only\n").encode()
                 summary.append(phase+(" actual Windows Player PASS" if name=="brand" else " native process: PASS"))
                 rows.append({"name":phase,"marker":expected,"reportFile":report,"reportSha256":sha(content[report]),"logFile":log,"logSha256":sha(content[log])})
             summary_name=prefix+"-native-result.txt"
@@ -182,6 +185,30 @@ class GateTests(unittest.TestCase):
         f=FakeProof();content=f.view["portable-game-adjacent-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
         path="portable-read-Player.log";content[path]=content[path].replace(b"<empty>",b"<null>")
         r["phases"][1]["logSha256"]=sha(content[path]);f.alter_receipt("adjacent","phases",r["phases"]);f.check()
+    def test_exact_source_order_and_route_marker_counts(self):
+        # The second ordinary identity check is necessary, not just allowed.
+        # The independently verified adjacent route must still have exactly one.
+        mutations=(
+            ("brand",lambda x:x.replace(x.splitlines()[0]+b"\n",b"",1)),
+            ("brand",lambda x:x.replace(b"<empty>",b"<null>",1)),
+            ("brand",lambda x:x.replace(x.splitlines()[1]+b"\n",b"",1)),
+            ("brand",lambda x:x.replace(x.splitlines()[1]+b"\n",b"",1)+x.splitlines()[1]+b"\n"),
+            ("brand",lambda x:x.replace(x.splitlines()[1]+b"\n",x.splitlines()[1]+b"\n"+x.splitlines()[1]+b"\n",1)),
+            ("brand",lambda x:x+x.splitlines()[0]+b"\n"),
+            ("brand",lambda x:x+b"STL_WIN32_IDENTITY_OBSERVED: effectiveApplicationIdentifier='other'\n"),
+            ("brand",lambda x:x+b"STL_PORTABLE_CAREER_PASS write\n"),
+            ("brand",lambda x:x+x.splitlines()[3]+b"\n"),
+            ("adjacent",lambda x:x.replace(x.splitlines()[1]+b"\n",x.splitlines()[1]+b"\n"+x.splitlines()[0]+b"\n",1)),
+            ("adjacent",lambda x:x.replace(x.splitlines()[0]+b"\n",b"",1)),
+            ("adjacent",lambda x:x.replace(x.splitlines()[1]+b"\n",b"",1)),
+            ("adjacent",lambda x:x+b"STL_BRAND_STORAGE_PASS legacy\n"),
+        )
+        for kind,change in mutations:
+            with self.subTest(kind=kind,mutator=mutations.index((kind,change))):
+                f=FakeProof();content=f.view["portable-game-"+kind+"-evidence"];r=json.loads(content["NativeStorageReceipt.json"])
+                path=r["phases"][0]["logFile"];content[path]=change(content[path]);r["phases"][0]["logSha256"]=sha(content[path])
+                f.alter_receipt(kind,"phases",r["phases"])
+                with self.assertRaises(ValueError):f.check()
     def test_actual_outer_zip_reader_binds_service_digest_and_paths(self):
         f=FakeProof();name="portable-game-brand-evidence"
         def run_with(entries,wrong_digest=False):

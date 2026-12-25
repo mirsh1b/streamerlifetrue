@@ -208,6 +208,34 @@ def read_bound(root, name, digest, max_bytes):
     return data.decode("utf-8-sig")
 
 
+def validate_phase_log(log_text, job, version, expected_marker):
+    """Pure route-specific actual log check; both producer and release can use it."""
+    need(job in JOBS and expected_marker in (JOBS[job][2]+" "+phase for phase in JOBS[job][3]),
+         "Unexpected actual Player phase marker")
+    lines=log_text.splitlines()
+    passes=[i for i,line in enumerate(lines) if line==expected_marker]
+    need(len(passes)==1 and
+         sum(line.startswith(("STL_BRAND_STORAGE_PASS", "STL_PORTABLE_CAREER_PASS")) for line in lines)==1 and
+         failure(log_text) is None,
+         "Missing or failed actual Player phase: "+expected_marker)
+    if win_identity.required(version):
+        expected_suffix="; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version
+        expected=re.compile(r"STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<(?:empty|null)>"+re.escape(expected_suffix))
+        ready=[(i,line) for i,line in enumerate(lines) if "STL_WIN32_IDENTITY_READY:" in line]
+        boot=[i for i,line in enumerate(lines) if line=="STL_BOOTSTRAP_READY: real apartment, workstation, camera and game flow initialized."]
+        # BrandStorageProbe calls CheckIdentity in BeforeWorld AND its Run
+        # coroutine after ApartmentBootstrap successfully initializes. The
+        # portable probe checks identity once in BeforeWorld. Preserve the
+        # exact source-proven route/count, identical actual observations,
+        # and phase ordering; not a permissive multiple-marker exception.
+        need(len(ready)==(2 if job=="brand" else 1) and all(expected.fullmatch(line) for _,line in ready) and
+             len(boot)==1 and sum("STL_BOOTSTRAP_READY:" in line for line in lines)==1 and
+             ready[0][0]<boot[0]<passes[0] and
+             (job!="brand" or (ready[0][1]==ready[1][1] and boot[0]<ready[1][0]<passes[0])) and
+             not any("STL_WIN32_IDENTITY_OBSERVED:" in line for line in lines),
+             "Missing or contradictory exact actual Win32 identity evidence before phase pass")
+
+
 def validate_receipt(record, job, root, probe_hashes):
     native_step, prefix, marker, phases = JOBS[job]
     current_windows_identity = win_identity.required(record["developmentVersion"])
@@ -248,15 +276,9 @@ def validate_receipt(record, job, root, probe_hashes):
              "Native Player phase names/order mismatch")
         report_text=read_bound(root, report, row["reportSha256"], 65536)
         log_text=read_bound(root, log, row["logSha256"], 64*1024*1024)
-        pass_line=re.search(r"(?m)^"+re.escape(expected_marker)+r"\s*$",log_text)
-        need(report_text.startswith(expected_marker) and pass_line is not None and failure(log_text) is None and failure(report_text) is None,
+        need(report_text.startswith(expected_marker) and failure(report_text) is None,
              "Missing or failed actual Player phase: "+phase)
-        if current_windows_identity:
-            expected_suffix="; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+record["developmentVersion"]
-            observed=re.search(r"(?m)^STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<(?:empty|null)>"+
-                               re.escape(expected_suffix)+r"\s*$",log_text)
-            need(observed is not None and observed.start()<pass_line.start() and log_text.count("STL_WIN32_IDENTITY_READY:")==1,
-                 "Missing exact actual Win32 identity evidence before phase pass")
+        validate_phase_log(log_text,job,record["developmentVersion"],expected_marker)
         if job=="brand":
             need("actual company/product Streamer Life; version "+record["developmentVersion"] in report_text, "Missing actual native identity in report")
         else:
