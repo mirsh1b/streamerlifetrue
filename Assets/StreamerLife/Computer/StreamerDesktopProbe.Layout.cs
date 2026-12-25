@@ -72,6 +72,29 @@ namespace StreamerLifeTrue
             }
             Check(label+" rendered actionable controls",visible>1);
         }
+        void ProbeDockCaptionGeometry(string projection)
+        {
+            string[] ids={"Приложения","Студия","Режиссёрская","Окно игры","Платформа Волна","Связь с авторами",
+                "Окно чата","Браузер","Лавка","Журнал","Интерьер"};
+            Canvas.ForceUpdateCanvases();
+            foreach(string id in ids)
+            {
+                var button=ButtonNamed(id);var caption=button.transform.Find("Имя")?.GetComponent<Text>();
+                Check(projection+" actual named dock caption "+id,caption!=null&&caption.isActiveAndEnabled&&!string.IsNullOrEmpty(caption.text));
+                // cachedTextGenerator supplies the actual mesh of this rendered label. Merely
+                // having a Text component or a valid measured bounding box is not enough:
+                // rc.1's captions were entirely absent from the real image.
+                Check(projection+" dock caption emits visible glyph geometry "+id,caption.depth>=0&&caption.cachedTextGenerator.vertexCount>4);
+                var rect=caption.rectTransform.rect;
+                var settings=caption.GetGenerationSettings(rect.size);
+                if(caption.resizeTextForBestFit)
+                {
+                    int chosen=caption.cachedTextGenerator.fontSizeUsedForBestFit;
+                    settings.fontSize=chosen>0?chosen:caption.resizeTextMinSize;settings.resizeTextForBestFit=false;
+                }
+                Check(projection+" dock caption remains within label "+id,new TextGenerator().GetPreferredHeight(caption.text,settings)/caption.pixelsPerUnit<=rect.height+2);
+            }
+        }
         void SaveLayout(string filename)
         {
             if(!captureDashboard)return;
@@ -106,7 +129,7 @@ namespace StreamerLifeTrue
                 foreach(float scale in new[]{1f,1.15f,1.3f}){
                     string label=pixels+" at "+Mathf.RoundToInt(scale*100)+"%";
                     desktop.SetTextScale(scale);desktop.ProbeRefresh();yield return Click("Платформа Волна");yield return Click("Платформа Каталог");yield return Click("Категория 0");yield return Click("Канал nika");Check("selected directory action available before coverage",WindowButton("Portal","Смотреть выбранный канал").IsInteractable());
-                    yield return null;ProbeVisibleButtonTypography(label+" platform");
+                    yield return null;ProbeVisibleButtonTypography(label+" platform");ProbeDockCaptionGeometry(label+" direct");
                     var first=desktop.ProbeWindow("Portal");yield return Click("Связь с авторами");var second=desktop.ProbeWindow("Messenger");
                     Check("newer window is foreground",desktop.ProbeTopWindow==second);
                     var blocked=WindowButton("Portal","Смотреть выбранный канал");

@@ -75,7 +75,11 @@ for name,text,w,h,size,bold in [
  ]:audit(name,text,w,h,size,bold,True)
 # The centered dock retains readable caption widths at both viewport ratios.
 for text in ['Пуск','Пульт','Студия','Контур','Волна','Связь','Чат','Тракт','Лавка','Дневник','Дом']:
- audit('centered dock',text,63,16,12,True,True)
+ audit('centered dock',text,63,19,12,True,True)
+ # One-line glyph bounds alone are insufficient for Unity vertical truncation.
+ # Match the font's complete integer line metrics at the authored baseline.
+ font=ImageFont.truetype(str(base/'Resources/Volna/VolnaBold.ttf'),12)
+ assert sum(font.getmetrics())<=19, 'Dock caption baseline line does not fit'
 for label,text,w,h,size,bold in [
  ('million channel','Онлайн: 874321\nПик: 13000000\nФолловеры: +76543210\nПлатные: 712345',323,116,16,True),
  ('million revenue','Донаты: 999 999 999 ₽\nПлатные подписки: 999 999 999 ₽ (до комиссии)',323,89,16,False),

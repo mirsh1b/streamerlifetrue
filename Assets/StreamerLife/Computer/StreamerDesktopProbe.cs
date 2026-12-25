@@ -92,6 +92,7 @@ namespace StreamerLifeTrue
                 foreach(int h in new[]{720,1080}){
                     BeginGlassCapture(view,h);
                     yield return null;yield return null;yield return null;
+                    ProbeDockCaptionGeometry("physical studio "+h+"p");
                     SaveGlassCapture(h);EndGlassCapture();
                 }
             }

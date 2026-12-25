@@ -102,10 +102,13 @@ namespace StreamerLifeTrue
         {
             var button=ui.Button(pageRoot,id,x,611,width,35,"",action);
             var colors=button.colors;colors.normalColor=current?DeskPalette.Deep:DeskPalette.Base;button.colors=colors;
-            var glyph=DeskWidgets.Box(button.transform,"Знак приложения",(width-19)*.5f,1,19,19).gameObject.AddComponent<DeskSymbol>();
+            // The native 0.1.3-rc.1 frame showed icons but no captions: even a 12px
+            // VolnaBold line needs 17px including font ascenders/descenders. Reserve 19
+            // actual text pixels, instead of the truncated 16px rectangle.
+            var glyph=DeskWidgets.Box(button.transform,"Знак приложения",(width-15)*.5f,0,15,15).gameObject.AddComponent<DeskSymbol>();
             glyph.Kind=icon;glyph.Tint=enabled?accent??DeskPalette.White:DeskPalette.Soft;glyph.raycastTarget=false;
-            ui.Label(button.transform,"Имя",2,18,width-4,16,label,12,true,enabled?DeskPalette.White:DeskPalette.Soft,TextAnchor.MiddleCenter);
-            var marker=DeskShellSkin.RoundedPanel(ui.Fill(button.transform,"Метка окна",width*.5f-10,32,20,2,accent??DeskPalette.White));marker.gameObject.SetActive(current);taskMarkers[id]=marker;
+            ui.Label(button.transform,"Имя",2,14,width-4,19,label,12,true,enabled?DeskPalette.White:DeskPalette.Soft,TextAnchor.MiddleCenter);
+            var marker=DeskShellSkin.RoundedPanel(ui.Fill(button.transform,"Метка окна",width*.5f-10,33,20,2,accent??DeskPalette.White));marker.gameObject.SetActive(current);taskMarkers[id]=marker;
             button.interactable=enabled;
         }
         bool ShopWindow(Page p)=>p==Page.Shop||p==Page.OrderReview||p==Page.Mats||p==Page.MatReview||p==Page.Equipment||p==Page.EquipmentReview||p==Page.Groceries;
