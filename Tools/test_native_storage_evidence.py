@@ -51,13 +51,15 @@ class NativeEvidence(unittest.TestCase):
             report=(marker+"; actual company/product Streamer Life; version "+version if kind=="brand" else
                     marker+" — exact adjacent career, encoder, home, backup and mixer values. Ordinary career absent; legacy settings unchanged.")
             (self.evidence/(prefix+"-"+phase+".txt")).write_text(report,encoding="utf-8")
-            (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
+            identity=("STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<empty>; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version="+version+"\n" if version=="0.1.3-rc.3" else "")
+            (self.evidence/(prefix+"-"+phase+"-Player.log")).write_text("Unity log\n"+identity+marker+"\nEnd of synthetic text.\n",encoding="utf-8")
         if kind=="brand":
             summary=("legacy actual Windows Player PASS\ncurrent actual Windows Player PASS\n"
                      "PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+SRC+". No GPU benchmark or automatic NVIDIA recognition.\n")
         else:
             summary=("write native process: PASS\nread native process: PASS\n"
                      "PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+SRC+". No shipping marker or GPU benchmark.\n")
+        if kind=="brand" and version=="0.1.3-rc.3":summary=summary.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
         (self.evidence/(prefix+"-native-result.txt")).write_text(summary,encoding="utf-8")
 
     def test_distinct_good_brand(self):
@@ -166,7 +168,7 @@ class NativeEvidence(unittest.TestCase):
 
 
     def test_exact_rc3_native_identity_and_no_version_relabel(self):
-        rc3="0.1.3-rc.3"; r=input_record();r["version"]=rc3
+        rc3="0.1.3-rc.3"; r=input_record();r["version"]=rc3;r["probeBlobShas"]=n.probe_pins(rc3)
         self.receipt.write_text(json.dumps(r),encoding="utf-8")
         self.write_phase_fixture("brand",rc3)
         with patch.dict(os.environ,env("brand",n.VERSION),clear=True):
@@ -196,6 +198,27 @@ class NativeEvidence(unittest.TestCase):
         with patch.object(n,"verify",return_value=dict(version=rc3,buildKind="development")):
             self.assertEqual(n.verify_development_pair(pair,SRC,rc3)["version"],rc3)
             with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,n.VERSION)
+
+    def test_version_scoped_pins_and_actual_win32_identity_marker(self):
+        version="0.1.3-rc.3";r=input_record();r["version"]=version
+        r["probeBlobShas"]=n.probe_pins(version)
+        self.assertEqual(len(n.probe_pins(n.VERSION)),8)
+        self.assertEqual(len(n.probe_pins(version)),11)
+        self.receipt.write_text(json.dumps(r),encoding="utf-8")
+        self.write_phase_fixture("adjacent",version)
+        log=self.evidence/"portable-read-Player.log";original=log.read_text(encoding="utf-8")
+        with patch.dict(os.environ,env("adjacent",version),clear=True):
+            with self.assertRaises(ValueError):n.validate_run({**r,"probeBlobShas":n.PROBE_PINS})
+            for changed in (original.replace("<empty>","'com.streamerlifetrue.game'"),
+                            original.replace("configuredIdentifier=com.streamerlifetrue.game","configuredIdentifier=other"),
+                            original.replace("data=StreamerLifeTrue_Data","data=other_Data"),
+                            original.replace("version=0.1.3-rc.3","version=0.1.3-rc.2"),
+                            "\n".join(reversed(original.splitlines()))):
+                log.write_text(changed,encoding="utf-8")
+                with self.assertRaises(ValueError):n.complete("adjacent",self.receipt,self.evidence)
+            log.write_text(original.replace("<empty>","<null>"),encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):n.complete("adjacent",self.receipt,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["probeBlobShas"],n.probe_pins(version))
 
 if __name__=="__main__":
     print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)

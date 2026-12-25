@@ -43,6 +43,19 @@ PROBE_PINS = {
     "Assets/StreamerLife/Persistence/PortableCareerPaths.cs": "3ab074f1737ae4978adfcd1785d0b60d0b96abe6",
     "Assets/StreamerLife/Persistence/StandaloneCareerPaths.cs": "7390f9165404c235d1c35cb380de7911f5fe54d8"
 }
+RC3_PROBE_PINS = {
+    "Tools/Invoke-PortableCareerSmoke.ps1": "88f7ab70614560eb8c456bf55f2e76a1e3ea1581",
+    "Tools/Invoke-BrandStorageSmoke.ps1": "da258266b09d92d4f2ef30f87c1600d664fd9c3d",
+    "Tools/prepare_native_brand_fixture.py": "c0a06209d2c64b320c69158d704086a0db483ad4",
+    "Tools/LegacySaveProof/BrandV5Writer.cs": "65faf025fa141562591adb40fba7017538578a4e",
+    "Assets/StreamerLife/Integration/PortableCareerProbe.cs": "95760f60008c16e5bbe2f66965c1bc295cbc3b2b",
+    "Assets/StreamerLife/Integration/BrandStorageProbe.cs": "09854cb37774c4284d187fdddfcee7bb7ea925bb",
+    "Assets/StreamerLife/Persistence/PortableCareerPaths.cs": "3ab074f1737ae4978adfcd1785d0b60d0b96abe6",
+    "Assets/StreamerLife/Persistence/StandaloneCareerPaths.cs": "7390f9165404c235d1c35cb380de7911f5fe54d8",
+    "Assets/StreamerLife/Integration/Editor/PlayerBuild.cs": "d88faaf331961a11420aa80bf7e24732774fca08",
+    "Assets/StreamerLife/Integration/WindowsGameIdentityContract.cs": "be6128559d89ff270c2a435f5f86cda99498c4d8",
+    "Assets/StreamerLife/Integration/WindowsNativeIdentity.cs": "3c6d790a4b929d8ed129f248fc55edf65f16f8be"
+}
 PHASES = {"brand": ("legacy", "current"), "adjacent": ("write", "read")}
 
 
@@ -133,18 +146,24 @@ def check_build_steps(jobs):
     need(len(found) == 1, "Actual licensed build, package and verified artifact steps were not all observed")
 
 
-def verify_probe_source(repo_path, source):
-    actual = {p: command("git", "rev-parse", source + ":" + p, cwd=repo_path) for p in PROBE_PINS}
-    need(actual == PROBE_PINS, "Approved current native storage probe sources changed; review and pin the new actual source first")
+def probe_pins(version):
+    need(version in SUPPORTED_VERSIONS,"Unknown exact Development probe contract")
+    return RC3_PROBE_PINS if version=="0.1.3-rc.3" else PROBE_PINS
+
+
+def verify_probe_source(repo_path, source, version=VERSION):
+    expected=probe_pins(version)
+    actual = {p: command("git", "rev-parse", source + ":" + p, cwd=repo_path) for p in expected}
+    need(actual == expected, "Approved current native storage probe sources changed; review and pin the new actual source first")
     return actual
 
 
-def require_exact_git(repo_path, source, source_tree):
+def require_exact_git(repo_path, source, source_tree, version=VERSION):
     need(command("git", "rev-parse", "HEAD", cwd=repo_path) == source and
          command("git", "rev-parse", "HEAD^{tree}", cwd=repo_path) == source_tree and
          not command("git", "status", "--porcelain", "--untracked-files=no", cwd=repo_path),
          "Native scripts were not checked out cleanly from the actual Player's source")
-    verify_probe_source(repo_path, source)
+    verify_probe_source(repo_path, source, version)
 
 
 def select_artifact(artifacts, run_id):
@@ -211,7 +230,7 @@ def prepare(run_id,pair,receipt,expected_source=None,expected_archive=None,expec
         return
     version=request["version"]
     need(not manual or version==expected_version,"Explicit expected version differs from actual committed build request")
-    pins=verify_probe_source(Path.cwd(),source)
+    pins=verify_probe_source(Path.cwd(),source,version)
     tree=command("git","rev-parse",source+"^{tree}")
     need(HEX40.fullmatch(tree), "Invalid actual source tree")
     j=github(f"actions/runs/{run_id}/attempts/{run['run_attempt']}/jobs?per_page=100")
@@ -243,7 +262,7 @@ def validate_run(r):
               "candidateArtifactSha256","probeBlobShas","shippingMarkerPresent"}
     need(set(r)==expected and r["schemaVersion"]==1 and r["repo"]==REPO and r["workflowPath"]==WORKFLOW and
          r["workflowRunId"]==native_id and r["workflowRunAttempt"]==native_attempt and isinstance(r["version"],str) and r["version"] in SUPPORTED_VERSIONS and
-         r["buildKind"]=="development" and r["shippingMarkerPresent"] is False and r["probeBlobShas"]==PROBE_PINS and
+         r["buildKind"]=="development" and r["shippingMarkerPresent"] is False and r["probeBlobShas"]==probe_pins(r["version"]) and
          all(positive_int(r[k]) for k in ("buildRunId","buildRunAttempt","candidateArtifactId","archiveSizeBytes")) and
          HEX40.fullmatch(r["sourceCommit"]) and HEX40.fullmatch(r["sourceTreeSha"]) and HEX64.fullmatch(r["archiveSha256"])
          and BOUND_DIGEST.fullmatch(r["candidateArtifactSha256"]), "Wrong or stale authenticated input snapshot")
@@ -253,7 +272,7 @@ def validate_run(r):
 def extract(pair,receipt,source_dir,out):
     r=validate_run(read_json(receipt))
     need(os.environ.get("GITHUB_JOB") in PHASES, "A non-native job may not extract or execute the candidate")
-    require_exact_git(source_dir,r["sourceCommit"],r["sourceTreeSha"])
+    require_exact_git(source_dir,r["sourceCommit"],r["sourceTreeSha"],r["version"])
     committed=json.loads(command("git","show",r["sourceCommit"]+":"+BUILD_REQUEST,cwd=source_dir))
     need(eligible_request(committed) and committed["version"]==r["version"],"Actual checkout build request version changed")
     m=verify_development_pair(pair,r["sourceCommit"],r["version"])
@@ -288,6 +307,12 @@ def complete(kind,receipt,evidence):
         need(content.startswith(marker) and re.search(r"(?m)^"+re.escape(marker)+r"\s*$",player) is not None and
              "STL_BRAND_STORAGE_FAIL" not in player and "STL_PORTABLE_CAREER_FAIL" not in player,
              "Missing exact success report and independent actual Player log marker for "+phase)
+        if r["version"]=="0.1.3-rc.3":
+            identity=r"STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=<(?:empty|null)>; configuredIdentifier=com\.streamerlifetrue\.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue\.exe; data=StreamerLifeTrue_Data; version="+re.escape(r["version"])
+            actual_identity=re.search(r"(?m)^"+identity+r"\s*$",player)
+            actual_pass=re.search(r"(?m)^"+re.escape(marker)+r"\s*$",player)
+            need(actual_identity is not None and actual_pass is not None and actual_identity.start()<actual_pass.start(),
+                 "Missing actual Windows native configured identity and observed empty runtime API before success")
         if kind=="brand":
             need("actual company/product Streamer Life; version "+r["version"] in content, "Actual renamed Player identity/version not in receipt")
         else:
@@ -298,6 +323,8 @@ def complete(kind,receipt,evidence):
     need({f.name for f in evidence.iterdir()}==expected,"Refuse unrelated fixture contents in native evidence upload")
     summary=text_file(evidence/summary_name,8192).splitlines()
     final_brand="PASS: exact actual renamed Company/Product, candidate version and stable Application.identifier; legacy and current career slots never mixed; verified 0.1.2 source-written v5 career upgraded in place with retained wallet and backup; recognized old settings retained. SHA "+r["sourceCommit"]+". No GPU benchmark or automatic NVIDIA recognition."
+    if r["version"]=="0.1.3-rc.3":
+        final_brand=final_brand.replace("stable Application.identifier","stable configured identifier/actual native Win32 layout")
     final_portable="PASS: two separate actual Unity Development Player processes used one adjacent Save; SHA "+r["sourceCommit"]+". No shipping marker or GPU benchmark."
     if kind=="brand":
         wanted=["legacy actual Windows Player PASS","current actual Windows Player PASS",final_brand]

@@ -94,6 +94,11 @@ class OptionalNativeTests(unittest.TestCase):
             fetch.assert_not_called()
         self.assertEqual(output.read_text(),"eligible=false\n")
 
+    def test_coherent_rc3_storage_snapshot_uses_new_exact_pin_map(self):
+        rc3="0.1.3-rc.3";r=mandatory();r["version"]=rc3;r["probeBlobShas"]=n.probe_pins(rc3)
+        self.assertEqual(o.storage_input(r,STORAGE,1),r)
+        with self.assertRaises(ValueError):o.storage_input({**r,"probeBlobShas":n.PROBE_PINS},STORAGE,1)
+
 if __name__=="__main__":
     print("Synthetic optional receipt guards only; no actual Player was started.",flush=True)
     unittest.main()
