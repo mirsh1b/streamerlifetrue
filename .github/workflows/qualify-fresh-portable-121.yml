@@ -1,0 +1,62 @@
+name: Qualify blank adjacent portable 1.2.1 with actual public game
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/qualify-fresh-portable-121.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: fresh-portable-121-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  gui:
+    if: github.repository == 'mirsh1b/streamerlifetrue' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'qa/fresh-adjacent-121'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SOURCE: dce87a9d100c50820cfc130308472b77dbc4d3d8
+      CANDIDATE_ZIP_SHA: c45dd47f9460457b67ed6a58ac55255f6dd5149ae4589ea34024a4766327eb22
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: dce87a9d100c50820cfc130308472b77dbc4d3d8
+          path: candidate
+          persist-credentials: false
+          sparse-checkout: Launcher/NativeMigration
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '8.0.x'
+      - name: Get same immutable archive passed migration and old sender (no launcher rebuild)
+        shell: pwsh
+        run: |
+          gh run download 51829432019 --repo $env:GITHUB_REPOSITORY --name qualified-portable-121-pair --dir QualifiedPair
+          if ($LASTEXITCODE -ne 0) {throw 'Qualified exact pair unavailable'}
+          $zip='QualifiedPair/StreamerLifeTrue-Launcher-Windows-x64.zip'
+          $m=Get-Content QualifiedPair/streamerlifetrue-launcher-win-x64.json -Raw|ConvertFrom-Json
+          if($m.version -ne '1.2.1' -or $m.commit -ne $env:CANDIDATE_SOURCE -or $m.sha256 -ne $env:CANDIDATE_ZIP_SHA -or (Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant() -ne $env:CANDIDATE_ZIP_SHA){throw 'Wrong native-qualified launcher pair'}
+          Expand-Archive -LiteralPath $zip -DestinationPath ActualLauncher
+      - name: Obtain only the independently verified public target index (no full game fixture/cache)
+        shell: pwsh
+        run: |
+          curl.exe --fail --silent --show-error --location --retry 2 --output PublicIndex.json https://github.com/mirsh1b/streamerlifetrue/releases/download/game-0.1.2/streamerlifetrue-files-win-x64.json
+          if ($LASTEXITCODE -ne 0) {throw 'Public index unavailable'}
+      - name: Exact candidate actual anonymous public download into blank adjacent root
+        shell: pwsh
+        run: |
+          dotnet build Tools/PortableFresh/FreshInstall.csproj -c Release
+          if ($LASTEXITCODE -ne 0) {throw 'Native probe compilation failed'}
+          & Tools/PortableFresh/bin/Release/net48/FreshInstall.exe ActualLauncher/StreamerLifeTrue.Launcher.exe PublicIndex.json FreshNativeEvidence
+          if ($LASTEXITCODE -ne 0) {throw 'Native fresh installation acceptance failed'}
+      - name: Retain only isolated runner receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: portable-121-fresh-public-native
+          path: FreshNativeEvidence/
+          retention-days: 7
+          if-no-files-found: warn
