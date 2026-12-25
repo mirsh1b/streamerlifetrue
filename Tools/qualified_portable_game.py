@@ -123,7 +123,7 @@ class GithubProof:
         need(info["workflow_run"]["id"]==run and info["name"]==artifact, "Wrong exact evidence download")
         outer=path.parent/"evidence.zip"
         with outer.open("xb") as f:
-            subprocess.run(["gh","api","-H","Accept: application/octet-stream",
+            subprocess.run(["gh","api","-H","Accept: application/vnd.github+json",
                     f"repos/{REPO}/actions/artifacts/{info['id']}/zip"], stdout=f,check=True,timeout=180)
         need(outer.stat().st_size==info["size_in_bytes"] and 0<outer.stat().st_size<=128*1024*1024,
              "Unexpected native outer evidence size")
