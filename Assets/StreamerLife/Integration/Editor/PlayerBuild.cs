@@ -94,6 +94,8 @@ namespace StreamerLifeTrue
                 output = Path.GetFullPath(output);
                 if (!string.Equals(Path.GetFileName(output), "StreamerLifeTrue.exe", StringComparison.OrdinalIgnoreCase))
                     throw new BuildFailedException("Windows Player должен сохранять стабильное имя StreamerLifeTrue.exe.");
+                WindowsGameIdentityContract.ValidateConfigured(PlayerSettings.companyName,PlayerSettings.productName,
+                    PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone));
                 Debug.Log($"STL_PLAYER_IDENTITY_READY: company={PlayerSettings.companyName}; product={PlayerSettings.productName}; version={PlayerSettings.bundleVersion}; executable={Path.GetFileName(output)}; identifier={PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone)}");
                 Directory.CreateDirectory(Path.GetDirectoryName(output));
 
@@ -109,6 +111,9 @@ namespace StreamerLifeTrue
 
                 if (report.summary.result != BuildResult.Succeeded || !File.Exists(output))
                     throw new BuildFailedException("Windows x64 не собрана: " + report.summary.result);
+                WindowsGameIdentityContract.ValidateConfigured(PlayerSettings.companyName,PlayerSettings.productName,
+                    PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone));
+                WindowsGameIdentityContract.WriteForActualBuild(output,version,development);
                 ThirdPartyNoticeWriter.Write(Path.GetDirectoryName(output));
                 Debug.Log($"Windows x64 {(development ? "Development" : "Release")} build {version}: {output}, {report.summary.totalSize} bytes. Windows run and HDRP visuals still require real validation.");
             }

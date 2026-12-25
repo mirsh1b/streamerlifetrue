@@ -38,10 +38,7 @@ namespace StreamerLifeTrue
                     Need(!Array.Exists(args,x=>string.Equals(x,flag,StringComparison.OrdinalIgnoreCase)),"Do not combine two Development probes.");
                 Need(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"&&Environment.GetEnvironmentVariable("RUNNER_OS")=="Windows",
                     "Portable fixture is allowed only in a disposable Windows Actions process.");
-                Need(Application.platform==RuntimePlatform.WindowsPlayer&&Application.companyName=="Streamer Life"&&Application.productName=="Streamer Life"&&
-                    Application.identifier=="com.streamerlifetrue.game"&&Path.GetFileName(Application.dataPath)=="StreamerLifeTrue_Data"&&
-                    Application.version==Environment.GetEnvironmentVariable("STL_EXPECTED_PORTABLE_VERSION"),
-                    "Exact verified game/company/portable Development Player required.");
+                WindowsNativeIdentity.Verify(Environment.GetEnvironmentVariable("STL_EXPECTED_PORTABLE_VERSION"));
                 string runner=Environment.GetEnvironmentVariable("RUNNER_TEMP");
                 Need(!string.IsNullOrWhiteSpace(runner)&&Path.IsPathFullyQualified(runner),"Missing disposable runner root.");
                 preparedSave=PortableCareerPaths.Resolve(args,Application.dataPath);

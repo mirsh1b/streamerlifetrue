@@ -48,9 +48,12 @@ function Run-PortablePhase([string]$phase) {
         $p=[Diagnostics.Process]::Start($info)
         if (!$p -or !$p.WaitForExit(240000)){throw "Portable $phase timed out (including possible Windows consent); no native pass."}
         $marker='STL_PORTABLE_CAREER_PASS '+$phase
+        $identity='; configuredIdentifier=com.streamerlifetrue.game; company=Streamer Life; product=Streamer Life; executable=StreamerLifeTrue.exe; data=StreamerLifeTrue_Data; version='+$ExpectedVersion
         if($p.ExitCode -ne 0 -or !(Test-Path -LiteralPath $report) -or !(Test-Path -LiteralPath $log) -or
-            !(Get-Content -LiteralPath $report -Raw).Contains($marker) -or !(Get-Content -LiteralPath $log -Raw).Contains($marker)){
-            throw "Portable $phase did not produce two real Player success markers."
+            !(Get-Content -LiteralPath $report -Raw).Contains($marker) -or !(Get-Content -LiteralPath $log -Raw).Contains($marker) -or
+            !(Get-Content -LiteralPath $log -Raw).Contains('STL_WIN32_IDENTITY_READY: effectiveApplicationIdentifier=') -or
+            !(Get-Content -LiteralPath $log -Raw).Contains($identity)){
+            throw "Portable $phase did not produce the real Win32 identity and storage success markers."
         }
         Copy-Item -LiteralPath $report -Destination $evidence
         "$phase native process: PASS" | Add-Content $summary
