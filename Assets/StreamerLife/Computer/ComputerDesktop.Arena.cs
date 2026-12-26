@@ -30,7 +30,7 @@ namespace StreamerLifeTrue
         {
             on=on&&seated&&!suspended&&(page==Page.Live||InPractice)&&round!=null&&!round.Done;
             if(captured==on)return;
-            captured=on;focusFrame=Time.frameCount;arenaStage?.SetSurfaceDemand(on,IsDirectMonitor);
+            captured=on;focusFrame=Time.frameCount;UpdateArenaDemand();
             if(fullView!=null){fullView.gameObject.SetActive(on);if(on)fullView.SetAsLastSibling();}
             if(chatWindow!=null)SyncChatWindow();if(portal!=null)SyncPortal();if(messenger!=null)SyncMessenger();
             if(on)Deselect();
@@ -41,11 +41,13 @@ namespace StreamerLifeTrue
             Capture(false);practiceRound=false;reportedPractice=false;invitedPlayer=null;invitedTicket=0;round=null;preview=null;lobbyFeed.Reset();arenaClock=0;roundCount=0;posted=false;matchNotice="";
             lobby=Mathf.Clamp(lobby,0,ArenaRules.MaxLobby(career.ArenaWins));
         }
+        private string EquippedArenaPcId=>career?.Profile.EquippedEquipmentId(EquipmentCategory.PC)??EquipmentCatalog.StarterPc;
+        private void UpdateArenaDemand()=>arenaStage?.SetSurfaceDemand(EquippedArenaPcId,captured,IsDirectMonitor&&!DirectSide,career?.Profile.GameQualityHeight??0);
         private bool ReadyStage()
         {
-            if(arenaStage!=null)return true;
+            if(arenaStage!=null){UpdateArenaDemand();return true;}
             if(stageUnavailable||!seated)return false;
-            try{arenaStage=new ContourStage(transform);return true;}
+            try{arenaStage=new ContourStage(transform,pcId:EquippedArenaPcId,requestedHeight:career?.Profile.GameQualityHeight??0);UpdateArenaDemand();return true;}
             catch(Exception e){stageUnavailable=true;Debug.LogError("Не удалось открыть КОНТУР: "+e.Message);return false;}
         }
         private ContourRound CurrentMap()
@@ -132,6 +134,7 @@ namespace StreamerLifeTrue
         {
             if(suspended||arenaStage==null)return;
             if(!ArenaFrameRequested||(!seated&&career.ActiveSession==null)){arenaStage.Sleep();return;}
+            UpdateArenaDemand();
             var r=CurrentMap();arenaStage.SetFinish(career.ArenaFinish);arenaStage.Present(r,round==null,reduced,captured);
             if(smallSight!=null)smallSight.Sync(arenaStage,r,captured,reduced);
             if(fullSight!=null&&captured)fullSight.Sync(arenaStage,r,true,reduced);

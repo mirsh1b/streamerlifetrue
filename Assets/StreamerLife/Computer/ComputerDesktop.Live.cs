@@ -21,9 +21,10 @@ namespace StreamerLifeTrue
                 ui.Fill(body,"Игровое окно",0,54,688,448,DeskPalette.Panel);
                 smallSight=Display(body,"КОНТУР • источник эфира",0,54,688,332,true,false);
                 arenaStats=ui.Label(body,"Счёт матча",12,389,664,40,"",16,true,DeskPalette.White);
-                play=ui.Button(body,"Войти в арену",12,440,217,47,"Войти в матч",EnterMatch,true);
-                mods=ui.Button(body,"Модули",240,440,185,47,"Модули",()=>{showModsFromLive=true;Show(Page.Modules);});
-                mode=ui.Button(body,"Следующее лобби",436,440,239,47,"Сменить лобби",()=>{
+                play=ui.Button(body,"Войти в арену",12,440,178,47,"Войти в матч",EnterMatch,true);
+                mods=ui.Button(body,"Модули",198,440,115,47,"Модули",()=>{showModsFromLive=true;Show(Page.Modules);});
+                ui.Button(body,"Графика в эфире",321,440,139,47,"Графика",OpenGameGraphics);
+                mode=ui.Button(body,"Следующее лобби",468,440,207,47,"Сменить лобби",()=>{
                     int cap=ArenaRules.MaxLobby(career.ArenaWins);
                     if(round!=null&&!round.Done||cap==0)return;
                     lobby=(lobby+1)%(cap+1);round=null;preview=null;matchNotice="";

@@ -18,6 +18,15 @@ namespace StreamerLifeTrue
         private ContourArchitectureView shell;
         private bool showcaseLens;
         private readonly RenderTexture surface;
+        private readonly bool spectator;
+        private readonly int videoMemoryMB;
+        private string requestedPc;
+        private int requestedScreenWidth,requestedScreenHeight,requestedQuality;
+        private bool requestedPlaying,requestedDirect;
+        private StudioVideoSettings budget;
+        private readonly ContourRenderClock renderClock=new ContourRenderClock();
+        private bool resizeAttempted;
+        private double retryAllocationAfter;
         private readonly ContourMeshBank bank;
         private readonly ContourRivalBank rivals;
         private readonly List<ContourRivalBank.Display> athletes=new List<ContourRivalBank.Display>();
@@ -25,8 +34,7 @@ namespace StreamerLifeTrue
         private readonly ContourLighting lighting;
         private readonly ContourPulseFx fx;
         private int finish=-1;
-        private bool freezeAfterRender,lightsOffAfterRender;
-        private float nextObserverRender;
+        private bool lightsOffAfterRender;
         private static readonly ProfilerMarker DrawMarker=new ProfilerMarker("StreamerLife.Contour.Present");
         private ContourRound frozenPreview;
         private readonly Dictionary<int,Material> swatches=new Dictionary<int,Material>();
@@ -42,6 +50,7 @@ namespace StreamerLifeTrue
         private bool disposed;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         internal int RenderedFrames {get;private set;}
+        internal int ProbeSurfaceRebuilds {get;private set;}
         private int lastLightReport=int.MinValue;
         internal int ProbeVisibleSportBodies {get {int n=0;foreach(var a in athletes)if(a.VisibleBody)n++;return n;}}
         internal bool ProbeFriendVisible(string id)=>shownFriendId==id&&friendActor!=null&&friendActor.gameObject.activeInHierarchy&&friendDisplay!=null&&friendDisplay.VisibleGeometry&&friendVisual!=null&&friendVisual.MarkerVisible;
@@ -49,9 +58,15 @@ namespace StreamerLifeTrue
 #endif
         internal Camera Camera=>camera;
         internal Texture Surface=>surface;
+        internal StudioVideoSettings RenderBudget=>budget;
+        internal int FrameCap=>budget.FramesPerSecond;
         internal Vector3 World(ContourPoint p)=>root.transform.position+new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal ContourStage(Transform owner,bool spectator=false)
+        internal ContourStage(Transform owner,bool spectator=false,string pcId=EquipmentCatalog.StarterPc,int requestedHeight=0)
         {
+            this.spectator=spectator;videoMemoryMB=SystemInfo.graphicsMemorySize;
+            requestedPc=pcId;requestedScreenWidth=Screen.width;requestedScreenHeight=Screen.height;requestedQuality=requestedHeight;
+            budget=spectator?new StudioVideoSettings(960,540,30):
+                ContourViewRecipe.SurfaceBudget(pcId,requestedScreenWidth,requestedScreenHeight,false,false,videoMemoryMB,requestedHeight);
             root=new GameObject("КОНТУР • изолированная мини-арена");
             if(owner.gameObject.scene.IsValid()&&root.scene!=owner.gameObject.scene)
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(root,owner.gameObject.scene);
@@ -75,8 +90,11 @@ namespace StreamerLifeTrue
             hd=cameraObject.GetComponent<HDAdditionalCameraData>();if(hd==null)hd=cameraObject.AddComponent<HDAdditionalCameraData>();
             hd.clearColorMode=HDAdditionalCameraData.ClearColorMode.Color;
             hd.volumeLayerMask=1<<Layer;hd.volumeAnchorOverride=cameraObject.transform;hd.antialiasing=HDAdditionalCameraData.AntialiasingMode.FastApproximateAntialiasing;
-            surface=new RenderTexture(960,540,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
+            surface=new RenderTexture(budget.Width,budget.Height,24,RenderTextureFormat.ARGB32){name="Контур • экран",filterMode=FilterMode.Bilinear,antiAliasing=1,useMipMap=false,autoGenerateMips=false};
             if(!surface.Create())throw new InvalidOperationException("Не удалось создать графическую поверхность мини-игры.");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ProbeSurfaceRebuilds++;
+#endif
             camera.targetTexture=surface;camera.aspect=16f/9f;camera.enabled=false;
             tubeFinish=new Material(atlas){name="КОНТУР • экипированная расцветка"};
             tube=Model(camera.transform,"emitter",V(ContourViewRecipe.ToolCenter),V(ContourViewRecipe.ToolSize),tubeFinish);
@@ -94,27 +112,62 @@ namespace StreamerLifeTrue
             int lightingScene=showcaseLens?-2:tier;
             if(lastLightReport!=lightingScene){lastLightReport=lightingScene;lighting.ReportRendered(rendered,tier,showcaseLens);}
 #endif
-            if(freezeAfterRender){camera.enabled=false;if(lightsOffAfterRender)lighting?.Set(false,false);freezeAfterRender=false;}
+            // Each requested camera frame is one-shot, even while the player controls the match.
+            // The main room renderer and authoritative input/simulation keep their own cadence.
+            camera.enabled=false;
+            if(lightsOffAfterRender)lighting?.Set(false,false);
         }
-        private int requestedHeight=540;
-        internal void SetSurfaceDemand(bool playing,bool direct)
+        internal void SetSurfaceDemand(string pcId,bool playing,bool direct,int requestedHeight=0)
         {
-            if(disposed||surface==null)return;
-            int height=ContourViewRecipe.SurfaceHeight(Screen.width,Screen.height,playing,direct,SystemInfo.graphicsMemorySize);
-            if(requestedHeight==height)return;requestedHeight=height;
+            if(disposed||spectator)return; // A watched NPC channel is not the player's installed PC.
+            int width=Screen.width,height=Screen.height;
+            if(requestedPc==pcId&&requestedScreenWidth==width&&requestedScreenHeight==height&&
+                requestedPlaying==playing&&requestedDirect==direct&&requestedQuality==requestedHeight)return;
+            requestedPc=pcId;requestedScreenWidth=width;requestedScreenHeight=height;
+            requestedPlaying=playing;requestedDirect=direct;requestedQuality=requestedHeight;
+            var next=ContourViewRecipe.SurfaceBudget(pcId,width,height,playing,direct,videoMemoryMB,requestedHeight);
+            if(budget.Width!=next.Width||budget.Height!=next.Height)resizeAttempted=false;
+            budget=next;
+            // Do not allocate or render from a hidden app, a purchase or a window resize.
+            // EnsureSurface is called only by the real presentation paths.
+        }
+        private bool WithinBudget()=>surface.IsCreated()&&surface.width<=budget.Width&&surface.height<=budget.Height;
+        private bool Recreate(int width,int height)
+        {
+            surface.Release();surface.width=width;surface.height=height;
+            bool created=surface.Create();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if(created)ProbeSurfaceRebuilds++;
+#endif
+            return created;
+        }
+        private bool EnsureSurface()
+        {
+            if(surface.IsCreated()&&surface.width==budget.Width&&surface.height==budget.Height)return true;
+            // Preserve a usable lower-resolution fallback until demand changes. A lost surface
+            // can retry at a bounded pace; don't attempt the same large allocation every frame.
+            double now=Time.unscaledTimeAsDouble;
+            if(resizeAttempted&&(WithinBudget()||now<retryAllocationAfter))return WithinBudget();
+            resizeAttempted=true;retryAllocationAfter=now+2;
             int oldWidth=surface.width,oldHeight=surface.height;
-            if(oldHeight==height)return;
-            // Keep the RenderTexture object itself stable: all miniatures/full views reference it.
-            // Roll back to the last good size if the larger target cannot be allocated.
-            camera.targetTexture=null;
+            bool oldUsable=WithinBudget();
+            camera.enabled=false;camera.targetTexture=null;
+            frozenPreview=null;renderClock.Reset();
+            // Stable object identity for every existing RawImage and local program feed.
             try{
-                surface.Release();surface.width=height*16/9;surface.height=height;
-                if(!surface.Create())throw new InvalidOperationException("Не удалось создать новый размер.");
-            }catch(Exception e){
-                surface.Release();surface.width=oldWidth;surface.height=oldHeight;
-                if(surface.Create())Debug.LogWarning("КОНТУР: оставлен прежний размер изображения. "+e.Message);
-                else Debug.LogError("КОНТУР: графическая поверхность потеряна. "+e.Message);
-            }finally{camera.targetTexture=surface;frozenPreview=null;}
+                if(!Recreate(budget.Width,budget.Height))throw new InvalidOperationException("Не удалось создать новый размер.");
+            }catch(Exception original){
+                // Never roll back to an over-budget surface after selecting a lower-tier PC.
+                int fallbackHeight=oldUsable?oldHeight:Math.Min(budget.Height,budget.Height<=432?288:432);
+                int fallbackWidth=oldUsable?oldWidth:fallbackHeight*16/9;
+                try{
+                    if(!Recreate(fallbackWidth,fallbackHeight))throw new InvalidOperationException("Не удалось восстановить изображение.");
+                    Debug.LogWarning("КОНТУР: уменьшен размер изображения. "+original.Message);
+                }catch(Exception error){
+                    surface.Release();Debug.LogError("КОНТУР: графическая поверхность потеряна. "+error.Message);
+                }
+            }finally{camera.targetTexture=surface;}
+            return WithinBudget();
         }
         internal void SetFinish(int value)
         {
@@ -124,7 +177,7 @@ namespace StreamerLifeTrue
         }
         internal void ShowFinish(int selected)
         {
-            if(disposed)return;frozenPreview=null;freezeAfterRender=true;lightsOffAfterRender=true;
+            if(disposed||!EnsureSurface())return;frozenPreview=null;lightsOffAfterRender=true;
             if(showcase==null){
                 showcase=Node(root.transform,"Витрина расцветок").transform;
                 showcase.localPosition=new Vector3(0,20,0);
@@ -213,17 +266,14 @@ namespace StreamerLifeTrue
         internal void Present(ContourRound r,bool preview,bool reduced,bool controlling=false)
         {
             using var scope=DrawMarker.Auto();
-            if(r==null||disposed)return;
+            if(r==null||disposed||!EnsureSurface())return;
             bool rest=preview||r.Done;
-            if(rest&&ReferenceEquals(frozenPreview,r)&&surface.IsCreated())return;
-            if(!rest&&!controlling&&Time.unscaledTime<nextObserverRender&&surface.IsCreated())return;
-            if(!rest&&!controlling)nextObserverRender=Time.unscaledTime+1f/30f;
-            // Captured game keeps rendering every frame. When reading chat, the small video
-            // feed updates at 30Hz while the authoritative round still advances fixed 60Hz;
-            // a finished score frame is static, not a permanently rendering second 3D world.
-            frozenPreview=rest?r:null;freezeAfterRender=rest||!controlling;
-            lightsOffAfterRender=rest;
-            if(!surface.IsCreated())surface.Create();
+            if(rest&&ReferenceEquals(frozenPreview,r))return;
+            int frameCap=controlling?FrameCap:Math.Min(30,FrameCap);
+            if(!rest&&!renderClock.TrySchedule(Time.unscaledTimeAsDouble,frameCap))return;
+            // The simulation still advances at its fixed step; only the isolated camera is capped.
+            // A finished score frame is static, not a permanently rendering second 3D world.
+            frozenPreview=rest?r:null;lightsOffAfterRender=rest;
             Map(r.Map);if(!stage.gameObject.activeSelf)stage.gameObject.SetActive(true);
             if(showcase!=null&&showcase.gameObject.activeSelf)showcase.gameObject.SetActive(false);
             if(showcaseLens){showcaseLens=false;camera.fieldOfView=ContourViewRecipe.VerticalFov;hd.backgroundColorHDR=ArenaBackdrop(camera.backgroundColor);}if(!camera.enabled)camera.enabled=true;lighting.Set(true,false);
@@ -254,7 +304,7 @@ namespace StreamerLifeTrue
             var linear=srgb.linear*.72f;linear.a=1f;return linear;
         }
         private static Vector3 V(ContourPoint p)=>new Vector3((float)p.X,(float)p.Y,(float)p.Z);
-        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;freezeAfterRender=false;nextObserverRender=0;}}
+        internal void Sleep(){fx?.Clear();if(!disposed){camera.enabled=false;lighting?.Set(false,false);frozenPreview=null;lightsOffAfterRender=false;renderClock.Reset();}}
         public void Dispose(){
             if(disposed)return;disposed=true;RenderPipelineManager.endCameraRendering-=OnRendered;
             if(camera!=null){camera.enabled=false;camera.targetTexture=null;}if(surface!=null){surface.Release();UnityEngine.Object.Destroy(surface);}

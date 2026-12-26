@@ -1,4 +1,4 @@
-"""Offline checks for reviewed RC2/RC3/RC4/RC5 native storage evidence authentication.
+"""Offline checks for reviewed 0.1.3 RC2–RC5 and 0.1.4 RC1 native storage evidence authentication.
 Only inert strings, synthetic archive wrappers and temporary file fixtures; no Unity or real save.
 """
 import contextlib
@@ -132,7 +132,8 @@ class NativeEvidence(unittest.TestCase):
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.3","kind":"development"}))
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.4","kind":"development"}))
         self.assertTrue(n.eligible_request({"version":"0.1.3-rc.5","kind":"development"}))
-        for v,k in (("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.6","development"),("0.1.2","development"),(n.VERSION,"shipping")):
+        self.assertTrue(n.eligible_request({"version":"0.1.4-rc.1","kind":"development"}))
+        for v,k in (("0.1.4","shipping"),("0.1.4-rc.2","development"),("0.1.5-rc.1","development"),("0.1.3","shipping"),("0.1.3-rc.1","development"),("0.1.3-rc.6","development"),("0.1.2","development"),(n.VERSION,"shipping")):
             self.assertFalse(n.eligible_request(dict(version=v,kind=k)))
         self.assertFalse(n.eligible_request(dict(version=n.VERSION,kind="development",other=True)))
 
@@ -191,7 +192,7 @@ class NativeEvidence(unittest.TestCase):
         r=dict(schemaVersion=1,action="verify-only",buildRunId=RUN,expectedSource=SRC,
                expectedArchiveSha256=DIGEST,expectedVersion="0.1.3-rc.3")
         self.assertEqual(n.guarded_request(r),r)
-        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.6"),
+        for changed in (dict(action="publish"),dict(expectedVersion="0.1.3"),dict(expectedVersion="0.1.3-rc.6"),dict(expectedVersion="0.1.4-rc.2"),
                         dict(expectedSource="latest"),dict(expectedArchiveSha256="wrong"),dict(buildRunId=True),dict(other=True)):
             with self.assertRaises(ValueError):n.guarded_request({**r,**changed})
 
@@ -268,6 +269,31 @@ class NativeEvidence(unittest.TestCase):
             log.write_text(good,encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):n.complete("brand",self.receipt,self.evidence)
         self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],rc5)
+
+    def test_v14_finite_reviewed_target_exact_source_and_actual_marker(self):
+        old="0.1.3-rc.5";new="0.1.4-rc.1"
+        self.assertEqual(n.ordinary_game_version(old),"0.1.3")
+        self.assertEqual(n.ordinary_game_version(new),"0.1.4")
+        self.assertEqual(n.probe_pins(new),n.probe_pins(old))
+        self.assertEqual(len(n.probe_pins(new)),11)
+        for unknown in ("0.1.4","0.1.4-rc.2","0.1.5-rc.1",old.replace("rc.5","rc.6")):
+            with self.assertRaises(ValueError):n.ordinary_game_version(unknown)
+            with self.assertRaises(ValueError):n.probe_pins(unknown)
+        pair=self.root/"pair";pair.mkdir()
+        with zipfile.ZipFile(pair/n.ZIP,"w") as z:z.writestr("StreamerLifeTrue.exe",b"inert")
+        with patch.object(n,"verify",return_value=dict(version=old,buildKind="development")):
+            with self.assertRaises(ValueError):n.verify_development_pair(pair,SRC,new)
+        with patch.object(n,"verify",return_value=dict(version=new,buildKind="development")):
+            self.assertEqual(n.verify_development_pair(pair,SRC,new)["version"],new)
+        self.receipt.write_text(json.dumps({**input_record(),"version":new,"probeBlobShas":n.probe_pins(new)}),encoding="utf-8")
+        self.write_phase_fixture("brand",new)
+        log=self.evidence/"brand-current-Player.log";correct=log.read_text(encoding="utf-8")
+        with patch.dict(os.environ,env("brand",new),clear=True):
+            log.write_text(correct.replace("version="+new,"version="+old),encoding="utf-8")
+            with self.assertRaises(ValueError):n.complete("brand",self.receipt,self.evidence)
+            log.write_text(correct,encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):n.complete("brand",self.receipt,self.evidence)
+        self.assertEqual(n.read_json(self.evidence/"NativeStorageReceipt.json")["version"],new)
 
 if __name__=="__main__":
     print("Synthetic storage-evidence tests only; no actual Unity or Windows process is used here.", flush=True)

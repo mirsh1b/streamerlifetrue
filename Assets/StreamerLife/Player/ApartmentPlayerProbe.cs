@@ -108,6 +108,7 @@ namespace StreamerLifeTrue
             yield return MonitorJourney();
             yield return EquipmentJourney();
             yield return PresenterWebcamJourney();
+            yield return PremiumEncoderJourney();
         }
         void VerifyComposition(bool loaded)
         {

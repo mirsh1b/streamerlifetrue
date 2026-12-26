@@ -42,9 +42,11 @@ def need(ok,why):
 def positive(value):return type(value) is int and 0<value<10**20
 def is_hex(value,pattern=HEX64):return isinstance(value,str) and pattern.fullmatch(value) is not None
 def digest(value):return isinstance(value,str) and value.startswith("sha256:") and is_hex(value[7:])
-def wants_new(version):
+def game_version(version):
     need(isinstance(version,str) and VERSION.fullmatch(version),"Invalid exact WARP version")
-    return tuple(map(int,version.split("-")[0].split("."))) >= (0,1,3)
+    return tuple(map(int,version.split("-")[0].split(".")))
+def wants_new(version):return game_version(version) >= (0,1,3)
+def wants_game_quality(version):return game_version(version) >= (0,1,4)
 def phase_job(phase):return "development ("+phase+")"
 def json_bytes(value):return (json.dumps(value,sort_keys=True,indent=2)+"\n").encode()
 def write_json(path,value):
@@ -168,6 +170,142 @@ def aggregate_path(relative,phase):
     return summary_path(phase) if relative=="RuntimeSmoke/smoke.txt" else relative
 
 
+def installed_game_quality_phase(report):
+    lines=report.splitlines();name="installed game graphics"
+    starts=[i for i,line in enumerate(lines) if line.startswith("PHASE BEGIN "+name)]
+    ends=[i for i,line in enumerate(lines) if line.startswith("PHASE PASS "+name)]
+    need(len(starts)==len(ends)==1 and starts[0]<ends[0] and
+         re.fullmatch(r"PHASE BEGIN installed game graphics at frame [0-9]+",lines[starts[0]]) and
+         re.fullmatch(r"PHASE PASS installed game graphics; [1-9][0-9]* actual passed assertions\.",lines[ends[0]]),
+         "Missing unique ordered actual installed-game-graphics phase boundaries")
+    need(not any(line.startswith(("PHASE FAIL "+name,"PHASE FAILURE "+name)) for line in lines),
+         "Actual installed-game-graphics phase recorded a failure")
+    measured=[(i,line) for i,line in enumerate(lines) if line.startswith("GAME QUALITY ")]
+    need(len(measured)==3 and all(starts[0]<i<ends[0] for i,_ in measured) and
+         all(line.startswith("GAME QUALITY "+label+": ") for (_,line),label in zip(measured,("starter","performance","downgraded"))),
+         "Actual game graphics measurements missing, unordered, or outside their successful phase")
+    # The immutable completed phase report includes every real assertion and measurement.
+    # A later independent phase may append to progress and the final PASS comes afterward.
+    return lines[starts[0]:ends[0]+1]
+
+
+def check_installed_game_quality(report,progress,dimensions):
+    # 0.1.4 introduces a new independent live Player route. Keep historical
+    # 0.1.3 qualification reproducible; require each exact new proof for future versions.
+    completed=installed_game_quality_phase(report)
+    need(completed==installed_game_quality_phase(progress),"Durable actual installed-game-graphics phase differs from final report")
+    rows={}
+    pattern=(r"GAME QUALITY (starter|performance|downgraded): (pc_starter|pc_performance), actual primary direct=true, actual desktop=([1-9][0-9]*)x([1-9][0-9]*), "
+             r"host reported VRAM=(-?[0-9]+), chosen=([0-9]+), texture=([1-9][0-9]*)x([1-9][0-9]*), cadence cap=([1-9][0-9]*), "
+             r"successful allocations=([1-9][0-9]*); not measured GPU performance\.")
+    for line in completed:
+        if not line.startswith("GAME QUALITY "):continue
+        match=re.fullmatch(pattern,line)
+        need(match is not None,"Invalid actual installed game graphics measurement")
+        label,sku,*numeric=match.groups()
+        need(label not in rows,"Duplicate actual installed game graphics measurement")
+        width,height,vram,chosen,tex_width,tex_height,cap,allocations=map(int,numeric)
+        # Both captures are from actual focused/primary rendering. The starter
+        # PC always limits to 432p; Performance may be lower than 720p on WARP.
+        expected_pc,expected_choice,expected_cap=("pc_performance",720,60) if label=="performance" else ("pc_starter",432 if label=="starter" else 0,30)
+        need((sku,chosen,cap)==(expected_pc,expected_choice,expected_cap),"Virtual PC/selected preset/cadence evidence mismatch")
+        # Same independently calculable quantized display demand as the direct view:
+        # cap 540p below 1024MB actual reported VRAM, not simulated virtual hardware.
+        expected_height=432 if label!="performance" else (540 if min(height*16,width*9)<=555*16 or 0<vram<1024 else 720)
+        need((tex_width,tex_height)==(expected_height*16//9,expected_height),"Actual arena texture exceeds host or installed PC limit")
+        rows[label]=(tex_width,tex_height,allocations)
+    need(set(rows)=={"starter","performance","downgraded"},"Missing one actual virtual PC measurement")
+    start,performance,down=(rows[label] for label in ("starter","performance","downgraded"))
+    need(performance[2]>start[2] and down[2]>performance[2],"Changed physical target did not allocate as required")
+    for label,row in (("starter",start),("upgraded",performance)):
+        need(dimensions.get("game-quality-"+label+".png")==row[:2],"Missing actual game graphics PNG or size mismatch")
+
+
+def check_premium_encoder_journey(report,log,dimensions):
+    # Only the reviewed >=0.1.4 Development Player has this additional actual
+    # geometry/encoder scenario. Headers and the source-bound ordered native
+    # assertions must agree; a well-named PNG or configured rate is not a GPU
+    # benchmark and cannot independently qualify an absent real phase.
+    pictures={"presenter-webcam-premium-ultra-448x252.png":(448,252),
+              "presenter-webcam-premium-flagship-512x288.png":(512,288)}
+    need({k:v for k,v in dimensions.items() if k.startswith("presenter-webcam-premium-")}==pictures,
+         "Missing, mislabeled, or unexpected actual premium portrait PNG")
+    lines=report.splitlines(); log_lines=log.splitlines()
+    result=re.fullmatch(r"STL_PLAYER_PROBE_PASS checks=([1-9][0-9]*)",lines[-1] if lines else "")
+    logged=[re.fullmatch(r"STL_PLAYER_PROBE_PASS checks=([1-9][0-9]*) output=.+",line) for line in log_lines
+            if line.startswith("STL_PLAYER_PROBE_PASS")]
+    need(result is not None and len(logged)==1 and logged[0] is not None and logged[0].group(1)==result.group(1) and
+         sum(line.startswith("OK ") for line in lines)==int(result.group(1)) and
+         sum(line.startswith("STL_PLAYER_PROBE_PASS") for line in lines)==1 and
+         not any(line.startswith(("POSE FAIL ","FAIL ","PHASE FAIL")) for line in lines),
+         "Actual premium Player report/assertion count or final marker differs from native log")
+    def one(line):
+        hits=[i for i,item in enumerate(lines) if item==line]
+        need(len(hits)==1,"Missing or repeated actual premium assertion: "+line)
+        return hits[0]
+    def ordered(items):
+        need(all(a<b for a,b in zip(items,items[1:])),"Actual premium sequence is out of order")
+    shared=[one("OK both physical screens share the on-air room image: "+label) for label in ("primary","side","free")]
+    # Existing genuine neutral same-session live dual-screen program checks
+    # are retained. Premium itself tests the actual Director texture, not an
+    # invented second public channel or an owner's private model.
+    begin=one("OK premium encoder uses only the disposable career")
+    setup=[begin,one("OK premium encoder isolated balanced seed, not gameplay income"),
+           *[one("OK premium encoder actual paid and installed: "+sku) for sku in ("camera_cinema","pc_studio_ultra","pc_flagship")],
+           one("OK select owned Ultra hardware before opening studio"),
+           one("OK installed Cinema has an actual fixed scene lens and seated public presenter")]
+    ordered([*shared,*setup])
+    aim="OK fixed premium lens remains aimed at the same real seated framing after physical support registration"
+    mesh="OK actual imported monitor geometry available for Cinema ray checks"
+    center="OK Cinema centre ray does not cross any actual monitor triangle"
+    landmarks="OK Cinema evaluates actual seated anatomical landmarks"
+    ray_prefix="OK Cinema physical sight reaches real ";ray_suffix=" without the monitor shell"
+    known={"Анатомическая ось взгляда","StudioCrown","Neck","LeftArm","RightArm","LeftForeArm","RightForeArm","LeftHand","RightHand"}
+    bare=one("OK Cinema standing device follows real desk support: bare ash")
+    mat=one("OK wide desk mat is bought, carried and actually installed before premium lens inspection")
+    retained=one("OK changing physical support retains the installed Cinema device")
+    cloth=one("OK Cinema standing device follows real desk support: wide cloth")
+    chosen27=one("OK actual Director selects the new 27 preset")
+    ordered([setup[-1],bare,mat,retained,cloth,chosen27])
+    def mount(start,end):
+        block=lines[start+1:end]
+        indexes=[]
+        for marker in (aim,mesh,center,landmarks):
+            hits=[i for i,item in enumerate(block) if item==marker]
+            need(len(hits)==1,"Missing exact actual Cinema mount assertion: "+marker)
+            indexes.append(hits[0])
+        ordered(indexes)
+        rays=[(i,item[len(ray_prefix):-len(ray_suffix)]) for i,item in enumerate(block)
+              if item.startswith(ray_prefix) and item.endswith(ray_suffix)]
+        names={name for _,name in rays}
+        need(8<=len(rays)==len(names)<=len(known) and names<=known and
+             all(indexes[2]<i<indexes[3] for i,_ in rays),
+             "Incomplete actual anatomical Cinema monitor-clearance rays")
+        return names,len(rays)
+    bare_names,bare_count=mount(bare,mat);cloth_names,cloth_count=mount(cloth,chosen27)
+    need(bare_names==cloth_names and sum(item.startswith(ray_prefix) for item in lines)==bare_count+cloth_count and
+         all(lines.count(marker)==2 for marker in (aim,mesh,center,landmarks)),
+         "Cinema mount/ray proof does not cover the same real seated landmarks before and after desk mat")
+    def frame(name,width,height,cap):
+        return [one(f"OK premium real fresh program texture and requested rate: {name} {width}x{height} / {cap}"),
+                one("OK visible Director reports the actual constrained output, not a claimed hardware FPS: "+name),
+                one(f"PREMIUM FRAME {name} actual={width}x{height} requestedCap={cap}")]
+    ultra=frame("ultra",448,252,27);ultra30=frame("ultra with requested 30",448,252,27)
+    flagship=frame("flagship live",512,288,30);reduced=frame("flagship live reduced bitrate",362,204,30)
+    need([i for i,line in enumerate(lines) if line.startswith("PREMIUM FRAME ")]==[ultra[-1],ultra30[-1],flagship[-1],reduced[-1]],
+         "Extra, malformed or unordered actual premium measurement")
+    end=one("PREMIUM ENCODER actual Texture and requested cap proved; WARP is not an achieved 27/30 FPS benchmark.")
+    need(end==len(lines)-2,"Premium completion must precede the actual final Player PASS")
+    ordered([chosen27,*ultra,one("OK true program frame has a nonblank central subject area: premium-ultra"),
+             one("OK actual Director selects 30 and persisted selection is independent of device cap"),*ultra30,
+             one("OK requested 30 does not rebuild unchanged Ultra camera output"),
+             one("OK owned Flagship reselect is free"),one("OK upgraded PC does not move the physical Cinema lens"),
+             one("OK premium on-air host remains a real free broadcast"),*flagship,
+             one("OK true program frame has a nonblank central subject area: premium-flagship"),
+             one("OK real live bitrate control computes a smaller bounded texture"),*reduced,
+             one("OK both premium presets and bitrate changes preserve one live session and one settlement"),end,len(lines)-1])
+
+
 def phase_pass(root,phase,files,version,*,aggregated=False):
     def path(name):return root/(aggregate_path(name,phase) if aggregated else name)
     log=text(path("RuntimeSmoke/"+phase+"-Player.log"))
@@ -203,6 +341,10 @@ def phase_pass(root,phase,files,version,*,aggregated=False):
                         need(dimensions.get(glass)==tuple(map(int,resolution.split("x"))),"Missing actual requested physical glass capture")
         report=text(path("RuntimeSmoke/desktop-evidence/desktop-probe.txt"))
         need(re.search(r"(?m)^PASS [1-9][0-9]* checks\.\s*$",report) and not re.search(r"(?m)^FAIL\b",report),"Actual desktop report incomplete")
+        if wants_game_quality(version):
+            progress="RuntimeSmoke/desktop-evidence/desktop-progress.txt"
+            need(progress in files,"Missing bound durable desktop progress evidence")
+            check_installed_game_quality(report,text(path(progress)),dimensions)
     else:
         need(all(has(n) for n in ("dorm-entry-","comfort-entry-","physical-","focus-","presenter-webcam-primary-",
                                   "presenter-webcam-side-","presenter-webcam-free-")),"Incomplete actual housing/monitor/webcam capture set")
@@ -212,6 +354,7 @@ def phase_pass(root,phase,files,version,*,aggregated=False):
         report=text(path("RuntimeSmoke/player-evidence/player-probe.txt"))
         need(re.search(r"(?m)^STL_PLAYER_PROBE_PASS checks=[1-9][0-9]*\s*$",report) and failure(report) is None,
              "Actual player report incomplete")
+        if wants_game_quality(version):check_premium_encoder_journey(report,log,dimensions)
     summary=text(path("RuntimeSmoke/smoke.txt"))
     line=f"{phase} PASS, {len(pngs)} actual Unity WARP PNG(s)."
     need(summary.splitlines().count(line)==1 and "FAIL:" not in summary and "SKIP:" not in summary,

@@ -110,7 +110,11 @@ namespace StreamerLifeTrue
             if(item==null||!IsEquipmentOwned(id))return false;
             switch(item.Category)
             {
-                case EquipmentCategory.PC:_equippedPcId=id;break;
+                case EquipmentCategory.PC:
+                    _equippedPcId=id;
+                    // Downgrade of genuinely installed hardware resets an incompatible preset.
+                    if(!CanSelectGameQualityHeight(GameQualityHeight))GameQualityHeight=0;
+                    break;
                 case EquipmentCategory.Camera:_equippedCameraId=id;break;
                 case EquipmentCategory.Microphone:_equippedMicId=id;break;
                 case EquipmentCategory.Controller:_equippedControllerId=id;break;

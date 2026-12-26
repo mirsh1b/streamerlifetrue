@@ -32,7 +32,7 @@ namespace StreamerLifeTrue
                 if(Time.unscaledTime<watchNext)return;watchNext=Time.unscaledTime+(reduced ? .30f : .15f);
                 DeskWidgets.Set(state,"ПРЯМОЙ ЭФИР");double minute=career.WorldMinutes;
                 if(n.Category==1){
-                    if(!watchUnavailable&&guestArena==null){try{guestArena=new ContourStage(transform,true);guestArena.SetSurfaceDemand(false,false);guestMatch=new LocalChannelMatch();}catch(Exception e){watchUnavailable=true;Debug.LogWarning("Канал: предпросмотр арены недоступен: "+e.Message);}}
+                    if(!watchUnavailable&&guestArena==null){try{guestArena=new ContourStage(transform,true);guestMatch=new LocalChannelMatch();}catch(Exception e){watchUnavailable=true;Debug.LogWarning("Канал: предпросмотр арены недоступен: "+e.Message);}}
                     if(guestArena==null){picture.enabled=false;DeskWidgets.Set(notice,"3D-предпросмотр недоступен.");DeskWidgets.Set(topic,n.Title);return;}
                     guestMatch.Observe(n.Index,minute);var match=guestMatch.Match;
                     if(match==null){picture.enabled=false;return;}

@@ -27,7 +27,8 @@ namespace StreamerLifeTrue
                 ui.Label(sidebar,"Игра",8,5,157,48,"КОНТУР",22,true);
                 ui.Label(sidebar,"Карточка источника",8,53,152,91,"Дуэль с ботом. Победа даёт кредиты.",16,false,DeskPalette.Soft,TextAnchor.UpperLeft);
                 ui.Fill(sidebar,"Деление",9,148,146,1,DeskPalette.Rim);
-                ui.Label(sidebar,"Раунд",8,158,150,55,"Раунд: "+ArenaRules.RoundSeconds+" с",17,true);
+                ui.Label(sidebar,"Раунд",8,150,150,31,"Раунд: "+ArenaRules.RoundSeconds+" с",17,true);
+                ui.Button(sidebar,"Графика арены",6,183,152,31,"Графика",OpenGameGraphics);
                 ui.Button(sidebar,"Модули арены",6,217,152,44,"Модули",()=>{showModsFromLive=false;Cue("click");Show(Page.Modules);});
             }else{
                 Section(program,"СОХРАНЁННЫЙ ФОРМАТ",18,51,625);

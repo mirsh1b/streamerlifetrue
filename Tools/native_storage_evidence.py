@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Authenticate one exact trusted-main reviewed RC2/RC3/RC4/RC5 Development artifact and qualify two independent
+"""Authenticate one exact trusted-main reviewed 0.1.3 RC2/RC3/RC4/RC5 or 0.1.4 RC1 Development artifact and qualify two independent
 native storage probes. Never build Unity, run code from a PR, publish or manipulate real profiles.
 """
 from __future__ import annotations
@@ -21,7 +21,15 @@ REPO = "mirsh1b/streamerlifetrue"
 WORKFLOW = ".github/workflows/portable-game-evidence.yml"
 UNITY_WORKFLOW = ".github/workflows/unity-windows.yml"
 VERSION = "0.1.3-rc.2" # Legacy synthetic fixture default, not an implicit runtime selection
-SUPPORTED_VERSIONS = frozenset(("0.1.3-rc.2", "0.1.3-rc.3", "0.1.3-rc.4", "0.1.3-rc.5"))
+# Finite reviewed candidate-to-ordinary-release mapping. Optional and
+# launcher evidence cannot reinterpret a .3 candidate as .4 (or vice versa),
+# even when the exact probe/writer bytes happen to be unchanged.
+REVIEWED_ORDINARY_VERSIONS = {
+    "0.1.3-rc.2":"0.1.3", "0.1.3-rc.3":"0.1.3",
+    "0.1.3-rc.4":"0.1.3", "0.1.3-rc.5":"0.1.3",
+    "0.1.4-rc.1":"0.1.4"
+}
+SUPPORTED_VERSIONS = frozenset(REVIEWED_ORDINARY_VERSIONS)
 REQUEST_PATH = ".github/release-requests/portable-game-evidence.json"
 BUILD_REQUEST = ".github/release-requests/windows-player.json"
 ARTIFACT = "Streamer-Life-True-Windows-x64-candidate"
@@ -67,6 +75,10 @@ RC4_PROBE_PINS = {
 # blobs, not a wildcard for later candidates. Its own manifest, source and
 # actual native log version must still be RC5.
 RC5_PROBE_PINS = {**RC4_PROBE_PINS}
+# The deliberately small .4 RC1 preserves the exact reviewed .3
+# storage runtime, fixture writer and probes. Verify every blob again at
+# actual source freeze/prepare. A changed blob must be reviewed, not waived.
+V14_RC1_PROBE_PINS = {**RC5_PROBE_PINS}
 PHASES = {"brand": ("legacy", "current"), "adjacent": ("write", "read")}
 
 
@@ -136,7 +148,7 @@ def guarded_request(data):
          positive_int(data["buildRunId"]) and isinstance(data["expectedSource"],str) and HEX40.fullmatch(data["expectedSource"]) and
          isinstance(data["expectedArchiveSha256"],str) and HEX64.fullmatch(data["expectedArchiveSha256"]) and
          isinstance(data["expectedVersion"],str) and data["expectedVersion"] in SUPPORTED_VERSIONS,
-         "Trusted read-only request must bind a deliberate reviewed RC2, RC3, RC4 or RC5 actual Development run/source/archive/version")
+         "Trusted read-only request must bind a deliberate reviewed 0.1.3 RC2–RC5 or 0.1.4 RC1 actual Development run/source/archive/version")
     return data
 
 
@@ -157,9 +169,15 @@ def check_build_steps(jobs):
     need(len(found) == 1, "Actual licensed build, package and verified artifact steps were not all observed")
 
 
+def ordinary_game_version(development_version):
+    need(isinstance(development_version,str) and development_version in REVIEWED_ORDINARY_VERSIONS,
+         "Unknown exact reviewed Development-to-ordinary target version")
+    return REVIEWED_ORDINARY_VERSIONS[development_version]
+
+
 def probe_pins(version):
     need(version in SUPPORTED_VERSIONS,"Unknown exact Development probe contract")
-    return {VERSION:PROBE_PINS, "0.1.3-rc.3":RC3_PROBE_PINS, "0.1.3-rc.4":RC4_PROBE_PINS, "0.1.3-rc.5":RC5_PROBE_PINS}[version]
+    return {VERSION:PROBE_PINS, "0.1.3-rc.3":RC3_PROBE_PINS, "0.1.3-rc.4":RC4_PROBE_PINS, "0.1.3-rc.5":RC5_PROBE_PINS, "0.1.4-rc.1":V14_RC1_PROBE_PINS}[version]
 
 
 def verify_probe_source(repo_path, source, version=VERSION):
@@ -205,7 +223,7 @@ def materialize_outer(outer, artifact, pair):
 
 def verify_development_pair(pair,source,expected_version):
     m=verify("game",pair,source,allow_development=True)
-    need(isinstance(expected_version,str) and expected_version in SUPPORTED_VERSIONS and m["version"] == expected_version and m.get("buildKind") == "development", "Only the exact deliberate RC2/RC3/RC4/RC5 Development artifact may enter native tests")
+    need(isinstance(expected_version,str) and expected_version in SUPPORTED_VERSIONS and m["version"] == expected_version and m.get("buildKind") == "development", "Only the exact deliberate reviewed 0.1.3 RC2–RC5 or 0.1.4 RC1 Development artifact may enter native tests")
     with zipfile.ZipFile(pair/ZIP) as z:
         for entry in z.infolist():
             name=PurePosixPath(entry.filename).name.casefold()

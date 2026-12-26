@@ -50,13 +50,23 @@ namespace StreamerLifeTrue
         [DataMember(Name="EncoderHeight",EmitDefaultValue=false)] private int? _encoderHeight;
         [DataMember(Name="EncoderFps",EmitDefaultValue=false)] private int? _encoderFps;
         [DataMember(Name="EncoderKbps",EmitDefaultValue=false)] private int? _encoderKbps;
+        // An older v6 Player accepts only 10/15/24 in EncoderFps. Keep that field
+        // valid on downgrade; it ignores this optional high-rate preference rather
+        // than rejecting the whole saved career. A later v6 reads the requested rate.
+        [DataMember(Name="EncoderHighFps",EmitDefaultValue=false)] private int? _encoderHighFps;
         public int EncoderHeight=>_encoderHeight??360;
-        public int EncoderFps=>_encoderFps??15;
+        public int EncoderFps=>_encoderHighFps??_encoderFps??15;
         public int EncoderKbps=>_encoderKbps??1200;
-        internal static bool ValidEncoder(int height,int fps,int kbps)=>
-            (height==180||height==360||height==540)&&(fps==10||fps==15||fps==24)&&
-            (kbps==400||kbps==1200||kbps==2500||kbps==4500);
-        internal void SetEncoder(int height,int fps,int kbps){_encoderHeight=height;_encoderFps=fps;_encoderKbps=kbps;}
+        internal static bool ValidEncoder(int height,int fps,int kbps)=>StudioEncoder.Valid(height,fps,kbps);
+        private bool ValidStoredEncoder()=>ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps)&&
+            (!_encoderFps.HasValue||StudioEncoder.LegacyRate(_encoderFps.Value))&&
+            (!_encoderHighFps.HasValue||(_encoderFps==24&&StudioEncoder.ExtendedRate(_encoderHighFps.Value)));
+        internal void SetEncoder(int height,int fps,int kbps)
+        {
+            _encoderHeight=height;_encoderKbps=kbps;
+            _encoderHighFps=StudioEncoder.ExtendedRate(fps)?(int?)fps:null;
+            _encoderFps=_encoderHighFps.HasValue?24:fps;
+        }
 
         public const string StarterHomeId="dorm", ComfortHomeId="comfort";
         [DataMember(Name="CurrentHome",EmitDefaultValue=false)] private string _homeId;
@@ -277,7 +287,7 @@ namespace StreamerLifeTrue
 
         internal bool IsValid()
         {
-            if (!ValidCreators() || !ValidHousehold() || !ValidEncoder(EncoderHeight,EncoderFps,EncoderKbps) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
+            if (!ValidCreators() || !ValidHousehold() || !ValidStoredEncoder() || !CanSelectGameQualityHeight(GameQualityHeight) || (_homeId!=null&&_homeId!=StarterHomeId&&_homeId!=ComfortHomeId) || Version != CurrentVersion || !Guid.TryParseExact(CareerId, "N", out _) ||
                 Revision < 0 || CompletedStreams < 0 || CompletedStreams == int.MaxValue ||
                 Balance < 0 || InitialSavingsRubles < 0 ||
                 InitialSavingsRubles > StreamRules.WealthLimit || MicrophonePaidRubles < 0 ||

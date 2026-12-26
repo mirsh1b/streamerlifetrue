@@ -36,6 +36,8 @@ namespace StreamerLifeTrue
             arenaStats=ui.Label(panel,"Результат практики",14,100,437,98,"",17,true);
             var button=ui.Button(panel,"Начать тренировочный раунд",13,203,439,49,"Войти в матч",EnterMatch,true);
             var receipt=ui.Button(panel,"Сохранить совместный результат",13,271,439,44,"Повторить сохранение",SavePracticeReceipt);
+            ui.Label(body,"Лимит тренировочной графики",4,452,620,41,"Настройки влияют на локальное игровое окно, не на результат раунда.",15,false,DeskPalette.Soft);
+            ui.Button(body,"Графика тренировки",640,452,468,41,"Настройки графики",OpenGameGraphics);
             BuildFullAim();preferredFocus=button;
             updatePage=()=>{bool done=round!=null&&round.Done;bool closed=done&&invitedPlayer!=null&&reportedPractice;
                 button.interactable=!closed&&!stageUnavailable;

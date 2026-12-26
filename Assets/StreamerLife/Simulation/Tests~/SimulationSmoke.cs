@@ -21,9 +21,11 @@ internal static partial class SimulationSmoke
             if(args.Length==2&&args[0]=="--verify-release-save"){ReleaseSaveChecks(args[1]);return 0;}
             if(args.Contains("--organic-career")){OrganicCareer(args);return 0;}
             if(args.Contains("--reach-calibration")){ReachCalibration();return 0;}
+            if(args.Contains("--game-quality-only")){GameQualityChecks();Console.WriteLine($"PASS: {_checks} installed game quality checks");return 0;}
             if(args.Contains("--friend-inbox-only")){CreatorInboxChecks();Console.WriteLine($"PASS: {_checks} creator inbox checks");return 0;}
             if(args.Contains("--wide-wallet-only")){WideWalletChecks();Console.WriteLine($"PASS: {_checks} wide-wallet checks");return 0;}
             if(args.Contains("--host-away-only")){HostAwayChecks();Console.WriteLine($"PASS: {_checks} host-away checks");return 0;}
+            if(args.Contains("--encoder-only")){PremiumEncoderChecks();Console.WriteLine($"PASS: {_checks} premium encoder checks");return 0;}
             if(args.Contains("--needs-only")){PresenterNeedsChecks();Console.WriteLine($"PASS: {_checks} presenter-condition checks");return 0;}
             if(args.Contains("--regulars-only")){ReturningViewerChecks();Console.WriteLine($"PASS: {_checks} regular-viewer checks");return 0;}
             if(args.Contains("--deals-only")){StudioDealChecks();Console.WriteLine($"PASS: {_checks} deal checks");return 0;}
@@ -42,6 +44,8 @@ internal static partial class SimulationSmoke
             EntertainmentChecks();
             AlternativeFormatChecks();
             EquipmentChecks();
+            GameQualityChecks();
+            PremiumEncoderChecks();
             FreeBroadcastChecks();
             StudioDealChecks();
             ReturningViewerChecks();

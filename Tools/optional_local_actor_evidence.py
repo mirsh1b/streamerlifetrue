@@ -101,6 +101,16 @@ def storage_input(r,storage_id,storage_attempt):
     return r
 
 
+def mandatory_record(original):
+    # The original input's exact reviewed Development version chooses the
+    # ordinary release; never hard-code .3 or accept a relabelled caller value.
+    return dict(schemaVersion=1,gameVersion=n.ordinary_game_version(original["version"]),
+                developmentVersion=original["version"],devSource=original["sourceCommit"],
+                **{k:original[k] for k in ("sourceTreeSha","buildRunId","buildRunAttempt","workflowRunId","workflowRunAttempt",
+                                           "archiveSha256","archiveSizeBytes","candidateArtifactId","candidateArtifactSha256")},
+                evidence={})
+
+
 def prepare(storage_run,out,expected_source="",expected_archive="",expected_version=""):
     run,attempt=n.current_run()
     client=q.GithubProof()
@@ -149,10 +159,7 @@ def prepare(storage_run,out,expected_source="",expected_archive="",expected_vers
     q.checked_artifact(client,original["buildRunId"],source,q.CANDIDATE,original["candidateArtifactId"],original["candidateArtifactSha256"])
     m=n.verify_development_pair(out/"RuntimePair",source,original["version"])
     n.need(m["sha256"]==original["archiveSha256"] and m["sizeBytes"]==original["archiveSizeBytes"],"Shared exact Player ZIP changed")
-    record=dict(schemaVersion=1,gameVersion="0.1.3",developmentVersion=original["version"],devSource=source,
-                **{k:original[k] for k in ("sourceTreeSha","buildRunId","buildRunAttempt","workflowRunId","workflowRunAttempt",
-                                           "archiveSha256","archiveSizeBytes","candidateArtifactId","candidateArtifactSha256")},
-                evidence={})
+    record=mandatory_record(original)
     with tempfile.TemporaryDirectory(prefix="stl-required-storage-receipts-") as temp:
         root=Path(temp)
         for kind in q.JOBS:
@@ -162,7 +169,7 @@ def prepare(storage_run,out,expected_source="",expected_archive="",expected_vers
             client.download(storage_run,name,extracted,a)
             record["evidence"][kind]=dict(artifactId=a["id"],artifactSha256=a["digest"],receiptSha256=n.sha(extracted/"NativeStorageReceipt.json"))
             q.validate_receipt(record,kind,extracted,n.probe_pins(original["version"]))
-    q.validate_record(record,"0.1.3")
+    q.validate_record(record,record["gameVersion"])
     result=dict(schemaVersion=1,repo=n.REPO,workflowPath=WORKFLOW,workflowRunId=run,workflowRunAttempt=attempt,
                 storageWorkflowRunId=storage_run,storageWorkflowRunAttempt=sr["run_attempt"],
                 sharedInputArtifactId=info["id"],sharedInputArtifactSha256=info["digest"],requiredStorageEvidence=record["evidence"],

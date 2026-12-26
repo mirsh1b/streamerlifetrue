@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       source: ${{ steps.proof.outputs.source }}
+      scenarios: ${{ steps.proof.outputs.scenarios }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -45,7 +46,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: ['yes', 'cancel', 'no']
+        scenario: ${{ fromJSON(needs.prepare.outputs.scenarios) }}
     runs-on: windows-latest
     timeout-minutes: 20
     env:
@@ -86,13 +87,30 @@ jobs:
           python CandidateSource/Tools/prepare_native_brand_fixture.py $fixture
           if ($LASTEXITCODE -ne 0) {throw 'Historical inert profile creation failed'}
           "FIXTURE=$fixture" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Produce existing adjacent v6 Save from immutable official game 0.1.3
+        if: matrix.scenario == 'existing'
+        shell: pwsh
+        run: |
+          git -C CandidateSource fetch --depth=1 --no-tags origin refs/tags/game-0.1.3:refs/tags/game-0.1.3
+          if ($LASTEXITCODE -ne 0) {throw 'Official 0.1.3 tag fetch failed'}
+          $existingSource=(git -C CandidateSource rev-parse 'game-0.1.3^{commit}').Trim()
+          if ($LASTEXITCODE -ne 0 -or $existingSource -ne '12a1a1578ba5de275255fbd7fe28c560110abc57') {throw 'Wrong existing official source'}
+          $existing=Join-Path $env:RUNNER_TEMP ('stl-choice-existing-'+[Guid]::NewGuid().ToString('N'))
+          python CandidateSource/Tools/prepare_native_existing_fixture.py $existing
+          if ($LASTEXITCODE -ne 0) {throw 'Synthetic existing v6 profile creation failed'}
+          "EXISTING_FIXTURE=$existing" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Actual native launcher profile choice with marked game (never OS consent)
         shell: pwsh
         run: |
           dotnet build Tools/LauncherSaveChoice/SaveChoiceNative.csproj -c Release -warnaserror
           if ($LASTEXITCODE -ne 0) {throw 'Native test compilation failed'}
           New-Item -ItemType Directory -Path SaveChoiceEvidence | Out-Null
-          & Tools/LauncherSaveChoice/bin/Release/net48/SaveChoiceNative.exe $env:SELECTED_CHOICE ActualLauncher/StreamerLifeTrue.Launcher.exe ExactInput/GamePair $env:FIXTURE SaveChoiceEvidence/native-save-choice.json
+          $arguments=@($env:SELECTED_CHOICE,'ActualLauncher/StreamerLifeTrue.Launcher.exe','ExactInput/GamePair',$env:FIXTURE,'SaveChoiceEvidence/native-save-choice.json')
+          if($env:SELECTED_CHOICE -eq 'existing'){
+              if([string]::IsNullOrEmpty($env:EXISTING_FIXTURE)){throw 'Missing existing v6 fixture'}
+              $arguments+=@($env:EXISTING_FIXTURE)
+          }
+          & Tools/LauncherSaveChoice/bin/Release/net48/SaveChoiceNative.exe @arguments
           if ($LASTEXITCODE -ne 0) {throw 'Actual app save-choice check failed. No proof claim.'}
       - name: Retain only scoped synthetic choice receipt (never source profile, Save, game or model)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

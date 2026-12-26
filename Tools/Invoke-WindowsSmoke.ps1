@@ -53,9 +53,10 @@ if($BuildKind -eq 'development'){
         $probe.ArgumentList.Add($capture)
         $test=[Diagnostics.Process]::Start($probe)
         try{
-            # RC3 used 5m50s before the live monitor check alone on software-rendered Windows.
-            # The longer physical player route still must finish and prove every assertion.
-            $minutes=if($name -ceq 'player'){12}elseif($name -ceq 'desktop'){21}else{8}
+            # RC5 already took close to twelve minutes for the physical software-rendered route.
+            # The longer version adds two real purchased encoder tiers and captures. Only its outer
+            # process allowance changes; individual gameplay and failure deadlines stay mandatory.
+            $minutes=if($name -ceq 'player'){18}elseif($name -ceq 'desktop'){21}else{8}
             $startedUtc=[DateTime]::UtcNow
             $deadline=$startedUtc.AddMinutes($minutes);$focusTries=0
             Write-Host "Starting actual $name probe (hard limit: $minutes min)."
